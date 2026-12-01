@@ -134,7 +134,7 @@ Local source/native declaration matching is defined in the native chapter.
   the node; FN-11 defines admission and binding. Each admitted evaluation
   publishes its result, including an equal result. An outputless helper lifts
   to a sink. A helper that marks a parameter `var` is not lifted, and
-  is not selected for a connection there (FN-15, GEN-5). All-scalar calls execute
+  is not selected for a call with a connection argument (FN-15, GEN-5). All-scalar calls execute
   directly and invent no source timing. Ordinary validity is not `all_valid`.
   In value code, a test's outside an `eval` or a `run` and an
   application's statements, nothing is lifted (TST-3, UNIT-14).
@@ -308,8 +308,8 @@ Local source/native declaration matching is defined in the native chapter.
   value candidates alone, but for the temporal candidates GEN-21 gives
   `setitem_` and `setattr_`. One the operator leaves unmarked a value
   candidate may mark. The mark ranks no candidate, though a
-  value candidate that marks a parameter given a connection is none
-  (GEN-5): a call of an operator is resolved as any other, and the candidate
+  value candidate that marks one is none for a call with a connection
+  argument (GEN-5): a call of an operator is resolved as any other, and the candidate
   it resolves to says which of its arguments are places. A function or a
   candidate that declares one is not lifted (FN-6): a call of it stands in a
   value function, in a runtime hook, in a source's statements (SOURCE-1),
@@ -322,11 +322,12 @@ Local source/native declaration matching is defined in the native chapter.
   graph's `var` or a place in one, a connection, and its other arguments
   may be connections. Its `var` parameter's type is the connection's,
   an `atomic<S>` among them. In its body the parameter is a graph's `var`
-  (EXPR-4), and the connection it denotes where the body ends is what
+  (EXPR-4), and the connection it denotes where the body returns is what
   the place is rebound to. Such a candidate is a graph, and no node
   (`parameter.var`). An assignment into a connection selects among the
-  temporal candidates alone, and a value candidate is none there
-  (GEN-21).
+  temporal candidates alone, a value candidate is none where any
+  argument is a connection, and a temporal one none for a place that
+  holds an ordinary value (GEN-5, GEN-21).
 - **FN-16.** A node (FN-2, NATIVE-3) may mark a temporal parameter `ref`,
   `ref low: f64`, and its result, `-> ref f64`. The mark is a mode, as
   `var` is (FN-15), and no part of the type (TYPE-12): a caller and the

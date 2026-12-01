@@ -209,12 +209,15 @@ expression; group a constant expression that uses them as operand data.
   types where the call has a temporal argument, and an all-scalar call
   (FN-6) selects the value candidate: a direct match outranks a lifted
   one, as for the two definitions of a pair (FN-4). A value candidate
-  that marks a parameter `var` is not lifted (FN-15): where the
-  argument that parameter takes is a connection it is no candidate,
-  before any is ranked, and the call selects among the others. Where
-  that leaves none, an assignment into a connection rejects with
-  `operator.no_candidate` (GEN-21), and any other call as FN-15 has it
-  (`connection.as_constant`).
+  that marks a parameter `var` is not lifted (FN-15): where any
+  argument of the call is a connection it is no candidate,
+  before any is ranked, and the call selects among the others. A
+  temporal candidate that marks one, of `setitem_` or `setattr_`
+  (GEN-21), is none where the place given it holds an ordinary value,
+  in composition and in value code alike. Where
+  that leaves none, an assignment into a connection, or one with no
+  connection argument, rejects with `operator.no_candidate` (GEN-21),
+  and any other call as FN-15 has it (`connection.as_constant`).
   An exact match is the best match: a candidate that takes an argument
   as the type it is outranks one for which the argument is widened, to a
   `T?` (TYPE-14), to a struct its type inherits from or to `any`
@@ -339,7 +342,9 @@ expression; group a constant expression that uses them as operand data.
   differ in result type (EXPR-12). A candidate may give any of its inputs a
   default. A value candidate may mark a parameter `var` (FN-15), and so
   may the operator's declaration: every candidate then marks it. The mark
-  ranks no candidate for a call, though a value candidate that marks a parameter given a connection is none (GEN-5); a requirement may
+  ranks no candidate for a call, though a value candidate that marks
+  one is none for a call with a connection argument, and a temporal one
+  none for a place that holds an ordinary value (GEN-5); a requirement may
   ask for it (GEN-16). A native candidate may take a parameter
   its operator declares `var` of a type L as a `var` `endpoint<L>`, under
   the operator's name for it: the output of that type (FN-15). L is then
@@ -394,7 +399,8 @@ expression; group a constant expression that uses them as operand data.
   call's setting admits, a value candidate in a node's hook or a value
   function and, where a graph is built, a temporal candidate before a
   value candidate that would be lifted, no value candidate that marks
-  `var` a parameter given a connection, and the value candidate for an
+  a parameter `var` where an argument is a connection, no temporal one
+  that marks it for a place that holds an ordinary value, and the value candidate for an
   all-scalar call (GEN-5). In the instance the call is of the type its
   selected candidate gives, and what the body does with it is checked
   there, as for the same body written with the instance's types. The
@@ -496,8 +502,9 @@ expression; group a constant expression that uses them as operand data.
   connection of `f64` binds T to `f64`, and so does `value: T` given a
   `ref` result of `f64`, whose target that input observes (TIME-10). A
   requested output binds a whole output variable as requested, or, where
-  it is nullable, as GEN-2 says. A structural projection resolves no
-  generic.
+  it is nullable, as GEN-2 says. A structural projection is a call of
+  `getattr_` or `getitem_` (GEN-19, GEN-21), and binds the generics of
+  the candidate it selects as any call does (GEN-2).
 - **GEN-12.** Compare structural specificity component by component; a `ref`
   mark adds no priority (FN-16), and a repeated variable counts once. Scalar
   configuration separates only otherwise equally specific candidates. A prior
@@ -839,8 +846,12 @@ expression; group a constant expression that uses them as operand data.
   a place, a graph's `var` or a place in one. In the candidate's body
   it is a graph's `var` (EXPR-4), which first denotes the connection the
   place denotes. The body assigns it, whole or into a place of it, and
-  the connection it denotes where the body ends is what the place is
-  rebound to (EXPR-15): nothing is changed in place, and what read the
+  the connection it denotes where the body returns, at its end or at a
+  `return` (FN-7), is what the place is rebound to (EXPR-15). Proposed:
+  a `return` in a branch of a temporal `if` or `switch` rebinds the
+  place to what the parameter denotes there while that branch is
+  selected, and to what the continuation leaves it otherwise, as
+  CTRL-14 merges a `return value`. Nothing is changed in place, and what read the
   place before keeps the connection it had. A body that does not assign
   it leaves the place its connection. The candidate gives no result, as
   its operator declares none (GEN-6, GEN-20):
@@ -854,20 +865,28 @@ expression; group a constant expression that uses them as operand data.
   so it is given as GEN-20 gives a place that a candidate reads: read
   into a temporary `var`, which the candidate rebinds, and written back
   by the candidate the place's own syntax binds, innermost first, until
-  the graph's `var` is rebound. Each level is read once, outermost
-  first, from the temporary of the level before it, and each key is
-  evaluated once, as it is reached: the write back uses those
-  temporaries and keys and reads none again. So
-  `book.rows[0].qty = price` is `var rows = book.rows`,
+  the graph's `var` is rebound. The order is GEN-20's: each key is
+  evaluated once, in written order, then the value assigned, and then
+  each level is read once, outermost first, from the temporary of the
+  level before it. The write back uses those temporaries and keys and
+  reads none again. So `book.rows[0].qty = price` evaluates `price` and
+  then is `var rows = book.rows`,
   `var row = rows[0]`, `row.qty = price`, `rows[0] = row` and
   `book.rows = rows`: two reads and three writes, which leave
-  `book` with that one child from `price` (EXPR-15). A key that is a
+  `book` with that one child from `price` (EXPR-15). A compound
+  assignment into such a place, `book.rows[1].qty += by`, evaluates its
+  keys and reads its levels once as well: the read of the innermost
+  place from its temporary is the left operand of `+`, and the write
+  back is of the same temporaries (EXPR-18). A key that is a
   connection may stand at any level. Proposed: where a level read is an
   entry of a dictionary, `next[k].qty = price`, a key the dictionary has
   not fails the write in that cycle with `value.missing_key`, as it
-  fails the call in value code (FN-15), and no entry is added. An assignment into a connection
+  fails the call in value code (FN-15), and no entry is added; while
+  the dictionary is not valid nothing is written and nothing fails, and
+  the place is not valid as the dictionary is not. An assignment into a connection
   selects among the temporal candidates alone: a value candidate, which
-  marks the parameter and is not lifted (FN-15), is none there. So a
+  marks the parameter and is not lifted (FN-15), is none there, as a
+  temporal one is for a place that holds an ordinary value (GEN-5). So a
   type with no temporal candidate for a write on the way rejects
   (`operator.no_candidate`).
   A call written by name, `setitem_(next, symbol, price)`, is the
@@ -892,11 +911,14 @@ expression; group a constant expression that uses them as operand data.
   raised in a `when` fails its node in that cycle, within whatever
   `capture` bounds the graph the write stands in (ERR-15, ERR-7). Under
   the option GEN-20 gives, the write does not fail there, and the place
-  holds what the original does. Proposed: while the list is not valid
-  it has no size to test: nothing is written and nothing fails, under
+  holds what the original does. Proposed: a list of no fixed
+  size that has published none, or was last made not valid whole, has
+  no size to test: nothing is written and nothing fails, under
   either value of the option, the place is not valid as the original is
-  not, and the index is tested from the cycle in which the list is
-  valid, an empty one included.
+  not, and the index is tested from the cycle in which the list has a
+  size, an empty one included. A `list<V, N>` has the size N and a list
+  whose positions were removed keeps them (TYPE-10, TIME-7): each is
+  tested though it is not valid.
   A type a program declares has these forms in a graph by a
   temporal candidate of its own, or, for a read, by its value candidate
   lifted (FN-6).
@@ -933,7 +955,7 @@ expression; group a constant expression that uses them as operand data.
   fn requoted(book: Book, qty: f64, by: f64) -> Book {
       var next = book
       next.rows[0].qty = qty                                      # three writes, innermost first
-      next.rows[1].qty += by                                      # ... = next.rows[1].qty + by: `add_`
+      next.rows[1].qty += by                                      # `add_`: each level read once, for `+` and the write
       return next
   }
 
