@@ -322,8 +322,8 @@ Local source/native declaration matching is defined in the native chapter.
   graph's `var` or a place in one, a connection, and its other arguments
   may be connections. Its `var` parameter's type is the connection's,
   an `atomic<S>` among them. In its body the parameter is a graph's `var`
-  (EXPR-4), and the connection it denotes where the body returns is what
-  the place is rebound to. Such a candidate is a graph, and no node
+  (EXPR-4), and the connection it denotes where the body ends is what
+  the place is rebound to; GEN-21 says what a `return` gives. Such a candidate is a graph, and no node
   (`parameter.var`). An assignment into a connection selects among the
   temporal candidates alone, a value candidate is none where any
   argument is a connection, and a temporal one none for a place that

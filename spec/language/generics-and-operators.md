@@ -852,13 +852,15 @@ expression; group a constant expression that uses them as operand data.
   a place, a graph's `var` or a place in one. In the candidate's body
   it is a graph's `var` (EXPR-4), which first denotes the connection the
   place denotes. The body assigns it, whole or into a place of it, and
-  the connection it denotes where the body returns, at its end or at a
-  `return` (FN-7), is what the place is rebound to (EXPR-15). A
-  `return` in a branch of a temporal `if` or `switch` gives nothing
-  while that branch is selected, as a branch selected at runtime that
-  returns no value gives its output none (CTRL-14, CTRL-15): the place
-  is not valid then, and is again what the continuation leaves it when
-  another branch is selected. Nothing is changed in place, and what read the
+  the connection it denotes where the body ends is what the place is
+  rebound to (EXPR-15). A `return` (FN-7) that stands in no branch
+  selected at runtime ends the body where the graph is built: the place
+  is rebound to what the parameter denotes there. A `return` inside a
+  branch of a temporal `if` or `switch`, at any depth in it, gives
+  nothing: while that branch is selected the place is not valid,
+  whatever the branch assigned before the `return`, and while another
+  path is selected the place is what that path leaves it, another
+  branch or the statements that follow (CTRL-14). Nothing is changed in place, and what read the
   place before keeps the connection it had. A body that does not assign
   it leaves the place its connection. The candidate gives no result, as
   its operator declares none (GEN-6, GEN-20):
@@ -885,14 +887,20 @@ expression; group a constant expression that uses them as operand data.
   keys and reads its levels once as well: the read of the innermost
   place from its temporary is the left operand of `+`, and the write
   back is of the same temporaries (EXPR-18). A key that is a
-  connection may stand at any level. Where a level read is an
-  entry of a dictionary, `next[k].qty = price`, a key the dictionary has
+  connection may stand at any level. Where a level read is a
+  structural entry of a dictionary, `next[k].qty = price` for a
+  `dict<str, Level>`, a key the dictionary has
   not is added: its read is not valid, and the write back adds the
   entry, which holds what was written, a `Level` with that field alone.
   In a graph this stands in place of the failure FN-15 gives such a key
   in value code. An atomic value has no part to set alone: an entry of
   a `dict<str, atomic<Level>>` is added where it is assigned whole,
-  `next[k] = level`. An assignment into a connection
+  `next[k] = level`. Proposed: `next[k].qty = price` there, for a key
+  the dictionary has not, adds no entry and fails nothing. The node of
+  the atomic write (below) gives a payload only while its original is
+  valid, and holds none over from an earlier key, so the temporary is
+  not valid, and the write back of a value that is not valid adds no
+  entry. An assignment into a connection
   selects among the temporal candidates alone: a value candidate, which
   marks the parameter and is not lifted (FN-15), is none there, as a
   temporal one is for a place that holds an ordinary value (GEN-5). So a
