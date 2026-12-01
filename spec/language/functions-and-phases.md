@@ -292,7 +292,10 @@ Local source/native declaration matching is defined in the native chapter.
   what the place is given, and a call with several gives each place its value
   in the order of the parameters. A function that fails leaves the place
   holding what its parameter held when it failed: no change it had made is
-  undone. The call changes the place and no value: a value taken from the
+  undone. A place that a program's candidate reads, `track[0]` for a
+  type that declares `getitem_`, is given as a temporary that the
+  matching `setitem_` or `setattr_` writes back, and a call that fails
+  writes none back (GEN-20). The call changes the place and no value: a value taken from the
   place before the call is as it was (TYPE-5). A `var` parameter may be given on to a `var`
   parameter of a function the body calls. A temporal `fn` and a temporal
   candidate declare none (`parameter.var`), but for a temporal candidate of
