@@ -7,8 +7,9 @@ are the `any` of GEN-10 and the law predicates of GEN-18. Each sentence
 of GEN-3, GEN-5, GEN-6 and GEN-16 that begins "Proposed:" is proposed. GEN-19, which
 reads are calls of `getitem_` and `getattr_`, is agreed. GEN-20, what an
 assignment into a place binds, is agreed, but for the parameter names
-of its illustration and the name and values of its list option, which
-are proposed. GEN-21, the same identities in composition, is agreed.
+of its illustration and the name, kind and values of its list option,
+which are proposed. GEN-21, the same identities in composition, is
+agreed, but for those names and values where its illustration uses them.
 
 ## Grammar
 
@@ -284,8 +285,9 @@ expression; group a constant expression that uses them as operand data.
   `impl fn at(value: i64, n: i64) -> i64` rejects where it is declared.
   Proposed: with the code `impl.parameter`.
   A candidate whose result is not the type its operator's
-  declaration gives for the candidate's parameters rejects where it is
-  declared (`impl.result`): with `operator fixed<T>(value: T) -> T`,
+  declaration gives for the candidate's parameters, one that gives a
+  result where the declaration gives none among them, rejects where it
+  is declared (`impl.result`): with `operator fixed<T>(value: T) -> T`,
   `impl const fn fixed(value: i64) -> f64` does. So does a candidate for
   types its operator's `requires` does not admit (`impl.requires`): one
   for a `str` where the operator `requires T in {i64, f64}`. Where the
@@ -634,7 +636,8 @@ expression; group a constant expression that uses them as operand data.
   assignment into a place, `row[0] = 1` or `point.x = 1`, calls neither:
   GEN-20 says what it binds. Nor does a place of the language's own
   types given to a `var` parameter (FN-15); GEN-20 says what a place that
-  a program's candidate reads does. An
+  a program's candidate reads does, and GEN-21 what a place in a
+  connection does. An
   implied member, `.buy`, and a qualified name are no projection.
 
   | Read | Binding |
@@ -682,13 +685,15 @@ expression; group a constant expression that uses them as operand data.
   a struct's field. A candidate declared for another type gives
   that type the syntax. `x = v`, the assignment of a whole
   binding, binds no identity. The table says what each assignment is.
-  Core's candidate of `setitem_` for a list declares an option (GEN-6)
-  under which an index outside the list writes nothing and does not
-  fail. It is given as configuration (EXPR-10), which the call by name
-  carries (GEN-21), `setitem_{outside: .skip}(row, i, v)`: after `=` a
-  brace is the value assigned (EXPR-9). Proposed: the option's name,
-  `outside`, and its values, `.fail`, the default, and `.skip`, which
-  core's declaration settles.
+  Core's candidates of `setitem_` for a list, the value one and the
+  temporal one, declare an option (GEN-6) under which an index outside
+  the list writes nothing and does not fail. The call by name gives it
+  (GEN-21), as it gives any option (EXPR-10),
+  `setitem_{outside: .skip}(row, i, v)`: the `assignment` production
+  takes no configuration after `=`, where a brace is the value assigned
+  (TYPE-5). Proposed: the option's name, `outside`, its kind (GEN-6),
+  and its values, `.fail`, the default, and `.skip`, which core's
+  declaration settles.
 
   | Assignment into a place | Binding |
   | --- | --- |
@@ -789,7 +794,10 @@ expression; group a constant expression that uses them as operand data.
   selects: it follows that child, moves to another when the key ticks,
   and is not valid where the key is not valid or selects no child
   (TIME-10). A list's index below zero counts from the end of the list
-  as it then is (EXPR-7). A dictionary and a list admit such a key. A tuple's position
+  as it then is (EXPR-7): a constant one, of a list that grows, is
+  followed as a connection is. A read at a constant index the list has
+  not is not valid there either. A dictionary and a list admit such a
+  key. A tuple's position
   and a member's name stay constants: each fixes the type of the read
   (EXPR-7).
   A write. `point.x = price`, `row[0] = price` and
@@ -805,7 +813,7 @@ expression; group a constant expression that uses them as operand data.
   it leaves the place its connection. The candidate gives no result, as
   its operator declares none (GEN-6, GEN-20):
   `impl fn setitem_(var container: Track, key: i64, value: f64) { container.points[key] = value }`.
-  It is a graph (FN-2): a node has no `var` to rebind, and one that
+  It is a graph (FN-2, NATIVE-3): a node has no `var` to rebind, and one that
   marks a parameter `var` rejects (`parameter.var`). This is the one
   case in which an operator that marks a parameter `var` has a temporal
   candidate (FN-15).
@@ -818,8 +826,11 @@ expression; group a constant expression that uses them as operand data.
   `var row = book.rows[0]`, `row.qty = price`, `var rows = book.rows`,
   `rows[0] = row` and `book.rows = rows`: three writes, which leave
   `book` with that one child from `price` (EXPR-15). A key that is a
-  connection may stand at any level. A type with no temporal candidate
-  for a write on the way rejects (`operator.no_candidate`).
+  connection may stand at any level. An assignment into a connection
+  selects among the temporal candidates alone: a value candidate, which
+  marks the parameter and is not lifted (FN-15), is none there. So a
+  type with no temporal candidate for a write on the way rejects
+  (`operator.no_candidate`).
   A call written by name, `setitem_(next, symbol, price)`, is the
   assignment `next[symbol] = price` and binds as it does, here and in
   value code: a statement, its first argument a place.
@@ -833,24 +844,31 @@ expression; group a constant expression that uses them as operand data.
   ticks, the entry of the key it left is again what the original has
   there, and is removed where the original has none. While the key is
   not valid nothing is written: the place holds what the original
-  does. A list's index below zero counts from the end of the list as it
-  then is, and an assignment grows no list (EXPR-3). In a cycle in which
-  the index is outside the list the write fails with
-  `value.index_out_of_range`: the node that writes fails in that cycle,
-  as a failure raised in a `when` does, within whatever `capture` bounds
-  the graph it stands in (ERR-15, ERR-7). Under the option GEN-20 gives,
-  the write does not fail there, and the place holds what the original
-  does.
+  does. A list's index, a constant or a connection, counts from the end
+  of the list as it then is where it is below zero, and an assignment
+  grows no list (EXPR-3). In a cycle in which the index is outside the
+  list the write fails with `value.index_out_of_range`, as a failure
+  raised in a `when` fails its node in that cycle, within whatever
+  `capture` bounds the graph the write stands in (ERR-15, ERR-7). Under
+  the option GEN-20 gives, the write does not fail there, and the place
+  holds what the original does.
   A type a program declares has these forms in a graph by a
   temporal candidate of its own, or, for a read, by its value candidate
   lifted (FN-6).
 
-  Accepted illustration, a fragment. Conformance planned:
+  Accepted illustration, a fragment. Proposed, as in GEN-20: the
+  parameter names and the option's name and values. Conformance planned:
 
   ```hgl
   struct Quote { bid: f64, ask: f64 }
 
   fn mid(quote: Quote) -> f64 => (quote.bid + quote.ask) / 2.0   # getattr_: child connections, no node
+
+  fn rebid(quote: atomic<Quote>, price: f64) -> atomic<Quote> {
+      var next = quote
+      next.bid = price                                            # a node: the payload, its `bid` from `price`
+      return next
+  }
 
   fn price_of(prices: dict<str, f64>, symbol: str) -> f64 =>
       prices[symbol]                                              # getitem_, `symbol` an input

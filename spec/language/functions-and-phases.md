@@ -24,7 +24,7 @@ function_signature = "(", [ parameters ], ")", [ "->", [ "ref" ], type ] ;
 parameters = parameter, { ",", parameter }, [ "," ] ;
 parameter = [ "ref" ], IDENTIFIER, ":", type, [ "=", const_expression ]
           | "const", IDENTIFIER, ":", value_type, [ "=", const_expression ]
-          | "var", IDENTIFIER, ":", ( value_type | endpoint_type )
+          | "var", IDENTIFIER, ":", ( type | endpoint_type )
           | [ "const" ], IDENTIFIER, ":", pack, [ "=", const_expression ]
           | IDENTIFIER, ":", function_type ;
 pack = "...", type, [ cardinality ]
@@ -45,7 +45,8 @@ lambda_parameter = IDENTIFIER, [ ":", type ] ;
 
 Parameter role is checked from the containing declaration. The production
 admits `const` and a default on a pack, which FN-8 rejects. A `var`
-parameter has no default, and is neither `const` nor a pack (FN-15). A
+parameter has no default, and is neither `const` nor a pack, and FN-15
+says which types it has. A
 `ref` parameter is neither `const` nor a pack, and FN-16 says which
 functions take the mark.
 Local source/native declaration matching is defined in the native chapter.
@@ -316,10 +317,13 @@ Local source/native declaration matching is defined in the native chapter.
   the exception to where such a call stands and to what it is given
   (GEN-21): its call stands in composition, the place it is given is a
   graph's `var` or a place in one, a connection, and its other arguments
-  may be connections. In its body the parameter is a graph's `var`
+  may be connections. Its `var` parameter's type is the connection's,
+  an `atomic<S>` among them. In its body the parameter is a graph's `var`
   (EXPR-4), and the connection it denotes where the body ends is what
   the place is rebound to. Such a candidate is a graph, and no node
-  (`parameter.var`).
+  (`parameter.var`). An assignment into a connection selects among the
+  temporal candidates alone, and a value candidate is none there
+  (GEN-21).
 - **FN-16.** A node (FN-2, NATIVE-3) may mark a temporal parameter `ref`,
   `ref low: f64`, and its result, `-> ref f64`. The mark is a mode, as
   `var` is (FN-15), and no part of the type (TYPE-12): a caller and the

@@ -118,8 +118,8 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   `row[-1]` is its last position and `row[-n]` its first. An index
   outside the list, at or past n or below -n, fails where it is
   evaluated, with code `value.index_out_of_range`: an assignment grows
-  no list. An option of the assignment makes it write nothing there
-  instead (GEN-20).
+  no list. An option of `setitem_`, which its call by name gives, makes
+  the assignment write nothing there instead (GEN-20).
   A set has no place to assign. A compound assignment reads the place,
   `total.count += 1`, after its right operand is evaluated, and binds as
   EXPR-18 says. `+=` on a `var` of type `str` appends to it
@@ -165,7 +165,8 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   key. A list's index below zero counts from the end, and an index
   outside an ordinary list fails the read with code
   `value.index_out_of_range`, as each does in an assignment (EXPR-3). A tuple's
-  index is a constant within its length: it selects the element's type.
+  index is a constant from zero within its length, and none counts from
+  the end: it selects the element's type.
 - **EXPR-8.** Ordinary tuples may contain runtime payload expressions.
   `()` is the empty tuple of type `tuple<>`, `(a,)` is a singleton tuple,
   and `(a)` groups an expression. A call `f(())` supplies one empty tuple;
