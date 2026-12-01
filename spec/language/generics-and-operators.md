@@ -903,7 +903,7 @@ expression; group a constant expression that uses them as operand data.
   it is assigned whole, `next[k] = level`, or where the atomic write
   (below) gives a payload. `next[k].qty = price` there, for a key the
   dictionary has not, adds the entry where a `Level` can be constructed
-  from `qty` alone. Where it cannot, the temporary is not valid, the
+  from `qty` alone, while `price` is valid. Where it cannot, the temporary is not valid, the
   write back of a value that is not valid adds no entry, and nothing
   fails. So it is with a `list<atomic<Level>>` that grows:
   `next[i].qty = price` at a position the list has not, or one that
@@ -921,18 +921,36 @@ expression; group a constant expression that uses them as operand data.
   An atomic connection has no child to rebind, so an assignment into
   one, `quote.bid = price` for `quote: atomic<Quote>`, computes from the
   whole payload as its read does (EXPR-7): core's candidate rebinds it
-  to the output of a node, the original's payload with that part from
+  to the output of a node. That output is what the original and the
+  value hold in the cycle: the node gives it when either ticks or
+  ceases to be valid, and holds nothing over from an earlier cycle.
+  While the value is not valid the output is not valid: there is no
+  part to write. While the value is valid and the original holds a
+  payload, the output is the original's payload with that part from
   the value: a copy of it with that part changed. While the original
   is not valid, or holds null, there is no payload to copy. Where the
   type can be constructed from that part alone, which
   the compiler sees from the type, a struct whose every other field has
-  a default or is optional (TYPE-4, TYPE-5), the node then gives the
-  payload so constructed whenever the value ticks, and the copy
-  otherwise. Where it cannot, the
-  node gives a payload only while the original holds one, and holds none
-  over from an original that did.
-  What follows is the contract of core's candidates for a dictionary
-  and a list; a candidate a program declares leaves its `var` what its
+  a default or is optional (TYPE-4, TYPE-5), the output is then the
+  payload so constructed, from the cycle the original ceases to hold
+  one as from a tick of the value. Where it cannot, the output is then
+  not valid. The candidate takes an `atomic<S?>` as it does an
+  `atomic<S>` (TYPE-14): its null is no payload, so the write copies or
+  constructs an S and gives no null, and where no S can be constructed
+  an original that holds null leaves the output not valid, as one that
+  is not valid does. An index or a key written into an atomic
+  connection, `xs[i] = v` for `xs: atomic<list<V>>` or an
+  `atomic<dict<K, V>>`, is the same write: the copy has that element
+  changed as EXPR-3 changes an ordinary list or dictionary, a key the
+  dictionary has not added. A collection is constructed from no one
+  element, so the output is valid only while the original holds a
+  payload. An ordinary list has no position that holds no value, so an
+  index outside the payload, at or past its size or below the negative
+  of it, extends nothing: it fails the node in that cycle with
+  `value.index_out_of_range`, or under the option GEN-20 gives leaves
+  the copy as the original is.
+  What follows is the contract of core's candidates for a structural
+  dictionary and a structural list; a candidate a program declares leaves its `var` what its
   body does. With a key that is a connection, the place is rebound to the original
   with the entry of the current key taken from the value. When the key
   ticks, the entry of the key it left is again what the original has
@@ -940,14 +958,18 @@ expression; group a constant expression that uses them as operand data.
   not valid nothing is written: the place holds what the original
   does. A list's index, a constant or a connection, counts from the end
   of the list as it then is where it is below zero. A list that grows
-  is extended by a write at or past its size: it has that position
+  is extended by a write at or past its size while the value is valid:
+  it has that position
   from the value, and the positions between hold none and are not valid
   until written, as a delta that writes past the end leaves them
   (TYPE-16). One that has published none, or was last made not valid
-  whole, is extended as an empty one is. When the index ticks, or is no
-  longer valid, the list is again of the size the original has, with
-  the entry of the current index: the positions the write had added are
-  not kept as positions that hold no value. This is a connection's: an ordinary list is grown by no
+  whole, is extended as an empty one is. While the value is not valid
+  such a write adds no position, and the list has the size the original
+  has. So the list's size is the original's, or one past the current
+  index where that is more and the index and the value are valid: when
+  the index ticks, or it or the value is no longer valid, the positions
+  an earlier write had added past that size are removed, and are not
+  kept as positions that hold no value. This is a connection's: an ordinary list is grown by no
   assignment (EXPR-3). An index before the first position, below the
   negative of the size, fails the write in that cycle with
   `value.index_out_of_range`, and so does any index outside a
@@ -1023,9 +1045,13 @@ expression; group a constant expression that uses them as operand data.
   `[1.0, 9.0]`, `[9.0, 2.0]` and then `[1.0, 2.0]`; with `next[at] = price`
   in its place, the third cycle fails with `value.index_out_of_range`.
   With `at` ticking 3, either gives four positions, `1.0`, `2.0`, one
-  not valid, and `9.0`. `rebid` gives nothing until `quote` is valid: a
+  not valid, and `9.0`. With `at` ticking 5 and then 3, either gives
+  six positions and then those four: the fifth and sixth are removed.
+  Until `price` is valid either gives `[1.0, 2.0]`. `rebid` gives
+  nothing until `quote` and `price` are valid: a
   `Quote` is not constructed from `bid` alone. With `ask: f64?` in its
-  place it gives `Quote(bid: price)` from the cycle `price` ticks.
+  place it gives `Quote(bid: price)` from the cycle `price` ticks, and
+  again from the cycle a `quote` that held a payload ceases to be valid.
   Deliberate source rejections:
   `impl fn setitem_(var container: Track, key: i64, value: f64) -> Track`,
   a result its operator does not declare (`impl.result`), and a
