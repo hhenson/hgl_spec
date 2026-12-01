@@ -163,7 +163,9 @@ CTRL-9 places the opening brace of an `if`, `for`, `switch`, `when`, or
   it. A `return value` in a branch of a temporal `if` makes the graph's
   result that value while the branch is selected and the continuation's
   otherwise (CTRL-5): the continuation returns a value too, and one that can
-  reach its end with none rejects. Such a `var` and such a result each
+  reach its end with none rejects. A `return` with no value in such a
+  branch of a temporal setter leaves its place not valid while the
+  branch is selected (GEN-21). Such a `var` and such a result each
   follow the binding selected as the `if`'s value follows its branch's
   result (CTRL-13).
 - **CTRL-15.** In composition a `switch` over an ordinary value composes the

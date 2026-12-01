@@ -439,7 +439,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 
 | Execution code | Required condition |
 | --- | --- |
-| `value.missing_key` | Strict ordinary dictionary lookup has no member; proposed: a graph write through an entry the dictionary has not (GEN-21); also the code of the failure that `get` of an absent key gives, of a dictionary (ERR-6) or of the global store (TIME-8, core's CAP-6) |
+| `value.missing_key` | Strict ordinary dictionary lookup has no member; also the code of the failure that `get` of an absent key gives, of a dictionary (ERR-6) or of the global store (TIME-8, core's CAP-6) |
 | `key.unstable` | An `any` that holds an `f64`, or a value of a type that holds one, is given to a set or as a dictionary's key (TYPE-1) |
 | `value.null` | A `T?` that holds null is read where a T is expected, a connection's by the node that reads it among them (ERR-12) |
 | `value.index_out_of_range` | An index outside a list, at or past its size or, counted from the end, before its first position, where a read or an assignment evaluates it (EXPR-3, EXPR-7, GEN-21) |
@@ -502,6 +502,7 @@ warning_annotation = "@", "suppress_warning", "(", STRING_LITERAL, ")" ;
 
 | Warning code | Condition |
 | --- | --- |
+| `index.outside_list` | Proposed: a constant index outside a `list<V, N>` connection read in a graph, which is never valid (GEN-21); the index |
 | `name.hides_function` | A local, a parameter, or an iteration binding of a function type that takes the name of a function or an operator, which it hides in its scope (UNIT-12); the binding |
 | `node.no_activation` | The dormant-node warning: `modified([])` in a node that injects neither `scheduler` nor `alarm`, or whose `start` does not use the one it injects (TIME-3); the selector |
 | `operator.candidates_tie` | Two candidates of an operator that some call would match equally, with no other candidate the more specific for it (GEN-6); each of the two candidates |

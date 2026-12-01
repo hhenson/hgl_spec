@@ -830,8 +830,12 @@ expression; group a constant expression that uses them as operand data.
   and is not valid where the key is not valid or selects no child
   (TIME-10). A list's index below zero counts from the end of the list
   as it then is (EXPR-7): a constant one, of a list that grows, is
-  followed as a connection is. Proposed: a read at a constant index the
-  list has not is not valid there either. A value candidate lifted, for
+  followed as a connection is. A read at a constant index a list that
+  grows has not is not valid until the list has that position, as a
+  read by a key the dictionary has not is until it has the key, and is
+  then the child's. A constant index outside a `list<V, N>` selects no
+  child ever: the read is never valid, and the compiler warns.
+  Proposed: with the warning code `index.outside_list`. A value candidate lifted, for
   an atomic connection or for a type that declares no temporal
   candidate, is its value read in each cycle, and fails where that
   fails: an index outside the list, or a key the dictionary has not
@@ -847,11 +851,12 @@ expression; group a constant expression that uses them as operand data.
   it is a graph's `var` (EXPR-4), which first denotes the connection the
   place denotes. The body assigns it, whole or into a place of it, and
   the connection it denotes where the body returns, at its end or at a
-  `return` (FN-7), is what the place is rebound to (EXPR-15). Proposed:
-  a `return` in a branch of a temporal `if` or `switch` rebinds the
-  place to what the parameter denotes there while that branch is
-  selected, and to what the continuation leaves it otherwise, as
-  CTRL-14 merges a `return value`. Nothing is changed in place, and what read the
+  `return` (FN-7), is what the place is rebound to (EXPR-15). A
+  `return` in a branch of a temporal `if` or `switch` gives nothing
+  while that branch is selected, as a branch selected at runtime that
+  returns no value gives its output none (CTRL-14, CTRL-15): the place
+  is not valid then, and is again what the continuation leaves it when
+  another branch is selected. Nothing is changed in place, and what read the
   place before keeps the connection it had. A body that does not assign
   it leaves the place its connection. The candidate gives no result, as
   its operator declares none (GEN-6, GEN-20):
@@ -878,12 +883,14 @@ expression; group a constant expression that uses them as operand data.
   keys and reads its levels once as well: the read of the innermost
   place from its temporary is the left operand of `+`, and the write
   back is of the same temporaries (EXPR-18). A key that is a
-  connection may stand at any level. Proposed: where a level read is an
+  connection may stand at any level. Where a level read is an
   entry of a dictionary, `next[k].qty = price`, a key the dictionary has
-  not fails the write in that cycle with `value.missing_key`, as it
-  fails the call in value code (FN-15), and no entry is added; while
-  the dictionary is not valid nothing is written and nothing fails, and
-  the place is not valid as the dictionary is not. An assignment into a connection
+  not is added: its read is not valid, and the write back adds the
+  entry, which holds what was written, a `Level` with that field alone.
+  In a graph this stands in place of the failure FN-15 gives such a key
+  in value code. An atomic value has no part to set alone: an entry of
+  a `dict<str, atomic<Level>>` is added where it is assigned whole,
+  `next[k] = level`. An assignment into a connection
   selects among the temporal candidates alone: a value candidate, which
   marks the parameter and is not lifted (FN-15), is none there, as a
   temporal one is for a place that holds an ordinary value (GEN-5). So a
