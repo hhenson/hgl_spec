@@ -406,6 +406,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | operator | `operator.no_candidate` | Call of an operator, by symbol or by name, that no candidate admits (GEN-5), or, in a generic body, that its requirements make no candidate known to take (GEN-7); operator |
 | operator | `operator.ambiguous` | Call of an operator that two most-specific candidates admit equally (GEN-5), or that one candidate admits by more than one choice of which results to take the value of, none taking fewer than the others (ERR-15); operator |
 | type | `default.order` | Parameter that may not be omitted follows one that may (UNIT-8); the later parameter |
+| type | `list.index` | Proposed: a constant index outside a `list<V, N>`, read or assigned (EXPR-7, GEN-21); index |
 | type | `tuple.index` | Tuple's index is no constant, or is outside the tuple (EXPR-7); index |
 | type | `rolling_window.size_kind` | Wrong/mixed size kind; offending size, the minimum when the two differ in kind |
 | type | `rolling_window.size_bounds` | Invalid bounds; offending size/minimum |
@@ -442,7 +443,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | `value.missing_key` | Strict ordinary dictionary lookup has no member; also the code of the failure that `get` of an absent key gives, of a dictionary (ERR-6) or of the global store (TIME-8, core's CAP-6) |
 | `key.unstable` | An `any` that holds an `f64`, or a value of a type that holds one, is given to a set or as a dictionary's key (TYPE-1) |
 | `value.null` | A `T?` that holds null is read where a T is expected, a connection's by the node that reads it among them (ERR-12) |
-| `value.index_out_of_range` | An index outside a list, at or past its size or, counted from the end, before its first position, where a read or an assignment evaluates it (EXPR-3, EXPR-7, GEN-21) |
+| `value.index_out_of_range` | An index outside a list, at or past its size or, counted from the end, before its first position, where a read or an assignment evaluates it (EXPR-3, EXPR-7). In a graph, of a list that grows, only a write before its first position: a write past its end extends it and a read outside it is not valid (GEN-21) |
 | `value.unset_read` | Executed operation requires an unset ordinary payload, a collection's child that is not valid, or a struct, a tuple or a fixed list read whole that is not all valid, read where that is checked when it runs among them (TIME-1, ERR-14), an unsized list read whole with a position that holds no value, where its element type has no value for that (TIME-1), a window's value read before it is `all_valid` (TYPE-11), or a `delta_value` read whose place is no `result` where its endpoint has no delta in the cycle (ERR-14) |
 | `value.capability` | Boxed executed operation lacks a required contained capability |
 | `value.byte_range` | Bytes construction receives an octet outside 0–255 |
@@ -502,7 +503,6 @@ warning_annotation = "@", "suppress_warning", "(", STRING_LITERAL, ")" ;
 
 | Warning code | Condition |
 | --- | --- |
-| `index.outside_list` | Proposed: a constant index outside a `list<V, N>` connection read in a graph, which is never valid (GEN-21); the index |
 | `name.hides_function` | A local, a parameter, or an iteration binding of a function type that takes the name of a function or an operator, which it hides in its scope (UNIT-12); the binding |
 | `node.no_activation` | The dormant-node warning: `modified([])` in a node that injects neither `scheduler` nor `alarm`, or whose `start` does not use the one it injects (TIME-3); the selector |
 | `operator.candidates_tie` | Two candidates of an operator that some call would match equally, with no other candidate the more specific for it (GEN-6); each of the two candidates |

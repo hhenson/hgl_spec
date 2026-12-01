@@ -710,8 +710,8 @@ expression; group a constant expression that uses them as operand data.
   that type the syntax. `x = v`, the assignment of a whole
   binding, binds no identity. The table says what each assignment is.
   Core's candidates of `setitem_` for a list, the value one and the
-  temporal one, declare an option (GEN-6) under which an index outside
-  the list writes nothing and does not fail. The call by name gives it
+  temporal one, declare an option (GEN-6) under which an index that would fail the write
+  writes nothing instead. The call by name gives it
   (GEN-21), as it gives any option (EXPR-10),
   `setitem_{outside: .skip}(row, i, v)`: the `assignment` production
   takes no configuration after `=`, where a brace is the value assigned
@@ -833,9 +833,11 @@ expression; group a constant expression that uses them as operand data.
   followed as a connection is. A read at a constant index a list that
   grows has not is not valid until the list has that position, as a
   read by a key the dictionary has not is until it has the key, and is
-  then the child's. A constant index outside a `list<V, N>` selects no
-  child ever: the read is never valid, and the compiler warns.
-  Proposed: with the warning code `index.outside_list`. A value candidate lifted, for
+  then the child's. A `list<V, N>` has every position it will have, so
+  an index outside it is a failure: a constant one rejects where it is
+  compiled, and a connection that is outside it fails the read in that
+  cycle with `value.index_out_of_range` (ERR-15). Proposed: the
+  rejection's code, `list.index`. A value candidate lifted, for
   an atomic connection or for a type that declares no temporal
   candidate, is its value read in each cycle, and fails where that
   fails: an index outside the list, or a key the dictionary has not
@@ -912,20 +914,21 @@ expression; group a constant expression that uses them as operand data.
   there, and is removed where the original has none. While the key is
   not valid nothing is written: the place holds what the original
   does. A list's index, a constant or a connection, counts from the end
-  of the list as it then is where it is below zero, and an assignment
-  grows no list (EXPR-3). In a cycle in which the index is outside the
-  list the write fails with `value.index_out_of_range`, as a failure
-  raised in a `when` fails its node in that cycle, within whatever
+  of the list as it then is where it is below zero. A list that grows
+  is extended by a write at or past its size: it has that position
+  from the value, and the positions between hold none and are not valid
+  until written, as a delta that writes past the end leaves them
+  (TYPE-16). One that has published none is extended as an empty one
+  is. This is a connection's: an ordinary list is grown by no
+  assignment (EXPR-3). An index before the first position, below the
+  negative of the size, fails the write in that cycle with
+  `value.index_out_of_range`, and so does any index outside a
+  `list<V, N>`, a constant one of which rejects where it is compiled,
+  as its read does. The failure is as one raised in a `when` is, which
+  fails its node in that cycle, within whatever
   `capture` bounds the graph the write stands in (ERR-15, ERR-7). Under
   the option GEN-20 gives, the write does not fail there, and the place
-  holds what the original does. Proposed: a list of no fixed
-  size that has published none, or was last made not valid whole, has
-  no size to test: nothing is written and nothing fails, under
-  either value of the option, the place is not valid as the original is
-  not, and the index is tested from the cycle in which the list has a
-  size, an empty one included. A `list<V, N>` has the size N and a list
-  whose positions were removed keeps them (TYPE-10, TIME-7): each is
-  tested though it is not valid.
+  holds what the original does.
   A type a program declares has these forms in a graph by a
   temporal candidate of its own, or, for a read, by its value candidate
   lifted (FN-6).
@@ -988,9 +991,11 @@ expression; group a constant expression that uses them as operand data.
   For `book` holding `{"a": 1.0}`, `symbol` ticking `"a"` then `"b"` and
   `price` holding `9.0`, `marked` gives `{"a": 9.0}` and then
   `{"a": 1.0, "b": 9.0}`. For `row` holding `[1.0, 2.0]`, `price`
-  holding `9.0` and `at` ticking 1, then -2, then 2, `placed` gives
+  holding `9.0` and `at` ticking 1, then -2, then -3, `placed` gives
   `[1.0, 9.0]`, `[9.0, 2.0]` and then `[1.0, 2.0]`; with `next[at] = price`
   in its place, the third cycle fails with `value.index_out_of_range`.
+  With `at` ticking 3, either gives four positions, `1.0`, `2.0`, one
+  not valid, and `9.0`.
   Deliberate source rejections:
   `impl fn setitem_(var container: Track, key: i64, value: f64) -> Track`,
   a result its operator does not declare (`impl.result`), and a

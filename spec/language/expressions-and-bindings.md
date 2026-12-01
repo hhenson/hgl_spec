@@ -164,7 +164,9 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   list or a tuple by an `i64` index, and the value a dictionary has for a
   key. A list's index below zero counts from the end, and an index
   outside an ordinary list fails the read with code
-  `value.index_out_of_range`, as each does in an assignment (EXPR-3). A tuple's
+  `value.index_out_of_range`, as each does in an assignment (EXPR-3). A
+  constant index outside a `list<T, N>`, read or assigned, rejects
+  where it is compiled (GEN-21). A tuple's
   index is a constant from zero within its length, and none counts from
   the end: it selects the element's type.
 - **EXPR-8.** Ordinary tuples may contain runtime payload expressions.
