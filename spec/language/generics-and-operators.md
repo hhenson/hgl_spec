@@ -6,8 +6,10 @@ GEN-17, a function's parameters read as a named pack, is agreed, and so
 are the `any` of GEN-10 and the law predicates of GEN-18. Each sentence
 of GEN-3, GEN-5, GEN-6 and GEN-16 that begins "Proposed:" is proposed. GEN-19, which
 reads are calls of `getitem_` and `getattr_`, is agreed. GEN-20, what an
-assignment into a place binds, is agreed. GEN-21, the same identities in
-composition, is agreed.
+assignment into a place binds, is agreed, but for each sentence of it
+that begins "Proposed:". GEN-21, the same identities in
+composition, is agreed, but for each sentence of it that begins
+"Proposed:".
 
 ## Grammar
 
@@ -631,8 +633,9 @@ expression; group a constant expression that uses them as operand data.
   (CTRL-15) is the read `x.name` and binds as that read does: of a
   connection's field it is the structural projection. An
   assignment into a place, `row[0] = 1` or `point.x = 1`, calls neither:
-  GEN-20 says what it binds. Nor does a place given to a `var` parameter
-  (FN-15). An
+  GEN-20 says what it binds. Nor does a place of the language's own
+  types given to a `var` parameter (FN-15); GEN-20 says what a place that
+  a program's candidate reads does. An
   implied member, `.buy`, and a qualified name are no projection.
 
   | Read | Binding |
@@ -671,7 +674,8 @@ expression; group a constant expression that uses them as operand data.
   (FN-15, GEN-6): it is the place that holds what is assigned into, and
   the call assigns that place and gives no result. Places nest.
   `book.rows[0].qty = 1` is `setattr_(book.rows[0], "qty", 1)`, whose
-  first argument is itself a place (FN-15). Core declares both
+  first argument is itself a place (FN-15), here of the language's own
+  types. Core declares both
   identities and owns the candidates of the language's own types, whose
   contract EXPR-3 is: a list's index within its size, a dictionary's key,
   added where the dictionary has it not, a tuple's constant position, and
@@ -691,8 +695,26 @@ expression; group a constant expression that uses them as operand data.
   reads it by the identity its read binds, `getitem_` or `getattr_`,
   applies the compound candidate to what it read, and writes the result
   by the matching `setitem_` or `setattr_`; a type that declares the read
-  and not the write rejects it (`operator.no_candidate`). Into a place of the language's own types
-  the compound candidate is given the place itself.
+  and not the write rejects it (`operator.no_candidate`). The order is
+  EXPR-18's: the key is evaluated once and given to both calls, then the
+  configuration, which is the compound candidate's, then the right
+  operand; the read, the compound candidate and the write follow. Into a
+  place of the language's own types the compound candidate is given the
+  place itself.
+  Proposed: the same holds wherever such a place is written through.
+  What a program's candidate reads, `shelf[0]` for a `Shelf` that
+  declares `getitem_`, is a value and no storage. So an assignment into
+  a place inside it, `shelf[0][1] = 0.0`, and a call that gives it to a
+  `var` parameter, `scale(track[0], 2.0)`, read it into a temporary by
+  `getitem_` or `getattr_`, assign into the temporary or give it as the
+  place, and write the temporary back by the matching `setitem_` or
+  `setattr_`. Each key is evaluated once, and where such places nest
+  the innermost is written back first. A type that declares the read and
+  not the write rejects there (`operator.no_candidate`). `shelf[0] = t`
+  reads nothing: it is `setitem_(shelf, 0, t)`.
+  Proposed: where the read, the compound candidate, the assignment into
+  the temporary or the call fails, nothing is written back, and the
+  place is as it was: what changed is the temporary (FN-15).
 
   Accepted illustration, a fragment. Proposed: the parameter names, which
   core's declarations settle. Conformance planned:
@@ -712,11 +734,27 @@ expression; group a constant expression that uses them as operand data.
       next.points[2] = 3.0           # core's candidate for a list, its place `next.points`
       return next
   }
+
+  struct Shelf { tracks: list<Track> }
+
+  impl const fn getitem_(container: Shelf, key: i64) -> Track => container.tracks[key]
+  impl const fn setitem_(var container: Shelf, key: i64, value: Track) {
+      container.tracks[key] = value
+  }
+
+  const fn levelled(shelf: Shelf) -> Shelf {
+      var next = shelf
+      next[0][1] = 0.0               # proposed: getitem_(next, 0) into a temporary, setitem_
+                                     # on it, then setitem_(next, 0, the temporary)
+      return next
+  }
   ```
 
   Deliberate source rejections: `track[0] = 0.0` for a parameter `track`
   that is not `var` (`binding.immutable`); `next["a"] = 0.0`, a key no
-  candidate takes (`operator.no_candidate`).
+  candidate takes (`operator.no_candidate`); and, proposed,
+  `next[0][1] = 0.0` for a `Shelf` that declares `getitem_` and no
+  `setitem_` (`operator.no_candidate`).
 - **GEN-21.** In composition the same four identities bind: a structural
   projection of a connection, and an assignment into one, call the
   identity's temporal candidate (GEN-19, GEN-20). An atomic projection is
