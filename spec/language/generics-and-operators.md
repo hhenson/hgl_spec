@@ -6,8 +6,8 @@ GEN-17, a function's parameters read as a named pack, is agreed, and so
 are the `any` of GEN-10 and the law predicates of GEN-18. Each sentence
 of GEN-3, GEN-5, GEN-6 and GEN-16 that begins "Proposed:" is proposed. GEN-19, which
 reads are calls of `getitem_` and `getattr_`, is agreed. GEN-20, what an
-assignment into a place binds, is agreed, but for each sentence of it
-that begins "Proposed:".
+assignment into a place binds, is agreed, but for the parameter names
+of its illustration, which are proposed.
 
 ## Grammar
 
@@ -699,7 +699,7 @@ expression; group a constant expression that uses them as operand data.
   operand; the read, the compound candidate and the write follow. Into a
   place of the language's own types the compound candidate is given the
   place itself.
-  Proposed: the same holds wherever such a place is written through.
+  The same holds wherever such a place is written through.
   What a program's candidate reads, `shelf[0]` for a `Shelf` that
   declares `getitem_`, is a value and no storage. So an assignment into
   a place inside it, `shelf[0][1] = 0.0`, and a call that gives it to a
@@ -707,12 +707,17 @@ expression; group a constant expression that uses them as operand data.
   `getitem_` or `getattr_`, assign into the temporary or give it as the
   place, and write the temporary back by the matching `setitem_` or
   `setattr_`. Each key is evaluated once, and where such places nest
-  the innermost is written back first. A type that declares the read and
+  the innermost is written back first. The read follows every argument
+  of the call, the value assigned among them, and a call given several
+  such places writes them back in the order of its parameters (FN-15).
+  A type that declares the read and
   not the write rejects there (`operator.no_candidate`). `shelf[0] = t`
   reads nothing: it is `setitem_(shelf, 0, t)`.
-  Proposed: where the read, the compound candidate, the assignment into
-  the temporary or the call fails, nothing is written back, and the
-  place is as it was: what changed is the temporary (FN-15).
+  Where the read, the compound candidate, the assignment into the
+  temporary or the call fails, the write is not called. That is no
+  rollback: nothing a step had changed before the failure is undone
+  (FN-15), a write already made for an inner place among them, and what
+  the place holds after such a failure is unspecified.
 
   Accepted illustration, a fragment. Proposed: the parameter names, which
   core's declarations settle. Conformance planned:
@@ -725,11 +730,15 @@ expression; group a constant expression that uses them as operand data.
       container.points[key] = value
   }
 
+  const fn scale(var value: f64, by: f64) { value *= by }
+
   const fn flattened(track: Track) -> Track {
       var next = track
       next[0] = 0.0                  # setitem_(next, 0, 0.0), the candidate above
       next[1] += 1.5                 # getitem_, iadd_, then setitem_
       next.points[2] = 3.0           # core's candidate for a list, its place `next.points`
+      scale(next[3], 2.0)            # getitem_(next, 3) into a temporary, the call on it,
+                                     # then setitem_(next, 3, the temporary)
       return next
   }
 
@@ -742,7 +751,7 @@ expression; group a constant expression that uses them as operand data.
 
   const fn levelled(shelf: Shelf) -> Shelf {
       var next = shelf
-      next[0][1] = 0.0               # proposed: getitem_(next, 0) into a temporary, setitem_
+      next[0][1] = 0.0               # getitem_(next, 0) into a temporary, setitem_
                                      # on it, then setitem_(next, 0, the temporary)
       return next
   }
@@ -750,7 +759,7 @@ expression; group a constant expression that uses them as operand data.
 
   Deliberate source rejections: `track[0] = 0.0` for a parameter `track`
   that is not `var` (`binding.immutable`); `next["a"] = 0.0`, a key no
-  candidate takes (`operator.no_candidate`); and, proposed,
+  candidate takes (`operator.no_candidate`); and
   `next[0][1] = 0.0` for a `Shelf` that declares `getitem_` and no
   `setitem_` (`operator.no_candidate`).
 
