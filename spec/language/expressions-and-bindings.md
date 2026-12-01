@@ -323,7 +323,8 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   In composition, where the place is a connection (EXPR-4), a compound
   assignment selects no such candidate, since none is lifted (FN-15):
   `a += b` there is `a = a + b`, the rebinding EXPR-15 gives, and its
-  configuration is that of `+`. Where the place holds an ordinary value
+  configuration is that of `+`. Into a place in a connection,
+  `next[k] += v`, the read and the write are GEN-21's. Where the place holds an ordinary value
   there, the candidate is selected as in value code (FN-15), so text
   built while the graph is built still grows in place (TYPE-1).
   Where the root of the place is `out`, in a `when` (TIME-7), the place is

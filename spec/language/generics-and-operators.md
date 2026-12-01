@@ -286,7 +286,8 @@ expression; group a constant expression that uses them as operand data.
   Proposed: with the code `impl.parameter`.
   A candidate whose result is not the type its operator's
   declaration gives for the candidate's parameters rejects where it is
-  declared (`impl.result`): with `operator fixed<T>(value: T) -> T`,
+  declared (`impl.result`), a temporal candidate of `setitem_` or
+  `setattr_` aside (GEN-21): with `operator fixed<T>(value: T) -> T`,
   `impl const fn fixed(value: i64) -> f64` does. So does a candidate for
   types its operator's `requires` does not admit (`impl.requires`): one
   for a `str` where the operator `requires T in {i64, f64}`. Where the
@@ -690,8 +691,8 @@ expression; group a constant expression that uses them as operand data.
   | In `out`, in a `when` (TIME-7), of a shape EXPR-18 admits | The candidate whose first parameter is a `var` `endpoint<T>` (FN-15): the publication TIME-7 gives |
   | A property of a capability, of a native type or of a `delta<T>`; a field of an `error`; `.value` and `.error` of a result or a capture; a part of `out` of a `ref` result | Rejects, as EXPR-3 and FN-16 have it (`binding.immutable`) |
 
-  A compound assignment (EXPR-18) into a place that a candidate
-  a program declares reads, `track[0] += 1.0` or `track.level += 1.0`,
+  A compound assignment (EXPR-18) into a place of an ordinary value
+  that a candidate a program declares reads, `track[0] += 1.0` or `track.level += 1.0`,
   reads it by the identity its read binds, `getitem_` or `getattr_`,
   applies the compound candidate to what it read, and writes the result
   by the matching `setitem_` or `setattr_`; a type that declares the read
@@ -715,6 +716,10 @@ expression; group a constant expression that uses them as operand data.
   Proposed: where the read, the compound candidate, the assignment into
   the temporary or the call fails, nothing is written back, and the
   place is as it was: what changed is the temporary (FN-15).
+  In composition, where the place is a connection, no compound
+  candidate is selected (EXPR-18): `next[k] += v` is
+  `next[k] = next[k] + v`, the candidate that of `+`, the read GEN-19's
+  and the write GEN-21's.
 
   Accepted illustration, a fragment. Proposed: the parameter names, which
   core's declarations settle. Conformance planned:
@@ -785,10 +790,34 @@ expression; group a constant expression that uses them as operand data.
   `impl fn setitem_(var container: Track, key: i64, value: f64) -> Track`.
   One that gives another type, or none, rejects (`impl.result`); this is
   the exception to GEN-6's rule of a candidate's result.
+  Places nest (GEN-20), and each level is rebound in turn. The candidate
+  of the innermost assignment is given the connection its place reads;
+  what it gives is assigned to that place by the candidate the place's
+  own syntax binds; and so on, until the graph's `var` is rebound. So
+  `book.rows[0].qty = price` rebinds `book` to
+  `setattr_(book, "rows", setitem_(book.rows, 0, setattr_(book.rows[0], "qty", price)))`,
+  each call written for the connection it gives: `book` with that one
+  child from `price` (EXPR-15). A key that is a connection may stand at
+  any level. A type with no temporal candidate for a write on the way
+  rejects (`operator.no_candidate`).
+  Proposed: in a temporal candidate's body the marked parameter is an input as
+  any other, which the body does not assign (`binding.immutable`): the
+  mark says only that the caller's `var` is rebound to the result.
+  Proposed: a call written by name, `setitem_(next, symbol, price)`, is
+  the assignment `next[symbol] = price` and binds as it does, here and in
+  value code: a statement, its first argument a place.
+  Proposed: an atomic connection has no child to rebind, so an
+  assignment into one, `quote.bid = price` for `quote: atomic<Quote>`,
+  computes from the whole payload as its read does (EXPR-7): core's
+  candidate gives the output of a node, the original's payload with that
+  part from the value.
   With a key that is a connection, the result is the original with the
   entry of the current key taken from the value. When the key ticks, the
   entry of the key it left is again what the original has there, and is
-  removed where the original has none.
+  removed where the original has none. Proposed: while the key is not
+  valid, or is an index the list has not, below zero or at or past its
+  size, nothing is written and the result is the original: an assignment
+  grows no list (EXPR-3).
   A type a program declares has these forms in a graph by a
   temporal candidate of its own, or, for a read, by its value candidate
   lifted (FN-6).
@@ -806,6 +835,16 @@ expression; group a constant expression that uses them as operand data.
   fn marked(book: dict<str, f64>, symbol: str, price: f64) -> dict<str, f64> {
       var next = book
       next[symbol] = price                                        # setitem_: `next` is rebound
+      return next
+  }
+
+  struct Level { qty: f64 }
+  struct Book { rows: list<Level> }
+
+  fn requoted(book: Book, qty: f64, by: f64) -> Book {
+      var next = book
+      next.rows[0].qty = qty                                      # three writes, innermost first
+      next.rows[1].qty += by                                      # ... = next.rows[1].qty + by: `add_`
       return next
   }
   ```

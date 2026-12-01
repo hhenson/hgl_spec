@@ -300,8 +300,8 @@ Local source/native declaration matching is defined in the native chapter.
   (GEN-21). An operator may mark a
   parameter `var` where no candidate of it can take that parameter any
   other way: every candidate then marks it (GEN-6), so the operator has
-  value candidates alone, but for the temporal candidates GEN-21 gives the
-  projection identities. One the operator leaves unmarked a value
+  value candidates alone, but for the temporal candidates GEN-21 gives
+  `setitem_` and `setattr_`. One the operator leaves unmarked a value
   candidate may mark. The mark takes no part in selecting a candidate
   (GEN-5): a call of an operator is resolved as any other, and the candidate
   it resolves to says which of its arguments are places. A function or a
@@ -312,7 +312,8 @@ Local source/native declaration matching is defined in the native chapter.
   (`eval.target`). A temporal candidate of `setitem_` or `setattr_` is
   the exception to where such a call stands and to what it is given
   (GEN-21): its call stands in composition, the place it is given is a
-  graph's `var`, a connection, and its other arguments may be connections.
+  graph's `var` or a place in one, a connection, and its other arguments
+  may be connections.
 - **FN-16.** A node (FN-2, NATIVE-3) may mark a temporal parameter `ref`,
   `ref low: f64`, and its result, `-> ref f64`. The mark is a mode, as
   `var` is (FN-15), and no part of the type (TYPE-12): a caller and the
