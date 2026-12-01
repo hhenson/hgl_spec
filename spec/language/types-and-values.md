@@ -183,7 +183,8 @@ rejection (TYPE-12, TYPE-14). TYPE-16 says what a `delta_type` is.
   and a dictionary's key are never null and take no `?`. Where T is no
   ordinary value type, as `rolling_window<f64, 5>`, `atomic<Quote>`, and
   `signal` are not, `T?` is admitted only as the whole type
-  of a function's temporal parameter, whose argument may be omitted (UNIT-8), or
+  of a function's temporal parameter, whose argument may be omitted
+  (UNIT-8) unless the parameter is `var` (FN-15, GEN-21), or
   of a struct field, which is then optional (TYPE-4); `signal` is no field
   with `?` or without (TYPE-12). It is no result type, local's annotation,
   or part of another type. Nullability is

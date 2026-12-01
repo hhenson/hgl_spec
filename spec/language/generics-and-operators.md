@@ -10,7 +10,8 @@ assignment into a place binds, is agreed, but for the parameter names
 of `setitem_` and `setattr_` in its illustration and the name, kind and
 values of its list option, which are proposed. GEN-21, the same
 identities in composition, is agreed, but for those names and values
-where its illustration uses them.
+where its illustration uses them and each sentence of it that begins
+"Proposed:".
 
 ## Grammar
 
@@ -207,7 +208,13 @@ expression; group a constant expression that uses them as operand data.
   temporal candidate outranks a value candidate of the same parameter
   types where the call has a temporal argument, and an all-scalar call
   (FN-6) selects the value candidate: a direct match outranks a lifted
-  one, as for the two definitions of a pair (FN-4).
+  one, as for the two definitions of a pair (FN-4). A value candidate
+  that marks a parameter `var` is not lifted (FN-15): where the
+  argument that parameter takes is a connection it is no candidate,
+  before any is ranked, and the call selects among the others. Where
+  that leaves none, an assignment into a connection rejects with
+  `operator.no_candidate` (GEN-21), and any other call as FN-15 has it
+  (`connection.as_constant`).
   An exact match is the best match: a candidate that takes an argument
   as the type it is outranks one for which the argument is widened, to a
   `T?` (TYPE-14), to a struct its type inherits from or to `any`
@@ -332,7 +339,7 @@ expression; group a constant expression that uses them as operand data.
   differ in result type (EXPR-12). A candidate may give any of its inputs a
   default. A value candidate may mark a parameter `var` (FN-15), and so
   may the operator's declaration: every candidate then marks it. The mark
-  takes no part in selecting a candidate for a call; a requirement may
+  ranks no candidate for a call, though a value candidate that marks a parameter given a connection is none (GEN-5); a requirement may
   ask for it (GEN-16). A native candidate may take a parameter
   its operator declares `var` of a type L as a `var` `endpoint<L>`, under
   the operator's name for it: the output of that type (FN-15). L is then
@@ -365,7 +372,8 @@ expression; group a constant expression that uses them as operand data.
   temporal candidate is selected, and where every argument is ordinary,
   in value code and in an all-scalar call (FN-6) written in composition,
   the value one. Where the arguments are temporal and the value candidate
-  alone admits the call, it is lifted (FN-6).
+  alone admits the call, it is lifted (FN-6), but for one that marks a
+  parameter `var`, which takes no connection there (GEN-5).
 - **GEN-7.** A generic body is checked under its stated requirements; choosing
   a specialization does not authorize unrelated operations or reify a type/size
   parameter as an ordinary numeric runtime value. A value parameter, a
@@ -385,7 +393,8 @@ expression; group a constant expression that uses them as operand data.
   (FN-15), a `const` parameter a constant, and the candidate is one the
   call's setting admits, a value candidate in a node's hook or a value
   function and, where a graph is built, a temporal candidate before a
-  value candidate that would be lifted, and the value candidate for an
+  value candidate that would be lifted, no value candidate that marks
+  `var` a parameter given a connection, and the value candidate for an
   all-scalar call (GEN-5). In the instance the call is of the type its
   selected candidate gives, and what the body does with it is checked
   there, as for the same body written with the instance's types. The
@@ -552,7 +561,11 @@ expression; group a constant expression that uses them as operand data.
   its first as a place, and `requires !bump(var T)` where no candidate
   for a T does. A body is still checked against the candidate its
   instance selects (GEN-7): where that one marks a parameter `var`, the
-  argument given is a place (FN-15). Proposed: a modifier stands before a
+  argument given is a place (FN-15). A requirement of `setitem_` or
+  `setattr_` so says nothing of a temporal candidate: an assignment into
+  a connection in a generic graph is admitted under it where it is
+  declared, and each instance rejects where its type has no temporal
+  candidate (GEN-21, `operator.no_candidate`). Proposed: a modifier stands before a
   type argument of an operator requirement and nowhere else: before an
   argument of a constraint predicate, `associative(var f)`, or before
   what is no type, a category or a set, it rejects.
@@ -636,9 +649,9 @@ expression; group a constant expression that uses them as operand data.
   connection's field it is the structural projection. An
   assignment into a place, `row[0] = 1` or `point.x = 1`, calls neither:
   GEN-20 says what it binds. Nor does a place of the language's own
-  types given to a `var` parameter (FN-15); GEN-20 says what a place that
-  a program's candidate reads does, and GEN-21 what a place in a
-  connection does. An
+  types that holds an ordinary value, given to a `var` parameter
+  (FN-15). A place that a program's candidate reads is read, as GEN-20
+  says, and so is a place in a connection, as GEN-21 says. An
   implied member, `.buy`, and a qualified name are no projection.
 
   | Read | Binding |
@@ -646,7 +659,7 @@ expression; group a constant expression that uses them as operand data.
   | Of an ordinary value, wherever value code runs: a value function, a hook, a test, a constant expression, or a value fixed where a graph is built (FN-3) | The value candidate |
   | An ordinary tuple's position; a field of an `error` | The value candidate, its index or name a constant |
   | Atomic projection of a connection (EXPR-7) | The lifted call of the value candidate (FN-6) |
-  | A child of a connection by a key or an index that is itself a connection (GEN-21, TIME-10) | The temporal candidate, the key its input |
+  | A child of a structural connection by a key or an index that is itself a connection (GEN-21, TIME-10) | The temporal candidate, the key its input, or the value candidate lifted (FN-6) where the type declares no temporal one |
   | Structural projection of a connection, in composition (EXPR-7) | The temporal candidate, or the value candidate lifted (FN-6) where the type declares no temporal one; core's selects the child connection and creates no node (GEN-21) |
   | In a hook, a collection's child, `parts[i]` or `quote.bid`, a `ref` parameter's child among them (ERR-14, TIME-9, FN-16) | No call: it is an endpoint, and ERR-14 says how its payload is read |
   | A property of a capability (TIME-8), of a native type (NATIVE-6) or of a `delta<T>` (TYPE-16); `.value` and `.error` of a result (ERR-3) or of a capture (ERR-7) | No call: each is the language's own form, and takes no candidate |
@@ -656,7 +669,10 @@ expression; group a constant expression that uses them as operand data.
 
   ```hgl
   struct Track { points: list<f64> }
-  struct Quote { bid: f64, ask: f64 }
+  struct Quote {
+      bid: f64
+      ask: f64
+  }
 
   impl const fn getitem_(container: Track, key: i64) -> f64 => container.points[key]
 
@@ -739,7 +755,7 @@ expression; group a constant expression that uses them as operand data.
   In composition, where the place is a connection, no compound
   candidate is selected (EXPR-18): `next[k] += v` is
   `next[k] = next[k] + v`, the candidate that of `+`, the read GEN-19's
-  and the write GEN-21's.
+  and the write GEN-21's, and `k` evaluated once for both (EXPR-18).
 
   Accepted illustration, a fragment. Proposed: the parameter names of
   `setitem_`, which core's declarations settle; those of `getitem_` are
@@ -801,13 +817,18 @@ expression; group a constant expression that uses them as operand data.
   structural type selects the child connection and creates no node
   (EXPR-7). A key or
   an index may itself be a connection, `prices[symbol]` or `xs[i]`. The
-  candidate takes it as an input and gives the child the current key
+  candidate takes it as an input. Core's candidate for a structural
+  dictionary or list gives the child the current key
   selects: it follows that child, moves to another when the key ticks,
   and is not valid where the key is not valid or selects no child
   (TIME-10). A list's index below zero counts from the end of the list
   as it then is (EXPR-7): a constant one, of a list that grows, is
-  followed as a connection is. A read at a constant index the list has
-  not is not valid there either. A dictionary and a list admit such a
+  followed as a connection is. Proposed: a read at a constant index the
+  list has not is not valid there either. A value candidate lifted, for
+  an atomic connection or for a type that declares no temporal
+  candidate, is its value read in each cycle, and fails where that
+  fails: an index outside the list, or a key the dictionary has not
+  (EXPR-7, ERR-6, ERR-15). A dictionary and a list admit such a
   key. A tuple's position
   and a member's name stay constants: each fixes the type of the read
   (EXPR-7).
@@ -833,11 +854,18 @@ expression; group a constant expression that uses them as operand data.
   so it is given as GEN-20 gives a place that a candidate reads: read
   into a temporary `var`, which the candidate rebinds, and written back
   by the candidate the place's own syntax binds, innermost first, until
-  the graph's `var` is rebound. So `book.rows[0].qty = price` is
-  `var row = book.rows[0]`, `row.qty = price`, `var rows = book.rows`,
-  `rows[0] = row` and `book.rows = rows`: three writes, which leave
+  the graph's `var` is rebound. Each level is read once, outermost
+  first, from the temporary of the level before it, and each key is
+  evaluated once, as it is reached: the write back uses those
+  temporaries and keys and reads none again. So
+  `book.rows[0].qty = price` is `var rows = book.rows`,
+  `var row = rows[0]`, `row.qty = price`, `rows[0] = row` and
+  `book.rows = rows`: two reads and three writes, which leave
   `book` with that one child from `price` (EXPR-15). A key that is a
-  connection may stand at any level. An assignment into a connection
+  connection may stand at any level. Proposed: where a level read is an
+  entry of a dictionary, `next[k].qty = price`, a key the dictionary has
+  not fails the write in that cycle with `value.missing_key`, as it
+  fails the call in value code (FN-15), and no entry is added. An assignment into a connection
   selects among the temporal candidates alone: a value candidate, which
   marks the parameter and is not lifted (FN-15), is none there. So a
   type with no temporal candidate for a write on the way rejects
@@ -850,7 +878,9 @@ expression; group a constant expression that uses them as operand data.
   whole payload as its read does (EXPR-7): core's candidate rebinds it
   to the output of a node, the original's payload with that part from
   the value.
-  With a key that is a connection, the place is rebound to the original
+  What follows is the contract of core's candidates for a dictionary
+  and a list; a candidate a program declares leaves its `var` what its
+  body does. With a key that is a connection, the place is rebound to the original
   with the entry of the current key taken from the value. When the key
   ticks, the entry of the key it left is again what the original has
   there, and is removed where the original has none. While the key is
@@ -862,7 +892,11 @@ expression; group a constant expression that uses them as operand data.
   raised in a `when` fails its node in that cycle, within whatever
   `capture` bounds the graph the write stands in (ERR-15, ERR-7). Under
   the option GEN-20 gives, the write does not fail there, and the place
-  holds what the original does.
+  holds what the original does. Proposed: while the list is not valid
+  it has no size to test: nothing is written and nothing fails, under
+  either value of the option, the place is not valid as the original is
+  not, and the index is tested from the cycle in which the list is
+  valid, an empty one included.
   A type a program declares has these forms in a graph by a
   temporal candidate of its own, or, for a read, by its value candidate
   lifted (FN-6).
@@ -871,7 +905,10 @@ expression; group a constant expression that uses them as operand data.
   parameter names and the option's name and values. Conformance planned:
 
   ```hgl
-  struct Quote { bid: f64, ask: f64 }
+  struct Quote {
+      bid: f64
+      ask: f64
+  }
 
   fn mid(quote: Quote) -> f64 => (quote.bid + quote.ask) / 2.0   # getattr_: child connections, no node
 

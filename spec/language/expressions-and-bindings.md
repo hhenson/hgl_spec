@@ -439,7 +439,7 @@ fn shifted(first: Point, price: f64) -> Point {
 ```
 
 `moved` returns a point `by` to the right and leaves `origin` as it was: a
-parameter is read-only all the way down. `counts[word] = 1` adds a key the
+parameter that is not `var` is read-only all the way down. `counts[word] = 1` adds a key the
 dictionary has not. In `shifted`, a graph, `point.x = price` makes `point`
 a new connection, `first` with its `x` from `price` (EXPR-15); `first` is
 the connection it was. Deliberate source rejections: `origin.x = by`, a field of

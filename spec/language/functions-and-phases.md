@@ -24,7 +24,7 @@ function_signature = "(", [ parameters ], ")", [ "->", [ "ref" ], type ] ;
 parameters = parameter, { ",", parameter }, [ "," ] ;
 parameter = [ "ref" ], IDENTIFIER, ":", type, [ "=", const_expression ]
           | "const", IDENTIFIER, ":", value_type, [ "=", const_expression ]
-          | "var", IDENTIFIER, ":", ( type | endpoint_type )
+          | "var", IDENTIFIER, ":", type
           | [ "const" ], IDENTIFIER, ":", pack, [ "=", const_expression ]
           | IDENTIFIER, ":", function_type ;
 pack = "...", type, [ cardinality ]
@@ -133,7 +133,8 @@ Local source/native declaration matching is defined in the native chapter.
   (FN-18) takes no temporal argument (EXPR-14). Any input notification activates
   the node; FN-11 defines admission and binding. Each admitted evaluation
   publishes its result, including an equal result. An outputless helper lifts
-  to a sink. All-scalar calls execute
+  to a sink. A helper that marks a parameter `var` is not lifted, and
+  is not selected for a connection there (FN-15, GEN-5). All-scalar calls execute
   directly and invent no source timing. Ordinary validity is not `all_valid`.
   In value code, a test's outside an `eval` or a `run` and an
   application's statements, nothing is lifted (TST-3, UNIT-14).
@@ -301,12 +302,13 @@ Local source/native declaration matching is defined in the native chapter.
   parameter of a function the body calls. A temporal `fn` and a temporal
   candidate declare none (`parameter.var`), but for a temporal candidate of
   `setitem_` or `setattr_` that is a graph, which marks the parameter
-  its operator marks (GEN-21). An operator may mark a
+  its operator marks and no other (GEN-21). An operator may mark a
   parameter `var` where no candidate of it can take that parameter any
   other way: every candidate then marks it (GEN-6), so the operator has
   value candidates alone, but for the temporal candidates GEN-21 gives
   `setitem_` and `setattr_`. One the operator leaves unmarked a value
-  candidate may mark. The mark takes no part in selecting a candidate
+  candidate may mark. The mark ranks no candidate, though a
+  value candidate that marks a parameter given a connection is none
   (GEN-5): a call of an operator is resolved as any other, and the candidate
   it resolves to says which of its arguments are places. A function or a
   candidate that declares one is not lifted (FN-6): a call of it stands in a
