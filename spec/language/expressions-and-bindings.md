@@ -119,7 +119,10 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   outside the list, at or past n or below -n, fails where it is
   evaluated, with code `value.index_out_of_range`: an assignment grows
   no list. An option of `setitem_`, which its call by name gives, makes
-  the assignment write nothing there instead (GEN-20).
+  the assignment write nothing there instead (GEN-20). A constant index
+  outside a `list<T, N>` does not run: it rejects where it is compiled,
+  whatever option the call gives and whether or not it is reached
+  (EXPR-7).
   A set has no place to assign. A compound assignment reads the place,
   `total.count += 1`, after its right operand is evaluated, and binds as
   EXPR-18 says. `+=` on a `var` of type `str` appends to it

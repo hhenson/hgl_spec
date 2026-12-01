@@ -407,7 +407,10 @@ expression; group a constant expression that uses them as operand data.
   body of an instance that gives no result (GEN-1) is checked as that of
   a function that declares no result (FN-7): in the instance of
   `through` that a function giving none makes, a body `=> f(a)` is a
-  statement, and `{ return f(a) }` rejects (`type.mismatch`). An
+  statement, and `{ return f(a) }` rejects (`type.mismatch`). A
+  constant index of a `list<T, N>` is checked in the instance too, where
+  N and the index are known (EXPR-7): `fn head<T, N>(xs: list<T, N>) -> T => xs[0]`
+  rejects for a `list<i64, 0>`. An
   instance in which one of these does not hold rejects at the call that makes
   the instance, with the code the call or the body written out would
   have, and the report names the instance and the call in the body.
@@ -827,8 +830,8 @@ expression; group a constant expression that uses them as operand data.
   candidate takes it as an input. Core's candidate for a structural
   dictionary or list gives the child the current key
   selects: it follows that child, moves to another when the key ticks,
-  and is not valid where the key is not valid or selects no child
-  (TIME-10). A list's index below zero counts from the end of the list
+  and is not valid where the key is not valid or, in a dictionary or a
+  list that grows, selects no child (TIME-10). A list's index below zero counts from the end of the list
   as it then is (EXPR-7): a constant one, of a list that grows, is
   followed as a connection is. A read at a constant index a list that
   grows has not is not valid until the list has that position, as a
@@ -836,12 +839,15 @@ expression; group a constant expression that uses them as operand data.
   then the child's. A `list<V, N>` has every position it will have, so
   an index outside it is a failure: a constant one rejects where it is
   compiled, and a connection that is outside it fails the read in that
-  cycle with `value.index_out_of_range` (ERR-15). Proposed: the
+  cycle with `value.index_out_of_range`: the node that reads fails, as
+  one in which a failure is raised in a `when` does, within whatever
+  `capture` bounds the graph the read stands in (ERR-7). Proposed: the
   rejection's code, `list.index`. A value candidate lifted, for
   an atomic connection or for a type that declares no temporal
-  candidate, is its value read in each cycle, and fails where that
-  fails: an index outside the list, or a key the dictionary has not
-  (EXPR-7, ERR-6, ERR-15). A dictionary and a list admit such a
+  candidate, is its value read in each cycle, and fails its node where
+  that fails: an index outside the list, or a key the dictionary has not
+  (EXPR-7, ERR-6). A constant index outside an `atomic<list<T, N>>`
+  rejects where it is compiled, as one outside a `list<T, N>` does. A dictionary and a list admit such a
   key. A tuple's position
   and a member's name stay constants: each fixes the type of the read
   (EXPR-7).
@@ -896,11 +902,14 @@ expression; group a constant expression that uses them as operand data.
   in value code. An atomic value has no part to set alone: an entry of
   a `dict<str, atomic<Level>>` is added where it is assigned whole,
   `next[k] = level`. Proposed: `next[k].qty = price` there, for a key
-  the dictionary has not, adds no entry and fails nothing. The node of
-  the atomic write (below) gives a payload only while its original is
-  valid, and holds none over from an earlier key, so the temporary is
-  not valid, and the write back of a value that is not valid adds no
-  entry. An assignment into a connection
+  the dictionary has not, adds no entry and fails nothing. Proposed: the
+  node of the atomic write (below) gives a payload only while its
+  original is valid, and holds none over from an earlier key, so the
+  temporary is not valid, and the write back of a value that is not
+  valid adds no entry. Proposed: so it is with a `list<atomic<Level>>`
+  that grows: `next[i].qty = price` at a position the list has not, or
+  one that holds no value, extends no list, writes nothing and fails
+  nothing. An assignment into a connection
   selects among the temporal candidates alone: a value candidate, which
   marks the parameter and is not lifted (FN-15), is none there, as a
   temporal one is for a place that holds an ordinary value (GEN-5). So a
@@ -926,8 +935,11 @@ expression; group a constant expression that uses them as operand data.
   is extended by a write at or past its size: it has that position
   from the value, and the positions between hold none and are not valid
   until written, as a delta that writes past the end leaves them
-  (TYPE-16). One that has published none is extended as an empty one
-  is. This is a connection's: an ordinary list is grown by no
+  (TYPE-16). One that has published none, or was last made not valid
+  whole, is extended as an empty one is. When the index ticks, or is no
+  longer valid, the list is again of the size the original has, with
+  the entry of the current index: the positions the write had added are
+  not kept as positions that hold no value. This is a connection's: an ordinary list is grown by no
   assignment (EXPR-3). An index before the first position, below the
   negative of the size, fails the write in that cycle with
   `value.index_out_of_range`, and so does any index outside a
