@@ -299,8 +299,8 @@ Local source/native declaration matching is defined in the native chapter.
   place before the call is as it was (TYPE-5). A `var` parameter may be given on to a `var`
   parameter of a function the body calls. A temporal `fn` and a temporal
   candidate declare none (`parameter.var`), but for a temporal candidate of
-  `setitem_` or `setattr_`, which marks the parameter its operator marks
-  (GEN-21). An operator may mark a
+  `setitem_` or `setattr_` that is a graph, which marks the parameter
+  its operator marks (GEN-21). An operator may mark a
   parameter `var` where no candidate of it can take that parameter any
   other way: every candidate then marks it (GEN-6), so the operator has
   value candidates alone, but for the temporal candidates GEN-21 gives
@@ -316,7 +316,10 @@ Local source/native declaration matching is defined in the native chapter.
   the exception to where such a call stands and to what it is given
   (GEN-21): its call stands in composition, the place it is given is a
   graph's `var` or a place in one, a connection, and its other arguments
-  may be connections.
+  may be connections. In its body the parameter is a graph's `var`
+  (EXPR-4), and the connection it denotes where the body ends is what
+  the place is rebound to. Such a candidate is a graph, and no node
+  (`parameter.var`).
 - **FN-16.** A node (FN-2, NATIVE-3) may mark a temporal parameter `ref`,
   `ref low: f64`, and its result, `-> ref f64`. The mark is a mode, as
   `var` is (FN-15), and no part of the type (TYPE-12): a caller and the

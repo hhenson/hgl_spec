@@ -113,9 +113,13 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   of a list's element type, under an `i64` index; of a dictionary's value
   type, under a key of its key type; or of a tuple's position, under a
   constant index. A key the dictionary has not is added; given to a `var`
-  parameter, the entry of such a key fails the call instead (FN-15). An
-  index outside a list, below zero or at or past its size, fails where it
-  is evaluated, with code `value.index_out_of_range`.
+  parameter, the entry of such a key fails the call instead (FN-15). A
+  list's index below zero counts from the end: for a list of size n,
+  `row[-1]` is its last position and `row[-n]` its first. An index
+  outside the list, at or past n or below -n, fails where it is
+  evaluated, with code `value.index_out_of_range`: an assignment grows
+  no list. An option of the assignment makes it write nothing there
+  instead (GEN-20).
   A set has no place to assign. A compound assignment reads the place,
   `total.count += 1`, after its right operand is evaluated, and binds as
   EXPR-18 says. `+=` on a `var` of type `str` appends to it
@@ -158,8 +162,9 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   `ref quote: atomic<Quote>`, reads its payload and rejects (FN-16).
   Brackets read an element of a
   list or a tuple by an `i64` index, and the value a dictionary has for a
-  key. An index outside an ordinary list fails the read with code
-  `value.index_out_of_range`, as it fails an assignment (EXPR-3). A tuple's
+  key. A list's index below zero counts from the end, and an index
+  outside an ordinary list fails the read with code
+  `value.index_out_of_range`, as each does in an assignment (EXPR-3). A tuple's
   index is a constant within its length: it selects the element's type.
 - **EXPR-8.** Ordinary tuples may contain runtime payload expressions.
   `()` is the empty tuple of type `tuple<>`, `(a,)` is a singleton tuple,
@@ -440,7 +445,8 @@ the connection it was. Deliberate source rejections: `origin.x = by`, a field of
 a parameter (`binding.immutable`); `point.x = "a"`, a `str` for an `f64`
 field (`type.mismatch`). With `var row = [1, 2]`, `row[2] = 0` and a read
 of `row[2]` each fail as they run, with `value.index_out_of_range`: the
-list's positions are 0 and 1. Conformance is planned.
+list's positions are 0 and 1. `row[-1] = 0` assigns position 1, and
+`row[-3] = 0` fails so too. Conformance is planned.
 
 Accepted syntax fragments, with suitable ordinary expressions `a`, `b`, `c`,
 and `d`; use-site admission is checked separately:
