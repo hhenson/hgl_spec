@@ -292,7 +292,10 @@ Local source/native declaration matching is defined in the native chapter.
   what the place is given, and a call with several gives each place its value
   in the order of the parameters. A function that fails leaves the place
   holding what its parameter held when it failed: no change it had made is
-  undone. The call changes the place and no value: a value taken from the
+  undone. A place that a program's candidate reads, `track[0]` for a
+  type that declares `getitem_`, is given as a temporary that the
+  matching `setitem_` or `setattr_` writes back, and a call that fails
+  writes none back (GEN-20). The call changes the place and no value: a value taken from the
   place before the call is as it was (TYPE-5). A `var` parameter may be given on to a `var`
   parameter of a function the body calls. A temporal `fn` and a temporal
   candidate declare none (`parameter.var`). An operator may mark a
@@ -303,7 +306,8 @@ Local source/native declaration matching is defined in the native chapter.
   (GEN-5): a call of an operator is resolved as any other, and the candidate
   it resolves to says which of its arguments are places. A function or a
   candidate that declares one is not lifted (FN-6): a call of it stands in a
-  value function, in a runtime hook, or in composition where the place holds
+  value function, in a runtime hook, in a source's statements (SOURCE-1),
+  in a test's value code (TST-3), or in composition where the place holds
   an ordinary value. No argument of such a call is a connection
   (`connection.as_constant`), and the function is no target of an `eval`
   (`eval.target`).
