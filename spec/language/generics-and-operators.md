@@ -6,9 +6,8 @@ GEN-17, a function's parameters read as a named pack, is agreed, and so
 are the `any` of GEN-10 and the law predicates of GEN-18. Each sentence
 of GEN-3, GEN-5, GEN-6 and GEN-16 that begins "Proposed:" is proposed. GEN-19, which
 reads are calls of `getitem_` and `getattr_`, is agreed. GEN-20, what an
-assignment into a place binds, is agreed, but for its sentence that
-begins "Proposed:" and the parameter names of `setitem_` and `setattr_`
-in its illustration, which are proposed.
+assignment into a place binds, is agreed, but for the parameter names
+of `setitem_` and `setattr_` in its illustration, which are proposed.
 
 ## Grammar
 
@@ -711,7 +710,7 @@ expression; group a constant expression that uses them as operand data.
   the innermost is written back first. The read follows every argument
   of the call, the value assigned among them, and a call given several
   such places writes them back in the order of its parameters (FN-15).
-  Proposed: it reads them in that order too, whatever order its
+  It reads them in that order too, whatever order its
   arguments are written in, so the first read to fail in the order of
   the parameters is the failure of the call.
   A type that declares the read and
@@ -748,7 +747,7 @@ expression; group a constant expression that uses them as operand data.
       next.points[2] = 3.0           # core's candidate for a list, its place `next.points`
       scale(next[3], 2.0)            # getitem_(next, 3) into a temporary, the call on it,
                                      # then setitem_(next, 3, the temporary)
-      spread(high: next[5], low: next[4])   # proposed: reads next[4], then next[5], the
+      spread(high: next[5], low: next[4])   # reads next[4], then next[5], the
                                             # parameters' order; writes back in it too
       return next
   }
