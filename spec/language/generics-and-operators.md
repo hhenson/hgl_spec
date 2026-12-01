@@ -922,13 +922,15 @@ expression; group a constant expression that uses them as operand data.
   one, `quote.bid = price` for `quote: atomic<Quote>`, computes from the
   whole payload as its read does (EXPR-7): core's candidate rebinds it
   to the output of a node, the original's payload with that part from
-  the value. While the original is not valid there is no payload to
-  change. Where the type can be constructed from that part alone, which
+  the value: a copy of it with that part changed. While the original
+  is not valid, or holds null, there is no payload to copy. Where the
+  type can be constructed from that part alone, which
   the compiler sees from the type, a struct whose every other field has
   a default or is optional (TYPE-4, TYPE-5), the node then gives the
-  payload so constructed whenever the value ticks. Where it cannot, the
-  node gives a payload only while the original is valid, and holds none
-  over from an original that was.
+  payload so constructed whenever the value ticks, and the copy
+  otherwise. Where it cannot, the
+  node gives a payload only while the original holds one, and holds none
+  over from an original that did.
   What follows is the contract of core's candidates for a dictionary
   and a list; a candidate a program declares leaves its `var` what its
   body does. With a key that is a connection, the place is rebound to the original
