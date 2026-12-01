@@ -899,16 +899,16 @@ expression; group a constant expression that uses them as operand data.
   not is added: its read is not valid, and the write back adds the
   entry, which holds what was written, a `Level` with that field alone.
   In a graph this stands in place of the failure FN-15 gives such a key
-  in value code. An atomic value has no part to set alone: an entry of
-  a `dict<str, atomic<Level>>` is added where it is assigned whole,
-  `next[k] = level`. Proposed: `next[k].qty = price` there, for a key
-  the dictionary has not, adds no entry and fails nothing. Proposed: the
-  node of the atomic write (below) gives a payload only while its
-  original is valid, and holds none over from an earlier key, so the
-  temporary is not valid, and the write back of a value that is not
-  valid adds no entry. Proposed: so it is with a `list<atomic<Level>>`
-  that grows: `next[i].qty = price` at a position the list has not, or
-  one that holds no value, extends no list, writes nothing and fails
+  in value code. An entry of a `dict<str, atomic<Level>>` is added where
+  it is assigned whole, `next[k] = level`, or where the atomic write
+  (below) gives a payload. `next[k].qty = price` there, for a key the
+  dictionary has not, adds the entry where a `Level` can be constructed
+  from `qty` alone. Where it cannot, the temporary is not valid, the
+  write back of a value that is not valid adds no entry, and nothing
+  fails. So it is with a `list<atomic<Level>>` that grows:
+  `next[i].qty = price` at a position the list has not, or one that
+  holds no value, extends the list where a `Level` can be so
+  constructed, and otherwise extends none, writes nothing and fails
   nothing. An assignment into a connection
   selects among the temporal candidates alone: a value candidate, which
   marks the parameter and is not lifted (FN-15), is none there, as a
@@ -922,7 +922,13 @@ expression; group a constant expression that uses them as operand data.
   one, `quote.bid = price` for `quote: atomic<Quote>`, computes from the
   whole payload as its read does (EXPR-7): core's candidate rebinds it
   to the output of a node, the original's payload with that part from
-  the value.
+  the value. While the original is not valid there is no payload to
+  change. Where the type can be constructed from that part alone, which
+  the compiler sees from the type, a struct whose every other field has
+  a default or is optional (TYPE-4, TYPE-5), the node then gives the
+  payload so constructed whenever the value ticks. Where it cannot, the
+  node gives a payload only while the original is valid, and holds none
+  over from an original that was.
   What follows is the contract of core's candidates for a dictionary
   and a list; a candidate a program declares leaves its `var` what its
   body does. With a key that is a connection, the place is rebound to the original
@@ -1015,7 +1021,9 @@ expression; group a constant expression that uses them as operand data.
   `[1.0, 9.0]`, `[9.0, 2.0]` and then `[1.0, 2.0]`; with `next[at] = price`
   in its place, the third cycle fails with `value.index_out_of_range`.
   With `at` ticking 3, either gives four positions, `1.0`, `2.0`, one
-  not valid, and `9.0`.
+  not valid, and `9.0`. `rebid` gives nothing until `quote` is valid: a
+  `Quote` is not constructed from `bid` alone. With `ask: f64?` in its
+  place it gives `Quote(bid: price)` from the cycle `price` ticks.
   Deliberate source rejections:
   `impl fn setitem_(var container: Track, key: i64, value: f64) -> Track`,
   a result its operator does not declare (`impl.result`), and a
