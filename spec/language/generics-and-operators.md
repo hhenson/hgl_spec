@@ -6,8 +6,9 @@ GEN-17, a function's parameters read as a named pack, is agreed, and so
 are the `any` of GEN-10 and the law predicates of GEN-18. Each sentence
 of GEN-3, GEN-5, GEN-6 and GEN-16 that begins "Proposed:" is proposed. GEN-19, which
 reads are calls of `getitem_` and `getattr_`, is agreed. GEN-20, what an
-assignment into a place binds, is agreed, but for the parameter names
-of its illustration, which are proposed.
+assignment into a place binds, is agreed, but for its sentence that
+begins "Proposed:" and the parameter names of `setitem_` and `setattr_`
+in its illustration, which are proposed.
 
 ## Grammar
 
@@ -683,7 +684,7 @@ expression; group a constant expression that uses them as operand data.
 
   | Assignment into a place | Binding |
   | --- | --- |
-  | Of an ordinary value: in a value function, a hook, a test, or composition where the place holds one | The value candidate, the place its `var` |
+  | Of an ordinary value: in a value function, a hook, a source's statements (SOURCE-1), a test, or composition where the place holds one | The value candidate, the place its `var` |
   | Of a connection, in composition (EXPR-15) | No call: the rebinding EXPR-15 gives, which creates no storage |
   | In `out`, in a `when` (TIME-7), of a shape EXPR-18 admits | The candidate whose first parameter is a `var` `endpoint<T>` (FN-15): the publication TIME-7 gives |
   | A property of a capability, of a native type or of a `delta<T>`; a field of an `error`; `.value` and `.error` of a result or a capture; a part of `out` of a `ref` result | Rejects, as EXPR-3 and FN-16 have it (`binding.immutable`) |
@@ -710,6 +711,9 @@ expression; group a constant expression that uses them as operand data.
   the innermost is written back first. The read follows every argument
   of the call, the value assigned among them, and a call given several
   such places writes them back in the order of its parameters (FN-15).
+  Proposed: it reads them in that order too, whatever order its
+  arguments are written in, so the first read to fail in the order of
+  the parameters is the failure of the call.
   A type that declares the read and
   not the write rejects there (`operator.no_candidate`). `shelf[0] = t`
   reads nothing: it is `setitem_(shelf, 0, t)`.
@@ -719,8 +723,9 @@ expression; group a constant expression that uses them as operand data.
   (FN-15), a write already made for an inner place among them, and what
   the place holds after such a failure is unspecified.
 
-  Accepted illustration, a fragment. Proposed: the parameter names, which
-  core's declarations settle. Conformance planned:
+  Accepted illustration, a fragment. Proposed: the parameter names of
+  `setitem_`, which core's declarations settle; those of `getitem_` are
+  core's (GEN-19). Conformance planned:
 
   ```hgl
   struct Track { points: list<f64> }
@@ -731,6 +736,10 @@ expression; group a constant expression that uses them as operand data.
   }
 
   const fn scale(var value: f64, by: f64) { value *= by }
+  const fn spread(var low: f64, var high: f64) {
+      low -= 1.0
+      high += 1.0
+  }
 
   const fn flattened(track: Track) -> Track {
       var next = track
@@ -739,6 +748,8 @@ expression; group a constant expression that uses them as operand data.
       next.points[2] = 3.0           # core's candidate for a list, its place `next.points`
       scale(next[3], 2.0)            # getitem_(next, 3) into a temporary, the call on it,
                                      # then setitem_(next, 3, the temporary)
+      spread(high: next[5], low: next[4])   # proposed: reads next[4], then next[5], the
+                                            # parameters' order; writes back in it too
       return next
   }
 

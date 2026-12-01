@@ -306,7 +306,8 @@ Local source/native declaration matching is defined in the native chapter.
   (GEN-5): a call of an operator is resolved as any other, and the candidate
   it resolves to says which of its arguments are places. A function or a
   candidate that declares one is not lifted (FN-6): a call of it stands in a
-  value function, in a runtime hook, or in composition where the place holds
+  value function, in a runtime hook, in a source's statements (SOURCE-1),
+  in a test's value code (TST-3), or in composition where the place holds
   an ordinary value. No argument of such a call is a connection
   (`connection.as_constant`), and the function is no target of an `eval`
   (`eval.target`).
