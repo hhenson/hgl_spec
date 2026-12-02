@@ -670,7 +670,7 @@ expression; group a constant expression that uses them as operand data.
   | An ordinary tuple's position; a field of an `error` | The value candidate, its index or name a constant |
   | Atomic projection of a connection (EXPR-7) | The lifted call of the value candidate (FN-6) |
   | A child of a structural connection by a key or an index that is itself a connection (GEN-21, TIME-10) | The temporal candidate, the key its input, or the value candidate lifted (FN-6) where the type declares no temporal one |
-  | Structural projection of a connection, in composition (EXPR-7) | The temporal candidate, or the value candidate lifted (FN-6) where the type declares no temporal one; core's selects the child connection and creates no node (GEN-21) |
+  | Structural projection of a connection, in composition (EXPR-7) | The temporal candidate, or the value candidate lifted (FN-6) where the type declares no temporal one; core's selects the child connection and creates no node, but for an index of a list that grows which GEN-21 has followed as a connection is |
   | In a hook, a collection's child, `parts[i]` or `quote.bid`, a `ref` parameter's child among them (ERR-14, TIME-9, FN-16) | No call: it is an endpoint, and ERR-14 says how its payload is read |
   | A property of a capability (TIME-8), of a native type (NATIVE-6) or of a `delta<T>` (TYPE-16); `.value` and `.error` of a result (ERR-3) or of a capture (ERR-7) | No call: each is the language's own form, and takes no candidate |
 
@@ -713,7 +713,8 @@ expression; group a constant expression that uses them as operand data.
   that type the syntax. `x = v`, the assignment of a whole
   binding, binds no identity. The table says what each assignment is.
   Core's candidates of `setitem_` for a list, the value one and the
-  temporal one, declare an option (GEN-6) under which an index that would fail the write
+  temporal ones, for a structural list and for an atomic one (GEN-21),
+  each declare an option (GEN-6) under which an index that would fail the write
   writes nothing instead. The call by name gives it
   (GEN-21), as it gives any option (EXPR-10),
   `setitem_{outside: .skip}(row, i, v)`: the `assignment` production
@@ -847,8 +848,9 @@ expression; group a constant expression that uses them as operand data.
   candidate, is its value read in each cycle, and fails its node where
   that fails: an index outside the list, or a key the dictionary has not
   (EXPR-7, ERR-6). A constant index outside an `atomic<list<T, N>>`
-  rejects where it is compiled, as one outside a `list<T, N>` does. A dictionary and a list admit such a
-  key. A tuple's position
+  rejects where it is compiled, as one outside a `list<T, N>` does and
+  with its code. A dictionary and a list admit a key or an index that
+  is a connection. A tuple's position
   and a member's name stay constants: each fixes the type of the read
   (EXPR-7).
   A write. `point.x = price`, `row[0] = price` and
@@ -930,7 +932,8 @@ expression; group a constant expression that uses them as operand data.
   the value: a copy of it with that part changed. While the original
   is not valid, or holds null, there is no payload to copy. Where the
   type can be constructed from that part alone, which
-  the compiler sees from the type, a struct whose every other field has
+  the compiler sees from the type, a struct that is not abstract
+  (TYPE-3) whose every other field has
   a default or is optional (TYPE-4, TYPE-5), the output is then the
   payload so constructed, from the cycle the original ceases to hold
   one as from a tick of the value. Where it cannot, the output is then
@@ -938,17 +941,32 @@ expression; group a constant expression that uses them as operand data.
   `atomic<S>` (TYPE-14): its null is no payload, so the write copies or
   constructs an S and gives no null, and where no S can be constructed
   an original that holds null leaves the output not valid, as one that
-  is not valid does. An index or a key written into an atomic
-  connection, `xs[i] = v` for `xs: atomic<list<V>>` or an
-  `atomic<dict<K, V>>`, is the same write: the copy has that element
-  changed as EXPR-3 changes an ordinary list or dictionary, a key the
-  dictionary has not added. A collection is constructed from no one
-  element, so the output is valid only while the original holds a
-  payload. An ordinary list has no position that holds no value, so an
+  is not valid does. An index, a key or a position written into an
+  atomic connection, `xs[i] = v`, is the same write, where the payload
+  is a list, sized or not, a dictionary, or a tuple, at a constant
+  position (EXPR-7), and where it is one of those written with `?`,
+  whose null is no payload: the copy has that element
+  changed as EXPR-3 changes the ordinary value, a key the
+  dictionary has not added. A collection or a tuple is constructed from
+  no one element, so such a write gives a payload only while the
+  original holds one. A key or an index that is a connection is a third
+  input of the node, which gives its output when that ticks or ceases
+  to be valid as well. While it is not valid nothing is written,
+  whatever the value holds: the output is what the original is, its
+  payload, its null, or not valid, as a structural write leaves its
+  place (below). While it is valid the output is as above: not valid
+  while the value is not valid or the original holds no payload. The
+  index is evaluated against the payload only where there is a write to
+  make, the original holding a payload and the index and the value
+  valid, so nothing fails otherwise. An ordinary list has no position
+  that holds no value, so an
   index outside the payload, at or past its size or below the negative
   of it, extends nothing: it fails the node in that cycle with
   `value.index_out_of_range`, or under the option GEN-20 gives leaves
-  the copy as the original is.
+  the output what the original holds. A constant index outside an
+  `atomic<list<V, N>>` does not run: it rejects where it is compiled,
+  whatever option the call gives, as its read does (EXPR-3), and a
+  position outside a tuple rejects as its read does (`tuple.index`).
   What follows is the contract of core's candidates for a structural
   dictionary and a structural list; a candidate a program declares leaves its `var` what its
   body does. With a key that is a connection, the place is rebound to the original
@@ -976,7 +994,7 @@ expression; group a constant expression that uses them as operand data.
   `list<V, N>`, a constant one of which rejects where it is compiled,
   as its read does. The failure is as one raised in a `when` is, which
   fails its node in that cycle, within whatever
-  `capture` bounds the graph the write stands in (ERR-15, ERR-7). Under
+  `capture` bounds the graph the write stands in (ERR-7). Under
   the option GEN-20 gives, the write does not fail there, and the place
   holds what the original does.
   A type a program declares has these forms in a graph by a

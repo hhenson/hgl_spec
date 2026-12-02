@@ -113,16 +113,18 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   of a list's element type, under an `i64` index; of a dictionary's value
   type, under a key of its key type; or of a tuple's position, under a
   constant index. A key the dictionary has not is added; given to a `var`
-  parameter, the entry of such a key fails the call instead (FN-15). A
+  parameter in value code, the entry of such a key fails the call
+  instead (FN-15). A
   list's index below zero counts from the end: for a list of size n,
   `row[-1]` is its last position and `row[-n]` its first. An index
   outside the list, at or past n or below -n, fails where it is
   evaluated, with code `value.index_out_of_range`: an assignment grows
-  no list. An option of `setitem_`, which its call by name gives, makes
+  no ordinary list, and GEN-21 says what one into a connection does. An option of `setitem_`, which its call by name gives, makes
   the assignment write nothing there instead (GEN-20). A constant index
   outside a `list<T, N>` does not run: it rejects where it is compiled,
-  whatever option the call gives and whether or not it is reached
-  (EXPR-7).
+  whatever option the call gives and whether or not it is reached as
+  the program runs (EXPR-7); a branch that a constant `if` does not
+  compose is not checked (CTRL-16).
   A set has no place to assign. A compound assignment reads the place,
   `total.count += 1`, after its right operand is evaluated, and binds as
   EXPR-18 says. `+=` on a `var` of type `str` appends to it
@@ -156,8 +158,9 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   Composition forms describe dependencies and select core identities; they do
   not read current payloads or inherit scalar execution order as topology.
 - **EXPR-7.** Structural projection selects a child connection. Atomic
-  projection computes from a whole payload. Temporal dictionary key selection
-  may give a reference, a designation of the keyed child (TIME-10);
+  projection computes from a whole payload. Temporal dictionary key selection,
+  and a list's by an index that is a connection (GEN-21),
+  may give a reference, a designation of the selected child (TIME-10);
   strict/safe ordinary dictionary reads follow
   [lookup rules](errors-and-diagnostics.md). A structural projection of a
   `ref` parameter selects its child and reads no payload, whatever the

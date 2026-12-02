@@ -282,7 +282,8 @@ Local source/native declaration matching is defined in the native chapter.
   `cache`, or a place inside one, that holds an ordinary value of the
   parameter's type. An entry of a dictionary, `counts[key]`, is a place
   for a key the dictionary has; for one it has not, the call fails with
-  `value.missing_key`. The parameter is always given: it has no default,
+  `value.missing_key`, where the dictionary is an ordinary value: GEN-21
+  says what a place in a connection does. The parameter is always given: it has no default,
   and is not left out where its type is written `T?` (UNIT-8). What is
   read-only rejects, a `let`,
   a parameter that is not `var`, a constant, or an iteration binding
@@ -1004,7 +1005,7 @@ names the lifted connection, and `price > 0.0` is a temporal condition.
 `3.0` and the `0.0` of the other branch are ordinary values where a
 connection is expected, each wired as a constant. `lots` is an ordinary
 value. Deliberate source rejections: `switch lots { case price: ... }` and
-`pair[price]`, a connection where a constant is required
+`pair[price]` for a tuple `pair`, a connection where a constant is required
 (`connection.as_constant`).
 
 Accepted FN-11 binding illustration using `scale` above, with temporal inputs
