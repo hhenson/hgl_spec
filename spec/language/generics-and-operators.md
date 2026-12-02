@@ -600,15 +600,16 @@ expression; group a constant expression that uses them as operand data.
   value candidate takes the types supplied (GEN-5). So what a graph requires
   is what a node or a value function it calls may require. Testing a
   requirement tests the `requires` of the candidates it is tested
-  against, and so may come to the same requirement of the same types
-  again. Where it does with no negation on the way, the requirement
-  holds there, and what else is required decides (GEN-10 has the case
-  of a struct that holds itself). Where it does with a negation on the
-  way, a `!` that the repeat or any requirement between the two stands
-  under, however many there are, the program rejects, at the call or the requirement
-  whose test came to it: no answer there is the same whichever
-  requirement is tested first. Proposed: with the code
-  `requires.cycle`. An argument of
+  against, and so may come to ask again what a test already begun asks,
+  a call's among them: whether the same operator takes the same types.
+  Where it comes there with a negation on the way, a `!` that the
+  repeat or any requirement between the two stands under, however many
+  there are, the program rejects, at the call or the requirement that
+  began the whole test, not at one tested on the way. Proposed: with
+  the code `requires.cycle`. Two requirements that each negate the
+  other have no one answer: which held would turn on which was tested
+  first. GEN-10 says what a repeat through `field_types` with no
+  negation on the way gives. An argument of
   a requirement may state a modifier, `var` or `const`, before its type:
   the requirement then holds only where the candidate selected marks that
   parameter so. One that states none holds whatever the candidate marks.
@@ -655,10 +656,11 @@ expression; group a constant expression that uses them as operand data.
   The declarations reject nothing: a `requires` is tested where a call
   or a requirement asks. Deliberate source rejections, each at the call
   written (proposed code `requires.cycle`): `first(1)`, whose candidate
-  asks `!second(i64)`, which asks `!first(i64)`, which asks
-  `!second(i64)` again; and `second(1)`, the same from the other side. Were the
-  repeat to hold, `first(1)` would be admitted and `second(1)` not, or
-  the reverse, by which was tested first. Conformance planned.
+  asks `!second(i64)`, whose candidate asks `!first(i64)`, the test the
+  call began; and `second(1)`, the same from the other side. Were the
+  repeat to hold, `!first(i64)` would be false, `second` would take no
+  `i64`, and `first(1)` would be admitted, where a test begun at
+  `second(1)` would admit that and not `first(1)`. Conformance planned.
 - **GEN-17.** In a function type (FN-17) a named pack stands for
   the parameters the fixed ones leave: `f: fn(...{Ps}) -> R` binds `Ps` to
   the parameters of the function given, each under its own name with its

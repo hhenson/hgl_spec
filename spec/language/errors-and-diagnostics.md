@@ -360,7 +360,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | type | `generic.unresolved` | Call leaves a generic parameter of its callee unresolved (GEN-2, GEN-8); callee name |
 | type | `generic.instance_limit` | Instances of one generic declaration past the implementation's bound, as instances that never end when the program is compiled are (GEN-13); the call that makes the first of them |
 | type | `generic.argument_constant` | Call gives a generic value parameter of its callee no compile-time constant (GEN-8); argument |
-| constraint | `requires.cycle` | Proposed: a requirement whose test comes to the same requirement of the same types with a negation on the way (GEN-16); the call or the requirement whose test came to it |
+| constraint | `requires.cycle` | Proposed: a test of a requirement that comes, with a negation on the way, to ask again what a test already begun asks (GEN-16); the call or the requirement that began the whole test |
 | constraint | `requires.unmet` | Call of a function, or application of a struct, whose `requires` does not hold with its generic arguments (GEN-3, GEN-16); the call or the application |
 | type | `struct.parent` | Parent is not an abstract struct (TYPE-3); parent |
 | type | `struct.duplicate_parent` | Struct lists one parent twice (TYPE-3); later parent |
