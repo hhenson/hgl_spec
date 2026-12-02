@@ -32,7 +32,7 @@ constraint_term = "!", constraint_term | "(", constraint_expression, ")"
                   "{", constraint_expression, "}" ;
 constraint_relation = constraint_operand, ( "==" | "!=" | "in" | "is" ), constraint_operand ;
 constraint_operand = type | additive_expr | constraint_set | type_category ;
-type_category = "struct" | "enum" ;
+type_category = "struct" | "abstract", "struct" | "enum" ;
 constraint_set = "{", constraint_operand, { ",", constraint_operand }, [ "," ], "}" ;
 constraint_call = ( IDENTIFIER | qualified_name ), "(",
                   [ constraint_argument, { ",", constraint_argument } ], ")",
@@ -110,10 +110,14 @@ expression; group a constant expression that uses them as operand data.
   inequalities, the
   membership of a constant in a set of constants, field/pack reflection, and
   named operator requirements. It cannot inspect temporal values or call
-  arbitrary language functions. A category is written with its keyword,
-  after `in` and nowhere else:
-  `requires T in struct` holds for every struct type and no other, and
-  `requires T in enum` for every enum type and no other. A membership of a type parameter in a set
+  arbitrary language functions. A category is written as `struct`,
+  `abstract struct`, or `enum`, after `in` and nowhere else:
+  `requires T in struct` holds for every concrete struct type (a struct
+  that is not abstract) and no other, `requires T in abstract struct`
+  holds for every abstract struct type and no other, and
+  `requires T in enum` for every enum type and no other. The two struct
+  categories are disjoint; a requirement for a struct of either kind
+  writes `T in struct || T in abstract struct`. A membership of a type parameter in a set
   of types, `requires T in {i64, f64}`, authorizes in the body (GEN-7) an
   operation that each listed type has a candidate for, `a < b` there, and
   each instance selects its own candidate (GEN-5). An operation that a
@@ -518,8 +522,10 @@ expression; group a constant expression that uses them as operand data.
   the candidate only where the whole then does not hold.
   `S == Raw || each T in field_types(S) { leaf(T) -> str }` admits a
   `Raw` whatever its fields are. Over a type that is no
-  struct neither quantifier holds, so `S in struct && each T in
-  field_types(S) { ... }` does not hold for an `i64` and rejects nothing.
+  struct neither quantifier holds, and `S in struct` holds for concrete
+  structs alone (GEN-3), so `S in struct && each T in
+  field_types(S) { ... }` holds neither for an `i64` nor for an
+  abstract `S`, even with no fields, and rejects nothing.
   Where testing a named operator requirement comes, through
   this view and with no negation on the way, to the same requirement of
   the same types, it holds there, so a struct that holds itself (TYPE-6)
@@ -1487,6 +1493,66 @@ that `leaf` has no candidate for, so the struct candidate is none for a
 (`operator.no_candidate`), of an `Entry`, whose view is `bytes`, `i64`,
 the parent's field first, and fails at the `bytes` as `Raw` does.
 Conformance planned.
+
+Accepted illustration, complete module, abstract and concrete struct categories
+(GEN-3, GEN-10):
+
+```hgl
+module examples.abstract_category
+
+abstract struct Leg {}
+
+struct Fixed : Leg {
+    rate: f64
+}
+
+struct Timed : Leg {
+    rank: i64
+    at: zoned_datetime
+}
+
+operator ordered_field<T>(value: T) -> bool
+impl const fn ordered_field(value: i64) -> bool => true
+impl const fn ordered_field(value: f64) -> bool => true
+
+operator pair_kind<L, R>(lhs: L, rhs: R) -> str
+
+impl const fn pair_kind<S>(lhs: S, rhs: S) -> str
+    requires S in abstract struct => "abstract"
+
+impl const fn pair_kind<S>(lhs: S, rhs: S) -> str
+    requires S in struct && each T in field_types(S) { ordered_field(T) -> bool }
+    => "concrete"
+
+const fn as_legs(lhs: Leg, rhs: Leg) -> str => pair_kind(lhs, rhs)
+
+const fn any_struct<S>(value: S) -> bool
+    requires S in struct || S in abstract struct => true
+
+const fn leg_seen(value: Leg) -> bool => any_struct(value)
+
+test selection {
+    let low = Fixed(rate: 1.0)
+    let high = Fixed(rate: 2.0)
+    let london = Timed(rank: 1, at: @2026-09-03T09:30+01:00[Europe/London])
+    assert as_legs(low, london) == "abstract"
+    assert pair_kind(low, high) == "concrete"
+    assert leg_seen(low)
+    assert any_struct(low)
+}
+```
+
+`Leg` is in `abstract struct` and not in `struct`, so `(Leg, Leg)` in
+`as_legs` selects only the first candidate of `pair_kind` even though `Leg`
+has no fields (`each` over none holds, GEN-10), with no tie. `Fixed` is in
+`struct` and not in `abstract struct`, and `field_types(Fixed)` is `f64`, so
+`(Fixed, Fixed)` in `pair_kind(low, high)` selects only the second candidate.
+`any_struct` admits both `Leg` in `leg_seen` and `Fixed` in
+`any_struct(low)`. Deliberate source rejection, at the call
+(`operator.no_candidate`): `pair_kind(london, london)` of `(Timed, Timed)`,
+since `Timed` is not in `abstract struct` and `field_types(Timed)` includes
+`zoned_datetime`, which has no candidate of `ordered_field`, so neither
+candidate is admitted. Conformance planned.
 
 Accepted declaration fragments, a candidate that gives a nullable where
 its value is expected (GEN-5, ERR-12):
