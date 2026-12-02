@@ -198,7 +198,10 @@ CTRL-9 places the opening brace of an `if`, `for`, `switch`, `when`, or
   connection of the field's type over a connection, and an ordinary value
   over an ordinary struct. The fields are taken in the order the struct
   has them: those of its parents first, in the order of the parents, then
-  its own as declared. A connection of an `atomic<S>` is looped over by
+  its own as declared. Where the value's type is an abstract struct, the
+  loop visits only the fields that type declares or inherits from its own
+  parents, not further fields of a concrete child the value holds. A
+  connection of an `atomic<S>` is looped over by
   the fields of `S` too: the names come from the type, no payload being
   read where the graph is built (FN-3), and each `value` is the connection
   that the atomic projection of that field gives (EXPR-7), computed from
