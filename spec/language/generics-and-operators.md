@@ -4,7 +4,7 @@ Status: agreed generic, pack, and nominal-operator baseline. Detailed core
 operation domains belong to core and retain their own decision status.
 GEN-17, a function's parameters read as a named pack, is agreed, and so
 are the `any` of GEN-10 and the law predicates of GEN-18. Each sentence
-of GEN-3, GEN-5, GEN-6 and GEN-16 that begins "Proposed:" is proposed. GEN-19, which
+of GEN-3, GEN-5, GEN-6, GEN-10 and GEN-16 that begins "Proposed:" is proposed. GEN-19, which
 reads are calls of `getitem_` and `getattr_`, is agreed. GEN-20, what an
 assignment into a place binds, is agreed, but for the parameter names
 of `setitem_` and `setattr_` in its illustration and the name, kind and
@@ -500,6 +500,30 @@ expression; group a constant expression that uses them as operand data.
   `tuple<Ts>` is `tuple<>`. Passing `()` to a parameter of that type
   binds `Ts` to the empty pack. The angle brackets are required even for
   the empty tuple type.
+  `field_types(S)`, of a struct type `S`, is a view of its fields' types,
+  read where the program is compiled: the declared type of each field,
+  one for each, a field `S` has from a parent included, in the order a
+  loop over the struct takes them (CTRL-15). Each is the type TYPE-4
+  gives the field with the arguments `S` has: for `struct Box<T> { value: T }`,
+  the view of a `Box<i64?>` is `i64?`. It is the type declared, whatever
+  the field holds: a field of an abstract struct gives that struct. The
+  view is written after the `in` of an `each` or an `any` in a `requires`
+  (GEN-3), and nowhere else. `each T in field_types(S) { ... }` checks
+  every field's type, and holds for a struct that has no field, where an
+  `any` does not. It is tested wherever its `requires` is, and reads no
+  body: a candidate one of whose fields does not meet it is no candidate
+  of the call (GEN-5), nor of a named operator requirement that asks
+  only whether one exists (GEN-16). Proposed: over a type that is no
+  struct neither quantifier holds, so `S in struct && each T in
+  field_types(S) { ... }` does not hold for an `i64` and rejects nothing.
+  Proposed: where testing a named operator requirement comes, through
+  this view, to the same requirement of the same types, it holds there,
+  so a struct that holds itself (TYPE-6) meets a requirement that its
+  other fields meet. Proposed: in the body, a loop over a value of `S`
+  (CTRL-15) is judged where it is declared with a field of a type the
+  `each` holds of, so its body makes an operation known for the field
+  as a requirement of `T` does for a `T` (GEN-7), and each instance has
+  the loop's passes for its own fields.
   `schemas(pack)` is a runtime-only
   borrowed schema view, not a storable value/result or general reflection
   facility.
@@ -1403,6 +1427,56 @@ Deliberate rejections at a call (GEN-10, `pack.cardinality`), given
 argument where it takes two, reported at the closing parenthesis, and
 `pair(1, 2, 3)` gives it three, reported at `3`. `pair(1, 2)` is accepted.
 
+Accepted illustration, complete module, a requirement of every field's
+type (GEN-10, GEN-16):
+
+```hgl
+module examples.field_types
+
+abstract struct Tagged {
+    tag: bytes
+}
+
+struct Row {
+    x: i64
+}
+
+struct Raw {
+    x: bytes
+}
+
+struct Empty {}
+
+struct Entry : Tagged {
+    count: i64
+}
+
+operator shown<T>(value: T) -> str
+impl const fn shown(value: i64) -> str => "an integer"
+impl const fn shown<S>(value: S) -> str
+    requires S in struct && each T in field_types(S) { shown(T) -> str }
+    => "a struct"
+
+const fn has_text<T>(value: T) -> bool requires shown(T) -> str => true
+
+test fields {
+    assert shown(Row(x: 7)) == "a struct"
+    assert shown(Empty()) == "a struct"
+    assert has_text(Row(x: 7))
+}
+```
+
+The view of `Row` is `i64`, which `shown` has a candidate for: the
+requirement holds, the struct candidate takes a `Row`, and `has_text`
+admits one. `Empty` has no field, and an `each` over none holds.
+Deliberate source rejections, each at the call written: `shown(raw)`
+(`operator.no_candidate`) and `has_text(raw)` (`requires.unmet`), of a
+`Raw`, whose field is a `bytes` that `shown` has no candidate for, so
+the struct candidate is none for a `Raw`, though `has_text` calls
+nothing; and `shown(entry)` (`operator.no_candidate`), of an `Entry`,
+whose view is `bytes`, `i64`, the parent's field first, and
+fails at the `bytes` as `Raw` does. Conformance planned.
+
 Accepted declaration fragments, a candidate that gives a nullable where
 its value is expected (GEN-5, ERR-12):
 
@@ -1855,3 +1929,7 @@ for a `str` and an `i64` declares `exact`; and a third candidate declaring
 Core owns syntax-bound identities and mandatory operation behavior. The language
 owns nominal binding and selection. Extension candidates preserve the core
 identity and applicable contract rather than redeclaring it in a library.
+Core states which structs its text conversion takes as a requirement of
+every field's type over `field_types` (GEN-10); which field types it
+admits is core's
+[formatting contract](https://github.com/hhenson/hgl_core/blob/main/spec/formatting.md).
