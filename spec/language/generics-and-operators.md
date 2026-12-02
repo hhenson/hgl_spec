@@ -4,7 +4,7 @@ Status: agreed generic, pack, and nominal-operator baseline. Detailed core
 operation domains belong to core and retain their own decision status.
 GEN-17, a function's parameters read as a named pack, is agreed, and so
 are the `any` of GEN-10 and the law predicates of GEN-18. Each sentence
-of GEN-3, GEN-5, GEN-6, GEN-10 and GEN-16 that begins "Proposed:" is proposed. GEN-19, which
+of GEN-3, GEN-5, GEN-6 and GEN-16 that begins "Proposed:" is proposed. GEN-19, which
 reads are calls of `getitem_` and `getattr_`, is agreed. GEN-20, what an
 assignment into a place binds, is agreed, but for the parameter names
 of `setitem_` and `setattr_` in its illustration and the name, kind and
@@ -517,19 +517,19 @@ expression; group a constant expression that uses them as operand data.
   one exists (GEN-16), and a field that does not meet the `each` removes
   the candidate only where the whole then does not hold.
   `S == Raw || each T in field_types(S) { leaf(T) -> str }` admits a
-  `Raw` whatever its fields are. Proposed: over a type that is no
+  `Raw` whatever its fields are. Over a type that is no
   struct neither quantifier holds, so `S in struct && each T in
   field_types(S) { ... }` does not hold for an `i64` and rejects nothing.
-  Proposed: where testing a named operator requirement comes, through
+  Where testing a named operator requirement comes, through
   this view and with no negation on the way, to the same requirement of
   the same types, it holds there, so a struct that holds itself (TYPE-6)
-  meets a requirement that its other fields meet. Proposed: where the
+  meets a requirement that its other fields meet. Where the
   whole `requires` cannot hold unless the `each` does, as where the
   `each` is a positive conjunct of it, a loop in the body over a value
   of `S` (CTRL-15) is judged where it is declared with a field of a type
   the `each` holds of, so its body makes an operation known for the
   field as a requirement of `T` does for a `T` (GEN-7), and each
-  instance has the loop's passes for its own fields. Proposed: under
+  instance has the loop's passes for its own fields. Under
   any other `requires` the `each` makes nothing known in the body.
   `schemas(pack)` is a runtime-only
   borrowed schema view, not a storable value/result or general reflection
