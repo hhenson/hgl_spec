@@ -529,7 +529,9 @@ expression; group a constant expression that uses them as operand data.
   of `S` (CTRL-15) is judged where it is declared with a field of a type
   the `each` holds of, so its body makes an operation known for the
   field as a requirement of `T` does for a `T` (GEN-7), and each
-  instance has the loop's passes for its own fields. Under
+  instance has the loop's passes for the fields of `S`: for an abstract
+  `S`, only those `S` declares or inherits, not a concrete child's further
+  fields (CTRL-15). Under
   any other `requires` the `each` makes nothing known in the body.
   `schemas(pack)` is a runtime-only
   borrowed schema view, not a storable value/result or general reflection
@@ -1533,6 +1535,55 @@ that `leaf` has no candidate for, so the struct candidate is none for a
 `Raw`, though `has_text` calls nothing; and `shown(entry)`
 (`operator.no_candidate`), of an `Entry`, whose view is `bytes`, `i64`,
 the parent's field first, and fails at the `bytes` as `Raw` does.
+Conformance planned.
+
+Accepted illustration, complete module, a loop under `each` over a value typed
+as an abstract struct (GEN-10, CTRL-15):
+
+```hgl
+module examples.abstract_field_loop
+
+abstract struct Root {
+    id: i64
+}
+
+abstract struct Base : Root {
+    x: i64
+}
+
+struct Child : Base {
+    y: str
+}
+
+operator leaf<T>(value: T) -> str
+impl const fn leaf(value: i64) -> str => "i64"
+
+const fn field_summary<S>(value: S) -> str
+    requires each T in field_types(S) { leaf(T) -> str }
+{
+    var out = ""
+    for name, field in value {
+        out += name + ":" + leaf(field) + ";"
+    }
+    return out
+}
+
+const fn base_summary(value: Base) -> str => field_summary(value)
+
+test abstract_fields {
+    let child = Child(id: 1, x: 2, y: "skip")
+    assert base_summary(child) == "id:i64;x:i64;"
+}
+```
+
+`base_summary` calls `field_summary` with `S` bound to the abstract struct
+`Base`. `field_types(Base)` is `i64, i64` (`id` inherited from `Root` and `x`
+declared by `Base`), which `leaf` has a candidate for, so the `requires` holds.
+The `for name, field in value` loop in `field_summary` visits only `id` and
+`x` in that order and skips `Child`'s child-only field `y`. Deliberate source
+rejection, at the call when the program is compiled (GEN-3, GEN-10,
+`requires.unmet`): `field_summary(child)`, where `S` binds to `Child`, whose
+`field_types(Child)` includes `str` for `y`, which `leaf` has no candidate for.
 Conformance planned.
 
 Accepted declaration fragments, a candidate that gives a nullable where
