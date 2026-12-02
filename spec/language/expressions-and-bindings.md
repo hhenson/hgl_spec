@@ -425,8 +425,8 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
 
   fn metered(reading: Meter) -> Meter {
       inject out
-      when {
-          if valid(out) { out +={mode: .fast} reading }  # `.fast` to the same candidate
+      when all_valid(reading) {           # each `Meter` is read whole (TIME-4)
+          if all_valid(out) { out +={mode: .fast} reading }  # `.fast` to the same candidate
           else { out = reading }
       }
   }
