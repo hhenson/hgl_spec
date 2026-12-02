@@ -708,11 +708,11 @@ expression; group a constant expression that uses them as operand data.
   first argument is itself a place (FN-15), here of the language's own
   types. Core declares both
   identities and owns the candidates of the language's own types. The
-  value ones' contract is EXPR-3, and GEN-21 gives the temporal ones':
+  value ones' contract is EXPR-3:
   a list's index within its size, counted from the
   end where it is below zero, a dictionary's key,
   added where the dictionary has it not, a tuple's constant position, and
-  a struct's field. A candidate declared for another type gives
+  a struct's field. GEN-21 gives the temporal ones'. A candidate declared for another type gives
   that type the syntax. `x = v`, the assignment of a whole
   binding, binds no identity. The table says what each assignment is.
   Core's candidates of `setitem_` for a list, the value one and the
