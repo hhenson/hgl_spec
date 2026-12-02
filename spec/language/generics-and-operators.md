@@ -600,11 +600,13 @@ expression; group a constant expression that uses them as operand data.
   value candidate takes the types supplied (GEN-5). So what a graph requires
   is what a node or a value function it calls may require. Testing a
   requirement tests the `requires` of the candidates it is tested
-  against, and so may come to ask again what a test already begun asks,
-  a call's among them: whether the same operator takes the same types.
-  Where it comes there with a negation on the way, a `!` that the
-  repeat or any requirement between the two stands under, however many
-  there are, the program rejects, at the call or the requirement that
+  against, and so may come to a repeat: a candidate whose `requires`
+  it is already testing, for a call or for a requirement, with the same
+  types. A candidate left out before its conditions are checked is no
+  repeat, as one is that does not give the result asked for (GEN-5).
+  Where it comes to one with a negation on the way, a `!` that any
+  requirement stands under from that candidate's `requires` to the
+  repeat, however many there are, the program rejects, at the call or the requirement that
   began the whole test, not at one tested on the way. Proposed: with
   the code `requires.cycle`. Two requirements that each negate the
   other have no one answer: which held would turn on which was tested
@@ -656,11 +658,26 @@ expression; group a constant expression that uses them as operand data.
   The declarations reject nothing: a `requires` is tested where a call
   or a requirement asks. Deliberate source rejections, each at the call
   written (proposed code `requires.cycle`): `first(1)`, whose candidate
-  asks `!second(i64)`, whose candidate asks `!first(i64)`, the test the
-  call began; and `second(1)`, the same from the other side. Were the
+  asks `!second(i64)`, whose candidate asks `!first(i64)`, the candidate the
+  call is testing; and `second(1)`, the same from the other side. Were the
   repeat to hold, `!first(i64)` would be false, `second` would take no
   `i64`, and `first(1)` would be admitted, where a test begun at
   `second(1)` would admit that and not `first(1)`. Conformance planned.
+
+  Accepted illustration, a fragment, no repeat where the result asked
+  for differs:
+
+  ```hgl
+  operator tag<T, R>(value: T) -> R
+  impl const fn tag(value: i64) -> str requires !(tag(i64) -> bool) => "ok"
+  const fn demo() -> str => tag(1)
+  ```
+
+  `demo()` is `"ok"`. The call asks a `str` of `tag`, and tests the
+  candidate. Its requirement asks a `bool`, which the candidate does
+  not give: it is left out there, its `requires` is not tested again,
+  no candidate takes the requirement, and the negation holds.
+  Conformance planned.
 - **GEN-17.** In a function type (FN-17) a named pack stands for
   the parameters the fixed ones leave: `f: fn(...{Ps}) -> R` binds `Ps` to
   the parameters of the function given, each under its own name with its
