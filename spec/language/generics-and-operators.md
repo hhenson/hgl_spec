@@ -598,7 +598,17 @@ expression; group a constant expression that uses them as operand data.
   A requirement names a value operation, whatever declares it: it is tested
   against the operator's value candidates, and holds where one most-specific
   value candidate takes the types supplied (GEN-5). So what a graph requires
-  is what a node or a value function it calls may require. An argument of
+  is what a node or a value function it calls may require. Testing a
+  requirement tests the `requires` of the candidates it is tested
+  against, and so may come to the same requirement of the same types
+  again. Where it does with no negation on the way, the requirement
+  holds there, and what else is required decides (GEN-10 has the case
+  of a struct that holds itself). Where it does with a negation on the
+  way, a `!` that the repeat or any requirement between the two stands
+  under, however many there are, the program rejects, at the call or the requirement
+  whose test came to it: no answer there is the same whichever
+  requirement is tested first. Proposed: with the code
+  `requires.cycle`. An argument of
   a requirement may state a modifier, `var` or `const`, before its type:
   the requirement then holds only where the candidate selected marks that
   parameter so. One that states none holds whatever the candidate marks.
@@ -631,6 +641,24 @@ expression; group a constant expression that uses them as operand data.
   Deliberate source rejection: `impl const fn bump(value: f64, by: f64)`,
   which leaves out the `var` its operator states (GEN-6; proposed code
   `impl.parameter`).
+
+  Accepted declaration fragments, two requirements that each negate the
+  other:
+
+  ```hgl
+  operator first<T>(value: T) -> str
+  operator second<T>(value: T) -> str
+  impl const fn first<T>(value: T) -> str requires !second(T) => "first"
+  impl const fn second<T>(value: T) -> str requires !first(T) => "second"
+  ```
+
+  The declarations reject nothing: a `requires` is tested where a call
+  or a requirement asks. Deliberate source rejections, each at the call
+  written (proposed code `requires.cycle`): `first(1)`, whose candidate
+  asks `!second(i64)`, which asks `!first(i64)`, which asks
+  `!second(i64)` again; and `second(1)`, the same from the other side. Were the
+  repeat to hold, `first(1)` would be admitted and `second(1)` not, or
+  the reverse, by which was tested first. Conformance planned.
 - **GEN-17.** In a function type (FN-17) a named pack stands for
   the parameters the fixed ones leave: `f: fn(...{Ps}) -> R` binds `Ps` to
   the parameters of the function given, each under its own name with its
