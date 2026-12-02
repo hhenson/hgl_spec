@@ -377,8 +377,9 @@ rejection (TYPE-12, TYPE-14). TYPE-16 says what a `delta_type` is.
   end and is outside the list, a constant one rejecting
   (`delta.index_bounds`) and one made as the program runs failing the
   write. It is a position no list can hold, so in `removed` it is not
-  ignored as one that holds no value is (below). Counting from the end is index syntax's alone, `xs[-1]`
-  (EXPR-3). An `updated` entry at or
+  ignored as one that holds no value is (below). Counting from the end
+  is a list's index alone, `xs[-1]` read or assigned and the call of
+  `getitem_` or `setitem_` each binds (EXPR-3, EXPR-7). An `updated` entry at or
   past the size that a `size_modified` written in the same delta gives
   contradicts it: where the compiler sees both, a constant delta whose
   size is no reduction, it rejects (`delta.index_bounds`), and elsewhere
