@@ -992,8 +992,9 @@ expression; group a constant expression that uses them as operand data.
   the index ticks, or it or the value is no longer valid, the positions
   an earlier write had added past that size are removed, and are not
   kept as positions that hold no value. This is a connection's: an ordinary list is grown by no
-  assignment (EXPR-3). A list is of the type the expression that reads
-  or writes it has, in that function and that instance (GEN-7): a
+  assignment (EXPR-3). A list is of the type that the expression or place
+  indexed has, `xs` in `xs[i]` and in `xs[i] = v`, in that function and
+  that instance (GEN-7): a
   `list<V>` parameter given a connection of a `list<V, N>`
   (TYPE-10) is a list that grows in that function. A write at or past
   its end there extends it and a read outside it is not valid, as of
