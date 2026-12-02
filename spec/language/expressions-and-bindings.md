@@ -343,7 +343,15 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   built while the graph is built still grows in place (TYPE-1).
   Where the root of the place is `out`, in a `when` (TIME-7), the place is
   given as its endpoint, and selection continues among the candidates
-  whose first parameter is a `var` `endpoint<T>` (FN-15, TIME-9). So every
+  whose first parameter is a `var` `endpoint<T>` (FN-15, TIME-9). The
+  statement's configuration is then that of the candidate T has for a
+  `var`, and no option of the endpoint candidate's, which need declare
+  none: the statement is admitted where the same compound assignment
+  with the same configuration is on a `var` of T, and each option it
+  gives or omits is given on to that candidate as there, a default
+  included. An option that candidate does not declare, or one it
+  requires and the statement omits, rejects as on the `var`
+  (`operator.no_candidate`, GEN-6). So every
   candidate of a compound identity takes a `var` first, a place or an
   output, and the identity's declaration marks it (GEN-6). Elsewhere than
   in a `when` it rejects, as a write of `out` does (`out.lifecycle`,
@@ -397,6 +405,38 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   for `let fixed = 0` (`binding.immutable`); `out += price` in `stop`
   (`out.lifecycle`); `price += 1.0` in a hook, for a parameter `price`
   (`binding.immutable`). Conformance planned.
+
+  Accepted illustration, a fragment: one payload type in a `var` and in
+  an output, its candidate requiring `mode`.
+
+  ```hgl
+  enum Mode { fast, exact }
+  struct Meter { total: f64 }
+
+  impl const fn iadd_(var lhs: Meter, rhs: Meter, mode: Mode) {
+      lhs.total = lhs.total + rhs.total
+  }
+
+  const fn summed(a: Meter, b: Meter) -> Meter {
+      var total = a
+      total +={mode: .fast} b             # iadd_{mode: .fast}(total, b)
+      return total
+  }
+
+  fn metered(reading: Meter) -> Meter {
+      inject out
+      when all_valid(reading) {           # each `Meter` is read whole (TIME-4)
+          if all_valid(out) { out +={mode: .fast} reading }  # `.fast` to the same candidate
+          else { out = reading }
+      }
+  }
+  ```
+
+  Deliberate source rejections, in `summed` and in `metered` alike
+  (`operator.no_candidate`): `total += b` and `out += reading`, which
+  omit `mode`; `total +={mode: .fast, scale: 2} b` and
+  `out +={mode: .fast, scale: 2} reading`, as the candidate declares no
+  `scale`. Conformance planned.
 
 Accepted illustration, complete module:
 

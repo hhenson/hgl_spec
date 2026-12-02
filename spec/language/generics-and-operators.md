@@ -323,7 +323,9 @@ expression; group a constant expression that uses them as operand data.
   specialization may accept a constant where the contract admits temporal
   lifting; it cannot require temporal data for a declared const argument.
   A call is matched against each candidate's own signature. One that names
-  an option admits only the candidates that declare it. An option the call
+  an option admits only the candidates that declare it, but for a
+  compound assignment into `out`, whose options are those of the
+  payload's candidate (EXPR-18). An option the call
   omits takes its candidate's default, and a candidate whose option has
   none is admitted only when the call gives it. The same holds of a
   parameter the call leaves out: a candidate for which it has no default
