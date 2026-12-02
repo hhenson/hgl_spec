@@ -510,20 +510,27 @@ expression; group a constant expression that uses them as operand data.
   view is written after the `in` of an `each` or an `any` in a `requires`
   (GEN-3), and nowhere else. `each T in field_types(S) { ... }` checks
   every field's type, and holds for a struct that has no field, where an
-  `any` does not. It is tested wherever its `requires` is, and reads no
-  body: a candidate one of whose fields does not meet it is no candidate
-  of the call (GEN-5), nor of a named operator requirement that asks
-  only whether one exists (GEN-16). Proposed: over a type that is no
+  `any` does not. It is tested wherever its `requires` is, as one term
+  of it, and reads no body. The whole `requires` decides (GEN-15): a
+  candidate whose `requires` does not hold is no candidate of the call
+  (GEN-5), nor of a named operator requirement that asks only whether
+  one exists (GEN-16), and a field that does not meet the `each` removes
+  the candidate only where the whole then does not hold.
+  `S == Raw || each T in field_types(S) { leaf(T) -> str }` admits a
+  `Raw` whatever its fields are. Proposed: over a type that is no
   struct neither quantifier holds, so `S in struct && each T in
   field_types(S) { ... }` does not hold for an `i64` and rejects nothing.
   Proposed: where testing a named operator requirement comes, through
-  this view, to the same requirement of the same types, it holds there,
-  so a struct that holds itself (TYPE-6) meets a requirement that its
-  other fields meet. Proposed: in the body, a loop over a value of `S`
-  (CTRL-15) is judged where it is declared with a field of a type the
-  `each` holds of, so its body makes an operation known for the field
-  as a requirement of `T` does for a `T` (GEN-7), and each instance has
-  the loop's passes for its own fields.
+  this view and with no negation on the way, to the same requirement of
+  the same types, it holds there, so a struct that holds itself (TYPE-6)
+  meets a requirement that its other fields meet. Proposed: where the
+  whole `requires` cannot hold unless the `each` does, as where the
+  `each` is a positive conjunct of it, a loop in the body over a value
+  of `S` (CTRL-15) is judged where it is declared with a field of a type
+  the `each` holds of, so its body makes an operation known for the
+  field as a requirement of `T` does for a `T` (GEN-7), and each
+  instance has the loop's passes for its own fields. Proposed: under
+  any other `requires` the `each` makes nothing known in the body.
   `schemas(pack)` is a runtime-only
   borrowed schema view, not a storable value/result or general reflection
   facility.
@@ -1451,10 +1458,12 @@ struct Entry : Tagged {
     count: i64
 }
 
+operator leaf<T>(value: T) -> str
+impl const fn leaf(value: i64) -> str => "an integer"
+
 operator shown<T>(value: T) -> str
-impl const fn shown(value: i64) -> str => "an integer"
 impl const fn shown<S>(value: S) -> str
-    requires S in struct && each T in field_types(S) { shown(T) -> str }
+    requires S in struct && each T in field_types(S) { leaf(T) -> str }
     => "a struct"
 
 const fn has_text<T>(value: T) -> bool requires shown(T) -> str => true
@@ -1466,16 +1475,18 @@ test fields {
 }
 ```
 
-The view of `Row` is `i64`, which `shown` has a candidate for: the
-requirement holds, the struct candidate takes a `Row`, and `has_text`
-admits one. `Empty` has no field, and an `each` over none holds.
-Deliberate source rejections, each at the call written: `shown(raw)`
-(`operator.no_candidate`) and `has_text(raw)` (`requires.unmet`), of a
-`Raw`, whose field is a `bytes` that `shown` has no candidate for, so
-the struct candidate is none for a `Raw`, though `has_text` calls
-nothing; and `shown(entry)` (`operator.no_candidate`), of an `Entry`,
-whose view is `bytes`, `i64`, the parent's field first, and
-fails at the `bytes` as `Raw` does. Conformance planned.
+`leaf` has a candidate for an `i64` alone, and `shown` one for a
+struct alone, so the view is read of structs only. The view of `Row` is
+`i64`, which `leaf` has a candidate for: the requirement holds, the
+struct candidate takes a `Row`, and `has_text` admits one. `Empty` has
+no field, and an `each` over none holds. Deliberate source rejections,
+each at the call written: `shown(raw)` (`operator.no_candidate`) and
+`has_text(raw)` (`requires.unmet`), of a `Raw`, whose field is a `bytes`
+that `leaf` has no candidate for, so the struct candidate is none for a
+`Raw`, though `has_text` calls nothing; and `shown(entry)`
+(`operator.no_candidate`), of an `Entry`, whose view is `bytes`, `i64`,
+the parent's field first, and fails at the `bytes` as `Raw` does.
+Conformance planned.
 
 Accepted declaration fragments, a candidate that gives a nullable where
 its value is expected (GEN-5, ERR-12):
