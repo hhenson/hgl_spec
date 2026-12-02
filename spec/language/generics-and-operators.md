@@ -1209,7 +1209,7 @@ test selection {
 }
 ```
 
-A `Label` selects the candidate for any struct. A `Point` selects the
+A `Label` selects the candidate for any concrete struct. A `Point` selects the
 candidate that names it: a concrete type outranks a variable (GEN-5). A
 tuple selects the candidate whose `tuple<Ts>` binds `Ts` to `i64` and
 `str`. Deliberate rejection: `shown(1)`, an `i64`, which is no struct and
