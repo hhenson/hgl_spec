@@ -598,7 +598,20 @@ expression; group a constant expression that uses them as operand data.
   A requirement names a value operation, whatever declares it: it is tested
   against the operator's value candidates, and holds where one most-specific
   value candidate takes the types supplied (GEN-5). So what a graph requires
-  is what a node or a value function it calls may require. An argument of
+  is what a node or a value function it calls may require. Testing a
+  requirement tests the `requires` of the candidates it is tested
+  against, and so may come to a repeat: a candidate whose `requires`
+  it is already testing, for a call or for a requirement, with the same
+  types. A candidate left out before its conditions are checked is no
+  repeat, as one is that does not give the result asked for (GEN-5).
+  Where it comes to one with a negation on the way, a `!` that any
+  requirement stands under from that candidate's `requires` to the
+  repeat, however many there are, the program rejects, at the call or the requirement that
+  began the whole test, not at one tested on the way. Proposed: with
+  the code `requires.cycle`. Two requirements that each negate the
+  other have no one answer: which held would turn on which was tested
+  first. GEN-10 says what a repeat through `field_types` with no
+  negation on the way gives. An argument of
   a requirement may state a modifier, `var` or `const`, before its type:
   the requirement then holds only where the candidate selected marks that
   parameter so. One that states none holds whatever the candidate marks.
@@ -631,6 +644,40 @@ expression; group a constant expression that uses them as operand data.
   Deliberate source rejection: `impl const fn bump(value: f64, by: f64)`,
   which leaves out the `var` its operator states (GEN-6; proposed code
   `impl.parameter`).
+
+  Accepted declaration fragments, two requirements that each negate the
+  other:
+
+  ```hgl
+  operator first<T>(value: T) -> str
+  operator second<T>(value: T) -> str
+  impl const fn first<T>(value: T) -> str requires !second(T) => "first"
+  impl const fn second<T>(value: T) -> str requires !first(T) => "second"
+  ```
+
+  The declarations reject nothing: a `requires` is tested where a call
+  or a requirement asks. Deliberate source rejections, each at the call
+  written (proposed code `requires.cycle`): `first(1)`, whose candidate
+  asks `!second(i64)`, whose candidate asks `!first(i64)`, the candidate the
+  call is testing; and `second(1)`, the same from the other side. Were the
+  repeat to hold, `!first(i64)` would be false, `second` would take no
+  `i64`, and `first(1)` would be admitted, where a test begun at
+  `second(1)` would admit that and not `first(1)`. Conformance planned.
+
+  Accepted illustration, a fragment, no repeat where the result asked
+  for differs:
+
+  ```hgl
+  operator tag<T, R>(value: T) -> R
+  impl const fn tag(value: i64) -> str requires !(tag(i64) -> bool) => "ok"
+  const fn demo() -> str => tag(1)
+  ```
+
+  `demo()` is `"ok"`. The call asks a `str` of `tag`, and tests the
+  candidate. Its requirement asks a `bool`, which the candidate does
+  not give: it is left out there, its `requires` is not tested again,
+  no candidate takes the requirement, and the negation holds.
+  Conformance planned.
 - **GEN-17.** In a function type (FN-17) a named pack stands for
   the parameters the fixed ones leave: `f: fn(...{Ps}) -> R` binds `Ps` to
   the parameters of the function given, each under its own name with its
