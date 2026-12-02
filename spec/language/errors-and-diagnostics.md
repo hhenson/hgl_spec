@@ -299,7 +299,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | operator | `impl.unknown_operator` | Operator candidate names no operator (GEN-4); operator name |
 | operator | `impl.pack` | Proposed: a candidate declares a fixed parameter where its operator declares a pack (GEN-6); the parameter's name |
 | operator | `impl.parameter` | Proposed: a candidate writes for a parameter a type that is not the one its operator declares, or leaves out a `const` or a `var` its operator states (GEN-6); the parameter's name |
-| operator | `impl.result` | Candidate's result is not the type its operator's declaration gives for the candidate's parameters (GEN-6); the result type |
+| operator | `impl.result` | Candidate's result is not the type its operator's declaration gives for the candidate's parameters, or is a result where it gives none (GEN-6); the result type |
 | operator | `impl.requires` | Candidate for types its operator's `requires` does not admit (GEN-6); the candidate's name |
 | operator | `impl.option_kind` | Candidate declares as a parameter an option that another candidate of its operator declares as a generic value parameter (GEN-6); the parameter's name |
 | operator | `property.duplicate` | A domain that a second property clause of an operator names, or that one clause names twice, or a property that one clause gives twice (GEN-9); the later domain or property |
@@ -335,7 +335,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | phase | `endpoint.argument` | Fixed endpoint parameter or borrowed pack entry given what is no temporal input of its function, no child of one, and neither `out` nor a place in it (TIME-9, FN-15), or `all_valid` given neither a collection (a list, tuple, struct or dictionary) nor a window (TIME-9); argument |
 | type | `schedule.duration_bounds` | A wake asked for with a `duration` that is not more than zero, other than a zero in `start`, whose value the compiler sees (TIME-8); the duration |
 | phase | `scheduled.lifecycle` | `scheduled()` in `start` or `stop` (TIME-9); the selector |
-| phase | `connection.as_constant` | Temporal connection where composition requires a constant (FN-3), given to a function that declares a `var` parameter, which is not lifted (FN-15), given to a value function's configuration parameter (EXPR-14), or given to a call on the store a graph injects (FN-9); expression |
+| phase | `connection.as_constant` | Temporal connection where composition requires a constant (FN-3), given to a function that declares a `var` parameter, which is not lifted (FN-15), a temporal candidate of `setitem_` or `setattr_` aside, which an assignment into a connection alone selects among: one that no temporal candidate takes is `operator.no_candidate` and not this code (GEN-5, GEN-21); given to a value function's configuration parameter (EXPR-14), or given to a call on the store a graph injects (FN-9); expression |
 | type | `generic.invalid_application` | Generic type's name before a `<` that opens no arguments (GEN-14); name |
 | type | `pack.default` | Pack parameter has a default (FN-8); `=` |
 | type | `pack.const` | Pack parameter is const (FN-8); `const` |
@@ -384,7 +384,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | type | `format.specifier` | Proposed: a specifier in a place of a format string of core's that its argument's type does not admit (core's FMT-3, FMT-4), or a mark on a place that takes none (core's FMT-9); the specifier or the mark |
 | type | `enum.context_type` | `.member` where no enum type is expected (TYPE-7); the member |
 | name | `binding.unassigned` | `var` read on a path that gives it no value (EXPR-3); the read |
-| name | `binding.immutable` | Assignment to an immutable binding: a `let`, a parameter, an iteration binding, or a field or element of one (EXPR-3), or to a property of a capability (TIME-8), of a native type (NATIVE-6) or of a delta (TYPE-16), to a field of an `error` (ERR-4), or to `.value` or `.error` of a result or a capture (GEN-20); or one given to a `var` parameter, a temporal input given to a `var` endpoint parameter among them (FN-15). Also an assignment to a part of `out` of a `ref` result, `out.bid = x` (FN-16); target |
+| name | `binding.immutable` | Assignment to an immutable binding: a `let`, a parameter that is not `var`, an iteration binding, or a field or element of one (EXPR-3), or to a property of a capability (TIME-8), of a native type (NATIVE-6) or of a delta (TYPE-16), to a field of an `error` (ERR-4), or to `.value` or `.error` of a result or a capture (GEN-20); or one given to a `var` parameter, a temporal input given to a `var` endpoint parameter among them (FN-15). Also an assignment to a part of `out` of a `ref` result, `out.bid = x` (FN-16); target |
 | type | `binding.category` | Assignment of a connection to a `var` that holds an ordinary value, or the reverse; assignment in a branch of a temporal `if` or `switch` to a `var` declared before it that holds an ordinary value (EXPR-4, CTRL-14); the value |
 | type | `argument.order` | Argument with no name after a named one (EXPR-2); the argument |
 | type | `argument.unexpected` | Positional argument that no parameter is left to take (EXPR-2), one given to a struct's constructor (TYPE-5), or a second given to an enum's (TYPE-7); the argument |
@@ -393,7 +393,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | type | `argument.missing` | Parameter or field that may not be left out is given nothing (EXPR-2, TYPE-5); callee name |
 | type | `argument.constant` | In a hook or a value function, a `const` parameter given what is no constant expression (FN-1); argument |
 | type | `argument.place` | `var` parameter given what is no place: a literal, what a call gives, or any other expression that nothing assigns (FN-15); argument |
-| function-kind | `parameter.var` | `var` parameter of a temporal function or a temporal candidate, or one whose type is a capability's (FN-15); `var` |
+| function-kind | `parameter.var` | `var` parameter of a temporal function, or of a temporal candidate, other than the one parameter its operator marks in a graph that is a candidate of `setitem_` or `setattr_`, and is no native one a program declares (GEN-21), or one whose type is a capability's (FN-15); `var` |
 | function-kind | `ref.position` | `ref` on a parameter or the result of what is no node, a value function, a graph or an operator, or on a `signal` parameter (FN-16, TYPE-12), or on a parameter or a result whose type is a `rolling_window` (FN-16); `ref` |
 | function-kind | `call.role` | Temporal function called from a value function or a runtime hook (FN-3); in a test's or an application's value code, a temporal function called, or an operator applied whose selected candidate is temporal (TST-3, UNIT-14); callee name |
 | type | `return.missing` | Value function that declares a result can reach its end with no value (FN-7), or a graph that returns a value in a branch of a temporal `if` or `switch` can (CTRL-14); function name |
@@ -406,7 +406,8 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | operator | `operator.no_candidate` | Call of an operator, by symbol or by name, that no candidate admits (GEN-5), or, in a generic body, that its requirements make no candidate known to take (GEN-7); operator |
 | operator | `operator.ambiguous` | Call of an operator that two most-specific candidates admit equally (GEN-5), or that one candidate admits by more than one choice of which results to take the value of, none taking fewer than the others (ERR-15); operator |
 | type | `default.order` | Parameter that may not be omitted follows one that may (UNIT-8); the later parameter |
-| type | `tuple.index` | Tuple's index is no constant, or is outside the tuple (EXPR-7); index |
+| type | `list.index` | Proposed: a constant index outside a `list<V, N>`, or outside the payload of an `atomic<list<V, N>>`, read or assigned, whatever option the call gives (EXPR-3, EXPR-7, GEN-21); index |
+| type | `tuple.index` | Tuple's index is no constant, a connection aside, which is `connection.as_constant` (FN-3), or is outside the tuple (EXPR-7); index |
 | type | `rolling_window.size_kind` | Wrong/mixed size kind; offending size, the minimum when the two differ in kind |
 | type | `rolling_window.size_bounds` | Invalid bounds; offending size/minimum |
 | type | `yield.time_type` | Wrong time type; yield time operand |
@@ -431,7 +432,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | type | `delta.entry_constant` | Entry is not admitted constant/cold data; entry |
 | type | `delta.entry_type` | Wrong entry key/index/member type; entry |
 | type | `delta.duplicate_entry` | Known equal entries; later entry |
-| type | `delta.index_bounds` | Negative/out-of-fixed-range index, or an `updated` index at or past the size a `size_modified` of the same delta gives (TYPE-16); index |
+| type | `delta.index_bounds` | A position below zero, in `updated` or `removed`, or one outside a fixed list, or an `updated` index at or past the size a `size_modified` of the same delta gives (TYPE-16); index |
 | type | `delta.overlap` | Known overlapping addition/removal; later entry |
 | phase | `test.statement_phase` | Node/lifecycle/return statement in test; keyword |
 | phase | `yield.in_value` | A `yield` inside a block or an `if` whose value is used, under SOURCE-4, which is a proposed rule: the rejection is proposed with it, and so is this code; the `yield` |
@@ -442,7 +443,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | `value.missing_key` | Strict ordinary dictionary lookup has no member; also the code of the failure that `get` of an absent key gives, of a dictionary (ERR-6) or of the global store (TIME-8, core's CAP-6) |
 | `key.unstable` | An `any` that holds an `f64`, or a value of a type that holds one, is given to a set or as a dictionary's key (TYPE-1) |
 | `value.null` | A `T?` that holds null is read where a T is expected, a connection's by the node that reads it among them (ERR-12) |
-| `value.index_out_of_range` | An index outside a list, below zero or at or past its size, where a read or an assignment evaluates it (EXPR-3, EXPR-7) |
+| `value.index_out_of_range` | An index outside a list, at or past its size or, counted from the end, before its first position, where a read or an assignment evaluates it (EXPR-3, EXPR-7). In a graph, of a structural list that grows, only a write before its first position: a write past its end extends it and a read outside it is not valid; a write into an atomic list is of its ordinary payload, and fails outside it (GEN-21). No write under the option of `setitem_` that makes such a write nothing has this code (GEN-20) |
 | `value.unset_read` | Executed operation requires an unset ordinary payload, a collection's child that is not valid, or a struct, a tuple or a fixed list read whole that is not all valid, read where that is checked when it runs among them (TIME-1, ERR-14), an unsized list read whole with a position that holds no value, where its element type has no value for that (TIME-1), a window's value read before it is `all_valid` (TYPE-11), or a `delta_value` read whose place is no `result` where its endpoint has no delta in the cycle (ERR-14) |
 | `value.capability` | Boxed executed operation lacks a required contained capability |
 | `value.byte_range` | Bytes construction receives an octet outside 0–255 |

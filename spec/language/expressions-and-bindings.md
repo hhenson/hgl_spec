@@ -113,9 +113,18 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   of a list's element type, under an `i64` index; of a dictionary's value
   type, under a key of its key type; or of a tuple's position, under a
   constant index. A key the dictionary has not is added; given to a `var`
-  parameter, the entry of such a key fails the call instead (FN-15). An
-  index outside a list, below zero or at or past its size, fails where it
-  is evaluated, with code `value.index_out_of_range`.
+  parameter in value code, the entry of such a key fails the call
+  instead (FN-15). A
+  list's index below zero counts from the end: for a list of size n,
+  `row[-1]` is its last position and `row[-n]` its first. An index
+  outside the list, at or past n or below -n, fails where it is
+  evaluated, with code `value.index_out_of_range`: an assignment grows
+  no ordinary list, and GEN-21 says what one into a connection does. An option of `setitem_`, which its call by name gives, makes
+  the assignment write nothing there instead (GEN-20). A constant index
+  outside a `list<T, N>` does not run: it rejects where it is compiled,
+  whatever option the call gives and whether or not it is reached as
+  the program runs (EXPR-7); a branch that a constant `if` does not
+  compose is not checked (CTRL-16).
   A set has no place to assign. A compound assignment reads the place,
   `total.count += 1`, after its right operand is evaluated, and binds as
   EXPR-18 says. `+=` on a `var` of type `str` appends to it
@@ -149,8 +158,9 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   Composition forms describe dependencies and select core identities; they do
   not read current payloads or inherit scalar execution order as topology.
 - **EXPR-7.** Structural projection selects a child connection. Atomic
-  projection computes from a whole payload. Temporal dictionary key selection
-  may give a reference, a designation of the keyed child (TIME-10);
+  projection computes from a whole payload. Temporal dictionary key selection,
+  and a list's by an index that is a connection (GEN-21),
+  may give a reference, a designation of the selected child (TIME-10);
   strict/safe ordinary dictionary reads follow
   [lookup rules](errors-and-diagnostics.md). A structural projection of a
   `ref` parameter selects its child and reads no payload, whatever the
@@ -158,9 +168,13 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   `ref quote: atomic<Quote>`, reads its payload and rejects (FN-16).
   Brackets read an element of a
   list or a tuple by an `i64` index, and the value a dictionary has for a
-  key. An index outside an ordinary list fails the read with code
-  `value.index_out_of_range`, as it fails an assignment (EXPR-3). A tuple's
-  index is a constant within its length: it selects the element's type.
+  key. A list's index below zero counts from the end, and an index
+  outside an ordinary list fails the read with code
+  `value.index_out_of_range`, as each does in an assignment (EXPR-3). A
+  constant index outside a `list<T, N>`, read or assigned, rejects
+  where it is compiled (GEN-21). A tuple's
+  index is a constant from zero within its length, and none counts from
+  the end: it selects the element's type.
 - **EXPR-8.** Ordinary tuples may contain runtime payload expressions.
   `()` is the empty tuple of type `tuple<>`, `(a,)` is a singleton tuple,
   and `(a)` groups an expression. A call `f(())` supplies one empty tuple;
@@ -323,7 +337,8 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   In composition, where the place is a connection (EXPR-4), a compound
   assignment selects no such candidate, since none is lifted (FN-15):
   `a += b` there is `a = a + b`, the rebinding EXPR-15 gives, and its
-  configuration is that of `+`. Where the place holds an ordinary value
+  configuration is that of `+`. Into a place in a connection,
+  `next[k] += v`, the read and the write are GEN-21's. Where the place holds an ordinary value
   there, the candidate is selected as in value code (FN-15), so text
   built while the graph is built still grows in place (TYPE-1).
   Where the root of the place is `out`, in a `when` (TIME-7), the place is
@@ -432,14 +447,15 @@ fn shifted(first: Point, price: f64) -> Point {
 ```
 
 `moved` returns a point `by` to the right and leaves `origin` as it was: a
-parameter is read-only all the way down. `counts[word] = 1` adds a key the
+parameter that is not `var` is read-only all the way down. `counts[word] = 1` adds a key the
 dictionary has not. In `shifted`, a graph, `point.x = price` makes `point`
 a new connection, `first` with its `x` from `price` (EXPR-15); `first` is
 the connection it was. Deliberate source rejections: `origin.x = by`, a field of
 a parameter (`binding.immutable`); `point.x = "a"`, a `str` for an `f64`
 field (`type.mismatch`). With `var row = [1, 2]`, `row[2] = 0` and a read
 of `row[2]` each fail as they run, with `value.index_out_of_range`: the
-list's positions are 0 and 1. Conformance is planned.
+list's positions are 0 and 1. `row[-1] = 0` assigns position 1, and
+`row[-3] = 0` fails so too. Conformance is planned.
 
 Accepted syntax fragments, with suitable ordinary expressions `a`, `b`, `c`,
 and `d`; use-site admission is checked separately:

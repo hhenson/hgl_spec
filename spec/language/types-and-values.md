@@ -183,7 +183,8 @@ rejection (TYPE-12, TYPE-14). TYPE-16 says what a `delta_type` is.
   and a dictionary's key are never null and take no `?`. Where T is no
   ordinary value type, as `rolling_window<f64, 5>`, `atomic<Quote>`, and
   `signal` are not, `T?` is admitted only as the whole type
-  of a function's temporal parameter, whose argument may be omitted (UNIT-8), or
+  of a function's temporal parameter, whose argument may be omitted
+  (UNIT-8) unless the parameter is `var` (FN-15, GEN-21), or
   of a struct field, which is then optional (TYPE-4); `signal` is no field
   with `?` or without (TYPE-12). It is no result type, local's annotation,
   or part of another type. Nullability is
@@ -371,7 +372,14 @@ rejection (TYPE-12, TYPE-14). TYPE-16 says what a `delta_type` is.
   positions, the third not valid. A `list<V, N>` keeps its
   bounds: a constant entry past them rejects (`delta.index_bounds`), and
   one in a delta made as the program runs fails the write that publishes
-  it, as an index outside a list does (EXPR-3). An `updated` entry at or
+  it, as an index outside a list does (EXPR-3). A delta's positions are
+  absolute: one below zero, in `updated` or `removed`, counts from no
+  end and is outside the list, a constant one rejecting
+  (`delta.index_bounds`) and one made as the program runs failing the
+  write. It is a position no list can hold, so in `removed` it is not
+  ignored as one that holds no value is (below). Counting from the end
+  is a list's index alone, `xs[-1]` read or assigned and the call of
+  `getitem_` or `setitem_` each binds (EXPR-3, EXPR-7). An `updated` entry at or
   past the size that a `size_modified` written in the same delta gives
   contradicts it: where the compiler sees both, a constant delta whose
   size is no reduction, it rejects (`delta.index_bounds`), and elsewhere

@@ -24,7 +24,7 @@ function_signature = "(", [ parameters ], ")", [ "->", [ "ref" ], type ] ;
 parameters = parameter, { ",", parameter }, [ "," ] ;
 parameter = [ "ref" ], IDENTIFIER, ":", type, [ "=", const_expression ]
           | "const", IDENTIFIER, ":", value_type, [ "=", const_expression ]
-          | "var", IDENTIFIER, ":", ( value_type | endpoint_type )
+          | "var", IDENTIFIER, ":", type
           | [ "const" ], IDENTIFIER, ":", pack, [ "=", const_expression ]
           | IDENTIFIER, ":", function_type ;
 pack = "...", type, [ cardinality ]
@@ -45,7 +45,8 @@ lambda_parameter = IDENTIFIER, [ ":", type ] ;
 
 Parameter role is checked from the containing declaration. The production
 admits `const` and a default on a pack, which FN-8 rejects. A `var`
-parameter has no default, and is neither `const` nor a pack (FN-15). A
+parameter has no default, and is neither `const` nor a pack, and FN-15
+says which types it has. A
 `ref` parameter is neither `const` nor a pack, and FN-16 says which
 functions take the mark.
 Local source/native declaration matching is defined in the native chapter.
@@ -132,7 +133,8 @@ Local source/native declaration matching is defined in the native chapter.
   (FN-18) takes no temporal argument (EXPR-14). Any input notification activates
   the node; FN-11 defines admission and binding. Each admitted evaluation
   publishes its result, including an equal result. An outputless helper lifts
-  to a sink. All-scalar calls execute
+  to a sink. A helper that marks a parameter `var` is not lifted, and
+  is not selected for a call with a connection argument (FN-15, GEN-5). All-scalar calls execute
   directly and invent no source timing. Ordinary validity is not `all_valid`.
   In value code, a test's outside an `eval` or a `run` and an
   application's statements, nothing is lifted (TST-3, UNIT-14).
@@ -280,7 +282,8 @@ Local source/native declaration matching is defined in the native chapter.
   `cache`, or a place inside one, that holds an ordinary value of the
   parameter's type. An entry of a dictionary, `counts[key]`, is a place
   for a key the dictionary has; for one it has not, the call fails with
-  `value.missing_key`. The parameter is always given: it has no default,
+  `value.missing_key`, where the dictionary is an ordinary value: GEN-21
+  says what a place in a connection does. The parameter is always given: it has no default,
   and is not left out where its type is written `T?` (UNIT-8). What is
   read-only rejects, a `let`,
   a parameter that is not `var`, a constant, or an iteration binding
@@ -298,19 +301,35 @@ Local source/native declaration matching is defined in the native chapter.
   writes none back (GEN-20). The call changes the place and no value: a value taken from the
   place before the call is as it was (TYPE-5). A `var` parameter may be given on to a `var`
   parameter of a function the body calls. A temporal `fn` and a temporal
-  candidate declare none (`parameter.var`). An operator may mark a
+  candidate declare none (`parameter.var`), but for a temporal candidate of
+  `setitem_` or `setattr_` that is a graph, which marks the parameter
+  its operator marks and no other (GEN-21). An operator may mark a
   parameter `var` where no candidate of it can take that parameter any
   other way: every candidate then marks it (GEN-6), so the operator has
-  value candidates alone. One the operator leaves unmarked a value
-  candidate may mark. The mark takes no part in selecting a candidate
-  (GEN-5): a call of an operator is resolved as any other, and the candidate
+  value candidates alone, but for the temporal candidates GEN-21 gives
+  `setitem_` and `setattr_`. One the operator leaves unmarked a value
+  candidate may mark. The mark ranks no candidate, though a
+  value candidate that marks one is none for a call with a connection
+  argument (GEN-5): a call of an operator is resolved as any other, and the candidate
   it resolves to says which of its arguments are places. A function or a
   candidate that declares one is not lifted (FN-6): a call of it stands in a
   value function, in a runtime hook, in a source's statements (SOURCE-1),
   in a test's value code (TST-3), or in composition where the place holds
   an ordinary value. No argument of such a call is a connection
-  (`connection.as_constant`), and the function is no target of an `eval`
-  (`eval.target`).
+  (`connection.as_constant`), an assignment into a connection that no
+  temporal candidate takes aside (`operator.no_candidate`, GEN-5), and the function is no target of an `eval`
+  (`eval.target`). A temporal candidate of `setitem_` or `setattr_` is
+  the exception to where such a call stands and to what it is given
+  (GEN-21): its call stands in composition, the place it is given is a
+  graph's `var` or a place in one, a connection, and its other arguments
+  may be connections. Its `var` parameter's type is the connection's,
+  an `atomic<S>` among them. In its body the parameter is a graph's `var`
+  (EXPR-4), and the connection it denotes where the body ends is what
+  the place is rebound to; GEN-21 says what a `return` gives. Such a candidate is a graph, no native one unless it is core's, and no node
+  (`parameter.var`). An assignment into a connection selects among the
+  temporal candidates alone, a value candidate is none where any
+  argument is a connection, and a temporal one none for a place that
+  holds an ordinary value (GEN-5, GEN-21).
 - **FN-16.** A node (FN-2, NATIVE-3) may mark a temporal parameter `ref`,
   `ref low: f64`, and its result, `-> ref f64`. The mark is a mode, as
   `var` is (FN-15), and no part of the type (TYPE-12): a caller and the
@@ -987,7 +1006,7 @@ names the lifted connection, and `price > 0.0` is a temporal condition.
 `3.0` and the `0.0` of the other branch are ordinary values where a
 connection is expected, each wired as a constant. `lots` is an ordinary
 value. Deliberate source rejections: `switch lots { case price: ... }` and
-`pair[price]`, a connection where a constant is required
+`pair[price]` for a tuple `pair`, a connection where a constant is required
 (`connection.as_constant`).
 
 Accepted FN-11 binding illustration using `scale` above, with temporal inputs

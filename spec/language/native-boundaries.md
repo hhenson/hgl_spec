@@ -33,7 +33,9 @@ ordinary HGL statements. Target-specific bodies are separate provider artifacts.
   HGL callable. It contains no target header, symbol map, layout, or body in
   the shared interface. Native temporal and native const roles remain distinct;
   non-const parameters of a temporal declaration are inputs even if their
-  payload type is scalar. All-const temporal declarations may still tick.
+  payload type is scalar, the `var` parameter of a temporal candidate of
+  `setitem_` or `setattr_` aside, which is a place, and which core's
+  native candidates alone declare (GEN-21). All-const temporal declarations may still tick.
   A `native impl fn` or `native impl const fn` declares a candidate of the
   operator it names (GEN-4), temporal or value, whose body a provider
   supplies. A native function that is no candidate is private unless
