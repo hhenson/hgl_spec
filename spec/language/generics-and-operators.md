@@ -378,7 +378,9 @@ expression; group a constant expression that uses them as operand data.
   in value code and in an all-scalar call (FN-6) written in composition,
   the value one. Where the arguments are temporal and the value candidate
   alone admits the call, it is lifted (FN-6), but for one that marks a
-  parameter `var`, which takes no connection there (GEN-5).
+  parameter `var`, which takes no connection there (GEN-5). Nor does a
+  temporal candidate of `setitem_` or `setattr_` take a place that holds
+  an ordinary value, whatever its other arguments are (GEN-5, GEN-21).
 - **GEN-7.** A generic body is checked under its stated requirements; choosing
   a specialization does not authorize unrelated operations or reify a type/size
   parameter as an ordinary numeric runtime value. A value parameter, a
@@ -705,8 +707,9 @@ expression; group a constant expression that uses them as operand data.
   `book.rows[0].qty = 1` is `setattr_(book.rows[0], "qty", 1)`, whose
   first argument is itself a place (FN-15), here of the language's own
   types. Core declares both
-  identities and owns the candidates of the language's own types, whose
-  contract EXPR-3 is: a list's index within its size, counted from the
+  identities and owns the candidates of the language's own types. The
+  value ones' contract is EXPR-3, and GEN-21 gives the temporal ones':
+  a list's index within its size, counted from the
   end where it is below zero, a dictionary's key,
   added where the dictionary has it not, a tuple's constant position, and
   a struct's field. A candidate declared for another type gives
@@ -820,7 +823,8 @@ expression; group a constant expression that uses them as operand data.
   `setitem_` (`operator.no_candidate`).
 - **GEN-21.** In composition the same four identities bind: a structural
   projection of a connection, and an assignment into one, call the
-  identity's temporal candidate (GEN-19, GEN-20). An atomic projection is
+  identity's temporal candidate (GEN-19, GEN-20), or, for a read of a
+  type that declares none, its value candidate lifted (FN-6). An atomic projection is
   as GEN-19 has it, the lifted call of the value candidate, which computes
   from the whole payload and selects no child (EXPR-7).
   A read. `quote.bid` and `xs[2]` of a connection are
@@ -969,7 +973,7 @@ expression; group a constant expression that uses them as operand data.
   `value.index_out_of_range`, or under the option GEN-20 gives leaves
   the output what the original holds. A constant index outside an
   `atomic<list<V, N>>` does not run: it rejects where it is compiled,
-  whatever option the call gives, as its read does (EXPR-3), and a
+  whatever option the call gives (EXPR-3), as its read does, and a
   position outside a tuple rejects as its read does (`tuple.index`).
   What follows is the contract of core's candidates for a structural
   dictionary and a structural list; a candidate a program declares leaves its `var` what its
@@ -999,8 +1003,8 @@ expression; group a constant expression that uses them as operand data.
   (TYPE-10) is a list that grows in that function. A write at or past
   its end there extends it and a read outside it is not valid, as of
   any `list<V>`; the fixed list the function was given is as it was.
-  Only where that type is a `list<V, N>` does an index at or past the
-  size fail, a read outside the list fail, or a constant index outside
+  Of a structural list, only where that type is a `list<V, N>` does an
+  index at or past the size fail, a read outside the list fail, or a constant index outside
   it reject. An index before the first position, below the
   negative of the size, fails the write in that cycle with
   `value.index_out_of_range`, and so does any index outside a
@@ -1078,16 +1082,23 @@ expression; group a constant expression that uses them as operand data.
   With `at` ticking 3, either gives four positions, `1.0`, `2.0`, one
   not valid, and `9.0`. With `at` ticking 5 and then 3, either gives
   six positions and then those four: the fifth and sixth are removed.
-  Until `price` is valid either gives `[1.0, 2.0]`. `rebid` gives
+  Until `price` is valid either gives `[1.0, 2.0]`. Given a
+  `list<f64, 2>` for `row`, either gives the same: `row` is a
+  `list<f64>` there. With `row` and the result an `atomic<list<f64>>`,
+  `next[at] = price` gives `[1.0, 9.0]` for `at` 1, `[1.0, 2.0]` while
+  `at` is not valid, and for `at` 3 fails its node with
+  `value.index_out_of_range`, where `placed` gives `[1.0, 2.0]`. `rebid` gives
   nothing until `quote` and `price` are valid: a
   `Quote` is not constructed from `bid` alone. With `ask: f64?` in its
   place it gives `Quote(bid: price)` from the cycle `price` ticks, and
   again from the cycle a `quote` that held a payload ceases to be valid.
   Deliberate source rejections:
   `impl fn setitem_(var container: Track, key: i64, value: f64) -> Track`,
-  a result its operator does not declare (`impl.result`), and a
+  a result its operator does not declare (`impl.result`); a
   candidate of `setitem_` that marks the parameter and has a `when`, a
-  node (`parameter.var`).
+  node (`parameter.var`); and, in a program,
+  `native impl fn setitem_(var container: Track, key: i64, value: f64)`,
+  a native temporal candidate that is not core's (`parameter.var`).
 
 Syntax binds these core identities independently of local same-named functions.
 A symbol is the call of its identity: its operands are read as that call's

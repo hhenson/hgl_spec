@@ -407,7 +407,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | operator | `operator.ambiguous` | Call of an operator that two most-specific candidates admit equally (GEN-5), or that one candidate admits by more than one choice of which results to take the value of, none taking fewer than the others (ERR-15); operator |
 | type | `default.order` | Parameter that may not be omitted follows one that may (UNIT-8); the later parameter |
 | type | `list.index` | Proposed: a constant index outside a `list<V, N>`, or outside the payload of an `atomic<list<V, N>>`, read or assigned, whatever option the call gives (EXPR-3, EXPR-7, GEN-21); index |
-| type | `tuple.index` | Tuple's index is no constant, or is outside the tuple (EXPR-7); index |
+| type | `tuple.index` | Tuple's index is no constant, a connection aside, which is `connection.as_constant` (FN-3), or is outside the tuple (EXPR-7); index |
 | type | `rolling_window.size_kind` | Wrong/mixed size kind; offending size, the minimum when the two differ in kind |
 | type | `rolling_window.size_bounds` | Invalid bounds; offending size/minimum |
 | type | `yield.time_type` | Wrong time type; yield time operand |

@@ -316,7 +316,8 @@ Local source/native declaration matching is defined in the native chapter.
   value function, in a runtime hook, in a source's statements (SOURCE-1),
   in a test's value code (TST-3), or in composition where the place holds
   an ordinary value. No argument of such a call is a connection
-  (`connection.as_constant`), and the function is no target of an `eval`
+  (`connection.as_constant`), an assignment into a connection that no
+  temporal candidate takes aside (`operator.no_candidate`, GEN-5), and the function is no target of an `eval`
   (`eval.target`). A temporal candidate of `setitem_` or `setattr_` is
   the exception to where such a call stands and to what it is given
   (GEN-21): its call stands in composition, the place it is given is a
