@@ -393,7 +393,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | type | `argument.missing` | Parameter or field that may not be left out is given nothing (EXPR-2, TYPE-5); callee name |
 | type | `argument.constant` | In a hook or a value function, a `const` parameter given what is no constant expression (FN-1); argument |
 | type | `argument.place` | `var` parameter given what is no place: a literal, what a call gives, or any other expression that nothing assigns (FN-15); argument |
-| function-kind | `parameter.var` | `var` parameter of a temporal function, or of a temporal candidate, other than the one parameter its operator marks in a graph that is a candidate of `setitem_` or `setattr_` (GEN-21), or one whose type is a capability's (FN-15); `var` |
+| function-kind | `parameter.var` | `var` parameter of a temporal function, or of a temporal candidate, other than the one parameter its operator marks in a graph that is a candidate of `setitem_` or `setattr_`, and is no native one a program declares (GEN-21), or one whose type is a capability's (FN-15); `var` |
 | function-kind | `ref.position` | `ref` on a parameter or the result of what is no node, a value function, a graph or an operator, or on a `signal` parameter (FN-16, TYPE-12), or on a parameter or a result whose type is a `rolling_window` (FN-16); `ref` |
 | function-kind | `call.role` | Temporal function called from a value function or a runtime hook (FN-3); in a test's or an application's value code, a temporal function called, or an operator applied whose selected candidate is temporal (TST-3, UNIT-14); callee name |
 | type | `return.missing` | Value function that declares a result can reach its end with no value (FN-7), or a graph that returns a value in a branch of a temporal `if` or `switch` can (CTRL-14); function name |
@@ -432,7 +432,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | type | `delta.entry_constant` | Entry is not admitted constant/cold data; entry |
 | type | `delta.entry_type` | Wrong entry key/index/member type; entry |
 | type | `delta.duplicate_entry` | Known equal entries; later entry |
-| type | `delta.index_bounds` | Negative/out-of-fixed-range index, or an `updated` index at or past the size a `size_modified` of the same delta gives (TYPE-16); index |
+| type | `delta.index_bounds` | A position below zero, in `updated` or `removed`, or one outside a fixed list, or an `updated` index at or past the size a `size_modified` of the same delta gives (TYPE-16); index |
 | type | `delta.overlap` | Known overlapping addition/removal; later entry |
 | phase | `test.statement_phase` | Node/lifecycle/return statement in test; keyword |
 | phase | `yield.in_value` | A `yield` inside a block or an `if` whose value is used, under SOURCE-4, which is a proposed rule: the rejection is proposed with it, and so is this code; the `yield` |

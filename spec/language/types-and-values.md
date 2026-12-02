@@ -372,7 +372,13 @@ rejection (TYPE-12, TYPE-14). TYPE-16 says what a `delta_type` is.
   positions, the third not valid. A `list<V, N>` keeps its
   bounds: a constant entry past them rejects (`delta.index_bounds`), and
   one in a delta made as the program runs fails the write that publishes
-  it, as an index outside a list does (EXPR-3). An `updated` entry at or
+  it, as an index outside a list does (EXPR-3). A delta's positions are
+  absolute: one below zero, in `updated` or `removed`, counts from no
+  end and is outside the list, a constant one rejecting
+  (`delta.index_bounds`) and one made as the program runs failing the
+  write. It is a position no list can hold, so in `removed` it is not
+  ignored as one that holds no value is (below). Counting from the end is index syntax's alone, `xs[-1]`
+  (EXPR-3). An `updated` entry at or
   past the size that a `size_modified` written in the same delta gives
   contradicts it: where the compiler sees both, a constant delta whose
   size is no reduction, it rejects (`delta.index_bounds`), and elsewhere

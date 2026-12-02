@@ -874,7 +874,11 @@ expression; group a constant expression that uses them as operand data.
   its operator declares none (GEN-6, GEN-20):
   `impl fn setitem_(var container: Track, key: i64, value: f64) { container.points[key] = value }`.
   It is a graph (FN-2, NATIVE-3): a node has no `var` to rebind, and one that
-  marks a parameter `var` rejects (`parameter.var`). This is the one
+  marks a parameter `var` rejects (`parameter.var`). A native one has
+  no body to end: core's alone are native, for the language's own
+  types, with the contract this rule gives them, and a native temporal
+  candidate of `setitem_` or `setattr_` that a program declares rejects
+  (`parameter.var`). This is the one
   case in which an operator that marks a parameter `var` has a temporal
   candidate (FN-15).
   Places nest (GEN-20), and each level is rebound in turn. A place
@@ -988,7 +992,13 @@ expression; group a constant expression that uses them as operand data.
   the index ticks, or it or the value is no longer valid, the positions
   an earlier write had added past that size are removed, and are not
   kept as positions that hold no value. This is a connection's: an ordinary list is grown by no
-  assignment (EXPR-3). An index before the first position, below the
+  assignment (EXPR-3). A list is what its type says where it is
+  written: a `list<V>` parameter given a connection of a `list<V, N>`
+  (TYPE-10) is a list that grows in that function. A write past its end
+  there extends it, a read outside it is not valid, and what the
+  function gives is a `list<V>`; the fixed list it was given is as it
+  was. An index outside fails, or rejects, only where the type written
+  is `list<V, N>`. An index before the first position, below the
   negative of the size, fails the write in that cycle with
   `value.index_out_of_range`, and so does any index outside a
   `list<V, N>`, a constant one of which rejects where it is compiled,
