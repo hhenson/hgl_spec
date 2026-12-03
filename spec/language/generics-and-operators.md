@@ -212,7 +212,13 @@ expression; group a constant expression that uses them as operand data.
   temporal candidate outranks a value candidate of the same parameter
   types where the call has a temporal argument, and an all-scalar call
   (FN-6) selects the value candidate: a direct match outranks a lifted
-  one, as for the two definitions of a pair (FN-4). A value candidate
+  one, as for the two definitions of a pair (FN-4). Two candidates are of
+  the same parameter types where, bound for the call, each parameter the
+  operator declares has the same type in both: a parameter the call omits
+  and a pack the call leaves empty included, a pack with its element
+  types and cardinality. An option only one of them declares (GEN-6) is
+  no parameter of the operator and does not make them differ. A value
+  candidate
   that marks a parameter `var` is not lifted (FN-15): where any
   argument of the call is a connection it is no candidate,
   before any is ranked, and the call selects among the others. A
@@ -1922,6 +1928,82 @@ declared too, `doubled(count)` in composition selects that temporal
 candidate, and `doubled(21)` in a `const fn` still the value one.
 Deliberate rejection: `doubled(1.5)` in a `const fn`, where no value
 candidate takes an `f64`.
+
+Accepted illustration, complete module, phase preference where candidates
+are of the same parameter types (GEN-5):
+
+```hgl
+module examples.candidate_parameter_types
+
+operator joined<...As>(args: ...As) -> str
+
+impl const fn joined<...As>(args: ...As) -> str => "value"
+
+impl fn joined<...As>(args: ...As) -> str => "graph"
+
+operator rendered<...As>(args: ...As) -> str
+
+impl const fn rendered<...As>(args: ...As) -> str => "value"
+
+impl fn rendered<...As>{const require_valid: bool = true}(args: ...As) -> str => "graph"
+
+fn wired_joined(count: i64) -> str => joined(count, "a")
+
+fn scalar_joined() -> str => joined(1, "a")
+
+fn wired_rendered(count: i64) -> str => rendered(count, "a")
+
+test phase_preference {
+    assert joined(1, "a") == "value"
+    assert rendered(1, "a") == "value"
+    assert eval wired_joined(count: [1]) == ["graph"]
+    assert eval scalar_joined() == ["value"]
+    assert eval wired_rendered(count: [1]) == ["graph"]
+}
+```
+
+Each candidate of `joined` declares its own `...As` (GEN-1); bound for
+the call, `joined(count, "a")` and `joined(1, "a")` bind `args` to
+`i64, str` in both, so phase decides: the temporal candidate in
+`wired_joined` and the value candidate in `scalar_joined` and in the
+test's value code. `require_valid` is an option only the graph candidate
+of `rendered` declares (GEN-6), not a parameter of the operator: when no
+option is given, `rendered(count, "a")` and `rendered(1, "a")` still
+have the same parameter types in both candidates, and phase decides.
+Conformance planned.
+
+Deliberate source rejections (GEN-5, `operator.ambiguous`), candidates
+whose parameter types differ when bound for the call:
+
+```hgl
+operator pick<T>(value: i64, extra: T) -> str
+
+impl const fn pick(value: i64, extra: i64 = 0) -> str => "int"
+
+impl fn pick(value: i64, extra: str = "x") -> str => "str"
+
+fn picked(value: i64) -> str => pick(value)
+
+operator gather<T>(items: ...T) -> str
+
+impl const fn gather(items: ...i64) -> str => "ints"
+
+impl fn gather(items: ...str) -> str => "strs"
+
+fn gathered() -> str => gather()
+```
+
+In `picked`, `pick(value)` omits `extra`, which takes its default `i64`
+in the value candidate and `str` in the temporal candidate: bound for
+the call, the operator's parameters are not the same, so phase does not
+decide and the call rejects when compiled (`operator.ambiguous`). In
+`gathered`, `gather()` leaves `items` empty, which has element type
+`i64` in one candidate and `str` in the other: an empty pack keeps its
+element types and cardinality, so phase does not decide and `gather()`
+rejects when compiled (`operator.ambiguous`). Each pair of candidates
+also warns `operator.candidates_tie` (GEN-6). `pick(value, 1)` and
+`gather(1)` select the value candidate; `pick(value, "a")` and
+`gather("a")` select the temporal candidate. Conformance planned.
 
 Accepted declaration fragment, a value candidate and a temporal candidate
 alike but for the kind of the function they take (GEN-6):
