@@ -235,6 +235,8 @@ rejection (TYPE-12, TYPE-14). TYPE-16 says what a `delta_type` is.
   lists to child positions, dictionaries to keyed children, and sets to
   membership. `atomic<V>` stops expansion at a complete ordinary V. For
   non-composite S, `atomic<S>` normalizes to S before matching, recursively.
+  A nullable is composite where its V is: `atomic<i64?>` normalizes to
+  `i64?`, and `atomic<list<i64>?>` is kept.
 - **TYPE-10.** `list<T>` denotes a growing shape; fixed sizes are nonnegative
   integer constants. A generic value parameter declared with a type other
   than `i64` is no size; one declared with none is a size (GEN-13).
@@ -266,11 +268,16 @@ rejection (TYPE-12, TYPE-14). TYPE-16 says what a `delta_type` is.
   the last value leaves, the window is empty.
   A window's delta (TYPE-16) is the value that arrived in the cycle, and
   is read before the window is `all_valid` as after. That of a window of
-  a nullable V, `rolling_window<f64?, 3>`, is the nullable's own delta,
-  `delta<f64?>`, which holds what arrived, a null among them, so that a
-  null that arrives is told from no change where the delta is a struct's
-  field, a tuple's position or a dictionary's entry: `delta_value` of it
-  gives `delta<f64?>(value: 1.0)` for 1.0 and `delta<f64?>()` for a null.
+  a nullable V is `delta<atomic<V>>`: the nullable's own delta,
+  `delta<f64?>`, for a scalar V, and the atomic's optional,
+  `delta<atomic<list<i64>?>>`, for a composite one. It holds what
+  arrived, a null among them, so that a null that arrives is told from no
+  change where the delta is a struct's field, a tuple's position or a
+  dictionary's entry: `delta_value` of `rolling_window<f64?, 3>` gives
+  `delta<f64?>(value: 1.0)` for 1.0 and `delta<f64?>()` for a null, and
+  that of `rolling_window<list<i64>?, 3>` gives
+  `delta<atomic<list<i64>?>>(value: [1, 2])` for a list and
+  `delta<atomic<list<i64>?>>()` for a null.
   `removed_value` of it gives the V itself, null included, as it is never
   part of a delta. In a cycle in which a
   value only leaves a window of a duration, the window ticks and has no
@@ -335,10 +342,12 @@ rejection (TYPE-12, TYPE-14). TYPE-16 says what a `delta_type` is.
   of T publishes in one cycle. The table gives it for each T. For most T it
   is another type the language has: `delta<f64>` is `f64`, and
   `delta<tuple<f64, i64>>` is `tuple<f64?, i64?>`, a tuple as any other. A
-  nullable's, a list's, a set's, a dictionary's, and a struct's delta is a
-  type of its own, which keeps T whole in its identity: `delta<dict<str, f64>>` and
-  `delta<dict<str, i64>>` are two types. Such a delta is no T: a held
-  complete value is not a delta, and neither converts to the other. It is
+  nullable's, an `atomic<W?>`'s, a list's, a set's, a dictionary's, and a
+  struct's delta is a type of its own, which keeps T whole in its identity:
+  `delta<dict<str, f64>>` and `delta<dict<str, i64>>` are two types, and
+  `delta<atomic<list<i64>?>>` and `delta<list<i64>?>` are two. Such a
+  delta is no T: a held complete value is not a delta, and neither
+  converts to the other. It is
   atomic: it has properties, none is assigned, and as a temporal value it
   publishes whole, so its own delta is itself. `delta<T>` is written
   wherever an ordinary value type is: an annotation, a parameter or result
@@ -349,14 +358,19 @@ rejection (TYPE-12, TYPE-14). TYPE-16 says what a `delta_type` is.
   `delta<set<i64>>(added: [1, 2], removed: [3])`,
   `delta<list<i64>>(updated: [0: 4], removed: [1])`,
   `delta<dict<i64, i64>>(updated: [7: 10], removed: [9])`,
-  `delta<Quote>(bid: 1.0)`, `delta<i64?>(value: 7)`. A property left out is
-  empty, or null for a struct's field, a nullable's `value`, and a list's
-  `size_modified`. A delta that is another type the language has, a
-  scalar's, a tuple's, a window's, has no constructor: `delta<T>(...)` for
-  such a T rejects (`delta.argument_name`), where it names a property and
-  in the empty form alike, and the value is written as its type writes it,
-  `3` or a tuple, and for a window of a nullable V as that nullable's
-  delta is, `delta<f64?>(value: 3.0)`. A tuple's delta is an ordinary tuple, and is written as
+  `delta<Quote>(bid: 1.0)`, `delta<i64?>(value: 7)`,
+  `delta<atomic<list<i64>?>>(value: [1, 2])`. A property left out is
+  empty, or null for a struct's field, a nullable's or an atomic's
+  `value`, and a list's `size_modified`. A delta that is another type the
+  language has (a scalar's, a tuple's, a window's of a non-nullable V, or
+  the delta of an `atomic<V>` with a non-nullable V, which is V) has no
+  constructor:
+  `delta<T>(...)` for such a T rejects (`delta.argument_name`), where it
+  names a property and in the empty form alike, and the value is written
+  as its type writes it, `3` or a tuple. The delta of a window of a
+  nullable V is written as TYPE-11 gives it: `delta<f64?>(value: 3.0)` for
+  a scalar V, and `delta<atomic<list<i64>?>>(value: [1, 2])` for a
+  composite one. A tuple's delta is an ordinary tuple, and is written as
   one is. A list's and a dictionary's delta name their changes `updated`,
   and not `modified`, which is the endpoint operation. A list's delta, for
   `list<V>` and `list<V, N>` alike, has `updated`, each changed position
@@ -389,12 +403,21 @@ rejection (TYPE-12, TYPE-14). TYPE-16 says what a `delta_type` is.
   the write that publishes it fails. The delta read gives the
   new size where it moves, never a negative one, and on a shrink names the
   tail positions it drops in `removed`. A nullable's delta is an
-  optional: it holds what was published, a null among them, so that null
-  in a delta's place always means that nothing was published there.
-  `delta<i64?>()` is a published null. In a tuple's position or a struct's
-  field, null leaves the position or the field as it was, and
-  `delta<i64?>()` sets it to null. A `delta<V>` is a value where a
-  `delta<V?>` is expected, as a T is where a `T?` is (TYPE-14).
+  optional, and so is that of an `atomic<W?>`: it holds what was
+  published, a null among them, so that null in a delta's place always
+  means that nothing was published there, and a published null is its
+  empty form, `delta<i64?>()` or `delta<atomic<list<i64>?>>()`. In a
+  tuple's position or a struct's field, null leaves the position or the
+  field as it was, and `delta<i64?>()` sets it to null, as
+  `delta<atomic<list<i64>?>>()` does. A `delta<V>` is a value where a
+  `delta<V?>` is expected, as a T is where a `T?` is (TYPE-14). The
+  atomic's twin is a `delta<atomic<W>>`, which is W, where a
+  `delta<atomic<W?>>` is expected: `lines: [1, 2]` is
+  `delta<atomic<list<i64>?>>(value: [1, 2])`, and a list's or a
+  dictionary's `updated` entry takes it bare, the list's `[0: [1, 2]]`,
+  where null is no value of the delta as `[0: null]` is none of a
+  `delta<i64?>`. An atomic's delta is the same type wherever it stands, a
+  `delta_value` read of the atomic alone included.
   A delta that names one member, key or position both as added or updated
   and as removed is malformed. A constant one is rejected
   (`delta.overlap`). A run
@@ -414,8 +437,9 @@ rejection (TYPE-12, TYPE-14). TYPE-16 says what a `delta_type` is.
 | A scalar, an enum, a `result`, an `error`, a native type, a delta that is a type of its own | T itself |
 | `V?`, V an ordinary value type | A type of its own, an optional, with the property `value`, a `delta<V>?`: null for a published null (TYPE-15) |
 | `V?`, V no ordinary value type, as `rolling_window<f64, 5>?` | `delta<V>`: the `?` marks an argument or a field that may be left out (TYPE-14), and is no part of what is published |
-| `atomic<V>` | V: an atomic publishes whole |
-| `rolling_window<V, Max, Min>` | V: the value that arrived; for a nullable V, `delta<V>`, the optional of the row for `V?`, so that a null that arrives is told from no change (TYPE-11) |
+| `atomic<V>`, V not nullable | V: an atomic publishes whole |
+| `atomic<W?>`, W an ordinary value type | A type of its own, an optional, with the property `value`, a `W?`: the whole value published, null for a published null |
+| `rolling_window<V, Max, Min>` | V: the value that arrived; for a nullable V, `delta<atomic<V>>`, the optional of the row for `atomic<W?>` (`delta<V>` for a scalar V, by TYPE-9), so that a null that arrives is told from no change (TYPE-11) |
 | `list<V>`, `list<V, N>` | A type of its own, with the properties `updated`, a `dict<i64, delta<V>>` of each changed position with its delta, `removed`, a `set<i64>` of the positions that lost their value, and `size_modified`, an `i64?`: the new size where the size changed, else null, and as written a negative count to reduce it by |
 | `tuple<A, B>` | `tuple<delta<A>?, delta<B>?>`: each position's delta, null where it did not change |
 | `set<K>` | A type of its own, with the properties `added` and `removed`, each a `set<K>` |
@@ -423,6 +447,9 @@ rejection (TYPE-12, TYPE-14). TYPE-16 says what a `delta_type` is.
 | A struct | A type of its own, with a property for each field `name: F`, of the same name and of type `delta<F>?`: null where the field did not change |
 | `signal` | None: `delta.unsupported_shape` |
 | `Type`, or a type that holds one | Proposed: none, `delta.unsupported_shape` (TYPE-18) |
+
+A scalar W's `atomic<W?>` takes the row for `V?` (TYPE-9): its `value` is
+a `delta<W>?`, a `W?` too, as `delta<W>` is W.
 
 Accepted illustration, complete module:
 
@@ -453,6 +480,11 @@ export struct TimedValue<T> {
     value: delta<T>
 }
 
+struct Page {
+    lines: atomic<list<i64>?>
+    title: str
+}
+
 const fn arrived(change: delta<set<str>>) -> set<str> => change.added
 
 const fn joined(name: str) -> delta<set<str>> => delta<set<str>>(added: [name])
@@ -472,17 +504,24 @@ fn relayed(members: set<str>) -> set<str> {
 `value: delta<set<str>>`. `delta_value(members)` is the set's delta for this
 cycle, given to `arrived` as any value is. `joined` constructs a delta by
 its properties: `removed`, left out, is empty. `cleared` is the delta of an
-`f64?` that published a null: its `value`, left out, is null. `relayed`
-publishes the delta it reads, as that change (TIME-7). Deliberate source
-rejections:
+`f64?` that published a null: its `value`, left out, is null. `Page`'s
+`lines` is an `atomic<list<i64>?>`: `delta<Page>()` leaves it as it was,
+`delta<Page>(lines: delta<atomic<list<i64>?>>())` publishes a null, and
+`delta<Page>(lines: [1, 2])` publishes `[1, 2]`, as
+`delta<atomic<list<i64>?>>(value: [1, 2])` does; a list of them publishes a
+null at a position,
+`delta<list<atomic<list<i64>?>>>(updated: [0: delta<atomic<list<i64>?>>()])`.
+`relayed` publishes the delta it reads, as that change (TIME-7).
+Deliberate source rejections:
 `delta<signal>` (`delta.unsupported_shape`); `change.added = []`, a property
 of a delta assigned (`binding.immutable`);
 `delta<set<str>>(added: ["a"], removed: ["a"])`, a malformed delta
 (`delta.overlap`); and `delta<i64>(added: 3)`,
+`delta<atomic<tuple<i64, str>>>(value: (1, "a"))`,
 `delta<rolling_window<i64, 2>>(gone: 3)` and
 `delta<rolling_window<i64, 2>>()`, the constructor form of a delta that is
-no type of its own, written `3` (`delta.argument_name`). Conformance is
-planned.
+no type of its own, written `3` or `(1, "a")` (`delta.argument_name`).
+Conformance is planned.
 
 Accepted illustration, complete module, a window of a duration (TYPE-11):
 
