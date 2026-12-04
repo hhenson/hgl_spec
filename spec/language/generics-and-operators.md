@@ -611,7 +611,11 @@ expression; group a constant expression that uses them as operand data.
   is not admitted on a predicate call. This grants no arbitrary function calls.
   A requirement names a value operation, whatever declares it: it is tested
   against the operator's value candidates, and holds where one most-specific
-  value candidate takes the types supplied (GEN-5). So what a graph requires
+  value candidate takes the types supplied (GEN-5). The types are taken as
+  supplied. A requirement gives no value to read: a candidate that takes a T
+  answers no requirement of a `T?` (ERR-12) or of a `result<T, error>`
+  (ERR-15), and one that takes either whole does. An argument is widened as
+  at a call (GEN-5). So what a graph requires
   is what a node or a value function it calls may require. Testing a
   requirement tests the `requires` of the candidates it is tested
   against, and so may come to a repeat: a candidate whose `requires`
@@ -2085,6 +2089,27 @@ source rejection: `fn wholes(n: i64) -> i64 => pass(n)`. For an `i64`,
 select and a requirement is not tested against: the requirement does not
 hold, no candidate of `pass` admits the call, and it rejects
 (`operator.no_candidate`). Conformance planned.
+
+Accepted declaration fragments and deliberate source rejection, a named
+operator requirement given a nullable type (GEN-16):
+
+```hgl
+struct OnlyInt { v: i64 }
+
+impl const fn convert(value: OnlyInt) -> str => "only"
+
+const fn text<T>(x: T) -> str requires convert(T) -> str => convert<str>(x)
+
+const fn plain(x: OnlyInt) -> str => text(x)
+```
+
+`plain` gives `text` an `OnlyInt`, which `convert` has a candidate for:
+the requirement holds and `plain` is accepted. Deliberate source
+rejection, at the call when the program is compiled (GEN-16,
+`requires.unmet`): `const fn maybe(x: OnlyInt?) -> str => text(x)`,
+called with an `OnlyInt?`, where `convert` has a candidate for `OnlyInt`
+alone. A requirement takes the types as supplied and reads no nullable.
+Conformance planned.
 
 Accepted declaration fragments, generic bodies judged where they are
 declared (GEN-3, GEN-7):
