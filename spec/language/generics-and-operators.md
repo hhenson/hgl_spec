@@ -1988,16 +1988,27 @@ const fn sum_or(a: i64?, b: i64?) -> i64 => or_zero(a) + or_zero(b)
 const fn whole_or(name: str, a: i64?) -> i64 => or_zero(a)
 const fn str_or(a: i64?, s: str?) -> i64 => or_zero(a)
 
-fn joined(xs: dict<str, i64>, ys: dict<str, i64>) -> dict<str, i64> =>
-    keyed(sum_or, xs, ys)
-fn whole(names: dict<str, str>, k: i64) -> dict<str, i64> =>
-    keyed(whole_or, names, k)
-fn two_types(k: i64, names: dict<str, str>) -> dict<str, i64> =>
-    keyed(str_or, k, names)
-fn own(xn: dict<str, i64?>, k: i64) -> dict<str, i64> => keyed(sum_or, xn, k)
+fn joined(xs: dict<str, i64>, ys: dict<str, i64>) -> dict<str, i64> {
+    let out = keyed(sum_or, xs, ys)
+    return out
+}
+fn whole(names: dict<str, str>, k: i64) -> dict<str, i64> {
+    let out = keyed(whole_or, names, k)
+    return out
+}
+fn two_types(k: i64, names: dict<str, str>) -> dict<str, i64> {
+    let out = keyed(str_or, k, names)
+    return out
+}
+fn own(xn: dict<str, i64?>, k: i64) -> dict<str, i64> {
+    let out = keyed(sum_or, xn, k)
+    return out
+}
 ```
 
-Each call's `requires` holds for the connections the call gives.
+Each call's `requires` holds for the connections the call gives, and
+each stands in an unannotated `let`, so no type is expected of its
+result and the `any` alone resolves K.
 `keyed(sum_or, xs, ys)` holds its `any` at `a`: `xs` is no `dict<K, i64?>`
 but is a `dict<K, i64>`, so the second alternative binds K as `str`, and
 the `each` admits both arguments as `dict<K, strip_null(i64?)>`.
