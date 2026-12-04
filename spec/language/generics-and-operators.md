@@ -104,6 +104,12 @@ expression; group a constant expression that uses them as operand data.
   arguments are not admitted. A generic value parameter may have a default,
   a function's, a candidate's, a struct's, or an operator's, which it takes
   where a call or an application neither gives it nor resolves it (GEN-8).
+  Defaults are taken together and last of all: each parameter that what is
+  written, the place, the arguments and the equalities of `requires` (GEN-3)
+  leave unresolved takes its default, one that names an earlier generic
+  parameter being of what that parameter takes, and an equality may then bind
+  another parameter from them, so the order parameters are declared in never
+  changes whether a call is admitted or what it resolves.
   A type parameter and a pack have none.
   A type pack is a sequence, not a singular source type.
 - **GEN-3.** `requires` may use type/category membership, equalities and
@@ -1408,6 +1414,20 @@ Deliberate rejections:
 `value: Box` for `struct Box<T>`, whose parameter has no default and which
 a type position does not infer; and `let zs: list<f64, 5> = window<f64, 3>(x)`,
 where what the call writes decides and the place then expects another size.
+
+```hgl
+const fn pinned<const N: i64 = 4>() -> i64 requires N == 3 => N
+const fn linked<const N: i64, const M: i64 = 3>() -> i64 requires N == M => N
+const fn both<const N: i64 = 2, const M: i64 = 3>() -> i64 requires N == M => N
+const fn dep<const N: i64 = 1, const M: i64 = N>() -> i64 requires N == 5 => M
+```
+
+- `pinned()` is 3: the equality resolves N, so its default is not taken.
+- `linked()` is 3: nothing resolves M, it takes 3, and the equality then binds N.
+- `both<4>()` is 4: N is written, the equality binds M, and no default is taken.
+- `dep()` is 5: the equality resolves N, and M's default is of that.
+- Deliberate rejection: `both()`, where N is 2 and M is 3 (`requires.unmet`);
+  it rejects the same with M declared first.
 
 Accepted declaration fragments, generic value arguments that are one
 constant or two (GEN-13, UNIT-13):
