@@ -159,10 +159,14 @@ is written, the run's (RUN-6).
   `list<tuple<datetime, delta<T>>>`, one tuple for each publication, in
   time order. A tuple holds the instant of the publication and what the
   target's result published then, a `delta<T>` (TYPE-16), which is T itself
-  for a scalar and V for an `atomic<V>`: a `list<tuple<datetime, i64>>` for
-  an `i64` result. A T published whole is held as its delta too, as
-  `delta_value` reads it (TIME-9). Nothing published is no entry, and a
-  published null is the delta that holds one. Nor is a tick of a window
+  for a scalar, V for an `atomic<V>` with a non-nullable V, and an
+  optional of its own for an `atomic<W?>`: a `list<tuple<datetime, i64>>`
+  for an `i64` result, and a
+  `list<tuple<datetime, delta<atomic<list<i64>?>>>>` for an
+  `atomic<list<i64>?>` result, whose published null is
+  `delta<atomic<list<i64>?>>()`. A T published whole is held as its delta
+  too, as `delta_value` reads it (TIME-9). Nothing published is no entry,
+  and a published null is the delta that holds one. Nor is a tick of a window
   of a duration in which a value only leaves it, which has no delta
   (TYPE-11): the trace holds the window's arrivals, and a dense one has
   `_` there. The trace is an eval's,

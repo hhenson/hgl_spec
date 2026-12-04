@@ -232,12 +232,18 @@ chapter.
   `list<V>`, a dictionary or a set is not valid, an empty one given whole
   makes it valid and ticks.
   A `return` with no value publishes nothing (FN-7). A result of
-  `atomic<V>` takes a V. A result of `rolling_window<V, Max, Min>` takes a
-  V, which arrives, and nothing else (TYPE-11): for a nullable V, `return
-  null` is a null that arrives. `out` of it, read after a write in the
-  same evaluation, holds that arrival. One of a nullable V takes its delta as
-  well, `delta<f64?>(value: 1.0)` or `delta<f64?>()`, as the
-  arrival it holds, which is how a replay publishes a recorded one. A
+  `atomic<V>` takes a V. A result of `atomic<W?>` takes its delta as well
+  (TYPE-16): `delta<atomic<W?>>()` publishes a null and
+  `delta<atomic<W?>>(value: x)` the value x, as a nullable's result takes
+  `delta<i64?>()` and `delta<i64?>(value: 7)`. A result of
+  `rolling_window<V, Max, Min>` takes a V, which arrives, and nothing else
+  (TYPE-11): for a nullable V, `return null` is a null that arrives. `out`
+  of it, read after a write in the same evaluation, holds that arrival.
+  One of a nullable V takes its delta as well, `delta<f64?>(value: 1.0)`
+  or `delta<f64?>()` for a scalar V and
+  `delta<atomic<list<i64>?>>(value: [1, 2])` or
+  `delta<atomic<list<i64>?>>()` for a composite one, as the arrival it
+  holds, which is how a replay publishes a recorded one. A
   `ref` result takes no value: a `return` to it names an endpoint, which
   it designates, and `out` of it is as FN-16 gives it.
 - **TIME-8.** The injectables are `out`, `logger`, `clock`, `scheduler`,
