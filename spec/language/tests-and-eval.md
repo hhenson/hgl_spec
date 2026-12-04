@@ -118,8 +118,9 @@ is written, the run's (RUN-6).
   as that change. A list, a tuple, a struct and a dictionary are each
   written either way: `Quote(bid: 1.0, ask: 2.0)` or
   `delta<Quote>(ask: 3.0)`. Where T publishes whole, as a scalar does, the
-  two are one: for a nullable scalar a cell written as a value is that
-  value, and one written `null` a published null, as `return null` is.
+  two spellings produce the same publication: for a nullable scalar a cell
+  written as a value is that value, and one written `null` a published
+  null, as `return null` is.
   `_` is no publication. A cell that is a delta naming no change is a
   tick only where it makes the value valid, as such a `return` is
   (TIME-7): given to a valid input it wakes no reader, and where the

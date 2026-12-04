@@ -204,8 +204,9 @@ chapter.
   `list<i64>` result publishes the empty list, and `return null` for an
   `i64?` result a null, as `return delta<i64?>()` does. A value that is no
   T and is a `delta<T>` is published as that change,
-  `return delta<list<i64>>(updated: [0: 5])`. Where T
-  publishes whole, as a scalar does, `delta<T>` is T and the two are one.
+  `return delta<list<i64>>(updated: [0: 5])`. Where TYPE-16 gives
+  `delta<T>` as T itself, as it does for a scalar, `delta<T>` is T and the
+  two are one.
   A delta that names no change, `delta<set<i64>>()`,
   `delta<dict<str, i64>>()` or `delta<list<i64>>()`, ticks only where it
   changes validity. For a never-published or wholly invalidated `list<V>`,
