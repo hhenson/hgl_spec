@@ -4,7 +4,7 @@ Status: agreed generic, pack, and nominal-operator baseline. Detailed core
 operation domains belong to core and retain their own decision status.
 GEN-17, a function's parameters read as a named pack, is agreed, and so
 are the `any` of GEN-10 and the law predicates of GEN-18. Each sentence
-of GEN-3, GEN-5, GEN-6 and GEN-16 that begins "Proposed:" is proposed. GEN-19, which
+of GEN-3, GEN-5, GEN-6, GEN-10 and GEN-16 that begins "Proposed:" is proposed. GEN-19, which
 reads are calls of `getitem_` and `getattr_`, is agreed. GEN-20, what an
 assignment into a place binds, is agreed, but for the parameter names
 of `setitem_` and `setattr_` in its illustration and the name, kind and
@@ -535,7 +535,13 @@ expression; group a constant expression that uses them as operand data.
   Where testing a named operator requirement comes, through
   this view and with no negation on the way, to the same requirement of
   the same types, it holds there, so a struct that holds itself (TYPE-6)
-  meets a requirement that its other fields meet. Where the
+  meets a requirement that its other fields meet. Where a requirement
+  tested on the way to that repeat holds with the repeat left out and
+  does not hold with it counted, as where the repeat admits a second
+  candidate as specific as the one that took the types (GEN-5), the
+  program rejects as under a negation (GEN-16), at the call or the
+  requirement that began the whole test. Proposed: with the code
+  `requires.cycle`. Where the
   whole `requires` cannot hold unless the `each` does, as where the
   `each` is a positive conjunct of it, a loop in the body over a value
   of `S` (CTRL-15) is judged where it is declared with a field of a type
@@ -1661,6 +1667,38 @@ rejection, at the call when the program is compiled (GEN-3, GEN-10,
 `requires.unmet`): `field_summary(child)`, where `S` binds to `Child`, whose
 `field_types(Child)` includes `str` for `y`, which `leaf` has no candidate for.
 Conformance planned.
+
+Accepted declaration fragments, a repeated requirement through
+`field_types` with no negation that makes a requirement on the way fail
+(GEN-10):
+
+```hgl
+struct R {
+    x: i64
+}
+
+operator a<A, B>(x: A, y: B) -> str
+operator b<A, B>(x: A, y: B) -> str
+
+impl const fn a<A>(x: A, y: R) -> str
+    requires each T in field_types(R) { b(T, T) -> str } => "a2"
+
+impl const fn b<B>(x: i64, y: B) -> str => "b1"
+impl const fn b<A>(x: A, y: i64) -> str requires a(R, R) -> str => "b2"
+```
+
+The declarations reject nothing: a `requires` is tested where a call or
+a requirement asks. Deliberate source rejections, each at the call
+written (GEN-10; proposed code `requires.cycle`): `b(1, 2)` and
+`a(R(x: 1), R(x: 2))`. For `b(1, 2)`, `b2` asks `a(R, R)`, whose
+candidate asks `b(i64, i64)` of the field, which comes back to `b2`:
+counted, `b2` ties with `b1` and `b(i64, i64)` does not hold; left out,
+`b1` alone takes it and it holds. `a(R(x: 1), R(x: 2))` rejects the same
+way from the other side: counted, `a2` makes `b2` hold, so `b(i64, i64)`
+ties `b1` and `b2` and does not hold; left out, `b2` does not hold and
+`b1` alone takes `b(i64, i64)`. A struct that holds itself (TYPE-6)
+stays accepted: there the requirement on the way holds with the repeat
+counted. Conformance planned.
 
 Accepted declaration fragments, a candidate that gives a nullable where
 its value is expected (GEN-5, ERR-12):
