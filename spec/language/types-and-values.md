@@ -11,8 +11,9 @@ type = type_base, [ "?" ] ;
 type_base = "Type" | scalar_type | named_type | tuple_type | list_type | set_type
      | dict_type | rolling_window_type | "signal" | endpoint_type
      | "atomic", "<", value_type, ">" | result_type | "error" | delta_type
-     | pack_member ;
+     | pack_member | strip_null_type ;
 pack_member = IDENTIFIER, "[", IDENTIFIER, "]" ;
+strip_null_type = "strip_null", "(", type, ")" ;
 value_type = value_type_base, [ "?" ] ;
 value_type_base = "Type" | scalar_type | named_type | value_tuple_type | value_list_type
            | set_type | value_dict_type | result_type | "error" | delta_type ;
@@ -49,7 +50,8 @@ override. The productions admit `?` on a set's element and a dictionary's key,
 which TYPE-14 rejects, and a type that holds an `f64` there, which TYPE-1
 rejects. Where a production gives `value_type`, any `type` is
 admitted as syntax, and one that is no ordinary value type is a type
-rejection (TYPE-12, TYPE-14). TYPE-16 says what a `delta_type` is.
+rejection (TYPE-12, TYPE-14). TYPE-16 says what a `delta_type` is, and
+GEN-3 what a `strip_null_type` is.
 
 ## Agreed value rules
 
