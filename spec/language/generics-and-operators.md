@@ -623,12 +623,17 @@ expression; group a constant expression that uses them as operand data.
   is not admitted on a predicate call. This grants no arbitrary function calls.
   A requirement names a value operation, whatever declares it: it is tested
   against the operator's value candidates, and holds where one most-specific
-  value candidate takes the types supplied (GEN-5). The types are taken as
-  supplied. A requirement gives no value to read: a candidate that takes a T
-  answers no requirement of a `T?` (ERR-12) or of a `result<T, error>`
-  (ERR-15), and one that takes either whole does. An argument is widened as
-  at a call (GEN-5). So what a graph requires
-  is what a node or a value function it calls may require. Testing a
+  value candidate takes the types supplied (GEN-5). So what a graph requires
+  is what a node or a value function it calls may require. The types are
+  taken as supplied. A requirement gives no value to read: a candidate that
+  takes a T answers no requirement of a `T?` (ERR-12) or of a
+  `result<T, error>` (ERR-15), and one that takes either whole does. An
+  argument is widened as at a call (GEN-5). A result arrow is taken as
+  written too. A requirement has no place for a result to take its form
+  at: a candidate that gives a `result<R, error>` or an `R?` answers no
+  requirement of `-> R`, though it meets a call that asks an R (GEN-5),
+  and one that gives a `result<R, error>` answers none of `-> R?`. One
+  that gives R answers a requirement of `-> R?` (TYPE-14). Testing a
   requirement tests the `requires` of the candidates it is tested
   against, and so may come to a repeat: a candidate whose `requires`
   it is already testing, for a call or for a requirement, with the same
@@ -2211,26 +2216,64 @@ select and a requirement is not tested against: the requirement does not
 hold, no candidate of `pass` admits the call, and it rejects
 (`operator.no_candidate`). Conformance planned.
 
-Accepted declaration fragments and deliberate source rejection, a named
+Accepted declaration fragments and deliberate source rejections, a named
 operator requirement given a nullable type (GEN-16):
 
 ```hgl
 struct OnlyInt { v: i64 }
 
-impl const fn convert(value: OnlyInt) -> str => "only"
+operator label<T>(value: T) -> str
+impl const fn label(value: OnlyInt) -> str => "only"
 
-const fn text<T>(x: T) -> str requires convert(T) -> str => convert<str>(x)
+const fn text<T>(x: T) -> str requires label(T) -> str => label(x)
 
 const fn plain(x: OnlyInt) -> str => text(x)
 ```
 
-`plain` gives `text` an `OnlyInt`, which `convert` has a candidate for:
-the requirement holds and `plain` is accepted. Deliberate source
-rejection, at the call when the program is compiled (GEN-16,
-`requires.unmet`): `const fn maybe(x: OnlyInt?) -> str => text(x)`,
-called with an `OnlyInt?`, where `convert` has a candidate for `OnlyInt`
-alone. A requirement takes the types as supplied and reads no nullable.
+`plain` gives `text` an `OnlyInt`, for which `label` has a value
+candidate: the requirement holds and `plain` is accepted. Deliberate
+source rejections, each at its call of `text` when the program is
+compiled (GEN-16, `requires.unmet`):
+`const fn maybe(x: OnlyInt?) -> str => text(x)`, and
+`const fn failed(x: result<OnlyInt, error>) -> str => text(x)`. `text`
+is given an `OnlyInt?` and a `result<OnlyInt, error>`, and `label` has
+a candidate for `OnlyInt` alone; a requirement takes the types as
+supplied and reads no nullable or result. With a second candidate that
+takes the nullable whole, `maybe` is accepted, and `maybe(null)` is
+`"none"`:
+
+```hgl
+impl const fn label<T>(value: T?) -> str requires label(T) -> str {
+    if value != null { return label(value) }
+    return "none"
+}
+```
+
 Conformance planned.
+
+Accepted declaration fragments and deliberate source rejections, the
+result arrow of a requirement (GEN-16):
+
+```hgl
+operator parse<R, T>(value: T) -> R
+impl const fn parse(value: str) -> result<i64, error> => convert<i64>(value)
+
+const fn number<T>(x: T) -> i64 requires parse(T) -> i64 => parse<i64>(x)
+const fn outcome<T>(x: T) -> result<i64, error>
+    requires parse(T) -> result<i64, error> => parse(x)
+
+const fn direct(x: str) -> i64 => parse<i64>(x)
+```
+
+`direct` calls `parse` at a place, which reads the result: a failure
+raises there (ERR-15), and `direct` is accepted. `outcome("7")` is
+accepted and gives the result whole. Deliberate source rejections, each
+at the call written (GEN-16, `requires.unmet`):
+`const fn generic(x: str) -> i64 => number(x)`, and the same where the
+function requires `parse(T) -> i64?`. The only candidate gives a
+`result<i64, error>`, which answers no requirement of `-> i64` and none
+of `-> i64?`; a candidate that gives an `i64` answers a requirement of
+`-> i64?` (TYPE-14). Conformance planned.
 
 Accepted declaration fragments, generic bodies judged where they are
 declared (GEN-3, GEN-7):
