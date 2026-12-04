@@ -240,8 +240,11 @@ rejection (TYPE-12, TYPE-14). TYPE-16 says what a `delta_type` is.
   than `i64` is no size; one declared with none is a size (GEN-13).
   `unbounded` is the size sentinel: `list<T>` and `list<T, unbounded>`
   are one type. Size participates in identity;
-  an unsized parameter pattern can accept a fixed size. A tuple retains
-  positional identity and is not a fixed list alias.
+  an unsized parameter pattern can accept a fixed size. A size variable stands for
+  a fixed size, never for `unbounded`: a sized pattern, `list<T, N>`, does not
+  admit an unsized list, and the size sentinel is no argument for a size variable;
+  a generic argument spelled `unbounded` is an ordinary name (LEX-10, GEN-14).
+  A tuple retains positional identity and is not a fixed list alias.
 - **TYPE-11.** `rolling_window<V, Max, Min>` is a rolling window of V. Its
   maximum and minimum have one constant kind: tick count or duration. A size
   that is a generic value parameter has its declared type's kind: `i64` a
