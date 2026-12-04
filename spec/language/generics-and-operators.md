@@ -641,7 +641,15 @@ expression; group a constant expression that uses them as operand data.
   the code `requires.cycle`. Two requirements that each negate the
   other have no one answer: which held would turn on which was tested
   first. GEN-10 says what a repeat through `field_types` with no
-  negation on the way gives. An argument of
+  negation on the way gives. Any other repeat with no negation on the
+  way does not hold: the candidate is left out there, so a candidate
+  does not answer its own requirement, and a call that then has no
+  candidate rejects (`operator.no_candidate`). The report of a call or
+  a requirement that rejects for a candidate so left out names that
+  candidate and the requirement that came back to it. Where a
+  requirement tested on the way to such a repeat holds with it left
+  out and does not hold with it counted, the program rejects as GEN-10
+  says of a repeat through `field_types`. An argument of
   a requirement may state a modifier, `var` or `const`, before its type:
   the requirement then holds only where the candidate selected marks that
   parameter so. One that states none holds whatever the candidate marks.
@@ -693,6 +701,61 @@ expression; group a constant expression that uses them as operand data.
   repeat to hold, `!first(i64)` would be false, `second` would take no
   `i64`, and `first(1)` would be admitted, where a test begun at
   `second(1)` would admit that and not `first(1)`. Conformance planned.
+
+  Accepted illustration, two requirements each written from the other:
+
+  ```hgl
+  struct P {
+      x: i64
+  }
+
+  operator same<T>(l: T, r: T) -> bool
+  operator differ<T>(l: T, r: T) -> bool
+  impl const fn same<T>(l: T, r: T) -> bool requires differ(T, T) -> bool => !differ(l, r)
+  impl const fn differ<T>(l: T, r: T) -> bool requires same(T, T) -> bool => !same(l, r)
+  impl const fn same(l: i64, r: i64) -> bool => l == r
+
+  operator pick<T>(value: T) -> str
+  impl const fn pick<T>(value: T) -> str requires same(T, T) -> bool => "same"
+  impl const fn pick<T>(value: T) -> str requires !same(T, T) => "none"
+
+  const fn has_same<T>(value: T) -> bool requires same(T, T) -> bool => true
+  ```
+
+  `same` is declared for an `i64`, so `differ(1, 2)` follows from it and
+  is true, and `pick(1)` is `"same"`. For `P` neither is declared:
+  `same(P, P)` asks `differ(P, P)`, whose candidate asks `same(P, P)`,
+  the candidate being tested, which is left out: neither holds.
+  `pick(P(x: 1))` is `"none"`: the `!` of `pick` stands before the
+  candidate of `same`, not between its `requires` and the repeat, so
+  nothing rejects. Deliberate source rejections, each at the call
+  written: `same(P(x: 1), P(x: 1))` (`operator.no_candidate`) and
+  `has_same(P(x: 1))` (`requires.unmet`). Each report names the
+  candidate of `same` and the requirement that came back to it.
+  Conformance planned.
+
+  Deliberate source rejections, both calls, each at the call written
+  (proposed code `requires.cycle`):
+
+  ```hgl
+  struct R {
+      x: i64
+  }
+
+  operator a<A, B>(x: A, y: B) -> str
+  operator b<A, B>(x: A, y: B) -> str
+
+  impl const fn a<B>(x: R, y: B) -> str => "a1"
+  impl const fn a<A>(x: A, y: R) -> str requires b(i64, i64) -> str => "a2"
+
+  impl const fn b<B>(x: i64, y: B) -> str => "b1"
+  impl const fn b<A>(x: A, y: i64) -> str requires a(R, R) -> str => "b2"
+  ```
+
+  `a(R(x: 1), R(x: 2))`: `a2` asks `b(i64, i64)`, where `b2` asks
+  `a(R, R)` and comes back to `a2`. Left out, `a1` alone takes `a(R, R)`
+  and it holds; counted, `a2` ties with `a1` and it does not. `b(1, 2)`
+  rejects the same way from the other side. Conformance planned.
 
   Accepted illustration, a fragment, no repeat where the result asked
   for differs:
