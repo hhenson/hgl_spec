@@ -3,7 +3,9 @@
 Status: agreed generic, pack, and nominal-operator baseline. Detailed core
 operation domains belong to core and retain their own decision status.
 GEN-17, a function's parameters read as a named pack, is agreed, and so
-are the `any` of GEN-10 and the law predicates of GEN-18. Each sentence
+are the `any` of GEN-10, its binding through the alternatives of a
+membership included, GEN-3's `strip_null`, and the law predicates of
+GEN-18. Each sentence
 of GEN-3, GEN-5, GEN-6, GEN-10 and GEN-16 that begins "Proposed:" is proposed. GEN-19, which
 reads are calls of `getitem_` and `getattr_`, is agreed. GEN-20, what an
 assignment into a place binds, is agreed, but for the parameter names
@@ -134,7 +136,17 @@ expression; group a constant expression that uses them as operand data.
   positive conjunctive equality
   may bind one unresolved generic from known data, and so may a positive
   conjunctive `any` (GEN-10); under negation/disjunction
-  it only tests already-resolved data. Proposed: where nothing else has
+  it only tests already-resolved data. `strip_null(T)` is a type a
+  `requires` reads: written where a type is written there, as `Ps[arg]`
+  is (GEN-17), and nowhere else, it reads a type that is resolved and
+  binds nothing. It is T without its outer `?`: `strip_null(i64?)` is
+  `i64`, `strip_null(str)` is `str`, and `strip_null(list<i64?>)` is
+  `list<i64?>`, a `?` within a part untouched. Where T is not yet
+  resolved the form supplies no type, so in the alternatives of a
+  membership (GEN-10), `strip_null(Ps[arg])` gives none where `Ps[arg]`
+  is not, and a function given bare, an operator or a generic function,
+  resolves as it does today (FN-17). Written elsewhere it is no type
+  (`type.not_a_type`). Proposed: where nothing else has
   resolved a parameter's type, a membership that gives alternatives for
   how its argument's type relates to it, `As[arg] in {Ps[arg], list<Ps[arg], N>}`,
   standing as a positive conjunct or as the body of an `each` that does
@@ -496,7 +508,17 @@ expression; group a constant expression that uses them as operand data.
   generic (GEN-3), and what follows is checked against the binding:
   `any arg in arg_keys(As) { As[arg] == dict<K, Ps[arg]> }` holds where at
   least one argument is a dictionary of its parameter's type, and K is the
-  key type of the first such. Where the generic is resolved already, by
+  key type of the first such. Where the body is a membership of a type in
+  a set of types that each name the unresolved generic, the first
+  alternative, in the order written, for which the membership can hold
+  binds it, and what follows is checked against the binding:
+  `any arg in arg_keys(As) { As[arg] in {dict<K, Ps[arg]>, dict<K, strip_null(Ps[arg])>} }`
+  holds where at least one argument is a dictionary of its parameter's
+  type, or of that type without its outer `?` (GEN-3), K being the key
+  type of the first alternative that can hold, the arguments in their
+  order and each argument's alternatives in the order written. An
+  alternative whose type is not yet resolved, `strip_null(Ps[arg])` among
+  them, supplies no type (GEN-3). Where the generic is resolved already, by
   what the call writes, its place, or an argument before (GEN-2), the
   `any` tests with it and binds nothing. After `any`, a name and `in`
   make the quantifier; `any` is otherwise the scalar type of that name.
@@ -1927,8 +1949,9 @@ operator keyed<K, R, ...Ps, ...As>(
     f: fn(...{Ps}) -> R,
     args: ...{As for f},
 ) -> dict<K, R>
-    requires any arg in arg_keys(As) { As[arg] == dict<K, Ps[arg]> }
-          && each arg in arg_keys(As) { As[arg] in {Ps[arg], dict<K, Ps[arg]>} }
+    requires any arg in arg_keys(As) { As[arg] in {dict<K, Ps[arg]>, dict<K, strip_null(Ps[arg])>} }
+          && each arg in arg_keys(As) { As[arg] in {Ps[arg], strip_null(Ps[arg]),
+                                                   dict<K, Ps[arg]>, dict<K, strip_null(Ps[arg])>} }
 
 operator fold<V, const associative: bool = associative(f)>(
     f: fn(V, V) -> V,
@@ -1944,22 +1967,60 @@ impl const fn fold<V, const associative: bool = associative(f)>(
 Given `fn scaled(price: f64, factor: f64) -> f64`, `prices` a connection
 of `dict<str, f64>` and `two` one of `f64`, `keyed(scaled, prices, two)`
 holds its `any` at `price`, the first argument that is a dictionary of
-its parameter's type, which binds K as `str`: the call writes no type.
+its parameter's type: the first alternative, `dict<K, Ps[arg]>`, holds
+for `prices`, and binds K as `str`; the call writes no type.
 The `each` then admits `two`, whole. Deliberate rejections:
 `keyed(scaled, one, two)` with both an `f64`, where the `any` holds for
 no argument (`requires.unmet`); and `keyed(scaled, prices, by_id)` with
 `by_id` a connection of `dict<i64, f64>`, which the `each` rejects, K
 being `str` from `prices` (`requires.unmet`).
 
+Accepted illustration, a fragment (GEN-3, GEN-10), with `keyed` above,
+and `xs`, `ys`, `xn`, `names` and `k` in scope as `dict<str, i64>`,
+`dict<str, i64>`, `dict<str, i64?>`, `dict<str, str>` and `i64`:
+
+```hgl
+const fn or_zero(x: i64?) -> i64 {
+    if x != null { return x }
+    return 0
+}
+const fn sum_or(a: i64?, b: i64?) -> i64 => or_zero(a) + or_zero(b)
+const fn whole_or(name: str, a: i64?) -> i64 => or_zero(a)
+const fn str_or(a: i64?, s: str?) -> i64 => or_zero(a)
+
+keyed(sum_or, xs, ys)
+keyed(whole_or, names, k)
+keyed(str_or, k, names)
+keyed(sum_or, xn, k)
+```
+
+Each call's `requires` holds for the types the call gives.
+`keyed(sum_or, xs, ys)` holds its `any` at `a`: `xs` is no `dict<K, i64?>`
+but is a `dict<K, i64>`, so the second alternative binds K as `str`, and
+the `each` admits both arguments as `dict<K, strip_null(i64?)>`.
+`keyed(whole_or, names, k)` holds it at `name`, the first alternative,
+`names` being a `dict<K, str>`, and admits `k` whole, as
+`strip_null(i64?)`. `keyed(str_or, k, names)` holds it at `s`: `k` is no
+dictionary, and `names`, a `dict<str, str>`, is a `dict<K, str>` and no
+`dict<K, str?>`, so the second alternative binds K as `str`, and `k` is
+`strip_null(i64?)`. `keyed(sum_or, xn, k)` holds it at `a`, the first
+alternative: `xn` is a dictionary of the parameter's own type,
+`dict<K, i64?>`, and `k` is `strip_null(i64?)`. Deliberate rejection:
+`keyed(str_or, names, k)`, the same arguments reversed, where no
+argument is a dictionary of either listed type and the `any` holds for
+none (`requires.unmet`).
+
 Proposed illustration (GEN-3, FN-17), with `keyed` above, `prices` and
 `costs` connections of `dict<str, f64>`, and
 `operator total<L, R, O>(lhs: L, rhs: R) -> O` with a candidate over two
 `f64` returning `f64` and one over an `f64` and a `dict<str, f64>`
 returning `dict<str, f64>`:
-`keyed(total, prices, costs)` gives `total` bare, and `costs` fits both
-alternatives of the `each`. The more specific, `dict<K, Ps[arg]>`,
-resolves the type of `rhs` as `f64`, and the call selects the candidate
-over two `f64`. In a place expecting `dict<str, dict<str, f64>>`, that
+`keyed(total, prices, costs)` gives `total` bare, and `costs` fits the
+`each`'s alternatives; the two that name `strip_null(Ps[arg])` supply
+nothing, `Ps[arg]` being unresolved (GEN-3). Of the two that remain, the
+more specific, `dict<K, Ps[arg]>`, resolves the type of `rhs` as `f64`,
+and the call selects the candidate over two `f64`. In a place expecting
+`dict<str, dict<str, f64>>`, that
 candidate's result conflicts with the requested type. The next compatible
 interpretation gives `costs` whole and still splits `prices`.
 `keyed(total<f64, dict<str, f64>>, prices, costs)` writes the types first
