@@ -3,8 +3,10 @@
 Status: agreed generic, pack, and nominal-operator baseline. Detailed core
 operation domains belong to core and retain their own decision status.
 GEN-17, a function's parameters read as a named pack, is agreed, and so
-are the `any` of GEN-10 and the law predicates of GEN-18. Each sentence
-of GEN-3, GEN-5, GEN-6 and GEN-16 that begins "Proposed:" is proposed. GEN-19, which
+are the `any` of GEN-10, its binding through the alternatives of a
+membership included, GEN-3's `strip_null`, and the law predicates of
+GEN-18. Each sentence
+of GEN-3, GEN-5, GEN-6, GEN-10 and GEN-16 that begins "Proposed:" is proposed. GEN-19, which
 reads are calls of `getitem_` and `getattr_`, is agreed. GEN-20, what an
 assignment into a place binds, is agreed, but for the parameter names
 of `setitem_` and `setattr_` in its illustration and the name, kind and
@@ -104,6 +106,12 @@ expression; group a constant expression that uses them as operand data.
   arguments are not admitted. A generic value parameter may have a default,
   a function's, a candidate's, a struct's, or an operator's, which it takes
   where a call or an application neither gives it nor resolves it (GEN-8).
+  Defaults are taken together and last of all: each parameter that what is
+  written, the place, the arguments and the equalities of `requires` (GEN-3)
+  leave unresolved takes its default, one that names an earlier generic
+  parameter being of what that parameter takes, and an equality may then bind
+  another parameter from them, so the order parameters are declared in never
+  changes whether a call is admitted or what it resolves.
   A type parameter and a pack have none.
   A type pack is a sequence, not a singular source type.
 - **GEN-3.** `requires` may use type/category membership, equalities and
@@ -128,7 +136,14 @@ expression; group a constant expression that uses them as operand data.
   positive conjunctive equality
   may bind one unresolved generic from known data, and so may a positive
   conjunctive `any` (GEN-10); under negation/disjunction
-  it only tests already-resolved data. Proposed: where nothing else has
+  it only tests already-resolved data. `strip_null(T)` is a type a
+  `requires` reads: written where a type is written there, as `Ps[arg]`
+  is (GEN-17), and nowhere else, it reads a type that is resolved and
+  binds nothing. It is T without its outer `?`: `strip_null(i64?)` is
+  `i64`, `strip_null(str)` is `str`, and `strip_null(list<i64?>)` is
+  `list<i64?>`, a `?` within a part untouched. Where T is not yet
+  resolved the form supplies no type. Written elsewhere it is no type
+  (`type.not_a_type`). Proposed: where nothing else has
   resolved a parameter's type, a membership that gives alternatives for
   how its argument's type relates to it, `As[arg] in {Ps[arg], list<Ps[arg], N>}`,
   standing as a positive conjunct or as the body of an `each` that does
@@ -148,7 +163,11 @@ expression; group a constant expression that uses them as operand data.
   the bare alternative. Proposed: the types so resolved are those the call's
   other arguments give the parameters of a function given bare (FN-17):
   they select an operator's candidate, and a generic function takes its
-  generic arguments from them. Solve bindings to a fixed point; reject
+  generic arguments from them. Proposed: an alternative that names
+  `strip_null(Ps[arg])` supplies no type where `Ps[arg]` is not resolved,
+  so a function given bare, an operator or a generic function, resolves
+  through the alternatives that remain (FN-17). Solve bindings to a
+  fixed point; reject
   unresolved/conflicting dependencies. A call of a function whose `requires`
   does not hold with the generic arguments the call resolves is rejected,
   and so is an application of a struct whose `requires` does not hold with
@@ -490,7 +509,18 @@ expression; group a constant expression that uses them as operand data.
   generic (GEN-3), and what follows is checked against the binding:
   `any arg in arg_keys(As) { As[arg] == dict<K, Ps[arg]> }` holds where at
   least one argument is a dictionary of its parameter's type, and K is the
-  key type of the first such. Where the generic is resolved already, by
+  key type of the first such. Where the body is a membership of a type in
+  a set of types that each name the unresolved generic, the first
+  element, in the pack's or the view's order, for which an alternative
+  can hold binds it, the alternatives of that element taken in the order
+  written, and what follows is checked against the binding:
+  `any arg in arg_keys(As) { As[arg] in {dict<K, Ps[arg]>, dict<K, strip_null(Ps[arg])>} }`
+  holds where at least one argument is a dictionary of its parameter's
+  type, or of that type without its outer `?` (GEN-3), K being the key
+  type of the first alternative that can hold. An alternative binds the
+  one unresolved generic only where every other part of it is resolved,
+  T of a `strip_null(T)` it names included, and the unresolved generic
+  stands inside no `strip_null` (GEN-3). Where the generic is resolved already, by
   what the call writes, its place, or an argument before (GEN-2), the
   `any` tests with it and binds nothing. After `any`, a name and `in`
   make the quantifier; `any` is otherwise the scalar type of that name.
@@ -535,7 +565,13 @@ expression; group a constant expression that uses them as operand data.
   Where testing a named operator requirement comes, through
   this view and with no negation on the way, to the same requirement of
   the same types, it holds there, so a struct that holds itself (TYPE-6)
-  meets a requirement that its other fields meet. Where the
+  meets a requirement that its other fields meet. Where a requirement
+  tested on the way to that repeat holds with the repeat left out and
+  does not hold with it counted, as where the repeat admits a second
+  candidate as specific as the one that took the types (GEN-5), the
+  program rejects as under a negation (GEN-16), at the call or the
+  requirement that began the whole test. Proposed: with the code
+  `requires.cycle`. Where the
   whole `requires` cannot hold unless the `each` does, as where the
   `each` is a positive conjunct of it, a loop in the body over a value
   of `S` (CTRL-15) is judged where it is declared with a field of a type
@@ -612,7 +648,16 @@ expression; group a constant expression that uses them as operand data.
   A requirement names a value operation, whatever declares it: it is tested
   against the operator's value candidates, and holds where one most-specific
   value candidate takes the types supplied (GEN-5). So what a graph requires
-  is what a node or a value function it calls may require. Testing a
+  is what a node or a value function it calls may require. The types are
+  taken as supplied. A requirement gives no value to read: a candidate that
+  takes a T answers no requirement of a `T?` (ERR-12) or of a
+  `result<T, error>` (ERR-15), and one that takes either whole does. An
+  argument is widened as at a call (GEN-5). A result arrow is taken as
+  written too. A requirement has no place for a result to take its form
+  at: a candidate that gives a `result<R, error>` or an `R?` answers no
+  requirement of `-> R`, though it meets a call that asks an R (GEN-5),
+  and one that gives a `result<R, error>` answers none of `-> R?`. One
+  that gives R answers a requirement of `-> R?` (TYPE-14). Testing a
   requirement tests the `requires` of the candidates it is tested
   against, and so may come to a repeat: a candidate whose `requires`
   it is already testing, for a call or for a requirement, with the same
@@ -625,7 +670,15 @@ expression; group a constant expression that uses them as operand data.
   the code `requires.cycle`. Two requirements that each negate the
   other have no one answer: which held would turn on which was tested
   first. GEN-10 says what a repeat through `field_types` with no
-  negation on the way gives. An argument of
+  negation on the way gives. Any other repeat with no negation on the
+  way does not hold: the candidate is left out there, so a candidate
+  does not answer its own requirement, and a call that then has no
+  candidate rejects (`operator.no_candidate`). The report of a call or
+  a requirement that rejects for a candidate so left out names that
+  candidate and the requirement that came back to it. Where a
+  requirement tested on the way to such a repeat holds with it left
+  out and does not hold with it counted, the program rejects as GEN-10
+  says of a repeat through `field_types`. An argument of
   a requirement may state a modifier, `var` or `const`, before its type:
   the requirement then holds only where the candidate selected marks that
   parameter so. One that states none holds whatever the candidate marks.
@@ -677,6 +730,61 @@ expression; group a constant expression that uses them as operand data.
   repeat to hold, `!first(i64)` would be false, `second` would take no
   `i64`, and `first(1)` would be admitted, where a test begun at
   `second(1)` would admit that and not `first(1)`. Conformance planned.
+
+  Accepted illustration, two requirements each written from the other:
+
+  ```hgl
+  struct P {
+      x: i64
+  }
+
+  operator same<T>(l: T, r: T) -> bool
+  operator differ<T>(l: T, r: T) -> bool
+  impl const fn same<T>(l: T, r: T) -> bool requires differ(T, T) -> bool => !differ(l, r)
+  impl const fn differ<T>(l: T, r: T) -> bool requires same(T, T) -> bool => !same(l, r)
+  impl const fn same(l: i64, r: i64) -> bool => l == r
+
+  operator pick<T>(value: T) -> str
+  impl const fn pick<T>(value: T) -> str requires same(T, T) -> bool => "same"
+  impl const fn pick<T>(value: T) -> str requires !same(T, T) => "none"
+
+  const fn has_same<T>(value: T) -> bool requires same(T, T) -> bool => true
+  ```
+
+  `same` is declared for an `i64`, so `differ(1, 2)` follows from it and
+  is true, and `pick(1)` is `"same"`. For `P` neither is declared:
+  `same(P, P)` asks `differ(P, P)`, whose candidate asks `same(P, P)`,
+  the candidate being tested, which is left out: neither holds.
+  `pick(P(x: 1))` is `"none"`: the `!` of `pick` stands before the
+  candidate of `same`, not between its `requires` and the repeat, so
+  nothing rejects. Deliberate source rejections, each at the call
+  written: `same(P(x: 1), P(x: 1))` (`operator.no_candidate`) and
+  `has_same(P(x: 1))` (`requires.unmet`). Each report names the
+  candidate of `same` and the requirement that came back to it.
+  Conformance planned.
+
+  Deliberate source rejections, both calls, each at the call written
+  (proposed code `requires.cycle`):
+
+  ```hgl
+  struct R {
+      x: i64
+  }
+
+  operator a<A, B>(x: A, y: B) -> str
+  operator b<A, B>(x: A, y: B) -> str
+
+  impl const fn a<B>(x: R, y: B) -> str => "a1"
+  impl const fn a<A>(x: A, y: R) -> str requires b(i64, i64) -> str => "a2"
+
+  impl const fn b<B>(x: i64, y: B) -> str => "b1"
+  impl const fn b<A>(x: A, y: i64) -> str requires a(R, R) -> str => "b2"
+  ```
+
+  `a(R(x: 1), R(x: 2))`: `a2` asks `b(i64, i64)`, where `b2` asks
+  `a(R, R)` and comes back to `a2`. Left out, `a1` alone takes `a(R, R)`
+  and it holds; counted, `a2` ties with `a1` and it does not. `b(1, 2)`
+  rejects the same way from the other side. Conformance planned.
 
   Accepted illustration, a fragment, no repeat where the result asked
   for differs:
@@ -1399,6 +1507,20 @@ Deliberate rejections:
 a type position does not infer; and `let zs: list<f64, 5> = window<f64, 3>(x)`,
 where what the call writes decides and the place then expects another size.
 
+```hgl
+const fn pinned<const N: i64 = 4>() -> i64 requires N == 3 => N
+const fn linked<const N: i64, const M: i64 = 3>() -> i64 requires N == M => N
+const fn both<const N: i64 = 2, const M: i64 = 3>() -> i64 requires N == M => N
+const fn dep<const N: i64 = 1, const M: i64 = N>() -> i64 requires N == 5 => M
+```
+
+- `pinned()` is 3: the equality resolves N, so its default is not taken.
+- `linked()` is 3: nothing resolves M, it takes 3, and the equality then binds N.
+- `both<4>()` is 4: N is written, the equality binds M, and no default is taken.
+- `dep()` is 5: the equality resolves N, and M's default is of that.
+- Deliberate rejection: `both()`, where N is 2 and M is 3 (`requires.unmet`);
+  it rejects the same with M declared first.
+
 Accepted declaration fragments, generic value arguments that are one
 constant or two (GEN-13, UNIT-13):
 
@@ -1658,6 +1780,38 @@ rejection, at the call when the program is compiled (GEN-3, GEN-10,
 `field_types(Child)` includes `str` for `y`, which `leaf` has no candidate for.
 Conformance planned.
 
+Accepted declaration fragments, a repeated requirement through
+`field_types` with no negation that makes a requirement on the way fail
+(GEN-10):
+
+```hgl
+struct R {
+    x: i64
+}
+
+operator a<A, B>(x: A, y: B) -> str
+operator b<A, B>(x: A, y: B) -> str
+
+impl const fn a<A>(x: A, y: R) -> str
+    requires each T in field_types(R) { b(T, T) -> str } => "a2"
+
+impl const fn b<B>(x: i64, y: B) -> str => "b1"
+impl const fn b<A>(x: A, y: i64) -> str requires a(R, R) -> str => "b2"
+```
+
+The declarations reject nothing: a `requires` is tested where a call or
+a requirement asks. Deliberate source rejections, each at the call
+written (GEN-10; proposed code `requires.cycle`): `b(1, 2)` and
+`a(R(x: 1), R(x: 2))`. For `b(1, 2)`, `b2` asks `a(R, R)`, whose
+candidate asks `b(i64, i64)` of the field, which comes back to `b2`:
+counted, `b2` ties with `b1` and `b(i64, i64)` does not hold; left out,
+`b1` alone takes it and it holds. `a(R(x: 1), R(x: 2))` rejects the same
+way from the other side: counted, `a2` makes `b2` hold, so `b(i64, i64)`
+ties `b1` and `b2` and does not hold; left out, `b2` does not hold and
+`b1` alone takes `b(i64, i64)`. A struct that holds itself (TYPE-6)
+stays accepted: there the requirement on the way holds with the repeat
+counted. Conformance planned.
+
 Accepted declaration fragments, a candidate that gives a nullable where
 its value is expected (GEN-5, ERR-12):
 
@@ -1797,8 +1951,9 @@ operator keyed<K, R, ...Ps, ...As>(
     f: fn(...{Ps}) -> R,
     args: ...{As for f},
 ) -> dict<K, R>
-    requires any arg in arg_keys(As) { As[arg] == dict<K, Ps[arg]> }
-          && each arg in arg_keys(As) { As[arg] in {Ps[arg], dict<K, Ps[arg]>} }
+    requires any arg in arg_keys(As) { As[arg] in {dict<K, Ps[arg]>, dict<K, strip_null(Ps[arg])>} }
+          && each arg in arg_keys(As) { As[arg] in {Ps[arg], strip_null(Ps[arg]),
+                                                   dict<K, Ps[arg]>, dict<K, strip_null(Ps[arg])>} }
 
 operator fold<V, const associative: bool = associative(f)>(
     f: fn(V, V) -> V,
@@ -1814,22 +1969,72 @@ impl const fn fold<V, const associative: bool = associative(f)>(
 Given `fn scaled(price: f64, factor: f64) -> f64`, `prices` a connection
 of `dict<str, f64>` and `two` one of `f64`, `keyed(scaled, prices, two)`
 holds its `any` at `price`, the first argument that is a dictionary of
-its parameter's type, which binds K as `str`: the call writes no type.
+its parameter's type: the first alternative, `dict<K, Ps[arg]>`, holds
+for `prices`, and binds K as `str`; the call writes no type.
 The `each` then admits `two`, whole. Deliberate rejections:
 `keyed(scaled, one, two)` with both an `f64`, where the `any` holds for
 no argument (`requires.unmet`); and `keyed(scaled, prices, by_id)` with
 `by_id` a connection of `dict<i64, f64>`, which the `each` rejects, K
 being `str` from `prices` (`requires.unmet`).
 
+Accepted illustration, a fragment (GEN-3, GEN-10), with `keyed` above:
+
+```hgl
+const fn or_zero(x: i64?) -> i64 {
+    if x != null { return x }
+    return 0
+}
+const fn sum_or(a: i64?, b: i64?) -> i64 => or_zero(a) + or_zero(b)
+const fn whole_or(name: str, a: i64?) -> i64 => or_zero(a)
+const fn str_or(a: i64?, s: str?) -> i64 => or_zero(a)
+
+fn joined(xs: dict<str, i64>, ys: dict<str, i64>) -> dict<str, i64> {
+    let out = keyed(sum_or, xs, ys)
+    return out
+}
+fn whole(names: dict<str, str>, k: i64) -> dict<str, i64> {
+    let out = keyed(whole_or, names, k)
+    return out
+}
+fn two_types(k: i64, names: dict<str, str>) -> dict<str, i64> {
+    let out = keyed(str_or, k, names)
+    return out
+}
+fn own(xn: dict<str, i64?>, k: i64) -> dict<str, i64> {
+    let out = keyed(sum_or, xn, k)
+    return out
+}
+```
+
+Each call's `requires` holds for the connections the call gives, and
+each stands in an unannotated `let`, so no type is expected of its
+result and the `any` alone resolves K.
+`keyed(sum_or, xs, ys)` holds its `any` at `a`: `xs` is no `dict<K, i64?>`
+but is a `dict<K, i64>`, so the second alternative binds K as `str`, and
+the `each` admits both arguments as `dict<K, strip_null(i64?)>`.
+`keyed(whole_or, names, k)` holds it at `name`, the first alternative,
+`names` being a `dict<K, str>`, and admits `k` whole, as
+`strip_null(i64?)`. `keyed(str_or, k, names)` holds it at `s`: `k` is no
+dictionary, and `names`, a `dict<str, str>`, is a `dict<K, str>` and no
+`dict<K, str?>`, so the second alternative binds K as `str`, and `k` is
+`strip_null(i64?)`. `keyed(sum_or, xn, k)` holds it at `a`, the first
+alternative: `xn` is a dictionary of the parameter's own type,
+`dict<K, i64?>`, and `k` is `strip_null(i64?)`. Deliberate rejection:
+`keyed(str_or, names, k)`, the same arguments reversed, where no
+argument is a dictionary of either listed type and the `any` holds for
+none (`requires.unmet`).
+
 Proposed illustration (GEN-3, FN-17), with `keyed` above, `prices` and
 `costs` connections of `dict<str, f64>`, and
 `operator total<L, R, O>(lhs: L, rhs: R) -> O` with a candidate over two
 `f64` returning `f64` and one over an `f64` and a `dict<str, f64>`
 returning `dict<str, f64>`:
-`keyed(total, prices, costs)` gives `total` bare, and `costs` fits both
-alternatives of the `each`. The more specific, `dict<K, Ps[arg]>`,
-resolves the type of `rhs` as `f64`, and the call selects the candidate
-over two `f64`. In a place expecting `dict<str, dict<str, f64>>`, that
+`keyed(total, prices, costs)` gives `total` bare, and `costs` fits the
+`each`'s alternatives; the two that name `strip_null(Ps[arg])` supply
+nothing, `Ps[arg]` being unresolved (GEN-3). Of the two that remain, the
+more specific, `dict<K, Ps[arg]>`, resolves the type of `rhs` as `f64`,
+and the call selects the candidate over two `f64`. In a place expecting
+`dict<str, dict<str, f64>>`, that
 candidate's result conflicts with the requested type. The next compatible
 interpretation gives `costs` whole and still splits `prices`.
 `keyed(total<f64, dict<str, f64>>, prices, costs)` writes the types first
@@ -2085,6 +2290,65 @@ source rejection: `fn wholes(n: i64) -> i64 => pass(n)`. For an `i64`,
 select and a requirement is not tested against: the requirement does not
 hold, no candidate of `pass` admits the call, and it rejects
 (`operator.no_candidate`). Conformance planned.
+
+Accepted declaration fragments and deliberate source rejections, a named
+operator requirement given a nullable type (GEN-16):
+
+```hgl
+struct OnlyInt { v: i64 }
+
+operator label<T>(value: T) -> str
+impl const fn label(value: OnlyInt) -> str => "only"
+
+const fn text<T>(x: T) -> str requires label(T) -> str => label(x)
+
+const fn plain(x: OnlyInt) -> str => text(x)
+```
+
+`plain` gives `text` an `OnlyInt`, for which `label` has a value
+candidate: the requirement holds and `plain` is accepted. Deliberate
+source rejections, each at its call of `text` when the program is
+compiled (GEN-16, `requires.unmet`):
+`const fn maybe(x: OnlyInt?) -> str => text(x)`, and
+`const fn failed(x: result<OnlyInt, error>) -> str => text(x)`. `text`
+is given an `OnlyInt?` and a `result<OnlyInt, error>`, and `label` has
+a candidate for `OnlyInt` alone; a requirement takes the types as
+supplied and reads no nullable or result. With a second candidate that
+takes the nullable whole, `maybe` is accepted, and `maybe(null)` is
+`"none"`:
+
+```hgl
+impl const fn label<T>(value: T?) -> str requires label(T) -> str {
+    if value != null { return label(value) }
+    return "none"
+}
+```
+
+Conformance planned.
+
+Accepted declaration fragments and deliberate source rejections, the
+result arrow of a requirement (GEN-16):
+
+```hgl
+operator parse<R, T>(value: T) -> R
+impl const fn parse(value: str) -> result<i64, error> => convert<i64>(value)
+
+const fn number<T>(x: T) -> i64 requires parse(T) -> i64 => parse<i64>(x)
+const fn outcome<T>(x: T) -> result<i64, error>
+    requires parse(T) -> result<i64, error> => parse(x)
+
+const fn direct(x: str) -> i64 => parse<i64>(x)
+```
+
+`direct` calls `parse` at a place, which reads the result: a failure
+raises there (ERR-15), and `direct` is accepted. `outcome("7")` is
+accepted and gives the result whole. Deliberate source rejections, each
+at the call written (GEN-16, `requires.unmet`):
+`const fn generic(x: str) -> i64 => number(x)`, and the same where the
+function requires `parse(T) -> i64?`. The only candidate gives a
+`result<i64, error>`, which answers no requirement of `-> i64` and none
+of `-> i64?`; a candidate that gives an `i64` answers a requirement of
+`-> i64?` (TYPE-14). Conformance planned.
 
 Accepted declaration fragments, generic bodies judged where they are
 declared (GEN-3, GEN-7):
