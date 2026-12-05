@@ -249,10 +249,12 @@ expression; group a constant expression that uses them as operand data.
   and any other call as FN-15 has it (`connection.as_constant`).
   An exact match is the best match: a candidate that takes an argument
   as the type it is outranks one for which the argument is widened, to a
-  `T?` (TYPE-14), to a struct its type inherits from or to `any`
-  (TYPE-8). `pick(v)` for an
+  `T?` (TYPE-14), a delta's to the delta of the nullable (TYPE-16), to a
+  struct its type inherits from or to `any` (TYPE-8). `pick(v)` for an
   `i64` selects `pick(value: i64)` where there is one, and
-  `pick(value: i64?)` where there is not.
+  `pick(value: i64?)` where there is not. With
+  `pick<T>(value: list<T>)` and `pick<T>(value: delta<atomic<T?>>)`,
+  `pick([1, 2])` selects the first.
   The exact match is compared first, before the specificity of the
   candidates' types. A candidate outranks another where it widens no
   argument the other takes as the type it is, and takes one so that the
