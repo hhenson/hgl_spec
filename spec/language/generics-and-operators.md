@@ -583,8 +583,10 @@ expression; group a constant expression that uses them as operand data.
   type, and what the callee asks of its pack holds for every such pack or
   the call rejects there. Proposed: the arguments the call writes out for
   the callee's pack, a pack given with `...` aside (FN-19; GEN-7, I6),
-  are as many as the pack holds for every number the caller's cardinality
-  admits: an argument beyond the least such number rejects, at that
+  are as many as the callee's pack holds, the types the list writes for
+  it beside the expansion counted with the caller's, for every pack the
+  caller's `requires` and cardinality together admit: an argument beyond
+  the least number the callee's pack may so hold rejects, at that
   argument, and fewer than the greatest reject at the call's closing
   parenthesis (`pack.cardinality`). Proposed: with
   `const fn echo<...Ts>(value: tuple<...Ts>) -> tuple<...Ts>` and
@@ -592,7 +594,10 @@ expression; group a constant expression that uses them as operand data.
   `const fn relay<...Us>(xs: tuple<...Us>) -> i64` the call
   `echo<...Us>(xs)` is admitted, `xs` being the tuple of the callee's
   pack, and `f<...Us>(1)` rejects where `relay` is declared, at `1`,
-  whatever a call of `relay` gives: a `Us` may hold none.
+  whatever a call of `relay` gives: a `Us` may hold none. Proposed: in a
+  `relay` that states `requires tuple<...Us> == tuple<i64, str>`, every
+  `Us` is `i64` and `str`, whatever its cardinality alone admits, and
+  `f<...Us>(1, "a")` is admitted.
   Proposed: what follows the `...` is a pattern, as `endpoint<As>` is in
   a parameter's `...endpoint<As>` (FN-8): a type that names one type pack
   of the declaration, once or more, where a type is written in it, and
