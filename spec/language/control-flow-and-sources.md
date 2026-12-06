@@ -52,7 +52,17 @@ CTRL-9 places the opening brace of an `if`, `for`, `switch`, `when`, or
   counts as modified in the
   cycle the branch starts, published in that cycle or not (TIME-3), and
   its `last_modified` (core's END-6) is that cycle's evaluation time: the
-  branch's nodes run once with the values held.
+  branch's nodes run once with the values held. The delta of such an
+  input in that cycle (TIME-9) is the value it holds, whole, whatever its
+  type and whatever it published in the cycle: the delta of that value
+  published whole to an endpoint that holds nothing (TIME-7), with every
+  entry of a dictionary and every position of a list that holds a value in
+  `updated`, every member of a set in `added`, every valid field of a
+  struct and position of a tuple, and nothing removed. A node that starts
+  in a branch has seen no earlier delta, so its first holds everything.
+  Proposed: a window's delta there is the newest value it holds, as one
+  that arrives in the cycle is (TYPE-11), and a window of a duration that
+  holds none has no delta there.
 - **CTRL-3.** A consumed temporal if without else supplies a typed never-ticking
   branch, not a default scalar. It holds no value, so while it is selected
   the `if`'s value is not valid (CTRL-13). An outputless if has no
@@ -359,6 +369,31 @@ ticks and is not valid: the 1 published before is not held (CTRL-3,
 CTRL-13). So
 `eval counted_while(open: [false, true, false, true], value: [10, _, _, _])`
 is `[_, 1, _, 1]`. Conformance planned.
+
+Accepted illustration, a fragment, the delta of an input as its branch
+starts (CTRL-2):
+
+```hgl
+fn changes(values: list<i64>) -> list<i64> {
+    when modified(values) { return delta_value(values) }
+}
+
+fn changes_while(open: bool, values: list<i64>) -> list<i64> {
+    if open { changes(values) }
+}
+```
+
+`values` publishes `[10, 20]`, then
+`delta<list<i64>>(updated: [1: 21])`, then nothing, and `open` publishes
+false, nothing, true. The branch starts in the third cycle, where
+`values` publishes nothing: it counts as modified, and its delta there is
+the list it holds, whole, both positions in `updated`. So
+`eval changes_while(open: [false, _, true], values: [[10, 20], delta<list<i64>>(updated: [1: 21]), _])`
+is `[_, _, [10, 21]]`. Where the branch starts in the cycle of the change,
+`open: [false, true]`, the delta is the whole list too, and not the one
+position published then: the eval is `[_, [10, 21]]`. A struct, a
+`dict<str, i64>` and a `set<i64>` in the list's place give every valid
+field, every entry and every member alike. Conformance planned.
 
 Accepted declaration fragments, value functions (CTRL-10, CTRL-11, FN-7):
 
