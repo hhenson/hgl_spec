@@ -447,8 +447,9 @@ The first `()` makes the `tuple<>` valid and ticks. Each later one is
 given to a valid `tuple<>` and is no tick, so `mark` publishes once and
 `count_ticks` is evaluated once (TIME-7). A struct with no field and a
 `list<V, 0>` do the same. In `left` the inner `tuple<>` is valid once it
-is published, so the pair is `all_valid` and is read whole (TIME-9); its
-third cycle ticks for the 8, and the `()` beside it is no tick.
+is published, so the pair is `all_valid` (TIME-9) and `left` runs, reading
+`pair[0]` alone (TIME-1); its third cycle ticks for the 8, and the `()`
+beside it is no tick.
 Conformance source is planned, not supplied by this example.
 
 Deliberate rejection, complete module, value code in a test (TST-3):
