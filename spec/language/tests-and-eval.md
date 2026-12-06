@@ -7,7 +7,8 @@ and that a case an integration test owns goes with its test (TST-14).
 The scope of a candidate a test declares (TST-1) is agreed. The error
 expectation contracts retain their status below, but for the line an
 annotation applies to where a declaration's documentation comment
-follows it (TST-12), which is agreed.
+follows it (TST-12), and for the codes `assert raises` takes (TST-10),
+which are agreed.
 
 ## Grammar
 
@@ -53,7 +54,8 @@ is written, the run's (RUN-6).
   selected by the ordinary rules (GEN-5), in a call a test writes and in
   a call inside a function or an operator a test calls; the module as
   released, an application's run, and another module do not have it.
-  None is exported or native, and a test imports nothing. Unnamed contexts
+  None is exported or native, and a test imports nothing. A test declares
+  no error code: the `errors` block is its module's (ERR-16). Unnamed contexts
   contribute private fn/const-fn helpers, unexported struct/enum types, and
   named tests to one module-wide test scope across all parts, independent of
   order. They create no helper namespace. Nested contexts, imports, operator
@@ -396,6 +398,62 @@ valid (UNIT-8). A `false` ticks a signal only through a connection, as
 `from_beat` gives it one: written in the signal's own trace it rejects.
 Conformance source is planned, not supplied by this example.
 
+Accepted illustration, complete module, a fixed collection that has no
+child (TIME-7, TIME-9):
+
+```hgl
+module examples.no_child
+
+struct Empty {}
+
+fn mark(x: i64) -> tuple<> {
+    when modified(x) {
+        return ()
+    }
+}
+
+fn count_ticks(value: tuple<>) -> i64 {
+    when modified(value) {
+        return 1
+    }
+}
+
+fn count_empty(value: Empty) -> i64 {
+    when modified(value) {
+        return 1
+    }
+}
+
+fn count_none(value: list<i64, 0>) -> i64 {
+    when modified(value) {
+        return 1
+    }
+}
+
+fn left(pair: tuple<i64, tuple<>>) -> i64 {
+    when all_valid(pair) {
+        return pair[0]
+    }
+}
+
+test a_collection_with_no_child {
+    assert eval mark(x: [1, 2, 3]) == [(), _, _]
+    assert eval count_ticks(value: [(), _, ()]) == [1, _, _]
+    assert eval count_empty(value: [Empty(), _, Empty()]) == [1, _, _]
+    assert eval count_none(value: [[], _, []]) == [1, _, _]
+    assert eval left(pair: [(7, ()), _, (8, ())]) == [7, _, 8]
+}
+```
+
+The first `()` makes the `tuple<>` valid and ticks. Each later one is
+given to a valid `tuple<>` and is no tick, so `mark` publishes once and
+`count_ticks` is evaluated once (TIME-7). A struct with no field and a
+`list<V, 0>` do the same. In `left` the inner `tuple<>` is valid once it
+is published, so the pair is `all_valid` (TIME-9) and `left` runs, reading
+`pair[0]` alone (TIME-1); its third cycle ticks for the 8, and the `()`
+beside it is no tick.
+Conformance source is planned, not supplied by this example.
+
 Deliberate rejection, complete module, value code in a test (TST-3):
 
 ```hgl
@@ -449,8 +507,9 @@ as an argument (TST-16).
 
 ## Execution-error expectations
 
-- **TST-10.** `assert raises("code")` requires one literal catalogued execution
-  code. Run its block once. A matching escaping error passes only after normal
+- **TST-10.** `assert raises("code")` requires one string literal that is
+  an accepted code of the test's module (ERR-16); any other argument
+  rejects (`test.raises_code`). Run its block once. A matching escaping error passes only after normal
   cleanup succeeds; then continue after the assertion. Normal completion, a
   different code, or failed cleanup fails the test. Preserve earlier effects.
   Captured errors and returned Err are ordinary data, not escaping failures.
