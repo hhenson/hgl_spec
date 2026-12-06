@@ -314,8 +314,8 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | injectable | `inject.position` | `inject run_config` in a function, or in a test that is no integration test (RUN-6); the name |
 | injectable | `inject.configuration` | A configuration in braces on an `inject` of a capability that is not `run_config` (RUN-6); the brace |
 | injectable | `inject.no_scheduler` | `scheduled()` in a node that injects neither `scheduler` nor `alarm` (TIME-9); the selector |
-| injectable | `store.reserved_key` | A key of the global store that is the run's own, `"run.output"` (TIME-8); the key |
-| injectable | `store.key_type` | A key of the global store used with two types in one program: a `put` or a `get` of another type than an earlier use of the key has (TIME-8, core's CAP-6); the later use |
+| injectable | `store.reserved_key` | A key of the global store that is the run's own, `"run.output"` (TIME-12); the key |
+| injectable | `store.key_type` | A key of the global store used with two types in one program: a `put` or a `get` of another type than an earlier use of the key has (TIME-12, core's CAP-6); the later use |
 | phase | `node.nested` | `state`, `cache`, `inject`, `start`, `when`, or `stop` inside a block of a temporal function (TIME-3, TIME-5); keyword |
 | phase | `node.in_value_function` | `state`, `cache`, `inject`, `start`, `when`, or `stop` in a `const fn` (FN-1, FN-9); keyword |
 | phase | `node.declaration_order` | `state`, `cache`, or `inject` after a `start`, `when`, or `stop` (TIME-5); the declaration |
@@ -441,7 +441,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 
 | Execution code | Required condition |
 | --- | --- |
-| `value.missing_key` | Strict ordinary dictionary lookup has no member; also the code of the failure that `get` of an absent key gives, of a dictionary (ERR-6) or of the global store (TIME-8, core's CAP-6) |
+| `value.missing_key` | Strict ordinary dictionary lookup has no member; also the code of the failure that `get` of an absent key gives, of a dictionary (ERR-6) or of the global store (TIME-12, core's CAP-6) |
 | `key.unstable` | An `any` that holds an `f64`, or a value of a type that holds one, is given to a set or as a dictionary's key (TYPE-1) |
 | `value.null` | A `T?` that holds null is read where a T is expected, a connection's by the node that reads it among them (ERR-12) |
 | `value.index_out_of_range` | An index outside a list, at or past its size or, counted from the end, before its first position, where a read or an assignment evaluates it (EXPR-3, EXPR-7). In a graph, of a structural list that grows, only a write before its first position: a write past its end extends it and a read outside it is not valid; a write into an atomic list is of its ordinary payload, and fails outside it (GEN-21). No write under the option of `setitem_` that makes such a write nothing has this code (GEN-20) |
@@ -450,8 +450,8 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | `value.byte_range` | Bytes construction receives an octet outside 0–255 |
 | `enum.no_member` | An enum is constructed, where it is evaluated, from an `i64` or a `str` that is no member's number or name (TYPE-7) |
 | `switch.unmatched` | A `switch` with no `default` is given a selector that matches none of its labels, in composition as elsewhere (CTRL-6) |
-| `store.key_type` | A `put` or a `get` of a key of the global store of another type than an earlier use of the key, where the two uses are not in one program (TIME-8, core's CAP-6) |
-| `store.reserved_key` | Proposed: a key of the global store that is the run's own, `"run.output"`, where the program's text does not fix the key and it takes that value as the graph is built, or in a call the run decides (TIME-8, core's CAP-6) |
+| `store.key_type` | A `put` or a `get` of a key of the global store of another type than an earlier use of the key, where the two uses are not in one program (TIME-12, core's CAP-6) |
+| `store.reserved_key` | Proposed: a key of the global store that is the run's own, `"run.output"`, where the program's text does not fix the key and it takes that value as the graph is built, or in a call the run decides (TIME-12, core's CAP-6) |
 | `numeric.division_by_zero` | A checked division's Err is raised, given where its `f64` is expected (ERR-5, ERR-15); see the [core numeric contract](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md) |
 | `numeric.out_of_range` | A result is outside its type's range: an `i64`, a `duration`, an instant or a count of a `tenor`; or a `str` is repeated a count below zero; see the core [numeric](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md) and [scalar operator](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md) contracts |
 | `numeric.invalid_tolerance` | A tolerance of `==` or `!=`, `abs` or `rel`, is negative or not finite; see the [core numeric contract](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md) |
@@ -480,7 +480,7 @@ source rejection where the type is written, and an execution failure for
 what an `any` holds. Proposed: `store.reserved_key` is a third, a source
 rejection where the program's text fixes the key, and an execution
 failure where it does not: as the graph is built, where the key is fixed
-then, and as the call is evaluated, where the run decides it (TIME-8).
+then, and as the call is evaluated, where the run decides it (TIME-12).
 Unlisted failures still fail;
 they cannot satisfy a coded expectation. Delta equality/bounds checks require
 prior typing/formation; provider-backed key checks use the required run context.

@@ -1,12 +1,12 @@
 # Temporal model
 
 Status: agreed publication, handler, state/cache, and capability baseline.
-The alarm, the run-wide keyed store, collection validity with
+TIME-11, the alarm, is agreed. TIME-12, the run-wide keyed store, is
+agreed, but for what begins "Proposed:" in it: that sentence and those
+after it in its paragraph are proposed. Collection validity with
 `all_valid` (TIME-9), and the read of a collection's child and of a
-collection whole (TIME-1) are agreed.
-In TIME-8, "Proposed:" begins what is proposed: that sentence and those
-after it in its paragraph. The sentence of TIME-9 that begins "Proposed:"
-is proposed.
+collection whole (TIME-1) are agreed. The sentence of TIME-9 that begins
+"Proposed:" is proposed.
 
 ## Grammar
 
@@ -737,52 +737,54 @@ taken (`type.mismatch`); and `return low + 1.0` in `pick`, a read of a
 
 ## Alarm and global state
 
-`alarm` is a scheduler that tracks nothing: a node asks it for a wake, and
-that wake is neither queried, moved, nor cancelled. It keeps the earliest
-wake asked for and is best effort. Any node injects it, with temporal inputs
-or with none, in place of `scheduler`. An alarm keeps no record of a wake, so
-its wake is told from the inputs (TIME-9): an evaluation in which a temporal
-input has ticked runs the handlers that tick wakes, and one in which none
-has ticked is the alarm's, and runs the handlers a wake does (TIME-3). A
-wake that lands with an input's tick is not told from the tick. In a node
-with no temporal input every handler subscribes to none, so a `when` with no
-selector handles the wake as `when scheduled()` does. The
-[generator form](control-flow-and-sources.md) owns its own wake mechanism.
-
-`global_state` is a run-wide typed store with const string keys. Before the
-graph is built it holds what the run's application put there (UNIT-14), and
-nothing else. A graph that injects it puts values there as it is built
-(FN-9), before any node of that graph starts. Nothing outside the program
-puts a value in it. All uses of a key bind
-the same exact ordinary type: a use of another type rejects where the two
-uses are in one program, and fails as it runs where they are not, each
-with `store.key_type`. Binding alone does not initialize a value. `get`
-of an absent entry can fail and says so: it takes its form from its place
-(ERR-15), and its failure has the code a dictionary's has,
-`value.missing_key` (ERR-6). A write preserves the type. Writable borrows are
-hook-scoped; retained results own independent values. Storage access adds no
-activation dependency or temporal endpoint type, and so no rank (TIME-2): a
-`put` is seen by what is evaluated after it, and what a node sees of a `put`
-by a node of its own rank in the same cycle is undefined. A program that
-shares a key between two such nodes takes that order on itself. The key
-`"run.output"` is
-the run's own, where it keeps its output: a program that names it rejects
-(`store.reserved_key`). Proposed: the rejection is in source where the
-program's text fixes the key: the key is a constant expression (FN-1), and
-so is the argument of each `const` parameter or generic value parameter
-it reads, back through the calls that reach it. Where a computation gives
-the key, or an argument on that path, the key is fixed only as the graph
-is built, and building the graph fails with that code. Where a function
-calls itself, directly or through other functions, and the key can differ
-between the calls on the way round, each call's key is fixed and the run
-decides how many calls there are, whatever the first is given: neither
-the text nor the building of the graph fixes which key is used, and the
-call that uses it fails with that code as it is evaluated. The key
-differs where it is computed from a `const` parameter, `key + ".output"`,
-a constant expression FN-1 admits, where it is another `const` parameter,
-as two exchanged on the way round are, and where a call on the way round
-gives it anew, by a literal or by leaving it to a default. A key handed
-round unchanged is as fixed as in a function that does not call itself.
+- **TIME-11.** `alarm` is a scheduler that tracks nothing: a node asks it
+  for a wake, and that wake is neither queried, moved, nor cancelled. It
+  keeps the earliest wake asked for and is best effort. Any node injects
+  it, with temporal inputs or with none, in place of `scheduler`. An alarm
+  keeps no record of a wake, so its wake is told from the inputs (TIME-9):
+  an evaluation in which a temporal input has ticked runs the handlers
+  that tick wakes, and one in which none has ticked is the alarm's, and
+  runs the handlers a wake does (TIME-3). A wake that lands with an
+  input's tick is not told from the tick. In a node with no temporal
+  input every handler subscribes to none, so a `when` with no selector
+  handles the wake as `when scheduled()` does. The
+  [generator form](control-flow-and-sources.md) owns its own wake
+  mechanism.
+- **TIME-12.** `global_state` is a run-wide typed store with const string
+  keys. Before the graph is built it holds what the run's application put
+  there (UNIT-14), and nothing else. A graph that injects it puts values
+  there as it is built (FN-9), before any node of that graph starts.
+  Nothing outside the program puts a value in it. All uses of a key bind
+  the same exact ordinary type: a use of another type rejects where the
+  two uses are in one program, and fails as it runs where they are not,
+  each with `store.key_type`. Binding alone does not initialize a value.
+  `get` of an absent entry can fail and says so: it takes its form from
+  its place (ERR-15), and its failure has the code a dictionary's has,
+  `value.missing_key` (ERR-6). A write preserves the type. Writable
+  borrows are hook-scoped; retained results own independent values.
+  Storage access adds no activation dependency or temporal endpoint type,
+  and so no rank (TIME-2): a `put` is seen by what is evaluated after it,
+  and what a node sees of a `put` by a node of its own rank in the same
+  cycle is undefined. A program that shares a key between two such nodes
+  takes that order on itself. The key `"run.output"` is the run's own,
+  where it keeps its output: a program that names it rejects
+  (`store.reserved_key`). Proposed: the rejection is in source where the
+  program's text fixes the key: the key is a constant expression (FN-1),
+  and so is the argument of each `const` parameter or generic value
+  parameter it reads, back through the calls that reach it. Where a
+  computation gives the key, or an argument on that path, the key is
+  fixed only as the graph is built, and building the graph fails with
+  that code. Where a function calls itself, directly or through other
+  functions, and the key can differ between the calls on the way round,
+  each call's key is fixed and the run decides how many calls there are,
+  whatever the first is given: neither the text nor the building of the
+  graph fixes which key is used, and the call that uses it fails with
+  that code as it is evaluated. The key differs where it is computed
+  from a `const` parameter, `key + ".output"`, a constant expression FN-1
+  admits, where it is another `const` parameter, as two exchanged on the
+  way round are, and where a call on the way round gives it anew, by a
+  literal or by leaving it to a default. A key handed round unchanged is
+  as fixed as in a function that does not call itself.
 
 Accepted illustration, complete module:
 
