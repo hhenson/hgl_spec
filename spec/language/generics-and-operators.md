@@ -36,18 +36,18 @@ first uses it.
 | Outrank | At a rank step, R1 to R8, the candidate the step prefers outranks the other, which is discarded | GEN-5 |
 | Requested output | The result type a call asks for, where it asks for one: what the generic arguments it writes say of the result, `parsed<i64>("a")`, then what its place expects of it. For an operator given as a function, the function type's result | GEN-2, GEN-8, FN-17 |
 | Option | What a call gives by name beyond the operator's parameters: a generic value parameter, which can select among candidates, or a parameter a candidate declares of its own, in its braces or in its parentheses. The call writes it in braces after the callee or after a symbol, `opt{fast: true}(1)`, `a /{zero: .ieee} b`, or, but for one declared in braces, as a named argument, `ratio(a, b, zero: .error)` | GEN-6, GEN-8, FN-18, EXPR-10, EXPR-14 |
-| Condition | A `requires` clause, of an operator or of a candidate | GEN-3 |
+| Condition | A `requires` clause, or a term of one: an operator's, a candidate's, a function's or a struct's | GEN-3 |
 | Widened | Of an argument taken as a wider type than its own: a T as `T?`, a delta as the delta of the nullable, a struct as one it inherits from, any value as `any` | TYPE-14, TYPE-16, TYPE-3, TYPE-8 |
 | Read | Of a `T?` given where a T is expected, or a `result<T, error>` given where a T or a `T?` is: its value is taken. A null fails the read; a failure is raised or, as a `T?`, is null | ERR-12, ERR-15 |
 | Whole | Of a `T?` or a `result<T, error>` operand: given as it is, and not read | ERR-12, ERR-15 |
 | Integer literal | `1`: an `i64`, or an `f64` where its place expects one. Taking it as an `f64` is no widening: that word is for the four widenings above | EXPR-5 |
 | Inline sequence literal | Brackets written where the value is used, `[8, 13]`: a list, or a set or a dictionary where the place expects one | EXPR-9 |
 | Generic parameter | A name a declaration writes in `<...>`: a type parameter; a value parameter, `const N: i64`, which is a constant; or a type pack, `...Ts` | GEN-1, GEN-13 |
-| Generic argument | What a call or an application gives a generic parameter: written, `count<i64>(3)`, or resolved from its place and its arguments | GEN-2, GEN-8 |
+| Generic argument | What a generic parameter is in a call or an application: written after the name, `count<i64>(3)`; given by name, as an option is, `div_(a, b, zero: .error)`; resolved from the place and the arguments; bound by a `requires`; or the default of a value parameter the call leaves out | GEN-2, GEN-3, GEN-8 |
 | Instance | A generic declaration with the generic arguments a call gives it: `less(1, 2)` makes the instance of `less` whose `T` is `i64` | GEN-7, GEN-13 |
-| Membership | In a `requires`, `T in {i64, f64}` or `M in {.fast, .slow}`: the parameter is one of the listed types or values | GEN-3 |
-| Named operator requirement | In a `requires`, `kind_of(U) -> i64`: the operator can be called with those types, and gives that result | GEN-16 |
-| Pass | One turn of a loop that is unrolled where the program is compiled: the loop's body is composed once for each | CTRL-7, CTRL-15, CTRL-16 |
+| Membership | A term of a `requires` written with `in`: what stands on its left is one of what its right lists or names. The right lists types, `T in {i64, f64}`, or values, `M in {.fast, .slow}`, or names a category, `T in struct`. The left is a parameter, the type of a value parameter, `type(N)`, or another type or constant the `requires` may write | GEN-3, GEN-10, GEN-13 |
+| Named operator requirement | A term of a `requires` that names an operator and types, with a result, `kind_of(U) -> i64`, or without: one most-specific value candidate of the operator takes those types. The types and the result are taken as written, with no `T?` and no `result` read. An argument may state `var` or `const`, `iadd_(var T, T)`, and the candidate then marks it so | GEN-16 |
+| Pass | One turn of a loop that is unrolled where the program is compiled, a statement or a loop form: its body, or its expression, is taken once for each key, field, element or number the loop is over | CTRL-7, CTRL-12, CTRL-15, CTRL-16, EXPR-17, FN-19 |
 | Expansion | `...Ts` written among type arguments, `Pair<...Ts>`: it stands for as many arguments as the pack holds | GEN-10 |
 
 ## Grammar
@@ -1395,7 +1395,7 @@ expression; group a constant expression that uses them as operand data.
   | I5 | A constant index of a fixed-size list, where a generic value parameter decides the size or the index (GEN-21) | The code GEN-21 gives: proposed there, `list.index` | GEN-7i |
   | I6 | What a generic argument unrolls or selects (CTRL-15, CTRL-16) | The code the [pass](#terms), the branch or the call written out would have | GEN-7j |
   | I7 | The instances a call makes, within the implementation's bound (GEN-13) | `generic.instance_limit` | GEN-7k |
-  | I8 | Every other rule that rejects for the value of a constant, where a generic value parameter decides it (UNIT-13) | The code the rule gives | GEN-7l |
+  | I8 | Every other rule that rejects for the value of a constant, where a generic argument decides it (UNIT-13) | The code the rule gives | GEN-7l |
   | I9 | The delta of a type that names a type parameter (TYPE-16) | `delta.unsupported_shape`; for the window's read, `payload.unguarded` | GEN-7m |
   | I10 | An application of a generic struct in which an argument is an [expansion](#terms) of a type pack (GEN-10) | `generic.argument_count` | GEN-7n |
   | I11 | A type parameter that the instance binds to `signal`, with `?` or without (TYPE-12, TYPE-14) | `signal.position` | GEN-7o |
@@ -1456,12 +1456,12 @@ expression; group a constant expression that uses them as operand data.
   both branches of its `if` are checked, whatever `flag` is
   (condition 5).
 
-  GEN-7b. **An operator the body uses (D2).** A body may use an operator
-  on what its generic parameters stand for only where its `requires`
-  makes sure every instance will find a candidate.
+  GEN-7b. **An operator the body uses (D2).** Where a call of the
+  declaration decides which candidate a use of an operator selects, the
+  body may make that use only where a candidate is known to take it.
 
   1. D2 judges a use of an operator whose candidate a call of the
-     declaration decides (GEN-5). The uses are these three.
+     declaration decides (GEN-5). The uses:
 
      - A call of the operator, by name or by symbol, that names a
        generic parameter in the type of an argument, in an
@@ -1474,14 +1474,14 @@ expression; group a constant expression that uses them as operand data.
        candidate requires a law of it (GEN-18)
 
   2. The use is admitted where the requirements make a candidate known
-     to take it, in one of these ways.
+     to take it, in one of four ways.
 
      - A candidate takes every generic argument, and every function,
        they admit
      - A [named operator requirement](#terms) states the call (GEN-16)
      - Under a membership of a type parameter each listed type has one,
        and under a membership of a value parameter given as an option
-       each listed value has one that admits it (GEN-3, GEN-6)
+       each listed value has one that [admits](#terms) it (GEN-3, GEN-6)
      - In a loop over the fields of a struct, an `each` holds of the
        field's type (GEN-10)
 
@@ -1618,9 +1618,11 @@ expression; group a constant expression that uses them as operand data.
   `Child<i64>` is a `Base<i64>` (TYPE-3), and `stamp_of` takes a
   `Stamp<i64>`.
 
-  GEN-7e. **Each instance selects its own candidate (I1).** D2 makes
-  sure a candidate exists. Which one is selected is decided in each
-  instance, as for the same use written with the instance's types.
+  GEN-7e. **Each instance selects its own candidate (I1).** D2 and D4
+  judge a use once, for every instance. Each instance then selects its
+  own candidate, conversion or function, as the same use written with
+  the instance's types and values does, and rejects where that use
+  would.
 
   1. I1 judges the candidate of each use of an operator that D2
      admitted, and the conversion or the function of D4: each instance
@@ -1664,9 +1666,9 @@ expression; group a constant expression that uses them as operand data.
   `pair("a", "b")` selects it. `pair(1, 1)` rejects at that call
   (`operator.ambiguous`), as `amb(1, 1)` does (GEN-6).
 
-  GEN-7f. **What the selected candidate asks (I2).** The candidate an
-  instance selects may ask more of its arguments than the one D2 found,
-  and the instance must meet it.
+  GEN-7f. **What the selected candidate asks (I2).** What the candidate
+  an instance selects marks `var` or `const`, or expects, is checked in
+  that instance: D2 does not check it.
 
   1. I2 judges what the selected candidate asks of the call: a `var`
      parameter is given a place (FN-15), a `const` parameter a constant,
@@ -1828,10 +1830,11 @@ expression; group a constant expression that uses them as operand data.
   `list<i64, 0>` rejects at that call (GEN-21; proposed code
   `list.index`).
 
-  GEN-7j. **What a generic argument unrolls or selects (I6).** A loop or
-  a constant `if` that depends on a generic argument has its passes, or
-  its branch, only in an instance, and what they compose is checked
-  there.
+  GEN-7j. **What a generic argument unrolls or selects (I6).** A loop
+  over what a generic argument decides has its passes only in an
+  instance, and what each composes is checked there. So is the branch of
+  a constant `if` in such a pass, or on `key in arg_keys(Ps)`, and a
+  pack given to a call.
 
   1. A loop unrolled, as a statement or as a loop form (EXPR-17, FN-19),
      has its passes only where what it is over is known, and what each
@@ -1913,9 +1916,9 @@ expression; group a constant expression that uses them as operand data.
   compiled, and rejects at that call, though a run of it would return 3.
 
   GEN-7l. **The value of a constant (I8).** A rule that rejects a
-  constant for its value, a duplicate label or a size below zero, is
-  applied where the value is known: in the instance, for a constant a
-  generic argument decides.
+  constant for its value, a duplicate label or a size that is no size,
+  is applied where the value is known: in the instance, for a constant a
+  generic argument decides, D2 and D3 aside.
 
   1. As I5 judges an index, so every other rule that rejects for the
      value of a constant is judged here, where the constant is a generic
@@ -2074,8 +2077,8 @@ expression; group a constant expression that uses them as operand data.
   `tuple<signal, f64>` is no type (EXPR-8).
 
   GEN-7p. **Where an instance rejects.** A body's fault in one instance
-  is reported at the call that asked for that instance, since the
-  declaration itself is sound.
+  is reported at the call, written outside every generic body, that led
+  to that instance, since the declaration itself is sound.
 
   1. An instance in which an entry of I1 to I6 or I8 to I11 does not
      hold rejects at the call that makes the instance, with the code its
