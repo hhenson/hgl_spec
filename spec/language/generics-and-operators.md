@@ -10,7 +10,9 @@ of GEN-3, GEN-5, GEN-6, GEN-10 and GEN-16 that begins "Proposed:" is proposed; i
 they are the step R4 and a sentence each of R2, R3 and R5. In GEN-5
 the place of R1 before R2, of both before R3 and of both before R5,
 and R5's one comparison of an anonymous function's result with the
-other arguments, are proposed too. GEN-19, which
+other arguments, are proposed too, and so is R9, the keeping of scalar
+configuration as a step: GEN-12's sentence on it is agreed.
+GEN-19, which
 reads are calls of `getitem_` and `getattr_`, is agreed. GEN-20, what an
 assignment into a place binds, is agreed, but for the parameter names
 of `setitem_` and `setattr_` in its illustration and the name, kind and
@@ -201,11 +203,13 @@ expression; group a constant expression that uses them as operand data.
   arguments the call gives and R6 the parameters the operator declares,
   one the call leaves to its default and a pack it gives nothing
   included (GEN-12): there one candidate outranks another where it is
-  better at one of them and worse at none; where each is better at one,
-  neither outranks, and both go on. Every other rank step compares the
-  call whole, as it says, and where R2 leaves more than one combination
-  the call is ambiguous there, whatever a later step would make of
-  them. Exactly
+  better at one of them and worse at none. Where each is better at one,
+  neither outranks: at R6 both go on, and at R5 the call is ambiguous.
+  Every other rank step compares the call whole, as it says. Where R2
+  leaves more than one combination, or R5 two candidates that are each
+  better at one argument, the call is ambiguous there
+  (`operator.ambiguous`), whatever a later step would make of them.
+  Exactly
   one candidate is selected. Where the steps leave none the call
   rejects (`operator.no_candidate`), but where A2 gives it another
   code, and where they leave more than one it is ambiguous
@@ -370,9 +374,13 @@ expression; group a constant expression that uses them as operand data.
   `pick<T>(value: delta<atomic<T?>>)`, `pick([1, 2])` selects the first.
   This stands before R6, whatever in either candidate is concrete: with
   `pick<T>(value: T)` and `pick(value: i64?)`, `pick(v)` for an `i64`
-  selects the first. Where two candidates widen the same arguments, R6
-  decides, and where each widens one the other does not, the call is
-  ambiguous.
+  selects the first. Where two candidates that R5 leaves widen the same
+  arguments, R6 decides between them. Where each widens one the other
+  does not, the call is ambiguous here, and R6 to R9 are not applied:
+  with `both<T>(a: T, b: any)` and `both(a: any, b: i64)`, `both(n, n)`
+  for an `i64` is ambiguous, though R6 would rank the second above the
+  first. A candidate that outranks both ends it: with
+  `both(a: i64, b: i64)` beside them the call selects that.
   An anonymous function that writes no result (FN-17) is compared in the
   same step, as one of the arguments: where its body gives a value, a
   candidate whose function type has a result outranks one whose function
