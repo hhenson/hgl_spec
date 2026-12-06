@@ -40,7 +40,7 @@ first uses it.
 | Widened | Of an argument taken as a wider type than its own: a T as `T?`, a delta as the delta of the nullable, a struct as one it inherits from, any value as `any` | TYPE-14, TYPE-16, TYPE-3, TYPE-8 |
 | Read | Of a `T?` given where a T is expected, or a `result<T, error>` given where a T or a `T?` is: its value is taken. A null fails the read; a failure is raised or, as a `T?`, is null | ERR-12, ERR-15 |
 | Whole | Of a `T?` or a `result<T, error>` operand: given as it is, and not read | ERR-12, ERR-15 |
-| Integer literal | `1`: an `i64`, or an `f64` where its place expects one | EXPR-5 |
+| Integer literal | `1`: an `i64`, or an `f64` where its place expects one. Taking it as an `f64` is no widening: that word is for the four widenings above | EXPR-5 |
 | Inline sequence literal | Brackets written where the value is used, `[8, 13]`: a list, or a set or a dictionary where the place expects one | EXPR-9 |
 
 ## Grammar
@@ -51,7 +51,8 @@ generic_parameter = IDENTIFIER | "...", IDENTIFIER, [ cardinality ]
                   | "const", IDENTIFIER, ":", value_type, [ "=", const_expression ] ;
 cardinality = "{", INTEGER_LITERAL, [ ":", ( INTEGER_LITERAL | "*" ) ], "}" ;
 generic_arguments = "<", generic_argument, { ",", generic_argument }, [ "," ], ">" ;
-generic_argument = type | const_expression ;
+generic_argument = type | const_expression | type_expansion ;
+type_expansion = "...", type ;
 requires_clause = "requires", constraint_expression ;
 constraint_expression = constraint_or ;
 constraint_or = constraint_and, { "||", constraint_and } ;
@@ -278,7 +279,7 @@ expression; group a constant expression that uses them as operand data.
   | --- | --- | --- |
   | R1 | It takes the T of fewer `result` operands (ERR-15) | GEN-5f |
   | R2 | It reads an [inline sequence](#terms) as a list where the other reads a set or a dictionary | GEN-5g |
-  | R3 | It takes every [integer literal](#terms) as an `i64` where the other widens one | GEN-5h, GEN-5i, GEN-5j |
+  | R3 | It takes every [integer literal](#terms) as an `i64` where the other takes one as an `f64` | GEN-5h, GEN-5i, GEN-5j |
   | R4 | It takes every `T?` operand [whole](#terms) where the other [reads](#terms) the T of one (ERR-12) | GEN-5k |
   | R5 | It takes an argument as the type it is where the other widens it | GEN-5l, GEN-5m |
   | R6 | Its parameter types are structurally more specific (GEN-12) | GEN-5n |
@@ -743,16 +744,24 @@ expression; group a constant expression that uses them as operand data.
 
   GEN-5h. **Integer literals (R3, R7).** The integer literals of a call
   stay the `i64` they are where a candidate takes every one of them so,
-  and one is widened to an `f64` (EXPR-5) only where no candidate does.
+  and one is taken as an `f64` (EXPR-5) only where no candidate does.
 
   1. R3. A candidate that takes each integer literal as the `i64` it is
-     outranks one for which a literal is widened to an `f64`.
-  2. Whether a literal is widened is settled by the candidates' result
-     and parameter types, by A1 to A5 and not by A6: where a candidate
-     that gives the requested output takes every integer literal as an
-     `i64`, none is widened, and the conditions select among the
-     candidates that do. GEN-5i and GEN-5j say what follows.
-  3. R7. Among candidates that tie and differ only in which integer
+     outranks one that takes a literal as an `f64`.
+  2. A literal's place is the parameter it is given to, or its entry,
+     at any depth, in a tuple or a collection written out. The literal
+     is taken as an `f64` where that place expects an `f64`, or a type
+     that GEN-5d widens an `f64` and no `i64` to, an `f64?` among them
+     (EXPR-5). Elsewhere it is the `i64` it is, and fits as any `i64`
+     does (GEN-5d): as the type it is, or widened, to an `i64?` or an
+     `any` among them. R5 compares a widening, and R3 does not.
+  3. Whether a literal is taken as an `f64` is settled by the
+     candidates' result and parameter types, by A1 to A5 and not by A6:
+     where a candidate that gives the requested output takes every
+     integer literal as an `i64`, none is taken as an `f64`, and the
+     conditions select among the candidates that take every one as an
+     `i64`. GEN-5i and GEN-5j say what follows.
+  4. R7. Among candidates that tie and differ only in which integer
      literals they take as an `f64`, the one that takes every one of
      them as an `f64` is selected.
 
@@ -770,6 +779,11 @@ expression; group a constant expression that uses them as operand data.
 
   impl const fn halved(value: f64) -> str => "f64"
 
+  operator kept<T>(value: T) -> str
+
+  impl const fn kept(value: i64?) -> str => "i64?"
+  impl const fn kept(value: f64) -> str => "f64"
+
   operator added<A, B>(a: A, b: B) -> str
 
   impl const fn added(a: i64, b: f64) -> str => "i64, f64"
@@ -779,18 +793,21 @@ expression; group a constant expression that uses them as operand data.
   test literals {
       assert doubled(1) == "i64"
       assert halved(1) == "f64"
+      assert kept(1) == "i64?"
       assert added(1, 2) == "f64, f64"
   }
   ```
 
   `doubled(1)` selects `doubled(value: i64)`, and `halved(1)`, where
-  there is none, `halved(value: f64)`. No candidate of `added` takes
+  there is none, `halved(value: f64)`. `kept(1)` selects
+  `kept(value: i64?)`, which takes `1` as an `i64` and outranks the
+  `f64` one (condition 2). No candidate of `added` takes
   both literals as an `i64`, so R3 discards none, and R7 selects the one
   that takes both as an `f64`.
 
   GEN-5i. **A candidate its conditions alone exclude (R3).** A candidate
   that fails A6 and no other step is never selected, but it still
-  settles at R3 whether an integer literal is widened. An
+  settles at R3 whether an integer literal is taken as an `f64`. An
   option so does not change what a literal is.
 
   1. A candidate that A6 alone excludes is still compared at R3, but
@@ -800,9 +817,9 @@ expression; group a constant expression that uses them as operand data.
      dictionary, as they do (R2), whether R2 compared any combinations
      or not.
   2. Where such a candidate takes every integer literal as an `i64` it
-     outranks each candidate that widens one, and where the conditions
-     then select none the call has no candidate
-     (`operator.no_candidate`).
+     outranks each candidate that takes one as an `f64`, and no other
+     (GEN-5h, condition 2). Where the conditions then select none the
+     call has no candidate (`operator.no_candidate`).
   3. It outranks nothing at any other step.
   4. A condition that fails does not bring back what R1 or R2 discards.
 
@@ -816,8 +833,17 @@ expression; group a constant expression that uses them as operand data.
   impl const fn opt<const fast: bool = false>(v: i64) -> str requires fast == true => "i64"
   impl const fn opt(v: f64) -> str => "f64"
 
+  operator cap<T>(v: T) -> str
+
+  impl const fn cap<const strict: bool = false>(v: i64) -> str requires strict == true => "i64"
+  impl const fn cap(v: i64?) -> str => "i64?"
+
   test option_given {
       assert opt{fast: true}(1) == "i64"
+  }
+
+  test nullable_is_no_f64 {
+      assert cap(1) == "i64?"
   }
 
   test option_left_out {
@@ -827,9 +853,12 @@ expression; group a constant expression that uses them as operand data.
   ```
 
   In `opt(1)` the first candidate fails its condition alone. It takes
-  `1` as an `i64`, so it outranks the second, which widens it, and the
-  call has no candidate (condition 2). Bounded fragment for condition 4,
-  with `res` a `result<i64, error>`:
+  `1` as an `i64`, so it outranks the second, which takes it as an
+  `f64`, and the call has no candidate (condition 2). In `cap(1)` the
+  first candidate fails its condition alone too, but the second takes
+  `1` as an `i64`, widened to an `i64?`: R3 discards nothing, and the
+  call selects the second. Bounded fragment for condition 4, with `res`
+  a `result<i64, error>`:
 
   ```hgl
   operator k<R, N>(r: R, n: N) -> i64
@@ -1081,7 +1110,10 @@ expression; group a constant expression that uses them as operand data.
      both: a parameter the call omits and a pack the call leaves empty
      included, a pack with its element types and cardinality.
   4. An option only one of them declares (GEN-6) is no parameter of the
-     operator and does not make them differ.
+     operator and does not make them differ where the call does not
+     give it. A call that gives it admits only the candidates that
+     declare it (A3; GEN-6): this step compares only candidates that
+     bound every option the call gives.
   5. Nor does the kind of a function a parameter takes, `const fn(...)`
      in a value candidate where the operator and a temporal candidate
      have `fn(...)`, which is a modifier and no part of the type
@@ -1098,27 +1130,49 @@ expression; group a constant expression that uses them as operand data.
   impl const fn joined(a: i64, b: i64) -> str => "value"
   impl fn joined(a: i64, b: i64) -> str => "graph"
 
+  operator marked<T>(a: T) -> str
+
+  impl const fn marked{upper: bool = false}(a: i64) -> str => "value"
+  impl fn marked(a: i64) -> str => "graph"
+
   fn wired(count: i64) -> str => joined(count, 1)
 
   fn scalar() -> str => joined(1, 2)
+
+  fn plain_mark(count: i64) -> str => marked(count)
+
+  fn upper_mark(count: i64) -> str => marked{upper: true}(count)
 
   test direct {
       assert joined(1, 2) == "value"
       assert eval wired(count: [1]) == ["graph"]
       assert eval scalar() == ["value"]
   }
+
+  test option {
+      assert eval plain_mark(count: [1]) == ["graph"]
+      assert eval upper_mark(count: [1]) == ["value"]
+  }
   ```
 
   `joined(count, 1)` has a temporal argument and selects the temporal
-  candidate. `joined(1, 2)` selects the value candidate: in `scalar` it
-  is an all-scalar call (condition 1), and in the test it is value code
-  (condition 2).
+  candidate. `joined(1, 2)` selects the value candidate, as an
+  all-scalar call in `scalar` (condition 1) and as value code in the
+  test (condition 2). `marked(count)` gives no option: the candidates
+  are of the same parameter types, and the temporal one is selected.
+  `marked{upper: true}(count)` gives an option the value candidate alone
+  declares: A3 admits it alone, and it is lifted (condition 4).
 - **GEN-6.** An operator declares the parameters every candidate takes.
   Where the operator declares a pack, a candidate declares a pack there
   too: one that declares a fixed parameter in a pack's place rejects where
   it is declared. Proposed: with the code `impl.pack`. A candidate for one
   argument alone writes the pack with that cardinality,
-  `values: ...i64{1}`.
+  `values: ...i64{1}`. The operator's configuration parameters (FN-18)
+  are among those every candidate takes: a candidate that does not
+  declare one of them in its own configuration rejects where it is
+  declared (`impl.configuration`): with
+  `operator rounded{places: i64 = 2}(value: f64) -> f64`,
+  `impl const fn rounded(value: f64) -> f64` does.
   A candidate's shape honors them and the operator's generic relationships,
   and it may declare further options of its own, each with a default or
   without. A candidate takes each parameter the operator declares as the
@@ -1240,7 +1294,7 @@ expression; group a constant expression that uses them as operand data.
   all that holds whatever generic arguments it is given: the entries D1
   to D4. Each instance, the declaration with the generic arguments a
   call gives (GEN-13), is judged for what those arguments decide, and
-  for that alone: the entries I1 to I10. Both lists are closed for a
+  for that alone: the entries I1 to I11. Both lists are closed for a
   body. What is no body is judged by its own rule and is no entry here:
   a signature and the kind of each parameter (GEN-1, GEN-13), a default
   (UNIT-7, UNIT-8), a generic struct's or operator's declaration, and a
@@ -1256,7 +1310,7 @@ expression; group a constant expression that uses them as operand data.
 
   | Entry | What is judged | Rejects with |
   | --- | --- | --- |
-  | D1 | The body under every rule of the language, a type parameter standing for a type of which the `requires` says all that is known, and a value parameter, a list's size among them (GEN-13), read as the constant it is, of a value not known: in `fn f<T, N>(items: list<T, N>)`, `N` may be a range's bound, `0..<N`, or an index. No rule rejects here for the value such a constant has, D2 and D3 aside: I5 and I8 judge that. A generic struct applied to a type pack is admitted here where some number of types the pack's cardinality admits fits the struct (GEN-10): I10 judges the number an instance has. What names no generic parameter is judged as in a declaration that has none: a loop unrolled over what names none has its passes here, and a constant `if` in a pass, where its condition names none, composes the branch it selects (CTRL-16). Any other `if` checks both its branches, whatever its condition, but where I6 selects one | The code the rule gives |
+  | D1 | The body under every rule of the language, a type parameter standing for a type of which the `requires` says all that is known, and a value parameter, a list's size among them (GEN-13), read as the constant it is, of a value not known: in `fn f<T, N>(items: list<T, N>)`, `N` may be a range's bound, `0..<N`, or an index. No rule rejects here for the value such a constant has, D2 and D3 aside: I5 and I8 judge that. A generic struct applied to an expansion of a type pack is admitted here where, for some number of types the pack's cardinality admits, the whole list of arguments, those written beside the expansion with the pack's types, is one the struct takes (GEN-10): I10 judges the list an instance has. What names no generic parameter is judged as in a declaration that has none: a loop unrolled over what names none has its passes here, and a constant `if` in a pass, where its condition names none, composes the branch it selects (CTRL-16). Any other `if` checks both its branches, whatever its condition, but where I6 selects one | The code the rule gives |
   | D2 | A use of an operator whose candidate a call of the declaration decides (GEN-5). It is a call of the operator, by name or by symbol, that names a generic parameter in the type of an argument, in an option or a generic argument it gives (GEN-6, GEN-8), or in the output it requests; an operator given where a function type is expected (FN-17), where that type or a generic argument written with the operator names one; and a call given a function the body's own parameter holds, where a candidate requires a law of it (GEN-18). The use is admitted where the requirements make a candidate known to take it: a candidate takes every generic argument, and every function, they admit; a named operator requirement states the call (GEN-16); under a membership of a type parameter each listed type has one, and under a membership of a value parameter given as an option each listed value has one that admits it (GEN-3, GEN-6); or, in a loop over the fields of a struct, an `each` holds of the field's type (GEN-10). An operator called in a pass of I6 is still one the requirements make known | `operator.no_candidate` |
   | D3 | A call of a function, or an application of a struct, that has a `requires` of its own: the body's stated requirements make that `requires` known to hold for what the call gives, a type, the type of a value parameter (GEN-13), the value of one or a constant worked out from it, and a law of a function the body's own parameter holds (GEN-18) alike. They make it known where it holds for everything they admit: under a membership, for each listed type or value. A condition on what names no generic parameter and no such function holds or does not, as in a declaration that has none. The caller states enough to satisfy the callee | `requires.unmet` |
   | D4 | A conversion or a function-type match under a membership: every listed type admits it (GEN-3), at any place that expects a type (an annotation, a `var`, a result, an operand, an element, an argument; EXPR-5) and at a parameter of function type (FN-17). Under `requires T in {i64}`, the body may give a `Child<T>` that inherits `Base<T>` where a `Base<i64>` is expected (TYPE-3), and a named function that takes a `Stamp<i64>` where a `const fn(Stamp<T>) -> i64` is expected | `type.mismatch` |
@@ -1266,17 +1320,18 @@ expression; group a constant expression that uses them as operand data.
   | Entry | What is judged | Rejects with |
   | --- | --- | --- |
   | I1 | The candidate of each use of an operator that D2 admitted, and the conversion or the function of D4: each instance selects its own (GEN-5), as the same use written with the instance's types and values does, with the output a call requests, and one the call's setting admits: a value candidate in a node's hook or a value function and, where a graph is built, a temporal candidate before a value candidate that would be lifted, no value candidate that marks a parameter `var` where an argument is a connection, no temporal one that marks it for a place that holds an ordinary value, and the value candidate for an all-scalar call. An assignment into a connection whose type has no temporal candidate rejects here (GEN-16, GEN-21) | The code the use written out would have |
-  | I2 | What the selected candidate asks of the call: a `var` parameter is given a place (FN-15), a `const` parameter a constant | The code the call written out would have |
+  | I2 | What the selected candidate asks of the call: a `var` parameter is given a place (FN-15), a `const` parameter a constant, and no `expect` of it is false of the constants the call gives (FN-20) | The code the call written out would have |
   | I3 | The type the selected candidate gives: the call is of that type in the instance, and each use the body makes of it is judged there, as for the same body written with the instance's types | The code the body written out would have |
   | I4 | A body that gives no result, a type parameter being bound to none (GEN-1): it is judged as that of a function that declares no result (FN-7). In the instance of `through` that a function giving none makes, a body `=> f(a)` is a statement, and `{ return f(a) }` rejects | `type.mismatch` |
   | I5 | A constant index of a `list<V, N>` or of an `atomic<list<V, N>>` (EXPR-7, GEN-21), where the size or the index is a generic value parameter or is worked out from one, so that the two are known together only here: `fn head<T, N>(xs: list<T, N>) -> T => xs[0]` rejects for a `list<i64, 0>` | The code GEN-21 gives: proposed there, `list.index` |
   | I6 | What a generic argument unrolls or selects (CTRL-15, CTRL-16). A loop unrolled, as a statement or as a loop form (EXPR-17, FN-19), over the keys of a pack among the declaration's generic parameters (GEN-17), over the fields of a struct that a type parameter stands for (GEN-10), or over a range or a fixed-size list whose bound or size names a generic value parameter (EXPR-16): it has its passes only where that is known, and what each pass composes is judged here. The branch a constant `if` selects where a generic argument decides it: in a pass, by a condition that names a generic value parameter or the name of such a loop, and by `key in arg_keys(Ps)` for such a pack, in a pass or outside one. The pack given to a call (FN-19) | The code the pass, the branch or the call written out would have |
   | I7 | The instances a call makes: the one its generic arguments name, and those that instance's body calls for, at any depth, within the implementation's bound (GEN-13) | `generic.instance_limit` |
-  | I8 | As I5 judges an index, so every other rule that rejects for the value of a constant is judged here, where the constant is a generic value parameter or is worked out from one (UNIT-13). That head decides which rules they are; such as a `switch` label that duplicates another (CTRL-6), a size that is no size (TYPE-10, TYPE-11), a number or a name that is no member of its enum (TYPE-7), a key or a member written twice in a dictionary or a set (EXPR-9), a duration or a key that TIME-8 bounds, and a constant expression that fails where a constant is required (ERR-9). The `requires` of what the body calls or applies is not among them: D3 judges it, the value of a constant included | The code the rule gives |
+  | I8 | As I5 judges an index, so every other rule that rejects for the value of a constant is judged here, where the constant is a generic value parameter or is worked out from one (UNIT-13). That head decides which rules they are; such as a `switch` label that duplicates another (CTRL-6), a size that is no size (TYPE-10, TYPE-11), a number or a name that is no member of its enum (TYPE-7), a key or a member written twice in a dictionary or a set (EXPR-9), a duration or a key that TIME-8 bounds, and a constant expression that fails where a constant is required (ERR-9). The rejection of a call by an `expect` of the function it calls is among them (FN-20), and for it a `Type` that names a type parameter, `type(x)` of an `x: T`, is such a constant too (TYPE-18). The `requires` of what the body calls or applies is not among them: D3 judges it, the value of a constant included | The code the rule gives |
   | I9 | The delta of a type that names a type parameter: a `delta` type the body writes of one, `delta<T>` or `delta<Box<T>>`, and the delta that `delta_value` of an endpoint of such a type gives, its type written in the body or not (ERR-14). It stays as written where it is declared and is the delta of the instance's type here (TYPE-16). A type that has none rejects: a `signal` and, proposed, a `Type` or a type that holds one (TYPE-18). And a read of the delta of what the instance makes a window of a duration rejects where its place is neither a `result` nor a `delta<T>?` (TYPE-11): a place of `result<delta<T>, error>` or of `delta<T>?` is one that every instance that has a delta admits (ERR-14) | `delta.unsupported_shape`; for the window's read, `payload.unguarded` |
-  | I10 | An application of a generic struct in which an argument names a type pack among the declaration's generic parameters (GEN-10), `Pair<Ts>`, wherever the body writes it: in an annotation, a construction or a generic argument. The pack stands for as many arguments as it holds in the instance, and the struct takes that number or does not, as in the same application written with the instance's types: a `struct Pair<A, B>` takes a pack of two, and `Pair<Ts>` rejects in the instance whose pack holds one | `generic.argument_count` |
+  | I10 | An application of a generic struct in which an argument is an expansion of a type pack among the declaration's generic parameters (GEN-10), `Pair<...Ts>`, wherever the body writes it: in an annotation, a construction or a generic argument. The expansion stands for as many arguments as its pack holds in the instance, and the struct takes the whole list, the arguments written beside the expansion with those, or does not, as in the same application written with the instance's types: a `struct Pair<A, B>` takes `Pair<...Ts>` for a pack of two and `Pair<bool, ...Ts>` for a pack of one, and each rejects in an instance whose pack holds another number | `generic.argument_count` |
+  | I11 | A type parameter that the instance binds to `signal`, with `?` or without: the body is judged as the same body written with `signal` is, wherever a `signal` is no part of another type (TYPE-12, TYPE-14). A connection of that type as an entry of a tuple or of a list written out (EXPR-8, EXPR-9), or given to a field whose type is a type parameter or the nullable of one that this connection decides (TYPE-5, GEN-2). A field whose parameter the constructor's written arguments, the type expected or another field decides has that type where the body is declared, and D1 judges what it is given; and a type the body writes with the parameter that is none for a `signal`, `tuple<T, f64>`, `Box<T>` or a local's `T` | `signal.position` |
 
-  An instance in which an entry of I1 to I6 or I8 to I10 does not hold
+  An instance in which an entry of I1 to I6 or I8 to I11 does not hold
   rejects at the call that makes the instance, with the code its entry
   gives, and the report names the instance and what in the body does
   not hold: the call in the body, where the entry judges one, and else
@@ -1320,6 +1375,10 @@ expression; group a constant expression that uses them as operand data.
 - **GEN-9.** Property clauses apply to explicit concrete domains. Missing
   metadata gives no algebraic guarantee. Recorded laws are contracts, not
   proofs authorizing reassociation across overflow or floating-point effects.
+  A domain that names a generic parameter is not concrete, and rejects
+  where it is declared (`property.domain`), as
+  `properties<T> { associative }` does on
+  `operator joined<T>(lhs: T, rhs: T) -> T`.
   A clause gives its properties to each domain it names:
   `properties<i64, f64> { associative }` declares the law for `i64` and
   for `f64`. The identity it gives is a value of each of those types, and
@@ -1360,15 +1419,112 @@ expression; group a constant expression that uses them as operand data.
   number of arguments, none included. A generic struct takes an argument for
   each parameter that is no pack and, for its pack, as many as the pack
   admits; one whose only parameter is a pack that admits none may be named
-  bare. An argument that names a type pack stands for as many as that pack
-  holds; where that is a range, the application rejects only when no length
-  in it fits (GEN-7, D1, I10). A type pack is given to `tuple` too:
-  `tuple<Ts>` is the
+  bare.
+  A type pack is given among type arguments as an expansion: `...` before
+  the pack's name, `Pair<...Ts>`, as a pack of values is given to a call
+  (FN-19). Type arguments are the types of a `tuple` and the generic
+  arguments of a struct, of a call, and of a function or an operator given
+  with them and no call (FN-17). An expansion stands for as many
+  arguments as its pack holds, the pack's types in their order, among
+  whatever other arguments the list writes: for a `Ts` of `i64` and `str`,
+  `Pair<...Ts>` is `Pair<i64, str>` and `tuple<bool, ...Ts>` is
+  `tuple<bool, i64, str>`. Where the number the pack holds is a range, the
+  application rejects only when no length in it makes the whole list, the
+  arguments written beside the expansion with the pack's types, one the
+  struct takes (GEN-7, D1, I10). A type pack is no
+  type (GEN-2). Outside an expansion its name is no type argument, so
+  `Pair<Ts>` and `tuple<Ts>` reject (proposed code `pack.unexpanded`), at
+  the name, and where one type is written it rejects as no type
+  (`type.not_a_type`): `list<Ts>`, `value: Ts`.
+  `tuple<...Ts>` is the
   tuple of the pack's types, in their order, and a parameter of that
   type binds `Ts` from the tuple it is given. When `Ts` is empty,
-  `tuple<Ts>` is `tuple<>`. Passing `()` to a parameter of that type
+  `tuple<...Ts>` is `tuple<>`. Passing `()` to a parameter of that type
   binds `Ts` to the empty pack. The angle brackets are required even for
   the empty tuple type.
+  Proposed: among the generic arguments of a call, or of a function or an
+  operator given with them, an expansion is written for the callee's type
+  pack alone: each generic parameter the callee declares before its pack
+  takes one argument that is no expansion, and an expansion that stands
+  for a parameter that is no type pack rejects where it is written
+  (`generic.argument_count`), at its `...`. Proposed: such a list writes
+  the callee's pack whole (GEN-8), the expansion's types among whatever
+  others the list writes for it, whatever number the caller's pack holds:
+  where that is none and the list writes no other, the callee's pack is
+  empty and is not left to the arguments. Proposed: the call is judged
+  where the body is declared (GEN-7, D1), and its expansion gives an
+  instance nothing more to judge. Proposed: the caller's pack stands
+  there for types, and for a number of them, of which the `requires` and its
+  cardinality say all that is known, as a type parameter stands for a
+  type, and what the callee asks of its pack holds for every such pack or
+  the call rejects there. Proposed: the arguments the call writes out for
+  the callee's pack, a pack given with `...` aside (FN-19; GEN-7, I6),
+  are as many as the callee's pack holds, the types the list writes for
+  it beside the expansion counted with the caller's, for every pack the
+  caller's `requires` and cardinality together admit: an argument beyond
+  the least number the callee's pack may so hold rejects, at that
+  argument, and fewer than the greatest reject at the call's closing
+  parenthesis (`pack.cardinality`). Proposed: with
+  `const fn echo<...Ts>(value: tuple<...Ts>) -> tuple<...Ts>` and
+  `const fn f<...Ts>(items: ...Ts) -> i64`, in the body of
+  `const fn relay<...Us>(xs: tuple<...Us>) -> i64` the call
+  `echo<...Us>(xs)` is admitted, `xs` being the tuple of the callee's
+  pack, and `f<...Us>(1)` rejects where `relay` is declared, at `1`,
+  whatever a call of `relay` gives: a `Us` may hold none. Proposed: in a
+  `relay` that states `requires tuple<...Us> == tuple<i64, str>`, every
+  `Us` is `i64` and `str`, whatever its cardinality alone admits, and
+  `f<...Us>(1, "a")` is admitted.
+  Proposed: what follows the `...` is a pattern, as `endpoint<As>` is in
+  a parameter's `...endpoint<As>` (FN-8): a type that names one type pack
+  of the declaration, once or more, where a type is written in it, and
+  the expansion is the pattern once for each type the pack holds, that
+  type where the name is. Proposed: `tuple<...list<Ts>>` is
+  `tuple<list<i64>, list<str>>` for that `Ts`. Proposed: a pack that an
+  expansion written inside the pattern names is that expansion's and
+  none of the pattern's, so `...tuple<...Ts>` names none. Proposed: the
+  pattern's pack is the first it names, in the order the pattern is
+  written, whatever order the packs are declared in, and the name of
+  another pack after it in the pattern stands as it does outside an
+  expansion and rejects as there: `tuple<...Pair<As, Bs>>` at `Bs`
+  (`pack.unexpanded`), in a declaration of `<...Bs, ...As>` too.
+  Proposed: an expansion among type arguments whose pattern names no type
+  pack of the declaration, `tuple<...i64>` or `tuple<...tuple<...Ts>>`,
+  rejects (`pack.undeclared`), at its `...`.
+  Proposed: a type that writes an expansion is matched part for part as
+  any other is (GEN-2), with the type a place expects of a result, with
+  the value a field is given in a construction, and with an argument,
+  and the match binds an unresolved pack through its expansion. Proposed:
+  the other arguments of the expansion's list, an expansion of a
+  resolved pack counted as the types it holds, are matched from the
+  front and from the back, and the pack is the types between them, in their order, each
+  matched with the pattern where the expansion has one:
+  `tuple<bool, ...Ts>` matched with `tuple<bool, i64, str>` binds `Ts` to
+  `i64` and `str`, and `tuple<...list<Ts>>` matched with
+  `tuple<list<i64>, list<str>>` binds it to the same. Proposed: two
+  expansions of unresolved packs in one list fix no split and bind
+  neither, `tuple<...As, ...Bs>`, and a call that nothing else resolves
+  them for rejects (`generic.unresolved`, GEN-8).
+  Proposed: an expansion among type arguments gives the
+  pack's types in the pack's order and none of its keys (GEN-17), so of a
+  pack that holds its entries under names, a named pack's (FN-8) or a
+  function's parameters, it is the types alone: for `kwargs: ...{Ks}`
+  given `size: 2, side: "bid"`, `tuple<...Ks>` is `tuple<i64, str>`.
+  Proposed: binding a pack through an expansion decides its types, and so
+  their number, in order, and no key. Proposed: a named pack, `...{Ks}`
+  (FN-8), or a function type, `fn(...{Ps})` (GEN-17), of the declaration
+  gives the
+  pack its keys, whether it is matched before the expansion or after it
+  (GEN-2). Proposed: matched after, it is checked against the types the
+  expansion decided, as against a pack the call writes (GEN-8): a named pack given
+  an entry more or fewer rejects (`pack.cardinality`), one given an entry
+  of another type rejects (`type.mismatch`), and a function whose
+  parameters are not of those types, in that order, does not fit the
+  function type (FN-17). Proposed: an entry that neither gives a name
+  keeps its position as its key (GEN-17).
+  Proposed: the form in braces, `...{Ks}`, which gives each entry under
+  its name where names are taken, in a named pack and in a function type
+  (FN-8, GEN-17), is no type argument, since none is given by name:
+  `tuple<...{Ks}>` rejects where it is parsed (`syntax.expected_token`).
   `field_types(S)`, of a struct type `S`, is a view of its fields' types,
   read where the program is compiled: the declared type of each field,
   one for each, a field `S` has from a parent included, in the order a
@@ -1377,7 +1533,18 @@ expression; group a constant expression that uses them as operand data.
   the view of a `Box<i64?>` is `i64?`. It is the type declared, whatever
   the field holds: a field of an abstract struct gives that struct. The
   view is written after the `in` of an `each` or an `any` in a `requires`
-  (GEN-3), and nowhere else. `each T in field_types(S) { ... }` checks
+  (GEN-3), and nowhere else. It is given one argument, positional and
+  written as a name: given none, several, a named argument, or one that
+  is no name, it rejects (`field_types.form`), as `field_types()`,
+  `field_types(S, U)`, `field_types(s: S)`, `field_types(3)` and
+  `field_types((S))` do: a name in parentheses is not written as a name.
+  That code is of the argument's form alone. The name stands in a type
+  position and rejects there as any name does, at the name: one that
+  nothing binds with `name.unknown` (UNIT-10), `field_types(Missing)`,
+  and one that binds no single type, a local, a function, a generic
+  value parameter or a type pack, with `type.not_a_type`,
+  `field_types(value)` of a parameter `value`.
+  `each T in field_types(S) { ... }` checks
   every field's type, and holds for a struct that has no field, where an
   `any` does not. An `any` over the view that stands as a positive
   conjunct binds an unresolved generic as one over a pack does, the
@@ -1479,6 +1646,9 @@ expression; group a constant expression that uses them as operand data.
   compile-time data; a named operator requirement tests callability with the
   supplied types. A result arrow constrains that operator's result type and
   is not admitted on a predicate call. This grants no arbitrary function calls.
+  What a named operator requirement is given are types: an argument that
+  is a value, `leaf(7)`, or a set, `leaf({i64, str})`, rejects where the
+  requirement is written (`requirement.operand`).
   A requirement names a value operation, whatever declares it: it is tested
   against the operator's value candidates, and holds where one most-specific
   value candidate takes the types supplied (GEN-5). So what a graph requires
@@ -1711,7 +1881,7 @@ expression; group a constant expression that uses them as operand data.
   | Atomic projection of a connection (EXPR-7) | The lifted call of the value candidate (FN-6) |
   | A child of a structural connection by a key or an index that is itself a connection (GEN-21, TIME-10) | The temporal candidate, the key its input, or the value candidate lifted (FN-6) where the type declares no temporal one |
   | Structural projection of a connection, in composition (EXPR-7) | The temporal candidate, or the value candidate lifted (FN-6) where the type declares no temporal one; core's selects the child connection and creates no node, but for an index of a list that grows which GEN-21 has followed as a connection is |
-  | In a hook, a collection's child, `parts[i]` or `quote.bid`, a `ref` parameter's child among them (ERR-14, TIME-9, FN-16) | No call: it is an endpoint, and ERR-14 says how its payload is read |
+  | In a hook, a child of a type with children, `parts[i]` or `quote.bid`, a `ref` parameter's child among them (ERR-14, TIME-9, FN-16) | No call: it is an endpoint, and ERR-14 says how its payload is read |
   | A property of a capability (TIME-8), of a native type (NATIVE-6) or of a `delta<T>` (TYPE-16); `.value` and `.error` of a result (ERR-3) or of a capture (ERR-7) | No call: each is the language's own form, and takes no candidate |
 
   Accepted illustration, a fragment; the parameter names are those core's
@@ -2200,7 +2370,7 @@ struct Label {
 operator shown<T>(value: T) -> str
 impl const fn shown<T>(value: T) -> str requires T in struct => "a struct"
 impl const fn shown(value: Point) -> str => "a point"
-impl const fn shown<...Ts>(value: tuple<Ts>) -> str => "a tuple"
+impl const fn shown<...Ts>(value: tuple<...Ts>) -> str => "a tuple"
 
 test selection {
     assert shown(Label(text: "a")) == "a struct"
@@ -2211,7 +2381,7 @@ test selection {
 
 A `Label` selects the candidate for any concrete struct. A `Point` selects the
 candidate that names it: a concrete type outranks a variable (GEN-5). A
-tuple selects the candidate whose `tuple<Ts>` binds `Ts` to `i64` and
+tuple selects the candidate whose `tuple<...Ts>` binds `Ts` to `i64` and
 `str`. Deliberate rejection: `shown(1)`, an `i64`, which is no struct and
 no tuple (`operator.no_candidate`). Conformance planned.
 
@@ -2221,7 +2391,7 @@ Accepted illustration, complete module (GEN-5).
 module examples.tuple_specificity
 
 operator p<T>(value: T) -> str
-impl const fn p<...Ts>(value: tuple<Ts>) -> str => "pack"
+impl const fn p<...Ts>(value: tuple<...Ts>) -> str => "pack"
 impl const fn p<A, B>(value: tuple<A, B>) -> str => "pair"
 
 test pair { assert p((1, "a")) == "pair" }
@@ -2262,7 +2432,8 @@ declarations of one row stand together.
 | I7 | `climb`, below | `climb<0>(3)` rejects (`generic.instance_limit`) |
 | I8 | `pick`, below | `pick` is accepted where declared, and so is `pick<2>(v)`. `pick<1>(v)` rejects at that call (`switch.duplicate_label`), the report naming the instance `pick<1>` and the label `K` |
 | I9 | `watch`, below, with `count` a connection of `i64`, `prices` one of `rolling_window<f64, 3s, 2s>` and `tick` a `signal` | `watch` is accepted where declared, and so are `watch(count)` and `watch(prices)`. `watch(tick)` rejects at that call (`delta.unsupported_shape`), the report naming the instance and the `delta<T>`. With `let d: delta<T> = delta_value(x)` in its place, `watch` is still accepted where declared and `watch(count)` with it, and `watch(prices)` rejects at that call (`payload.unguarded`) |
-| I10 | `struct Pair<A, B> { fields: tuple<A, B> }` and `check`, below | `check` is accepted where declared: a pack of two fits `Pair`. `check((1, 2))` is accepted. `check((1,))` rejects at that call (`generic.argument_count`), the report naming the instance and `Pair<Ts>`. With `...Ts{3:*}`, `check` rejects where it is declared (`generic.argument_count`): no length it admits fits |
+| I10 | `struct Pair<A, B> { fields: tuple<A, B> }`, and `check` and `flagged`, below | `check` is accepted where declared: a pack of two fits `Pair`. `check((1, 2))` is accepted. `check((1,))` rejects at that call (`generic.argument_count`), the report naming the instance and `Pair<...Ts>`. With `...Ts{3:*}`, `check` rejects where it is declared (`generic.argument_count`): no length it admits fits. `flagged` counts its `bool` with the pack: `flagged((1,))` is accepted, and `flagged((1, 2))`, whose list is three, rejects at that call (`generic.argument_count`), the report naming `Pair<bool, ...Ts>` |
+| I11 | `second_of`, below, with `bid` a connection of `f64` and `tick` a `signal` | `second_of` is accepted where declared, and so is `second_of(bid, bid)`. `second_of(tick, bid)` rejects at that call (`signal.position`), the report naming the instance and the entry `x`: `tuple<signal, f64>` is no type (EXPR-8) |
 
 ```hgl
 const fn pick<const K: i64>(v: i64) -> str {
@@ -2280,10 +2451,17 @@ fn watch<T>(x: T) -> bool {
     }
 }
 
-const fn check<...Ts>(xs: tuple<Ts>) -> bool {
-    let p: Pair<Ts>? = null
+const fn check<...Ts>(xs: tuple<...Ts>) -> bool {
+    let p: Pair<...Ts>? = null
     return true
 }
+
+const fn flagged<...Ts>(xs: tuple<...Ts>) -> bool {
+    let p: Pair<bool, ...Ts>? = null
+    return true
+}
+
+fn second_of<T>(x: T, bid: f64) -> f64 => (x, bid)[1]
 ```
 
 Conformance planned.
@@ -2719,6 +2897,141 @@ same. `f<i64>(1, true)` rejects at `true`: the pack is `i64` alone, and
 one argument more is given than it takes (`pack.cardinality`).
 `f<i64>(true)` rejects too, the one argument being no `i64`
 (`type.mismatch`).
+
+Accepted illustration, complete module, a type pack among type arguments
+(GEN-10):
+
+```hgl
+module examples.pack_expansion
+
+struct Pair<A, B> {
+    first: A
+    second: B
+}
+
+struct Row<...Ts> {
+    cells: tuple<...Ts>
+}
+
+struct Tagged<...Ts> {
+    cells: tuple<str, ...Ts>
+}
+
+const fn echo<...Ts>(value: tuple<...Ts>) -> tuple<...Ts> => value
+
+const fn row<...Ts>(value: tuple<...Ts>) -> Row<...Ts> => Row<...Ts>(cells: value)
+
+const fn pairs<...Ts{2}>(value: tuple<...Ts>) -> bool {
+    let pair: Pair<...Ts>? = null
+    return true
+}
+
+test expansion {
+    let same = echo((1, "a"))
+    let same_typed: tuple<i64, str> = same
+    let none = echo(())
+    let none_typed: tuple<> = none
+    let cells = row((1, "a"))
+    let cells_typed: Row<i64, str> = cells
+    let tagged = Tagged<i64, bool>(cells: ("n", 1, true))
+    assert same[1] == "a"
+    assert cells.cells[0] == 1
+    assert tagged.cells[2]
+    assert pairs((1, "a"))
+}
+```
+
+Each `let` with no annotation gives its call no place to resolve `Ts`
+from (GEN-2), so the argument binds it. `echo((1, "a"))` binds `Ts` to
+`i64` and `str`, and gives a `tuple<i64, str>`; `echo(())` binds it to
+the empty pack. In that instance of `row`, `Row<...Ts>` is
+`Row<i64, str>`. `Tagged<i64, bool>` has a field of
+`tuple<str, i64, bool>`. In `pairs`, `Pair<...Ts>` gives `Pair` the two
+types its pack holds. Deliberate rejections where the program is compiled
+(GEN-10): `value: tuple<Ts>` in `echo` and `let pair: Pair<Ts>? = null` in
+`pairs`, each a pack's name with no `...`, at `Ts` (proposed code
+`pack.unexpanded`); `value: list<Ts>`, a pack where one type is written
+(`type.not_a_type`); and `pairs` declared with `...Ts{3:*}`, of which no
+length fits `Pair` (`generic.argument_count`). Conformance planned.
+
+Proposed illustration, complete module, a pattern and a pack that holds
+its entries under names (GEN-10, GEN-17):
+
+```hgl
+module examples.pack_patterns
+
+const fn columns<...Ts>(value: tuple<...list<Ts>>) -> tuple<...list<Ts>> => value
+
+const fn sample<R, ...Ps>(f: const fn(...{Ps}) -> R, given: tuple<...Ps>) -> bool => true
+
+const fn sized<...Ks>(kwargs: ...{Ks}) -> bool
+    requires tuple<...Ks> == tuple<i64, str> => true
+
+const fn after_flag<...Ts>(value: tuple<bool, ...Ts>) -> bool
+    requires tuple<...Ts> == tuple<i64, str> => value[0]
+
+const fn defaulted<...Ks>(defaults: tuple<...Ks>, kwargs: ...{Ks}) -> bool
+    requires any k in arg_keys(Ks) { k == "size" }
+          && any k in arg_keys(Ks) { k == "side" } => true
+
+const fn echo<...Ts>(value: tuple<...Ts>) -> tuple<...Ts> => value
+
+const fn relay<...Us>(xs: tuple<...Us>) -> tuple<...Us> => echo<...Us>(xs)
+
+const fn split<...As, ...Bs>(value: tuple<...As, ...Bs>) -> bool => true
+
+const fn scaled(scale: f64, count: i64) -> f64 => scale
+
+test patterns {
+    let ints = [1, 2]
+    let names = ["a"]
+    let both = columns((ints, names))
+    let both_typed: tuple<list<i64>, list<str>> = both
+    assert sample(scaled, (2.0, 3))
+    assert sized(size: 2, side: "bid")
+    assert after_flag((true, 1, "a"))
+    assert defaulted((0, ""), size: 2, side: "bid")
+    let relayed = relay((1, "a"))
+    let relayed_typed: tuple<i64, str> = relayed
+}
+```
+
+`columns((ints, names))`, with no place to resolve `Ts` from, binds it
+to `i64` and `str` from the lists' element types. `Ps` is the parameters
+of `scaled`, `scale: f64` and
+`count: i64`, and `tuple<...Ps>` is `tuple<f64, i64>`, their types
+without their names. `Ks` is `size: i64` and `side: str`, and
+`tuple<...Ks>` is `tuple<i64, str>`. `after_flag` binds `Ts` to the
+types its `bool` leaves, `i64` and `str`. In `defaulted`, the tuple
+decides the types of `Ks`, `i64` and `str`, and the named arguments give
+them the keys `size` and `side`, which its `requires` reads: with the
+positions 0 and 1 for keys it would not hold. `relay` writes the pack of
+`echo` whole, and its call is judged where `relay` is declared.
+Deliberate rejections where the
+program is compiled: `sample(scaled, (2.0, "a"))`, a `str` where
+`count`'s `i64` stands (`type.mismatch`);
+`sized(side: "bid", size: 2)`, whose pack is in the
+order given and makes `tuple<str, i64>`, and `after_flag((true, 1))`,
+whose pack is `i64` alone (`requires.unmet`);
+`defaulted((0, ""), size: 2, side: "bid", more: 1)`, one entry more
+than the tuple decided, at `more` (`pack.cardinality`), and
+`defaulted((0, ""), size: 2, side: 3)`, an
+`i64` where it decided a `str` (`type.mismatch`);
+a body `=> f<...Us>(1)` in a `relay` that gives an `i64`, with
+`const fn f<...Ts>(items: ...Ts) -> i64`, where `relay` is declared, at
+`1`, since a `Us` may hold none (`pack.cardinality`), and
+`same<...Us>(xs, xs)` there, with `const fn same<T>(a: T, b: T) -> T`,
+whose `T` is no pack, at its `...` (`generic.argument_count`);
+`split((1, "a"))`, whose two expansions fix no split
+(`generic.unresolved`);
+`value: tuple<...i64>`, a pattern that names no pack, and
+`value: tuple<...tuple<...Ts>>`, whose pack is the inner expansion's,
+each at its first `...` (`pack.undeclared`);
+`value: tuple<...Pair<As, Bs>>` in a declaration of
+`<...As, ...Bs>`, with the `Pair` above, a second pack in the pattern, at
+`Bs` (`pack.unexpanded`); and `held: tuple<...{Ks}>`, the form in braces
+among type arguments, at `{` (`syntax.expected_token`). Conformance
+planned.
 
 Deliberate rejection (ERR-15, `operator.ambiguous`), a candidate whose
 condition admits two arrangements:

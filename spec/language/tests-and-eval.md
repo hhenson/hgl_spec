@@ -398,8 +398,8 @@ valid (UNIT-8). A `false` ticks a signal only through a connection, as
 `from_beat` gives it one: written in the signal's own trace it rejects.
 Conformance source is planned, not supplied by this example.
 
-Accepted illustration, complete module, a fixed collection that has no
-child (TIME-7, TIME-9):
+Accepted illustration, complete module, a tuple, a struct and a fixed
+list that have no child (TIME-7, TIME-9):
 
 ```hgl
 module examples.no_child
@@ -436,7 +436,7 @@ fn left(pair: tuple<i64, tuple<>>) -> i64 {
     }
 }
 
-test a_collection_with_no_child {
+test a_type_with_no_child {
     assert eval mark(x: [1, 2, 3]) == [(), _, _]
     assert eval count_ticks(value: [(), _, ()]) == [1, _, _]
     assert eval count_empty(value: [Empty(), _, Empty()]) == [1, _, _]
@@ -531,7 +531,10 @@ as an argument (TST-16).
   `expect-error` after `#`
   and any spaces or tabs, without that form or not alone on its line, is
   invalid metadata (TST-14). The code is read as a string literal and, with
-  its category, must be a row of the diagnostic catalog. The enclosing named
+  its category, must be a row of the diagnostic catalog; with the category
+  `constraint` it may also be any accepted code of the module (ERR-16), the
+  code of a call that an `expect` rejects where it is compiled (FN-20).
+  The enclosing named
   test/declaration/import owns the whole rejection case: the one whose lines
   include the annotated line, a helper or test of an unnamed context owning
   its own lines. Reliable source boundaries are required: an item that shares
