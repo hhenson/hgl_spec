@@ -52,7 +52,31 @@ CTRL-9 places the opening brace of an `if`, `for`, `switch`, `when`, or
   counts as modified in the
   cycle the branch starts, published in that cycle or not (TIME-3), and
   its `last_modified` (core's END-6) is that cycle's evaluation time: the
-  branch's nodes run once with the values held.
+  branch's nodes run once with the values held. A `signal` holds nothing
+  and has no delta in any cycle (TYPE-12, TYPE-16): it counts as
+  modified, and no more is said of it here. The delta of any other such
+  input in that cycle (TIME-9) is the value it holds, whole, whatever its
+  type but a window and whatever it published in the cycle: the delta
+  that takes an endpoint that holds nothing to what this one holds
+  (TIME-7), with every
+  entry of a dictionary and every position of a list that holds a value in
+  `updated`, every member of a set in `added`, every valid field of a
+  struct and position of a tuple, the size of a `list<V>`, where it is
+  not zero, in `size_modified` (TYPE-16), and nothing removed. An
+  endpoint that is valid and has no value to read whole (TIME-1), as a
+  struct one of whose fields holds none, has there the delta of the
+  children that hold one. A node that starts
+  in a branch has seen no earlier delta, so its first holds everything.
+  A window is the exception, its delta being one V, which cannot hold it
+  whole (TYPE-11): as its branch starts a window counts as modified and
+  has no delta, a value arriving in that cycle or not, as where a value
+  only leaves one of a duration (TYPE-11), and what it holds is read as
+  its value. A child that is a window, a dictionary's entry or a
+  struct's field, is so too, and its parent's delta has for it what it
+  has for a child that did not change (TYPE-16), as in a cycle in which
+  a value only leaves it: no entry in `updated`, and null for the field.
+  The parent still counts as modified and has its delta, one that names
+  no change where every child is a window.
 - **CTRL-3.** A consumed temporal if without else supplies a typed never-ticking
   branch, not a default scalar. It holds no value, so while it is selected
   the `if`'s value is not valid (CTRL-13). An outputless if has no
@@ -85,9 +109,10 @@ CTRL-9 places the opening brace of an `if`, `for`, `switch`, `when`, or
   and add no membership.
 - **CTRL-8.** During node evaluation, traversal uses current values/child views
   with hook-scoped borrowed lifetime. Lists preserve index order; sets promise
-  no ordering. `elements` serves lists/sets; dictionaries/bundles use keys,
-  values, or items. Iteration reads what it traverses, so over a `ref`
-  parameter it rejects (FN-16). Conditions inside a loop retain their own
+  no ordering. A hook's `for` is the one a value function writes (CTRL-12):
+  over a list, a set, a dictionary, or a struct, with the names CTRL-12
+  gives each, and no other form traverses one. Iteration reads what it
+  traverses, so over a `ref` parameter it rejects (FN-16). Conditions inside a loop retain their own
   phase rules.
 - **CTRL-9.** After `if`, `for`, `switch`, `when`, or `while`, the first `{`
   outside parentheses, brackets, and a symbol operator's configuration
@@ -226,12 +251,18 @@ CTRL-9 places the opening brace of an `if`, `for`, `switch`, `when`, or
   in which `arg` is `key` has the type of `i` and does not read `args`.
   So does `if key in arg_keys(Ps)` (GEN-17) in any body, in a pass or
   not, where `key` is a generic value parameter or a constant that is a
-  key, `<const key: str = "key">`. Where the pack is among the
-  declaration's generic parameters, that branch is selected and checked
-  in each instance, as a loop's passes are (GEN-7). Elsewhere an `if`
-  checks both its branches, whatever its condition: a generic body is
-  judged once (GEN-7). A condition that is no constant
-  expression checks both branches, as any `if` does.
+  key, `<const key: str = "key">`. In a generic body, such a loop has
+  its passes in each instance where what it is unrolled over names a
+  generic parameter of the declaration, and such an `if`, one in a pass
+  or one on `key in arg_keys(Ps)`, has its branch selected and checked
+  in each instance where its loop, its pack or its condition names one
+  (GEN-7, I6). Where none of them names one, the passes and the branch
+  are those of the declaration, as in a body that is not generic
+  (GEN-7, D1). Elsewhere, outside a pass and on a condition other than
+  `key in arg_keys(Ps)`, an `if` checks both its branches, whatever its
+  condition, a constant one that names a generic value parameter
+  included (GEN-7, D1). A condition that is no constant expression
+  checks both branches, as any `if` does.
 
 Accepted illustrations, statement fragments with `ready` a bool, `items` a
 list, `step` a function in scope, and `scaled` a value function with signature
@@ -360,6 +391,49 @@ CTRL-13). So
 `eval counted_while(open: [false, true, false, true], value: [10, _, _, _])`
 is `[_, 1, _, 1]`. Conformance planned.
 
+Accepted illustration, complete module, the delta of an input as its
+branch starts (CTRL-2):
+
+```hgl
+module examples.branch_delta
+
+fn changes(values: list<i64>) -> list<i64> {
+    when modified(values) { return delta_value(values) }
+}
+
+fn changes_while(open: bool, values: list<i64>) -> list<i64> {
+    if open { changes(values) }
+}
+```
+
+`values` publishes `[10, 20]`, then
+`delta<list<i64>>(updated: [1: 21])`, then nothing, and `open` publishes
+false, nothing, true. The branch starts in the third cycle, where
+`values` publishes nothing: it counts as modified, and its delta there is
+the list it holds, whole, both positions in `updated` and its size, 2,
+in `size_modified`. So
+`eval changes_while(open: [false, _, true], values: [[10, 20], delta<list<i64>>(updated: [1: 21]), _])`
+is `[_, _, [10, 21]]`. Where the branch starts in the cycle of the change,
+`open: [false, true]`, the delta is the whole list too, and not the one
+position published then: the eval is `[_, [10, 21]]`. A struct, a
+`dict<str, i64>` and a `set<i64>` in the list's place give every valid
+field, every entry and every member alike. A window in its place gives
+none: `arrival` of `examples.windows` ([types and values](types-and-values.md),
+TYPE-11) in a branch that starts over a window that holds values is run,
+its window counting as modified, and publishes an `err` coded
+`value.unset_read`, in a cycle in which a value arrives as in one in
+which none does; a handler that reads the window's value there, where it
+is all valid, reads all it holds. An input of
+`dict<str, rolling_window<i64, 3>>` whose windows hold values counts as
+modified as its branch starts, and its delta there is
+`delta<dict<str, rolling_window<i64, 3>>>()`, one with no entry: no
+window has a delta to put there, whether it holds one value or three.
+A read of an entry's value reads all that window holds where the entry
+is `all_valid`, and fails as any read of a window before that does
+(`value.unset_read`, TYPE-11). An input `tick: signal` runs a
+`when modified(tick)` there and has no delta to read (TYPE-16).
+Conformance planned.
+
 Accepted declaration fragments, value functions (CTRL-10, CTRL-11, FN-7):
 
 ```hgl
@@ -461,7 +535,7 @@ proposed, but for the sentences of SOURCE-2 and SOURCE-3 that begin
   type is a generic parameter is accepted where the declaration's
   `requires` leaves that parameter no type but `duration` or `datetime`,
   `requires T == duration` or `requires T in {duration, datetime}`: the
-  body is judged under what it requires (GEN-7), and each instance has
+  body is judged under what it requires (GEN-7, D1), and each instance has
   one of the two.
 - **SOURCE-3.** Targets strictly increase across the invocation, including
   skipped past targets. The first has no predecessor. Agreed: a past

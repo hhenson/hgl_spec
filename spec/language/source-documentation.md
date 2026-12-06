@@ -7,7 +7,8 @@ This is source-language documentation, distinct from specification authoring.
 
 - **SDOC-1.** `/** ... */` immediately before a module, function/native function,
   operator, constant, struct, field, enum, enum member, native type, a
-  native type's property, or test documents that declaration. Only whitespace may intervene. Ordinary comments remain
+  native type's property, a code in a module's `errors` block (ERR-16), or
+  test documents that declaration. Only whitespace may intervene. Ordinary comments remain
   comments. Repeated/unattached documentation or a body comment claiming a
   later declaration is rejected.
 - **SDOC-2.** Write a short summary followed by structured sections. Their
@@ -25,9 +26,10 @@ This is source-language documentation, distinct from specification authoring.
   and parts may have their own documentation but cannot replace the interface's
   text. Preserve canonical identity, signature, source association, part, and
   text across checking and documentation extraction; overloads remain distinct.
+  A declaration's `expect` lines (FN-20) are kept with its signature.
 - **SDOC-5.** A formatting change preserves parsed meaning, attachment, literal
   content, and comments. Separate definitions by one blank line; keep imports
-  together. Requires/properties clauses stay attached to their declaration,
+  together. Requires/properties/expect clauses stay attached to their declaration,
   each indented four spaces without intervening blank lines. Keep each line
   break in its written form (LEX-15); an added line break takes the form of
   the source's first line break, or LF when the source has none. Formatting

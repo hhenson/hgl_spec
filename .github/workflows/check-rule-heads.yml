@@ -1,0 +1,19 @@
+name: Rule heads
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  rule-heads:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Test the check
+        run: python3 -B scripts/test_check_rule_heads.py
+      - name: Check rule heads (WRITE-3)
+        run: python3 -B scripts/check_rule_heads.py
