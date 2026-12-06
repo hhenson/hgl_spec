@@ -178,7 +178,8 @@ expression; group a constant expression that uses them as operand data.
   is `!(a == b)`, and binds nothing.
 - **GEN-4.** An operator has nominal identity `(module, name)`, or
   `(module, test, name)` where a named test declares it (TST-1), and owns public
-  names/order, roles, defaults, generic relationships, and requirements. An
+  names/order, roles, generic relationships, and requirements, and the
+  default a candidate takes where it writes none (GEN-6). An
   `impl fn` is a temporal candidate of the operator it names and an
   `impl const fn` a value candidate. Each binds that operator through local
   declaration, selective import, or the prelude. An operator is neither
@@ -361,8 +362,13 @@ expression; group a constant expression that uses them as operand data.
   omits takes its candidate's default, and a candidate whose option has
   none is admitted only when the call gives it. The same holds of a
   parameter the call leaves out: a candidate for which it has no default
-  is not admitted, and the call selects among the others. The operator
-  owns the defaults of the parameters it declares: with
+  is not admitted, and the call selects among the others. Of a parameter
+  the operator declares, a default the candidate writes is the
+  candidate's: with `operator scale(value: f64, by: f64 = 2.0) -> f64` and
+  the candidate `scale(value: f64, by: f64 = 3.0)`, `scale(1.0)` is given
+  3.0. A candidate that writes none takes the operator's, where that is a
+  value of the type the candidate takes the parameter as, and has none
+  otherwise: with
   `operator choose<T>(value: T, zero: T? = null)` and the candidates
   `choose<T>(value: T, zero: T? = null)` and `choose(value: i64, zero: i64)`,
   `null` is no default for an `i64`, and `choose(1)` selects the first.
