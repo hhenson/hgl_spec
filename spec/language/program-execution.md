@@ -29,9 +29,11 @@ nowhere else (TST-17).
   statement is `run call` or `eval call`, where the call is of an entry,
   written as any call is and giving the entry's const arguments. The
   statement gives no configuration: the run's is supplied to it (RUN-6).
-  The entry's result, if any, is the run's output: for a result type T a
-  `list<tuple<datetime, delta<T>>>`, one tuple for each publication, in
-  time order (TST-16).
+  The publications of the entry's result, if any, are the run's output.
+  Core's
+  [execution contract](https://github.com/hhenson/hgl_core/blob/main/spec/execution.md)
+  gives its type and what it holds (CRUN-8); in a test it is a trace
+  (TST-16).
 - **RUN-2.** Resolve and type-check the entry's arguments, the
   configuration, required interfaces, and selected native providers before
   starting the graph. What starts an application supplies its run's
