@@ -137,9 +137,11 @@ ERR-15), and no operator raises one.
   that counts so has none (CTRL-2). Only a window is modified in a cycle
   and has no delta in it: one of a duration in a tick in which a value
   only leaves it (TYPE-11), and one of a duration or of a tick count as
-  its branch starts. For every other endpoint the `result` form is `ok`
-  where it is modified, so generic code may read the delta of a T it does
-  not know in that form.
+  its branch starts. For every other endpoint that has a delta, which a
+  `signal` has not (`delta.unsupported_shape`, TYPE-16), the `result`
+  form is `ok` where it is modified, so generic code may read the delta
+  of a T it does not know in that form. A parent's delta has no entry
+  for a child that is a window with no delta (CTRL-2).
   `removed_value` of a window is read only where its place expects
   `result<V, error>`, V the window's value type: it gives `ok` of the
   value that left the window in the cycle, or that `err` where none left

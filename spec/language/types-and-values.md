@@ -288,7 +288,8 @@ GEN-3 what a `strip_null_type` is.
   the cycle its branch starts a window, of a duration or of a tick
   count, counts as modified and has no delta either, a value arriving
   then or not (CTRL-2), and `delta_value` of it gives the same there.
-  In no other cycle is a temporal value modified with no
+  In no other cycle is a temporal value that has a delta (TYPE-16), as
+  a `signal` has not, modified with no
   delta. A read of the delta of a window of a
   duration whose place is neither rejects (`payload.unguarded`): an
   arrival may be missing at its tick, and a place for the delta alone has

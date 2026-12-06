@@ -52,7 +52,9 @@ CTRL-9 places the opening brace of an `if`, `for`, `switch`, `when`, or
   counts as modified in the
   cycle the branch starts, published in that cycle or not (TIME-3), and
   its `last_modified` (core's END-6) is that cycle's evaluation time: the
-  branch's nodes run once with the values held. The delta of such an
+  branch's nodes run once with the values held. A `signal` holds nothing
+  and has no delta in any cycle (TYPE-12, TYPE-16): it counts as
+  modified, and no more is said of it here. The delta of any other such
   input in that cycle (TIME-9) is the value it holds, whole, whatever its
   type but a window and whatever it published in the cycle: the delta
   that takes an endpoint that holds nothing to what this one holds
@@ -69,7 +71,12 @@ CTRL-9 places the opening brace of an `if`, `for`, `switch`, `when`, or
   whole (TYPE-11): as its branch starts a window counts as modified and
   has no delta, a value arriving in that cycle or not, as where a value
   only leaves one of a duration (TYPE-11), and what it holds is read as
-  its value.
+  its value. A child that is a window, a dictionary's entry or a
+  struct's field, is so too, and its parent's delta has for it what it
+  has for a child that did not change (TYPE-16), as in a cycle in which
+  a value only leaves it: no entry in `updated`, and null for the field.
+  The parent still counts as modified and has its delta, one that names
+  no change where every child is a window.
 - **CTRL-3.** A consumed temporal if without else supplies a typed never-ticking
   branch, not a default scalar. It holds no value, so while it is selected
   the `if`'s value is not valid (CTRL-13). An outputless if has no
@@ -409,7 +416,13 @@ TYPE-11) in a branch that starts over a window that holds values is run,
 its window counting as modified, and publishes an `err` coded
 `value.unset_read`, in a cycle in which a value arrives as in one in
 which none does; a handler that reads the window's value there, where it
-is all valid, reads all it holds. Conformance planned.
+is all valid, reads all it holds. A `dict<str, rolling_window<i64, 3>>`
+in the list's place, each window holding values, counts as modified and
+gives `delta<dict<str, rolling_window<i64, 3>>>()`, a delta with no
+entry: no window has one to put there, and a read of an entry's value
+reads all that window holds. A `signal` in its place runs
+`when modified(tick)` and has no delta to read (TYPE-16).
+Conformance planned.
 
 Accepted declaration fragments, value functions (CTRL-10, CTRL-11, FN-7):
 
