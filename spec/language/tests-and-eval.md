@@ -5,7 +5,9 @@ what a `const fn` is given for a trace, TST-16, and integration tests,
 TST-17, are agreed, and so are which modules' tests are a run's cases
 and that a case an integration test owns goes with its test (TST-14).
 The scope of a candidate a test declares (TST-1) is agreed. The error
-expectation contracts retain their status below.
+expectation contracts retain their status below, but for the line an
+annotation applies to where a declaration's documentation comment
+follows it (TST-12), which is agreed.
 
 ## Grammar
 
@@ -125,6 +127,20 @@ is written, the run's (RUN-6).
   two spellings produce the same publication: for a nullable scalar a cell
   written as a value is that value, and one written `null` a published
   null, as `return null` is.
+  A parameter of type `signal`, and each entry of a pack of `signal`,
+  whether the type is written or a generic argument binds it (GEN-2), has
+  no value (TYPE-12) and no delta (TYPE-16) for a cell to be. It takes a
+  trace of ticks, written out where it is given: each cell is the literal
+  `true`, a tick of the signal in that cycle, or `_`, as in
+  `[true, _, true]` and `[0s: true, 2s: true]`, and `[]` never ticks. The
+  eval's entry (TST-8) replays those ticks as publications of a `bool`
+  and connects the signal to them, which reads nothing of them (TYPE-12).
+  Any other cell rejects, `null`, a constant that is `true`, and `false`
+  among them, which as a publication would tick (TST-9), and so does a
+  trace that is bound and not written out (`type.mismatch`): a function
+  wraps the target to give the signal such a connection. An optional
+  signal takes the same trace, or is left out, or is written `null`,
+  which is omission (UNIT-8) and no trace.
   `_` is no publication. A cell that is a delta naming no change is a
   tick only where it makes the value valid, as such a `return` is
   (TIME-7): given to a valid input it wakes no reader, and where the
@@ -311,12 +327,74 @@ a trace (`trace.placeholder`); `eval pass_through_i64(value: [7, 9]) ==
 [0s: 7]`, a dense input with a timed expectation (`trace.style`);
 `[2s: 7, 1s: 9]` (`trace.key_order`); `Kept(values: seen)`, a trace
 stored in a field (`trace.escape`); `ticks([7, 9])`, a list of `i64`
-where a list of tuples is taken (`type.mismatch`); and `@timeout(5s)` before
+where a list of tuples is taken (`type.mismatch`); for the `on_tick` of
+the module below, `eval on_tick(tick: [true, false])`,
+`eval on_tick(tick: [1])`, `eval on_tick(tick: [YES])` with
+`const YES: bool = true`, and `eval on_tick(tick: beats)` with
+`let beats = eval from_beat(beat: [true])`, each a cell that is not
+`true` or a trace not written out, given to a signal (`type.mismatch`,
+TST-5), and `eval on_tick(tick: null)`, a `null` for a signal that is
+not optional (`type.mismatch`, TYPE-14); and
+`@timeout(5s)` before
 a `test` that is no integration test, and `@timeout(5)`, whose argument is no
 duration (`syntax.expected_token`); a declaration in a named test
 after one of its statements (`syntax.expected_token`); and a helper of a
 named test called `ticks`, a name that test already sees
 (`name.duplicate`).
+
+Accepted illustration, complete module, a signal's trace (TST-5):
+
+```hgl
+module examples.signal_trace
+
+fn on_tick(tick: signal) -> bool {
+    when modified(tick) {
+        return true
+    }
+}
+
+fn gated(tick: signal, x: i64) -> i64 {
+    when modified(tick) {
+        return x
+    }
+}
+
+fn any_tick(ticks: ...signal) -> bool {
+    when {
+        return true
+    }
+}
+
+fn on_opt(tick: signal = null) -> bool {
+    when modified(tick) {
+        return true
+    }
+}
+
+fn from_beat(beat: bool) -> bool => on_tick(beat)
+
+test a_signal_input {
+    assert eval on_tick(tick: [true, _, true]) == [true, _, true]
+    assert eval on_tick(tick: [0s: true, 2s: true]) == [0s: true, 2s: true]
+    assert eval on_tick(tick: []) == []
+    assert eval on_tick(tick: [_, _]) == []
+    assert eval gated(tick: [_, true, true], x: [1, 2, _]) == [_, 2, 2]
+    assert eval any_tick([true], [true, true]) == [true, true]
+    assert eval on_opt(tick: [true]) == [true]
+    assert eval on_opt() == []
+    assert eval on_opt(tick: null) == []
+    assert eval from_beat(beat: [true, _, false]) == [true, _, true]
+}
+```
+
+Each `true` ticks the signal in its cycle and nothing is read of it: in
+`gated`'s third cycle only the signal ticks, and the 2 that `x` holds is
+published again. A trace with no `true` never ticks, written `[]` or
+`[_, _]` (TST-6). Each entry of the pack takes a trace of its own. The
+optional signal takes one, and left out or written `null` it is never
+valid (UNIT-8). A `false` ticks a signal only through a connection, as
+`from_beat` gives it one: written in the signal's own trace it rejects.
+Conformance source is planned, not supplied by this example.
 
 Deliberate rejection, complete module, value code in a test (TST-3):
 
@@ -386,7 +464,12 @@ as an argument (TST-16).
 - **TST-12.** `# expect-error(category, "code")` is a standalone annotation: a
   line comment of the form `expect_error`, alone on its line. It applies to
   the next physical source line that is not itself an annotation, so several
-  may precede one line. A line comment that begins `expect-error` after `#`
+  may precede one line. Where that line begins, after any spaces or tabs,
+  with the documentation comment of a declaration (SDOC-1), the annotation
+  applies to the line the declaration begins on: it stands before the
+  comment and never between the comment and its declaration, where it
+  would leave the comment unattached. A line comment that begins
+  `expect-error` after `#`
   and any spaces or tabs, without that form or not alone on its line, is
   invalid metadata (TST-14). The code is read as a string literal and, with
   its category, must be a row of the diagnostic catalog. The enclosing named
@@ -401,8 +484,9 @@ as an argument (TST-16).
 - **TST-13.** Exclude all rejection owners from executable source. Check each
   selected owner independently alongside the surviving module; no stubs or
   placeholder overloads are inserted. Every primary diagnostic must match one
-  annotation exactly by category, code, file, and next-line location; every
-  annotation must match once. A warning rejects nothing (ERR-1) and is not
+  annotation exactly by category, code, file, and the line the annotation
+  applies to (TST-12); every annotation must match once. A warning rejects
+  nothing (ERR-1) and is not
   matched. Use the primary range's first character and the EOF position's line
   for EOF errors. Notes/messages/order are not match keys. A lexical or syntax
   error belongs to the owner it is inside: within the owner's text, or
@@ -446,6 +530,20 @@ test survives { assert true }
 
 The function is checked for rejection; survives runs. The expected error is
 located at the mixed-kind minimum. No executable conformance is claimed here.
+
+Accepted illustration, declaration fragment of a module, a documented
+constant (TST-12):
+
+```hgl
+# expect-error(type, "constant.failure")
+/** A constant whose division has a zero divisor. */
+export const ZERO: i64 = 7 // 0
+```
+
+The annotation applies to the constant's line, where the failure is
+reported, and the constant owns the case. Written between the comment and the
+constant, the annotation is a comment there: the documentation comment is
+unattached (`doc.unattached`, SDOC-1).
 
 ## Core boundary
 

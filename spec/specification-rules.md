@@ -22,9 +22,13 @@ and explanation documents.
   they specify no default behavior. Promotion to agreed requires an explicit
   design decision.
 - **WRITE-3.** Give each semantic obligation a stable, unique rule ID. Preserve
-  IDs across moves. State the subject, condition, required observation, and
-  failure where relevant. Use `must`/`must not` for obligations and `may` for an
-  explicit permitted choice; put recommendations in explanations.
+  IDs across moves. Write a rule's head as a list item beginning `- **ID.**`
+  with the rule's text following; only the ID and its period are inside the
+  bold span. A rule's ID stands in a bold span nowhere but its head, and an
+  example of a head writes `ID`. State the subject, condition, required
+  observation, and failure where relevant. Use `must`/`must not` for
+  obligations and `may` for an explicit permitted choice; put recommendations
+  in explanations.
 
 ## EBNF
 
