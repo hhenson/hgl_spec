@@ -343,7 +343,8 @@ chapter.
   evaluation, whether or not a temporal input has ticked. It stays true for
   the rest of the evaluation after `un_schedule` or `reset` in it. In a node
   that injects `alarm` it holds where the node is evaluated and no temporal input
-  that wakes the node has ticked (TIME-11). A node that injects neither
+  has woken it, by a tick or by an active input's transition to invalid
+  (TIME-3, TIME-11). A node that injects neither
   rejects it (`inject.no_scheduler`),
   and so do `start` and `stop` (`scheduled.lifecycle`).
   `modified` and `valid` are selectors in a `when` header (TIME-3): there
@@ -747,13 +748,16 @@ taken (`type.mismatch`); and `return low + 1.0` in `pick`, a read of a
   keeps the earliest wake asked for and is best effort. Any node injects
   it, with temporal inputs or with none, in place of `scheduler`. An alarm
   keeps no record of a wake, so its wake is told from the inputs that wake
-  the node (TIME-9): an evaluation in which one of them has ticked runs
-  the handlers that tick wakes, and one in which none has is the alarm's,
-  and runs the handlers a wake does (TIME-3). A passive input, one that no
-  handler of the node subscribes to or that the node has passivated
-  (TIME-3), wakes nothing, and its tick is not counted: a wake that lands
-  with it is the alarm's. A wake that lands with the tick of an input that
-  wakes the node is not told from the tick. In a node with no temporal
+  the node (TIME-9): an evaluation that one of them has woken, by a tick
+  or by an active input's transition to invalid (TIME-3), runs the
+  handlers that wake runs, and one that none of them has woken is the
+  alarm's, and runs the handlers a wake does (TIME-3). A passive input,
+  one that no handler of the node subscribes to or that the node has
+  passivated (TIME-3), wakes nothing, and its tick is not counted: a wake
+  that lands with it alone is the alarm's, and an evaluation an active
+  input's invalidation wakes is that input's, a passive input ticking
+  then or not. A wake that lands with an input's wake of the node is not
+  told from it. In a node with no temporal
   input every handler subscribes to none, so a `when` with no selector
   handles the wake as `when scheduled()` does. The
   [generator form](control-flow-and-sources.md) owns its own wake
