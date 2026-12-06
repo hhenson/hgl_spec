@@ -228,9 +228,9 @@ CTRL-9 places the opening brace of an `if`, `for`, `switch`, `when`, or
   not, where `key` is a generic value parameter or a constant that is a
   key, `<const key: str = "key">`. Where the pack is among the
   declaration's generic parameters, that branch is selected and checked
-  in each instance, as a loop's passes are (GEN-7). Elsewhere an `if`
-  checks both its branches, whatever its condition: a generic body is
-  judged once (GEN-7). A condition that is no constant
+  in each instance, as a loop's passes are (GEN-7, I6). Elsewhere an `if`
+  checks both its branches, whatever its condition (GEN-7, D1). A
+  condition that is no constant
   expression checks both branches, as any `if` does.
 
 Accepted illustrations, statement fragments with `ready` a bool, `items` a
