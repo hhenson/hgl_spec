@@ -6,7 +6,8 @@ GEN-17, a function's parameters read as a named pack, is agreed, and so
 are the `any` of GEN-10, its binding through the alternatives of a
 membership included, GEN-3's `strip_null`, and the law predicates of
 GEN-18. Each sentence
-of GEN-3, GEN-6, GEN-10 and GEN-16 that begins "Proposed:" is proposed.
+of GEN-3, GEN-10 and GEN-16 that begins "Proposed:" is proposed.
+GEN-22 and GEN-23, the codes of three rejections of GEN-6, are proposed.
 GEN-19, which
 reads are calls of `getitem_` and `getattr_`, is agreed. GEN-20, what an
 assignment into a place binds, is agreed, but for the parameter names
@@ -1220,9 +1221,9 @@ expression; group a constant expression that uses them as operand data.
 
   | A candidate must | Rejects where it is declared | Detail |
   | --- | --- | --- |
-  | Declare a [pack](#terms) where its operator declares one, and each [configuration parameter](#terms) of its operator | Proposed: `impl.pack`. `impl.configuration` | GEN-6a |
-  | Take each parameter as the type its operator gives it, and be for types its operator's `requires` admits | Proposed: `impl.parameter`. `impl.requires` | GEN-6b |
-  | State each `const` and `var` its operator states | Proposed: `impl.parameter` | GEN-6c |
+  | Declare a [pack](#terms) where its operator declares one, and each [configuration parameter](#terms) of its operator | The code GEN-22 gives. `impl.configuration` | GEN-6a |
+  | Take each parameter as the type its operator gives it, and be for types its operator's `requires` admits | The code GEN-23 gives. `impl.requires` | GEN-6b |
+  | State each `const` and `var` its operator states | The code GEN-23 gives | GEN-6c |
   | Give the result its operator's declaration gives for its parameters | `impl.result` | GEN-6d |
 
   | Of a candidate | Detail |
@@ -1239,7 +1240,7 @@ expression; group a constant expression that uses them as operand data.
 
   1. Where the operator declares a pack, a candidate declares a pack
      there too: one that declares a fixed parameter in a pack's place
-     rejects where it is declared. Proposed: with the code `impl.pack`.
+     rejects where it is declared, with the code GEN-22 gives.
   2. A candidate for one argument alone writes the pack with that
      cardinality, `values: ...i64{1}`.
   3. The operator's configuration parameters (FN-18) are among those
@@ -1279,7 +1280,7 @@ expression; group a constant expression that uses them as operand data.
   is declared: `impl const fn rounded(value: f64) -> f64`, which leaves
   out `places` (`impl.configuration`); and
   `impl const fn joined(sep: str, values: i64) -> str`, a fixed
-  parameter where the operator declares a pack (proposed code
+  parameter where the operator declares a pack (GEN-22, proposed:
   `impl.pack`).
 
   GEN-6b. **Parameter types.** A candidate takes each parameter of its
@@ -1290,8 +1291,8 @@ expression; group a constant expression that uses them as operand data.
   1. A candidate takes each parameter the operator declares as the type
      the operator gives it, the operator's generic parameters bound to
      what the candidate is for: one that writes another type there does
-     not match its operator and rejects where it is declared. Proposed:
-     with the code `impl.parameter`.
+     not match its operator and rejects where it is declared, with the
+     code GEN-23 gives.
   2. `any` is a type of its own (TYPE-8) and no generic parameter, and a
      candidate does not narrow it.
   3. An operator whose candidates take a parameter as different types
@@ -1344,7 +1345,8 @@ expression; group a constant expression that uses them as operand data.
   `bounded` for a `str` rejects where it is declared. Deliberate
   rejection, bounded fragment: with `operator held<R>(value: any) -> R`,
   `impl fn held(value: i64) -> i64` rejects where it is declared, though
-  an `i64` is a value an `any` holds (proposed code `impl.parameter`).
+  an `i64` is a value an `any` holds (GEN-23, proposed:
+  `impl.parameter`).
 
   GEN-6c. **`const` and `var`.** The two modifiers are no part of a
   parameter's type. A candidate keeps each one its operator states, and
@@ -1353,8 +1355,7 @@ expression; group a constant expression that uses them as operand data.
   1. `const` and `var` are modifiers, and no part of the type that is
      matched: one the operator states a candidate states too, and one it
      does not state a candidate may state. A candidate that leaves one
-     out rejects where it is declared. Proposed: with the code
-     `impl.parameter`.
+     out rejects where it is declared, with the code GEN-23 gives.
   2. So a function the operator declares `fn(...)` a
      [value candidate](#terms) may take as `const fn(...)`, and a
      parameter it declares plain a candidate may take as `const`, or a
@@ -1404,9 +1405,9 @@ expression; group a constant expression that uses them as operand data.
   The candidate of `at` keeps the `const` of `n`. That of `bump` marks
   `var` a parameter its operator declares plain, and that of `applied`
   takes as `const fn(...)` a function its operator declares `fn(...)`
-  (condition 2). Deliberate rejections, bounded fragment (proposed code
-  `impl.parameter`): `impl fn at(value: i64, n: i64) -> i64` leaves out
-  the `const`; and with `operator wiped<T>(var value: T)`,
+  (condition 2). Deliberate rejections, bounded fragment (GEN-23,
+  proposed: `impl.parameter`): `impl fn at(value: i64, n: i64) -> i64`
+  leaves out the `const`; and with `operator wiped<T>(var value: T)`,
   `impl const fn wiped(value: str)` leaves out the `var`.
 
   GEN-6d. **The result.** A candidate gives the result its operator
@@ -2978,8 +2979,8 @@ expression; group a constant expression that uses them as operand data.
   ```
 
   Deliberate source rejection: `impl const fn bump(value: f64, by: f64)`,
-  which leaves out the `var` its operator states (GEN-6; proposed code
-  `impl.parameter`).
+  which leaves out the `var` its operator states (GEN-6; GEN-23,
+  proposed: `impl.parameter`).
 
   Accepted declaration fragments, two requirements that each negate the
   other:
@@ -3572,6 +3573,16 @@ expression; group a constant expression that uses them as operand data.
   node (`parameter.var`); and, in a program,
   `native impl fn setitem_(var container: Track, key: i64, value: f64)`,
   a native temporal candidate that is not core's (`parameter.var`).
+- **GEN-22.** Proposed: the rejection of a candidate that declares a
+  fixed parameter where its operator declares a pack (GEN-6a,
+  condition 1) has the code `impl.pack`, in the category `operator`. It
+  is reported at that parameter, and names it.
+- **GEN-23.** Proposed: two rejections of a candidate share the code
+  `impl.parameter`, in the category `operator`: of one that writes for a
+  parameter a type that is not the one its operator gives it (GEN-6b,
+  condition 1), and of one that leaves out a `const` or a `var` its
+  operator states (GEN-6c, condition 1). Each is reported at that
+  parameter, and names it.
 
 A symbol is the call of a core identity, and a chain of `&&` or of `||`
 one call: EXPR-19 and EXPR-20 say which. GEN-19 to GEN-21 say which
@@ -4290,7 +4301,7 @@ raise a different error: the call rejects. `read_one(left, 3)` and
 means one arrangement says so in its condition, with the first
 alternative alone.
 
-Deliberate rejection (GEN-6; proposed: `impl.pack`), given
+Deliberate rejection (GEN-6; GEN-22, proposed: `impl.pack`), given
 `operator first_of<T>(values: ...T{1:*}) -> T`:
 `impl const fn first_of(values: i64) -> i64`, a fixed parameter where the
 operator declares a pack, reported at `values`.
