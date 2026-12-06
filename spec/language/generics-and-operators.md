@@ -504,11 +504,10 @@ expression; group a constant expression that uses them as operand data.
   literal, an enum member however it is written (TYPE-7), `Zero.nan` or
   `.nan`, a constant (UNIT-13), a generic value parameter in scope, or a
   constant expression of those. Any other rejects. A generic value parameter the call does not
-  give takes its default, when it has one, and takes it last, in GEN-2's
-  order, whatever the callee is: what the call writes, then what its
-  place expects, then its arguments, then the equalities of `requires`
-  (GEN-3), and the default where none of them says. An operator's, so
-  resolved, takes part in the output requested.
+  give takes its default, when it has one, last of all and only where
+  resolution under GEN-2 and GEN-3 leaves it unresolved, whatever the
+  callee is, a function as an operator. An operator's, so resolved, takes
+  part in the output requested.
   For
   `operator window<T, const size: i64 = 3>(value: T) -> list<T, size>`,
   `let xs = window<f64>(x)` requests a `list<f64, 3>`, and
