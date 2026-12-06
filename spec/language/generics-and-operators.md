@@ -28,9 +28,9 @@ first uses it.
 | Candidate | An `impl fn` or an `impl const fn`: one implementation of an operator, for the parameter types it writes | GEN-4 |
 | Value candidate | An `impl const fn`. It computes with ordinary values, as a value function, a `const fn`, does | GEN-4, FN-1 |
 | Temporal candidate | An `impl fn`: a graph or a node, as a temporal `fn` is | GEN-4, FN-2 |
-| Composition | The body of a graph. A call there wires connections, and reads no current value of one | FN-2, FN-3 |
+| Composition | The body of a graph, and the call an `eval` or a `run` takes: a test's target call, and the entry call of an application's run statement. A call there wires connections, and reads no current value of one | FN-2, FN-3, TST-3, UNIT-14 |
 | Connection | In composition, a temporal parameter, or the result of a temporal or lifted call | FN-3 |
-| Value code | A test's statements outside an `eval` or a `run`, and an application's statements | TST-3, UNIT-14 |
+| Value code | A test's statements outside the call an `eval` or a `run` takes, and an application's statements, the arguments of its run statement's call among them but not that call itself, which is composition | TST-3, UNIT-14 |
 | Lifted | Of a value function or a value candidate called in composition with a temporal argument: it becomes a node, and its temporal arguments the node's inputs | FN-6 |
 | Admit | A candidate admits a call where it passes A1 to A6 | GEN-5 |
 | Outrank | At a rank step, R1 to R8, the candidate the step prefers outranks the other, which is discarded | GEN-5 |
@@ -217,8 +217,10 @@ expression; group a constant expression that uses them as operand data.
   candidates, in its own module alone, and a candidate of an exported
   operator may stand in any module that imports it.
 - **GEN-5.** A call of an [operator](#terms) selects exactly one of its
-  [candidates](#terms). The steps below first drop each candidate the
-  call cannot use, then rank those left until one remains.
+  [candidates](#terms). The steps below drop each candidate the call
+  cannot use and rank the rest; the call selects the one that is left
+  when every step has been applied. A candidate that A6 alone drops
+  still takes part in one rank step (GEN-5i).
 
   Accepted illustration and deliberate rejection, complete module:
 
@@ -605,7 +607,8 @@ expression; group a constant expression that uses them as operand data.
   GEN-5g. **A list before a set (R2).** Brackets written in a call,
   `[8, 13]`, are an inline sequence literal (EXPR-9), which a
   list parameter and a set parameter both take. Where the candidates
-  supply both, the list reading is preferred, and the call warns.
+  supply both, the list reading is preferred, and a call that then
+  selects one candidate warns at each literal it reads so.
 
   1. When candidates supply both list and set contexts for an inline
      sequence literal, compare the otherwise admitted combinations of
@@ -818,9 +821,10 @@ expression; group a constant expression that uses them as operand data.
   compared at R3, and `dbl(1)` selects the second: `1` is an `f64`.
   Compare `opt(1)` in GEN-5i, where the condition is on an option.
 
-  GEN-5k. **A `T?` taken whole (R4).** A nullable operand is given as it
-  is where a candidate takes it so, and is read, which fails on a null
-  (ERR-12), only where none does.
+  GEN-5k. **A `T?` taken whole (R4).** A candidate that takes every
+  nullable operand of the call as it is is preferred to one that reads
+  any of them; a read fails on a null (ERR-12). Between two that each
+  read one, this step prefers neither.
 
   1. A candidate that takes every `T?` operand whole, as the
      type it is or widened, outranks one that reads the T of one.
