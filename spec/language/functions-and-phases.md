@@ -443,10 +443,12 @@ Local source/native declaration matching is defined in the native chapter.
   The function is known where the call is compiled.
   A function type is written only as a parameter's type, and the argument
   is none of a connection, a binding's value, or anything computed while
-  the program runs (`function.argument`). In the body the parameter is
+  the program runs (`function.argument`). The one pack a function type
+  writes is a named pack, `fn(...{Ps})` (GEN-17): a positional pack
+  there, `fn(...Ts)`, rejects (`pack.function_type`). In the body the parameter is
   called as the function it was given, `f(a, b)`, and is given on to
   another parameter that takes a function; it is not read, stored, or
-  returned. The call gives its arguments by position, or by a name the
+  returned (`function.value`): `let g = f` rejects. The call gives its arguments by position, or by a name the
   function type writes: the body knows the template and nothing of the
   function given, so a name the type does not write names no parameter
   (`argument.unknown`).
@@ -472,8 +474,11 @@ Local source/native declaration matching is defined in the native chapter.
   that may be omitted before one that may not (UNIT-8). A native
   declaration declares them as any other does (NATIVE-1), and a
   candidate declares those of its operator (GEN-6). None is `ref`,
-  `var`, a pack, or one that takes a function, and its name is no other
-  parameter's and no generic parameter's of the declaration. Where a
+  `var`, a pack, or one that takes a function (`parameter.configuration`), and its name is no other
+  parameter's and no generic parameter's of the declaration. A `ref` or
+  a `var` on one is given that code and no other, in a node as in a
+  value function: `ref.position` (FN-16) and `parameter.var` (FN-15) are
+  of a parameter of the parentheses. Where a
   declaration has a pack declared for a function (FN-8), every argument
   in the parentheses after that function is the function's own, so what
   the declaration itself takes by name is a configuration parameter or a
@@ -675,7 +680,13 @@ argument that no parameter is left to take (`argument.unexpected`);
 of the parentheses (`argument.unknown`); `sampled(price)`, which gives
 `every` nothing (`argument.missing`); and
 `const fn twice{places: i64}(places: i64) -> i64`, whose configuration
-parameter takes the name of a parameter. Conformance planned.
+parameter takes the name of a parameter.
+A `ref` or `var` mark on a configuration parameter is
+`parameter.configuration` at the mark, whatever declares it:
+`const fn sample{ref option: i64}() -> i64 => 0` rejects with it and
+not with `ref.position`, which `const fn sample(ref option: i64) -> i64 => 0`
+is given, and `fn held{var every: duration}(value: f64) -> f64 => value`
+with it and not with `parameter.var`. Conformance planned.
 
 Accepted illustration, complete module, ranges, loop forms and packs
 (EXPR-16, EXPR-17, FN-19, CTRL-16):

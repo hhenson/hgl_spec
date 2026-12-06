@@ -428,7 +428,12 @@ expression; group a constant expression that uses them as operand data.
   too: one that declares a fixed parameter in a pack's place rejects where
   it is declared. Proposed: with the code `impl.pack`. A candidate for one
   argument alone writes the pack with that cardinality,
-  `values: ...i64{1}`.
+  `values: ...i64{1}`. The operator's configuration parameters (FN-18)
+  are among those every candidate takes: a candidate that does not
+  declare one of them in its own configuration rejects where it is
+  declared (`impl.configuration`): with
+  `operator rounded{places: i64 = 2}(value: f64) -> f64`,
+  `impl const fn rounded(value: f64) -> f64` does.
   A candidate's shape honors them and the operator's generic relationships,
   and it may declare further options of its own, each with a default or
   without. A candidate takes each parameter the operator declares as the
@@ -631,6 +636,10 @@ expression; group a constant expression that uses them as operand data.
 - **GEN-9.** Property clauses apply to explicit concrete domains. Missing
   metadata gives no algebraic guarantee. Recorded laws are contracts, not
   proofs authorizing reassociation across overflow or floating-point effects.
+  A domain that names a generic parameter is not concrete, and rejects
+  where it is declared (`property.domain`), as
+  `properties<T> { associative }` does on
+  `operator joined<T>(lhs: T, rhs: T) -> T`.
   A clause gives its properties to each domain it names:
   `properties<i64, f64> { associative }` declares the law for `i64` and
   for `f64`. The identity it gives is a value of each of those types, and
@@ -688,7 +697,18 @@ expression; group a constant expression that uses them as operand data.
   the view of a `Box<i64?>` is `i64?`. It is the type declared, whatever
   the field holds: a field of an abstract struct gives that struct. The
   view is written after the `in` of an `each` or an `any` in a `requires`
-  (GEN-3), and nowhere else. `each T in field_types(S) { ... }` checks
+  (GEN-3), and nowhere else. It is given one argument, positional and
+  written as a name: given none, several, a named argument, or one that
+  is no name, it rejects (`field_types.form`), as `field_types()`,
+  `field_types(S, U)`, `field_types(s: S)`, `field_types(3)` and
+  `field_types((S))` do: a name in parentheses is not written as a name.
+  That code is of the argument's form alone. The name stands in a type
+  position and rejects there as any name does, at the name: one that
+  nothing binds with `name.unknown` (UNIT-10), `field_types(Missing)`,
+  and one that binds no single type, a local, a function, a generic
+  value parameter or a type pack, with `type.not_a_type`,
+  `field_types(value)` of a parameter `value`.
+  `each T in field_types(S) { ... }` checks
   every field's type, and holds for a struct that has no field, where an
   `any` does not. An `any` over the view that stands as a positive
   conjunct binds an unresolved generic as one over a pack does, the
@@ -790,6 +810,9 @@ expression; group a constant expression that uses them as operand data.
   compile-time data; a named operator requirement tests callability with the
   supplied types. A result arrow constrains that operator's result type and
   is not admitted on a predicate call. This grants no arbitrary function calls.
+  What a named operator requirement is given are types: an argument that
+  is a value, `leaf(7)`, or a set, `leaf({i64, str})`, rejects where the
+  requirement is written (`requirement.operand`).
   A requirement names a value operation, whatever declares it: it is tested
   against the operator's value candidates, and holds where one most-specific
   value candidate takes the types supplied (GEN-5). So what a graph requires

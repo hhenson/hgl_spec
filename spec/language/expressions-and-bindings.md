@@ -151,7 +151,23 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   (ERR-5); and a `T?` where a T is expected is read (ERR-12). A const
   expression
   uses the same syntax with required-constant semantic restrictions; it
-  cannot inspect temporal values.
+  cannot inspect temporal values. An argument that takes its type from
+  its place is judged once for each candidate that may take it (GEN-5),
+  and where such arguments are nested in one statement, as in
+  `wrap([wrap([wrap([1])])])` for a `wrap` with a candidate for a
+  `list<i64>` and one for a `list<f64>`, what is judged grows with each
+  level. An implementation has a bound on what it judges so for one
+  statement, and rejects a statement that passes it, with the code
+  `reading.limit`, at the statement, whatever the statements before it
+  are. Written as smaller statements, each `let` its own, it is judged.
+  A node's `state` or `cache` declaration is a statement here. The bound
+  holds too of the expressions of one declaration that no statement
+  holds: a body written as one expression after `=>`, a constant's
+  initializer, the default of a parameter or of a field. A declaration
+  whose expressions pass it rejects with the same code at its name, the
+  function's for a body or a parameter's default and the struct's for a
+  field's default: `const fn deep() -> i64 => wrap([wrap([wrap([1])])])`,
+  nested far enough, at `deep`.
 - **EXPR-6.** In value/runtime contexts, Boolean connectives short-circuit left
   to right. The operands of `&&`, `||`, and `!` are bools.
   A valid or tag guard must precede the protected payload read; a nullable
