@@ -343,7 +343,8 @@ chapter.
   evaluation, whether or not a temporal input has ticked. It stays true for
   the rest of the evaluation after `un_schedule` or `reset` in it. In a node
   that injects `alarm` it holds where the node is evaluated and no temporal input
-  has ticked. A node that injects neither rejects it (`inject.no_scheduler`),
+  that wakes the node has ticked (TIME-11). A node that injects neither
+  rejects it (`inject.no_scheduler`),
   and so do `start` and `stop` (`scheduled.lifecycle`).
   `modified` and `valid` are selectors in a `when` header (TIME-3): there
   they are forms of the language, which set subscription and admission.
@@ -614,8 +615,9 @@ handler, whose header is `scheduled()` alone and requires no input to be
 valid, and publish 0.0.
 
 With `inject alarm` in place of `inject scheduler`, `scheduled()` is false
-at 1s, where `price` has ticked: nothing is published, and no further wake is
-asked for. Deliberate rejections: `when scheduled()` in a node that injects
+at 1s, where `price`, which wakes the node, has ticked: nothing is
+published, and no further wake is asked for. Deliberate rejections:
+`when scheduled()` in a node that injects
 neither (`inject.no_scheduler`), and `scheduled()` in `start` or `stop`
 (`scheduled.lifecycle`). Conformance planned.
 
@@ -685,7 +687,10 @@ still does. Once a second it publishes the value `a` holds, whether or not
 `a` has ticked, and nothing while `a` is invalid. In its body `modified([])`
 is a bool, and true at every wake, one where `a` has ticked included: its
 header selects it. In the body of a handler whose header is `scheduled()`,
-it is false at a wake where `a` has ticked. `null_sink`
+it is false at a wake where `a` has ticked. With `inject alarm` in
+place of `inject scheduler`, `sampled` publishes the same: `a` is passive,
+so a wake that lands with its tick is the alarm's, and runs the handler,
+which asks for the next (TIME-11). `null_sink`
 takes its input and does nothing with it: no input wakes it and it has no
 scheduler, so it is dormant, which is what it is for, and it acknowledges
 the warning. Without the annotation it is warned of (`node.no_activation`)
@@ -741,11 +746,14 @@ taken (`type.mismatch`); and `return low + 1.0` in `pick`, a read of a
   for a wake, and that wake is neither queried, moved, nor cancelled. It
   keeps the earliest wake asked for and is best effort. Any node injects
   it, with temporal inputs or with none, in place of `scheduler`. An alarm
-  keeps no record of a wake, so its wake is told from the inputs (TIME-9):
-  an evaluation in which a temporal input has ticked runs the handlers
-  that tick wakes, and one in which none has ticked is the alarm's, and
-  runs the handlers a wake does (TIME-3). A wake that lands with an
-  input's tick is not told from the tick. In a node with no temporal
+  keeps no record of a wake, so its wake is told from the inputs that wake
+  the node (TIME-9): an evaluation in which one of them has ticked runs
+  the handlers that tick wakes, and one in which none has is the alarm's,
+  and runs the handlers a wake does (TIME-3). A passive input, one that no
+  handler of the node subscribes to or that the node has passivated
+  (TIME-3), wakes nothing, and its tick is not counted: a wake that lands
+  with it is the alarm's. A wake that lands with the tick of an input that
+  wakes the node is not told from the tick. In a node with no temporal
   input every handler subscribes to none, so a `when` with no selector
   handles the wake as `when scheduled()` does. The
   [generator form](control-flow-and-sources.md) owns its own wake
