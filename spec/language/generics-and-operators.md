@@ -1224,7 +1224,7 @@ expression; group a constant expression that uses them as operand data.
   | Take each parameter as the type its operator gives it, and be for types its operator's `requires` admits | Proposed code, GEN-23. `impl.requires` | GEN-6b |
   | State each `const` and `var` its operator states | Proposed code, GEN-23 | GEN-6c |
   | Give the result its operator's declaration gives for its parameters | `impl.result` | GEN-6d |
-  | Declare an option as the kind the operator's other candidates declare it | `impl.option_kind` | GEN-6e |
+  | Not declare as a parameter an option that another candidate of its operator declares as a generic value parameter | `impl.option_kind` | GEN-6e |
 
   | Of a candidate | Detail |
   | --- | --- |
