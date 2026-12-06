@@ -21,8 +21,10 @@ scalar_type = "bool" | "i64" | "f64" | "str" | "bytes" | "any"
             | "date" | "time" | "datetime" | "duration" | "civil_datetime"
             | "timezone" | "zoned_datetime" | "zoned_time" | "tenor" ;
 named_type = ( IDENTIFIER | qualified_name ), [ generic_arguments ] ;
-tuple_type = "tuple", "<", [ type, { ",", type } ], ">" ;
-value_tuple_type = "tuple", "<", [ value_type, { ",", value_type } ], ">" ;
+tuple_type = "tuple", "<", [ tuple_member, { ",", tuple_member } ], ">" ;
+tuple_member = type | type_expansion ;
+value_tuple_type = "tuple", "<", [ value_tuple_member, { ",", value_tuple_member } ], ">" ;
+value_tuple_member = value_type | "...", value_type ;
 list_type = "list", "<", type, [ ",", size_expression ], ">" ;
 value_list_type = "list", "<", value_type, [ ",", size_expression ], ">" ;
 size_expression = additive_expr | "unbounded" ;
@@ -51,7 +53,9 @@ which TYPE-14 rejects, and a type that holds an `f64` there, which TYPE-1
 rejects. Where a production gives `value_type`, any `type` is
 admitted as syntax, and one that is no ordinary value type is a type
 rejection (TYPE-12, TYPE-14). TYPE-16 says what a `delta_type` is, and
-GEN-3 what a `strip_null_type` is.
+GEN-3 what a `strip_null_type` is. `type_expansion` is the
+[generic chapter](generics-and-operators.md)'s, and GEN-10 says what it
+and the `...` of a `value_tuple_member` stand for.
 
 ## Agreed value rules
 

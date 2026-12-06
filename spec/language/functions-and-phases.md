@@ -497,7 +497,8 @@ Local source/native declaration matching is defined in the native chapter.
   has no `else` gives no entry: the pack has none under that key. Every
   condition of such a chain is a constant. A pack is given
   to a call with `...`, `f(...given)`, among whatever other arguments the
-  call writes. Its entries are bound after those arguments: each under a
+  call writes, as a type pack is among type arguments (GEN-10). Its
+  entries are bound after those arguments: each under a
   name to the parameter of that name, and those under positions, in
   order, to the parameters nothing has yet given, from the first, the
   callee's positional pack taking what remains. In a node hook, spreading a
