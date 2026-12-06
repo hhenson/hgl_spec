@@ -510,7 +510,9 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   at the tier of a comparison (EXPR-1): `a + 1 in members` tests
   `a + 1`, and `!x in c` negates `x` first. Core owns its candidates for
   the language's own collections: a list's entries, searched with `==`,
-  a set's members, and a dictionary's keys. A candidate of `in_` gives
+  a set's members, and a dictionary's keys. For a dictionary `d`,
+  `(k, v) in d` is true when `d` contains `k` with a value equal to `v`.
+  A candidate of `in_` gives
   the form to another type. Brackets on its right are read as any
   argument's are (EXPR-9; GEN-5, R2): `n in [1, 2]` searches a list and
   warns that a set fits (`operator.sequence_reading`), and
@@ -541,6 +543,7 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   ```hgl
   const fn closed_on(closed: set<date>, day: date) -> bool => day in closed
   const fn known(limits: dict<str, i64>, name: str) -> bool => name in limits
+  const fn has_limit(limits: dict<str, i64>, name: str, n: i64) -> bool => (name, n) in limits
   const fn listed(names: list<str>, name: str) -> bool => name in names
   const fn small(n: i64) -> bool => n in {1, 2, 3}
   const fn sized(n: i64) -> str {
