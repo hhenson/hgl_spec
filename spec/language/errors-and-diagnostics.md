@@ -21,7 +21,8 @@ error_codes_decl = "errors", "{", [ NL ], STRING_LITERAL,
                    { ",", [ NL ], STRING_LITERAL }, [ "," ], [ NL ], "}" ;
 ```
 
-Each is a `postfix_expr` of the [expression grammar](expressions-and-bindings.md):
+`result_constructor`, `tag_test`, `error_constructor` and `capture_call` are
+each a `postfix_expr` of the [expression grammar](expressions-and-bindings.md):
 a call whose callee is the name written. `argument` is that grammar's call
 argument. A failure is raised by the place a result is given (ERR-5,
 ERR-15), and no operator raises one. `error_codes_decl` is a `declaration`
