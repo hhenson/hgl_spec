@@ -54,7 +54,7 @@ CTRL-9 places the opening brace of an `if`, `for`, `switch`, `when`, or
   its `last_modified` (core's END-6) is that cycle's evaluation time: the
   branch's nodes run once with the values held. The delta of such an
   input in that cycle (TIME-9) is the value it holds, whole, whatever its
-  type and whatever it published in the cycle: the delta of that value
+  type but a window and whatever it published in the cycle: the delta of that value
   published whole to an endpoint that holds nothing (TIME-7), with every
   entry of a dictionary and every position of a list that holds a value in
   `updated`, every member of a set in `added`, every valid field of a
