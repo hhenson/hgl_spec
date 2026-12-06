@@ -1485,7 +1485,10 @@ expression; group a constant expression that uses them as operand data.
   whatever a call of `relay` gives: a `Us` may hold none. Proposed: in a
   `relay` that states `requires tuple<...Us> == tuple<i64, str>`, every
   `Us` is `i64` and `str`, whatever its cardinality alone admits, and
-  `f<...Us>(1, "a")` is admitted.
+  `f<...Us>(1, "a")` is admitted. Proposed: the only facts read for this
+  check are the caller's declared cardinality and a positive conjunct equating
+  `tuple<...Us>` with an explicitly written tuple (GEN-3); any other `requires`
+  condition, an `each` included, supplies no pack number or element types here.
   Proposed: what follows the `...` is a pattern, as `endpoint<As>` is in
   a parameter's `...endpoint<As>` (FN-8): a type that names one type pack
   of the declaration, once or more, where a type is written in it, and
