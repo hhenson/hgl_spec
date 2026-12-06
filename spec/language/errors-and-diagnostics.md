@@ -252,9 +252,14 @@ of the [module grammar](units-and-names.md) and no expression (ERR-16).
   imports, directly or through their imports. A code is no name: it is
   not exported, not imported, and binds nothing. A module has one block:
   a second, in the same file or in another of its files, rejects, and so
-  does a code the block writes twice, a code the catalogue lists, and a
-  code that a module it imports, directly or through their imports,
-  declares (`error_code.duplicate`). Two modules of which neither imports
+  does a code the block writes twice, a code that is an execution code of
+  the catalogue, and a code that a module it imports, directly or through
+  their imports, declares (`error_code.duplicate`). The catalogue's
+  execution codes, here and among a module's accepted codes, are the
+  rows of its table headed "Execution code" and no others. A code that
+  only its table of source rejections or its table headed "Warning code"
+  lists is not one: no module accepts it unless a block declares it, and
+  a block may. Two modules of which neither imports
   the other may declare the same code, and a module that imports both
   accepts it. A `code` argument of `error(...)` written as a string
   literal is an accepted code of the module it is written in
@@ -325,7 +330,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | name | `name.unknown` | Name that nothing in scope binds: no local, parameter, generic parameter, declaration, import, or prelude declaration (UNIT-10); name |
 | name | `test.duplicate_name` | Two tests of a module share a name (TST-2); later name |
 | name | `error_code.unknown` | A `code` of `error(...)` written as a string literal that is no accepted code of the module it is written in (ERR-4, ERR-16); the literal |
-| name | `error_code.duplicate` | A second `errors` block of a module; or, in a block, a code written twice, a code the catalogue lists, or a code that a module the block's module imports, directly or through their imports, declares (ERR-16); the later block, the later of the two codes, and else the code in the block |
+| name | `error_code.duplicate` | A second `errors` block of a module; or, in a block, a code written twice, a code that is an execution code of the catalogue (a row of its table headed "Execution code"; a code that only its table of source rejections or its table headed "Warning code" lists is not one), or a code that a module the block's module imports, directly or through their imports, declares (ERR-16); the later block, the later of the two codes, and else the code in the block |
 | module | `test.export` | Exported declaration in a test context (TST-1); `export` |
 | operator | `test.implementation` | Operator candidate in a test context (TST-1); operator name |
 | operator | `impl.unknown_operator` | Operator candidate names no operator (GEN-4); operator name |
@@ -613,7 +618,7 @@ constant index that nothing admits (`payload.unguarded`). Conformance planned.
 | `parts[i]` where `result<T, error>` is expected | A collection's child read when it runs (ERR-14) | `ok` of its value; `err` coded `value.unset_read` for a child that is not valid | None |
 | `delta_value(x)` where `result<delta<T>, error>` is expected | An endpoint (ERR-14) | `ok` of the delta; `err` coded `value.unset_read` where the endpoint has no delta in the cycle | None |
 | `removed_value(x)` | A window, where `result<V, error>` is expected (ERR-14) | `ok` of the value that left; `err` coded `value.unset_read` where none left | `payload.unguarded` elsewhere |
-| `error(message: text, code: code)` | A `str`, and a `str?` | An `error` | `type.mismatch` |
+| `error(message: text, code: code)` | A `str`, and a `str?` | An `error` | `type.mismatch`; `error_code.unknown` for a `code` written as a string literal that is no accepted code of its module (ERR-4, ERR-16) |
 | `capture(callable, args...)` | A temporal call | `.value` and `.error` connections | `capture.phase`, `capture.output_field` |
 
 Accepted illustration, complete module:
@@ -833,7 +838,8 @@ test refused_through_orders {
 | `error(message: "null read", code: "value.null")` in either module | Accepted: the catalogue's execution codes are accepted in every module |
 | `errors { "order.lot" }` in `examples.desk` | Rejects (`error_code.duplicate`): a module it imports declares the code |
 | A second block, `errors { "order.late" }`, in `examples.orders`, in this file or in a part | Rejects (`error_code.duplicate`), at the later block |
-| `"order.lot"` twice in the block, or `"value.null"` in it | Rejects (`error_code.duplicate`) |
+| `"order.lot"` twice in the block, or `"value.null"` in it | Rejects (`error_code.duplicate`): `value.null` is an execution code of the catalogue |
+| `"type.mismatch"` or `"statement.no_effect"` in the block | Accepted: the catalogue lists the one as a source rejection only and the other as a warning only, so neither is an execution code, and each is then a code of `examples.orders` |
 | `errors { }` | Rejects as syntax (`syntax.expected_token`): a block holds a code |
 | `let errors = quantity % 100` in `whole_lots` | Accepted: `errors` is a name there |
 
