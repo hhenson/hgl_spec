@@ -60,9 +60,11 @@ CTRL-9 places the opening brace of an `if`, `for`, `switch`, `when`, or
   `updated`, every member of a set in `added`, every valid field of a
   struct and position of a tuple, and nothing removed. A node that starts
   in a branch has seen no earlier delta, so its first holds everything.
-  Proposed: a window's delta there is the newest value it holds, as one
-  that arrives in the cycle is (TYPE-11), and a window of a duration that
-  holds none has no delta there.
+  A window is the exception, its delta being one V, which cannot hold it
+  whole (TYPE-11): as its branch starts a window counts as modified and
+  has no delta, a value arriving in that cycle or not, as where a value
+  only leaves one of a duration (TYPE-11), and what it holds is read as
+  its value.
 - **CTRL-3.** A consumed temporal if without else supplies a typed never-ticking
   branch, not a default scalar. It holds no value, so while it is selected
   the `if`'s value is not valid (CTRL-13). An outputless if has no
@@ -393,7 +395,13 @@ is `[_, _, [10, 21]]`. Where the branch starts in the cycle of the change,
 `open: [false, true]`, the delta is the whole list too, and not the one
 position published then: the eval is `[_, [10, 21]]`. A struct, a
 `dict<str, i64>` and a `set<i64>` in the list's place give every valid
-field, every entry and every member alike. Conformance planned.
+field, every entry and every member alike. A window in its place gives
+none: `arrival` of `examples.windows` ([types and values](types-and-values.md),
+TYPE-11) in a branch that starts over a window that holds values is run,
+its window counting as modified, and publishes an `err` coded
+`value.unset_read`, in a cycle in which a value arrives as in one in
+which none does; a handler that reads the window's value there, where it
+is all valid, reads all it holds. Conformance planned.
 
 Accepted declaration fragments, value functions (CTRL-10, CTRL-11, FN-7):
 
