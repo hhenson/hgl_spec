@@ -3270,10 +3270,15 @@ expression; group a constant expression that uses them as operand data.
   at the call written (GEN-24, proposed: `requires.cycle`): `first(1)`,
   whose candidate asks `!second(i64)`, whose candidate asks
   `!first(i64)`, the candidate the call is testing; and `second(1)`, the
-  same from the other side. Were the repeat to hold, `!first(i64)` would
-  be false, `second` would take no `i64`, and `first(1)` would be
-  admitted, where a test begun at `second(1)` would admit that and not
-  `first(1)`. In GEN-16d's `pick`, the `!` stands before the candidate
+  same from the other side. A requirement begins a test too. With
+  `const fn shown<T>(value: T) -> str requires first(T) -> str => first(value)`
+  beside them, the call `shown(1)` has the `requires` of `shown`
+  tested, and its requirement `first(T) -> str` begins the test that
+  comes to the repeat. The rejection is at that requirement, in the
+  declaration of `shown`, and not at the call `shown(1)`. Were the
+  repeat to hold, `!first(i64)` would be false, `second` would take no
+  `i64`, and `first(1)` would be admitted, where a test begun at
+  `second(1)` would admit that and not `first(1)`. In GEN-16d's `pick`, the `!` stands before the candidate
   of `same`, not between its `requires` and the repeat, so nothing
   rejects.
 
