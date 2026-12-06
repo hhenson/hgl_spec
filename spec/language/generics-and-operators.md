@@ -503,8 +503,9 @@ expression; group a constant expression that uses them as operand data.
   constant expression of those. Any other rejects. A generic value parameter the call does not
   give takes its default, when it has one, and takes it last, in GEN-2's
   order, whatever the callee is: what the call writes, then what its
-  place expects, then its arguments, and the default where none of them
-  says. An operator's, so resolved, takes part in the output requested.
+  place expects, then its arguments, then the equalities of `requires`
+  (GEN-3), and the default where none of them says. An operator's, so
+  resolved, takes part in the output requested.
   For
   `operator window<T, const size: i64 = 3>(value: T) -> list<T, size>`,
   `let xs = window<f64>(x)` requests a `list<f64, 3>`, and
