@@ -109,9 +109,10 @@ CTRL-9 places the opening brace of an `if`, `for`, `switch`, `when`, or
   and add no membership.
 - **CTRL-8.** During node evaluation, traversal uses current values/child views
   with hook-scoped borrowed lifetime. Lists preserve index order; sets promise
-  no ordering. `elements` serves lists/sets; dictionaries/bundles use keys,
-  values, or items. Iteration reads what it traverses, so over a `ref`
-  parameter it rejects (FN-16). Conditions inside a loop retain their own
+  no ordering. A hook's `for` is the one a value function writes (CTRL-12):
+  over a list, a set, a dictionary, or a struct, with the names CTRL-12
+  gives each, and no other form traverses one. Iteration reads what it
+  traverses, so over a `ref` parameter it rejects (FN-16). Conditions inside a loop retain their own
   phase rules.
 - **CTRL-9.** After `if`, `for`, `switch`, `when`, or `while`, the first `{`
   outside parentheses, brackets, and a symbol operator's configuration

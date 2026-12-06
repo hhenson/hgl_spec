@@ -208,7 +208,10 @@ expression; group a constant expression that uses them as operand data.
   is `!(a == b)`, and binds nothing.
 - **GEN-4.** An operator has nominal identity `(module, name)`, or
   `(module, test, name)` where a named test declares it (TST-1), and owns public
-  names/order, roles, defaults, generic relationships, and requirements. An
+  names/order, roles, generic relationships, and requirements, and the
+  defaults it declares: those of its own generic value parameters (GEN-8),
+  and those of its parameters, which a candidate that writes none may
+  take (GEN-6). An
   `impl fn` is a temporal candidate of the operator it names and an
   `impl const fn` a value candidate. Each binds that operator through local
   declaration, selective import, or the prelude. An operator is neither
@@ -1235,8 +1238,15 @@ expression; group a constant expression that uses them as operand data.
   omits takes its candidate's default, and a candidate whose option has
   none is admitted only when the call gives it. The same holds of a
   parameter the call leaves out: a candidate for which it has no default
-  is not admitted, and the call selects among the others. The operator
-  owns the defaults of the parameters it declares: with
+  is not admitted, and the call selects among the others. Of a parameter
+  the operator declares, a default the candidate writes is the
+  candidate's: with `operator scale(value: f64, by: f64 = 2.0) -> f64` and
+  the candidate `scale(value: f64, by: f64 = 3.0)`, `scale(1.0)` is given
+  3.0. A candidate that writes none takes the operator's, where its own
+  parameter admits that default (UNIT-8): one it marks `var` admits none
+  (FN-15), and an `i64` no `null` (TYPE-14).
+  Where it takes none from the operator it has only the `null` that a
+  parameter written `T?` has of itself (UNIT-8): with
   `operator choose<T>(value: T, zero: T? = null)` and the candidates
   `choose<T>(value: T, zero: T? = null)` and `choose(value: i64, zero: i64)`,
   `null` is no default for an `i64`, and `choose(1)` selects the first.
@@ -1365,13 +1375,15 @@ expression; group a constant expression that uses them as operand data.
   literal, an enum member however it is written (TYPE-7), `Zero.nan` or
   `.nan`, a constant (UNIT-13), a generic value parameter in scope, or a
   constant expression of those. Any other rejects. A generic value parameter the call does not
-  give takes its default, when it has one. An operator's takes part in
-  the output requested, in GEN-2's order: what the call writes, then what
-  its place expects, then its arguments, and the default where none of
-  them says. For
+  give takes its default, when it has one, last of all and only where
+  resolution under GEN-2 and GEN-3 leaves it unresolved, whatever the
+  callee is, a function as an operator. An operator's, so resolved, takes
+  part in the output requested.
+  For
   `operator window<T, const size: i64 = 3>(value: T) -> list<T, size>`,
   `let xs = window<f64>(x)` requests a `list<f64, 3>`, and
-  `let ys: list<f64, 5> = window<f64>(x)` a `list<f64, 5>`.
+  `let ys: list<f64, 5> = window<f64>(x)` a `list<f64, 5>`; a
+  `const fn window` declared so gives the same two types.
 - **GEN-9.** Property clauses apply to explicit concrete domains. Missing
   metadata gives no algebraic guarantee. Recorded laws are contracts, not
   proofs authorizing reassociation across overflow or floating-point effects.
@@ -1473,7 +1485,10 @@ expression; group a constant expression that uses them as operand data.
   whatever a call of `relay` gives: a `Us` may hold none. Proposed: in a
   `relay` that states `requires tuple<...Us> == tuple<i64, str>`, every
   `Us` is `i64` and `str`, whatever its cardinality alone admits, and
-  `f<...Us>(1, "a")` is admitted.
+  `f<...Us>(1, "a")` is admitted. Proposed: the only facts read for this
+  check are the caller's declared cardinality and a positive conjunct equating
+  `tuple<...Us>` with an explicitly written tuple (GEN-3); any other `requires`
+  condition, an `each` included, supplies no pack number or element types here.
   Proposed: what follows the `...` is a pattern, as `endpoint<As>` is in
   a parameter's `...endpoint<As>` (FN-8): a type that names one type pack
   of the declaration, once or more, where a type is written in it, and
@@ -2308,38 +2323,9 @@ expression; group a constant expression that uses them as operand data.
   `native impl fn setitem_(var container: Track, key: i64, value: f64)`,
   a native temporal candidate that is not core's (`parameter.var`).
 
-Syntax binds these core identities independently of local same-named functions.
-A symbol is the call of its identity: its operands are read as that call's
-arguments are, the type its place expects is requested of the candidates
-(GEN-5), and its configuration gives the call's named arguments (EXPR-10).
-`n + 1` is `add_(n, 1)` wherever it stands.
-
-| Syntax | Identity |
-| --- | --- |
-| `+`, binary `-`, `*`, `/` | `add_`, `sub_`, `mul_`, `div_` |
-| `//`, `%`, unary `-` | `floordiv_`, `mod_`, `neg_` |
-| `==`, `!=`, `<`, `<=`, `>`, `>=` | `eq_`, `ne_`, `lt_`, `le_`, `gt_`, `ge_` |
-| `<=>` | `compare_`, the core full-comparison identity |
-| `x in c` | `in_` as EXPR-21 says |
-| `+=`, `-=`, `*=`, `/=`, `//=`, `%=` | The compound identities of EXPR-18, each taking a `var` first |
-| `x[k]`, `x.name` | `getitem_`, `getattr_` as GEN-19 says |
-| `x[k] = v`, `x.name = v` | `setitem_`, `setattr_` as GEN-20 says |
-
-Boolean forms `&&`, `||`, and `!` bind `and_`, `or_`, and `not_` respectively.
-A chain of three or more operands joined by `&&` alone, with no parentheses
-among them, binds `all_` over its operands in order: `ready && open && live`
-is `all_(ready, open, live)`. One joined by `||` alone binds `any_`. The
-candidate selected for the operands' types (GEN-5) takes the chain whole.
-The core [scalar operator contract](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md)
-owns the default candidates of both identities. `(ready && open) && live`
-is no chain: it binds `and_` twice.
-Operator configuration uses the same identity; EXPR-10 defines its source form.
-The core [numeric contract](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md)
-owns default and configured numeric behavior, including full comparison.
-
-Harness comparison, null presence checks, and constraint predicates have their
-own language rules; token shape alone does not make them extensible candidate
-calls. GEN-19 to GEN-21 say which projections are candidate calls.
+A symbol is the call of a core identity, and a chain of `&&` or of `||`
+one call: EXPR-19 and EXPR-20 say which. GEN-19 to GEN-21 say which
+projections are candidate calls.
 
 Accepted illustration, complete module:
 
@@ -2561,7 +2547,10 @@ operator window<T, const size: i64 = 3>(value: T) -> list<T, size>
 is a `Window<3>`, and `Window<5>` is as written. `let xs = window<f64>(x)`
 requests a `list<f64, 3>`; `window<f64, 5>(x)` a `list<f64, 5>`; and
 `let ys: list<f64, 5> = window<f64>(x)` a `list<f64, 5>`, since the place
-says what `size` is before the default does. An argument does too: for
+says what `size` is before the default does, of a function as of an
+operator (GEN-8): with
+`const fn sized<T, const size: i64 = 3>(value: T) -> list<T, size>`,
+`let ws: list<f64, 5> = sized<f64>(x)` has `size` 5. An argument does too: for
 `operator copy<const size: i64 = 3>(value: list<f64, size>) -> list<f64, size>`
 and a `list<f64, 5>` `xs`, `copy(xs)` requests a `list<f64, 5>`.
 Deliberate rejections:

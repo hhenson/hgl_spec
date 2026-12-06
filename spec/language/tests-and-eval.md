@@ -91,8 +91,9 @@ is written, the run's (RUN-6).
   It is not a temporal argument outside an eval, is stored in no field, and
   no function returns one.
 - **TST-4.** Assert requires a wiring-time bool. Harness comparison is intrinsic:
-  compare presence, exact present data, and shape/length; overload candidates
-  cannot change it. A mismatch identifies the first differing cycle/time and
+  compare presence, exact present data, and shape/length, a dense trace's
+  length after its trailing placeholders are dropped (TST-6); overload
+  candidates cannot change it. A mismatch identifies the first differing cycle/time and
   expected/observed data. Approximate float comparison is not implicit.
 
 ## Dense trace extent
@@ -101,7 +102,8 @@ is written, the run's (RUN-6).
   steps, which core gives as a microsecond each. All input traces share that
   indexing.
   Input `_` adds no scheduled event. Leading and intervening placeholders
-  locate later publications. Trailing placeholders have no effect. An input
+  locate later publications. Trailing placeholders have no effect, in an
+  input and in an expectation alike: `[1, _, _]` is `[1]`. An input
   with only placeholders supplies an empty replay, just like `[]`. A dense
   result spans run start through its last recorded publication, with `_`
   in gaps. A recording with zero publications yields `[]`.
@@ -284,6 +286,7 @@ test with_a_helper {
         when { return value * 2 }
     }
     assert eval twice(value: [1, _, 3]) == [2, _, 6]
+    assert eval twice(value: [1]) == [2, _, _]
 }
 
 test with_a_type {
@@ -315,7 +318,10 @@ given a length: `bounded` evaluates four seconds of it in simulation, and
 `beats_live` runs it for a second of the host clock, when it is asked for
 (TST-17), and has failed if it is still running after five.
 `with_a_helper` declares the node it evaluates, `twice`, which no other
-test names (TST-1). `with_a_type` declares a struct, an operator and a
+test names (TST-1). Its second assertion holds: the result is `[2]`, and
+the expectation's trailing placeholders are dropped before the two are
+compared (TST-4, TST-6); `[_, 2]` there is a mismatch at the first cycle.
+`with_a_type` declares a struct, an operator and a
 candidate of it for that struct, which its own call selects and nothing
 outside the test sees. Conformance source is planned, not supplied by
 this example.
