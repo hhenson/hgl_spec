@@ -133,6 +133,31 @@ GEN-3 what a `strip_null_type` is.
   Field names alone never select a struct type. The named constructor
   remains available wherever an expression is allowed, including a call
   with zero arguments when all fields may be omitted.
+  In composition, a constructor given a connection for any field
+  describes a connection of the struct (TYPE-9) whose fields are what it
+  gives them. It is no call that is lifted (FN-6): it makes no node, and
+  nothing is read where the graph is built (FN-3). A field takes what it
+  is given as a temporal parameter of the field's type takes its
+  argument: a connection, or an ordinary value, which is the constant it
+  is wherever a connection is expected (FN-3). A field left out is its
+  default, or null where it is optional and has none, as such a
+  constant. Each field so is the connection it was given: it is valid,
+  ticks and has its delta as that connection does, in the same cycle,
+  and the struct's validity, modification and delta are its fields'
+  (TIME-9, TYPE-16). With `bid` and `ask` connections of `f64`,
+  `Quote(bid: bid, ask: ask).bid` is `bid`, valid before `ask` is, where
+  a value function that constructs the `Quote`, lifted, publishes
+  nothing until both are valid (FN-11). A constructor or a tuple
+  (EXPR-8) given a connection may itself be a field's value, at any
+  depth, and a keyed literal describes the connection its constructor
+  does. Generic arguments are inferred from the types the connections
+  carry, as from values (GEN-2, GEN-11). The connection is structural:
+  where an `atomic<S>` is expected, by a result, a parameter or a field,
+  it rejects (`type.mismatch`, EXPR-5). A `signal` is no field
+  (TYPE-12): one given to a field whose type is a type parameter rejects
+  (`signal.position`). A constructor given no connection is an ordinary
+  value in composition too, as it is in value code and in a hook, where
+  no argument is a connection.
 - **TYPE-6.** A struct holds the structs its fields' types name at any depth,
   the fields it has from its parents included, and whatever each of those
   structs holds in turn, a generic one with its arguments in place. A field
@@ -665,6 +690,38 @@ Deliberate source rejections: `let side = .buy`, where nothing gives a type;
 `Side(2)` and `Side("BUY")`, constants that are no member's number or name;
 and `Side(1.5)`, which is neither an `i64` nor a `str`. Conformance is
 planned.
+
+Accepted declaration fragments, a struct and a tuple made of connections
+(TYPE-5, EXPR-8):
+
+```hgl
+struct Quote {
+    bid: f64
+    ask: f64
+}
+
+const fn quote_of(bid: f64, ask: f64) -> Quote => Quote(bid: bid, ask: ask)
+
+fn wired(bid: f64, ask: f64) -> f64 => Quote(bid: bid, ask: ask).bid
+fn lifted(bid: f64, ask: f64) -> f64 => quote_of(bid, ask).bid
+fn second(bid: f64, ask: f64) -> f64 => (bid, ask)[1]
+fn part_fixed(bid: f64) -> Quote => Quote(bid: bid, ask: 101.0)
+```
+
+In `wired` the constructor makes no node, and the `bid` of what it
+describes is the connection `bid`:
+`eval wired(bid: [99.0, _, 98.0], ask: [_, 101.0])` is `[99.0, _, 98.0]`.
+`eval lifted(bid: [99.0, _, 98.0], ask: [_, 101.0])` is `[_, 99.0, 98.0]`:
+the lifted `quote_of` is a node, which publishes a whole `Quote` and
+none until both inputs are valid (FN-11). `second` gives the ticks of
+`ask`, `[_, 101.0]` for the same inputs. In `part_fixed` the result's
+`ask` is the constant 101.0, published once when the graph starts
+(FN-3): the result is valid from then, and all valid once `bid` is.
+Deliberate source rejections:
+`fn held(bid: f64, ask: f64) -> atomic<Quote> => Quote(bid: bid, ask: ask)`,
+a structural connection where an atomic one is expected
+(`type.mismatch`), and `(tick, bid)` for a `tick` that is a `signal`
+(`signal.position`). Conformance is planned.
 
 Accepted value-function fragment:
 

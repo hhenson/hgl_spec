@@ -181,8 +181,17 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   `f()` supplies zero arguments. A value function returning `()` produces one tuple value.
   Harness
   `_` and timed cells exist only in test traces; outside them a sequence is
-  ordinary data and a placeholder is not a value. Tuple syntax does not
-  construct graph connections from separate temporal endpoints.
+  ordinary data and a placeholder is not a value. In composition a
+  tuple written with an entry that is a connection is a connection of
+  its tuple, by the rule of a struct's constructor so given (TYPE-5):
+  each position is what its entry gives, a connection or the constant an
+  ordinary value is (FN-3), no node is made, and where an `atomic` of
+  the tuple is expected it rejects (`type.mismatch`, EXPR-5). With
+  `bid` and `ask` connections of `f64`, `(bid, ask)` is a connection of
+  `tuple<f64, f64>`, and `(bid, ask)[1]` is `ask` (EXPR-7). An entry that
+  is a `signal` rejects (`signal.position`): a signal is part of no
+  other type (TYPE-12). A tuple with no entry that is a connection is an
+  ordinary value there, as anywhere.
 - **EXPR-9.** Brackets always delimit a sequence. Entries are either all values
   or all colon-separated pairs; mixing these forms is a source error. `[a]`
   has one value entry; `[a: b]` has one pair entry, not a standalone pair value.
