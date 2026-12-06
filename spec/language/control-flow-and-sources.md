@@ -192,8 +192,8 @@ CTRL-9 places the opening brace of an `if`, `for`, `switch`, `when`, or
   projection is, `getattr_` in the operator table of
   [generics](generics-and-operators.md): where `name` is `"bid"` the read
   is `quote.bid`. With the name a constant, the read has that field's own
-  type, so the fields need not share one. Proposed: that read is written
-  `getattr_(quote, name)`. `for name, value in quote` binds the field
+  type, so the fields need not share one. That read is written
+  `getattr_(quote, name)` (GEN-19). `for name, value in quote` binds the field
   itself as well, `value` being what that read gives in that pass: a
   connection of the field's type over a connection, and an ordinary value
   over an ordinary struct. The fields are taken in the order the struct
@@ -269,7 +269,7 @@ as a switch case constant. Conformance planned.
 Accepted declaration fragments, graphs (CTRL-13, CTRL-14, CTRL-15) and a
 struct one of them reads, with the functions `window`, `scale`, and an
 outputless `log_tick<T>(value: T)` in scope; the read in `each_field` is
-written as CTRL-15 proposes:
+written as CTRL-15 states:
 
 ```hgl
 fn sized(price: f64, const wide: bool) -> f64 {
