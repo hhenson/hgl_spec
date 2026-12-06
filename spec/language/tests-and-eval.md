@@ -112,13 +112,15 @@ is written, the run's (RUN-6).
   selected value helper uses ordinary lifting. An operator is no target: a
   function wraps it, and that function's parameters give the traces their
   types. Const parameters receive configuration; temporal
-  parameters receive contextually typed publication traces. A `signal`
-  parameter, and each entry of a `signal` pack, takes no trace, an empty
-  one included: a signal has no value (TYPE-12) and no delta (TYPE-16),
-  so no cell is written for it. One given rejects at the trace
+  parameters receive contextually typed publication traces. A parameter
+  of type `signal`, and each entry of a pack of `signal`, takes no trace,
+  an empty one included, whether the type is written or a generic argument
+  binds it (GEN-2): a signal has no value (TYPE-12) and no delta
+  (TYPE-16), so no cell is written for it. One given rejects at the trace
   (`type.mismatch`). A function wraps the target and gives the signal a
-  connection, as for an operator, and an optional signal is left out
-  (UNIT-8). A trace is an
+  connection, as for an operator. An optional signal is left out, or
+  written `null`, which is omission (UNIT-8) and no trace, and a pack of
+  `signal` captures no argument (FN-8). A trace is an
   argument of that call and of no call inside it. The eval's configuration,
   `eval{length: 4s} target(...)`, is the run's (RUN-6). A trace written
   out is dense, `[7, _, 9]`, or timed, `[0s: 7, 2s: 9]`. Each cell is one
@@ -318,11 +320,16 @@ a trace (`trace.placeholder`); `eval pass_through_i64(value: [7, 9]) ==
 `[2s: 7, 1s: 9]` (`trace.key_order`); `Kept(values: seen)`, a trace
 stored in a field (`trace.escape`); `ticks([7, 9])`, a list of `i64`
 where a list of tuples is taken (`type.mismatch`); for
-`fn on_tick(tick: signal) -> bool`, `eval on_tick(tick: [true, _, true])`,
-`eval on_tick(tick: [])` and `eval on_tick(tick: [_, _])`, each a trace
-given to a `signal` parameter (`type.mismatch`, TST-5), where
-`fn from_beat(beat: bool) -> bool => on_tick(beat)` and
-`eval from_beat(beat: [true, _, false])` are admitted; and `@timeout(5s)` before
+`fn on_tick(tick: signal) -> bool` and
+`fn on_ticks(ticks: ...signal) -> bool`,
+`eval on_tick(tick: [true, _, true])`, `eval on_tick(tick: [])`,
+`eval on_tick(tick: [_, _])` and `eval on_ticks([])`, each a trace
+given to a parameter or a pack entry of `signal` (`type.mismatch`,
+TST-5), where `fn from_beat(beat: bool) -> bool => on_tick(beat)` and
+`eval from_beat(beat: [true, _, false])` are admitted, and so are
+`eval on_ticks()` and, for `fn on_opt(tick: signal?) -> bool`,
+`eval on_opt()` and `eval on_opt(tick: null)`, which are one; and
+`@timeout(5s)` before
 a `test` that is no integration test, and `@timeout(5)`, whose argument is no
 duration (`syntax.expected_token`); a declaration in a named test
 after one of its statements (`syntax.expected_token`); and a helper of a
