@@ -6,12 +6,7 @@ GEN-17, a function's parameters read as a named pack, is agreed, and so
 are the `any` of GEN-10, its binding through the alternatives of a
 membership included, GEN-3's `strip_null`, and the law predicates of
 GEN-18. Each sentence
-of GEN-3, GEN-5, GEN-6, GEN-10 and GEN-16 that begins "Proposed:" is proposed; in GEN-5
-they are the step R4 and a sentence each of R2, R3 and R5. In GEN-5
-the place of R1 before R2, of both before R3 and of both before R5,
-and R5's one comparison of an anonymous function's result with the
-other arguments, are proposed too, and so is R9, the keeping of scalar
-configuration as a step: GEN-12's sentence on it is agreed.
+of GEN-3, GEN-6, GEN-10 and GEN-16 that begins "Proposed:" is proposed.
 GEN-19, which
 reads are calls of `getitem_` and `getattr_`, is agreed. GEN-20, what an
 assignment into a place binds, is agreed, but for the parameter names
@@ -197,7 +192,7 @@ expression; group a constant expression that uses them as operand data.
   below, in their order. A1 to A6 say which candidates the call admits,
   each judged on its own; a candidate that fails one is none for the
   call, and takes no part in a later step, but as R3 says of one that A6
-  alone excludes. R1 to R9 rank those admitted. Each rank step is
+  alone excludes. R1 to R8 rank those admitted. Each rank step is
   applied to the candidates the steps before it left, and discards each
   one that another outranks. R5 and R6 compare one by one, R5 the
   arguments the call gives and R6 the parameters the operator declares,
@@ -231,12 +226,11 @@ expression; group a constant expression that uses them as operand data.
   | R1 | It takes the T of fewer `result` operands (ERR-15) |
   | R2 | It reads an inline sequence as a list where the other reads a set |
   | R3 | It takes every integer literal as an `i64` where the other widens one |
-  | R4 | Proposed: it takes every `T?` operand whole where the other reads the T of one (ERR-12) |
+  | R4 | It takes every `T?` operand whole where the other reads the T of one (ERR-12) |
   | R5 | It takes an argument as the type it is where the other widens it |
   | R6 | Its parameter types are structurally more specific (GEN-12) |
   | R7 | It takes every integer literal as an `f64` where the others differ only in that |
   | R8 | It matches the call directly where the other is lifted, or the reverse in value code |
-  | R9 | Its scalar configuration separates it (GEN-12) |
 
   A1. A call in a value function or a runtime body selects among the
   value candidates. A call in a test's or an application's value code
@@ -299,7 +293,7 @@ expression; group a constant expression that uses them as operand data.
   outranks another if it takes a list where the other takes a set at one
   or more literals and takes no set where the other takes a list.
   Discard outranked combinations. If different combinations remain, the
-  call is ambiguous. Within the sole remaining combination, R3 to R9
+  call is ambiguous. Within the sole remaining combination, R3 to R8
   apply. If exactly one candidate wins, warn at each literal it takes as
   a list for which another admitted combination took a set
   (`operator.sequence_reading`). Each warning identifies the list
@@ -315,7 +309,7 @@ expression; group a constant expression that uses them as operand data.
   `choose<T>(a: list<T>, b: set<i64>)`, though R6 would rank the
   second above it. An admitted candidate taking `(list<i64>, list<i64>)`
   outranks both and the call warns at both literals.
-  Proposed: the combinations compared are those of the candidates that
+  The combinations compared are those of the candidates that
   A1 to A6 admit and R1 left, each taking the call's integer literals
   as its own parameters do, and R3 is applied within the combination
   that remains: given candidates taking `(set<i64>, i64)` and
@@ -346,7 +340,7 @@ expression; group a constant expression that uses them as operand data.
   second at R1, and `k(res, 1)` selects it too, with `1` an `f64`: the
   first, which A6 excludes there, takes the T of one `result` operand
   more and is not compared.
-  Proposed: a condition on a type, a relation between types (`T == U`,
+  A condition on a type, a relation between types (`T == U`,
   `T != U`, `T is S`), a membership or a named operator requirement
   (GEN-3, GEN-16), is counted with the types, and one on an
   option (GEN-6) or quantified over a pack or over a struct's fields
@@ -355,7 +349,7 @@ expression; group a constant expression that uses them as operand data.
   `dbl<T>(v: T) -> T requires T in {str}` and `dbl(v: f64) -> f64`,
   `dbl(1)` is 2.0.
 
-  R4. Proposed: a candidate that takes every `T?` operand whole, as the
+  R4. A candidate that takes every `T?` operand whole, as the
   type it is or widened, outranks one that reads the T of one (ERR-12):
   with `same<T>(a: T, b: T)` and `same(a: i64, b: i64)`, `same(x, y)`
   for two `i64?` selects the first, and reads neither.
@@ -376,7 +370,7 @@ expression; group a constant expression that uses them as operand data.
   `pick<T>(value: T)` and `pick(value: i64?)`, `pick(v)` for an `i64`
   selects the first. Where two candidates that R5 leaves widen the same
   arguments, R6 decides between them. Where each widens one the other
-  does not, the call is ambiguous here, and R6 to R9 are not applied:
+  does not, the call is ambiguous here, and R6 to R8 are not applied:
   with `both<T>(a: T, b: any)` and `both(a: any, b: i64)`, `both(n, n)`
   for an `i64` is ambiguous, though R6 would rank the second above the
   first. A candidate that outranks both ends it: with
@@ -392,7 +386,7 @@ expression; group a constant expression that uses them as operand data.
   `visit<T, R>(f: fn(T) -> R, a: T) -> R` in the first's
   place, `visit(fn(x) => x + 1, count)` still selects it, though the
   second is concrete.
-  Proposed: so it is with the types a candidate gives a function that
+  So it is with the types a candidate gives a function that
   takes them from the call (FN-17), an anonymous function that writes no
   parameter types, a generic function or an operator given bare: a
   candidate whose function type gives it a type as the other arguments
@@ -428,9 +422,6 @@ expression; group a constant expression that uses them as operand data.
   a value candidate where the operator and a temporal candidate have
   `fn(...)`, which is a modifier and no part of the type (GEN-6): where
   both take the function given, this step selects between them.
-
-  R9. Scalar configuration separates only candidates that R1 to R8 leave
-  equal (GEN-12).
 - **GEN-6.** An operator declares the parameters every candidate takes.
   Where the operator declares a pack, a candidate declares a pack there
   too: one that declares a fixed parameter in a pack's place rejects where
@@ -744,8 +735,7 @@ expression; group a constant expression that uses them as operand data.
   `getattr_` or `getitem_` (GEN-19, GEN-21), and binds the generics of
   the candidate it selects as any call does (GEN-2).
 - **GEN-12.** Compare structural specificity (GEN-5, R6) component by component; a `ref`
-  mark adds no priority (FN-16), and a repeated variable counts once. Scalar
-  configuration separates only otherwise equally specific candidates (GEN-5, R9). A prior
+  mark adds no priority (FN-16), and a repeated variable counts once. A prior
   binding constrains every later occurrence in declared parameter order.
 - **GEN-13.** A generic parameter denotes a type, type pack, or compile-time
   ordinary value, never a temporal connection or current payload; a type
