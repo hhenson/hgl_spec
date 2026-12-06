@@ -7,7 +7,8 @@ and that a case an integration test owns goes with its test (TST-14).
 The scope of a candidate a test declares (TST-1) is agreed. The error
 expectation contracts retain their status below, but for the line an
 annotation applies to where a declaration's documentation comment
-follows it (TST-12), which is agreed.
+follows it (TST-12), and for the codes `assert raises` takes (TST-10),
+which are agreed.
 
 ## Grammar
 
@@ -53,7 +54,8 @@ is written, the run's (RUN-6).
   selected by the ordinary rules (GEN-5), in a call a test writes and in
   a call inside a function or an operator a test calls; the module as
   released, an application's run, and another module do not have it.
-  None is exported or native, and a test imports nothing. Unnamed contexts
+  None is exported or native, and a test imports nothing. A test declares
+  no error code: the `errors` block is its module's (ERR-16). Unnamed contexts
   contribute private fn/const-fn helpers, unexported struct/enum types, and
   named tests to one module-wide test scope across all parts, independent of
   order. They create no helper namespace. Nested contexts, imports, operator
@@ -505,8 +507,9 @@ as an argument (TST-16).
 
 ## Execution-error expectations
 
-- **TST-10.** `assert raises("code")` requires one literal catalogued execution
-  code. Run its block once. A matching escaping error passes only after normal
+- **TST-10.** `assert raises("code")` requires one string literal that is
+  an accepted code of the test's module (ERR-16); any other argument
+  rejects (`test.raises_code`). Run its block once. A matching escaping error passes only after normal
   cleanup succeeds; then continue after the assertion. Normal completion, a
   different code, or failed cleanup fails the test. Preserve earlier effects.
   Captured errors and returned Err are ordinary data, not escaping failures.

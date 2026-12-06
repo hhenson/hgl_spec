@@ -286,13 +286,19 @@ GEN-3 what a `strip_null_type` is.
   part of a delta. In a cycle in which a
   value only leaves a window of a duration, the window ticks and has no
   delta: `delta_value` of it there gives an `err` where its place takes a
-  `result`, and null where its place takes a `delta<T>?` (ERR-14). That is
-  the only tick of any temporal value with no
+  `result`, and null where its place takes a `delta<T>?` (ERR-14). In
+  the cycle its branch starts a window, of a duration or of a tick
+  count, counts as modified and has no delta either, a value arriving
+  then or not (CTRL-2), and `delta_value` of it gives the same there.
+  In no other cycle is a temporal value that has a delta (TYPE-16), as
+  a `signal` has not, modified with no
   delta. A read of the delta of a window of a
   duration whose place is neither rejects (`payload.unguarded`): an
   arrival may be missing at its tick, and a place for the delta alone has
   nothing to hold then. One of a window of a tick count is
-  not rejected: it ticks only at an arrival. Core's `removed_value` of a
+  not rejected: it ticks only at an arrival. In the cycle its branch
+  starts that read finds no delta, and fails with `value.unset_read`
+  (ERR-14). Core's `removed_value` of a
   window is the value that left it in the cycle: in one of a tick count,
   the oldest an arrival pushes out; in one of a duration, the one that
   leaves by age, a value arriving then or not. It takes its form from its
