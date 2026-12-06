@@ -241,10 +241,11 @@ modules may import (UNIT-13). The default calls the module's `seed`
 neither enclosing the other, may each bind the same local name. A parameter
 or a local named `scale`, `delta_value`, or for a declaration its file
 imports is that binding within its scope, where it hides the other
-(UNIT-12); one of a function type named `seed` hides the module's function
-with a warning (`name.hides_function`). A local so named, whichever
-statement declares it, is warned of (`name.hides_declaration`); a
-parameter is not.
+(UNIT-12). An `i64` local named `scale`, whichever statement declares
+it, is warned of (`name.hides_declaration`), and an `i64` parameter named
+`scale` has no warning. A local or a parameter of a function type named
+`seed` hides the module's function with the one warning
+`name.hides_function`.
 Deliberate source rejections: a default of `base` in place of `seed()` reads
 a formal argument (UNIT-7); a local named
 `base` in a block body of `choose`, a local of an inner block named for an
