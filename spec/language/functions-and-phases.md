@@ -473,7 +473,10 @@ Local source/native declaration matching is defined in the native chapter.
   declaration declares them as any other does (NATIVE-1), and a
   candidate declares those of its operator (GEN-6). None is `ref`,
   `var`, a pack, or one that takes a function (`parameter.configuration`), and its name is no other
-  parameter's and no generic parameter's of the declaration. Where a
+  parameter's and no generic parameter's of the declaration. A `ref` or
+  a `var` on one is given that code and no other, in a node as in a
+  value function: `ref.position` (FN-16) and `parameter.var` (FN-15) are
+  of a parameter of the parentheses. Where a
   declaration has a pack declared for a function (FN-8), every argument
   in the parentheses after that function is the function's own, so what
   the declaration itself takes by name is a configuration parameter or a
@@ -591,7 +594,13 @@ argument that no parameter is left to take (`argument.unexpected`);
 of the parentheses (`argument.unknown`); `sampled(price)`, which gives
 `every` nothing (`argument.missing`); and
 `const fn twice{places: i64}(places: i64) -> i64`, whose configuration
-parameter takes the name of a parameter. Conformance planned.
+parameter takes the name of a parameter.
+A mark on a configuration parameter is `parameter.configuration` at
+the mark, whatever declares it:
+`const fn sample{ref option: i64}() -> i64 => 0` rejects with it and
+not with `ref.position`, which `const fn sample(ref option: i64) -> i64 => 0`
+is given, and `fn held{var every: duration}(value: f64) -> f64 => value`
+with it and not with `parameter.var`. Conformance planned.
 
 Accepted illustration, complete module, ranges, loop forms and packs
 (EXPR-16, EXPR-17, FN-19, CTRL-16):
