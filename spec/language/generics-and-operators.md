@@ -495,13 +495,15 @@ expression; group a constant expression that uses them as operand data.
   literal, an enum member however it is written (TYPE-7), `Zero.nan` or
   `.nan`, a constant (UNIT-13), a generic value parameter in scope, or a
   constant expression of those. Any other rejects. A generic value parameter the call does not
-  give takes its default, when it has one. An operator's takes part in
-  the output requested, in GEN-2's order: what the call writes, then what
-  its place expects, then its arguments, and the default where none of
-  them says. For
+  give takes its default, when it has one, and takes it last, in GEN-2's
+  order, whatever the callee is: what the call writes, then what its
+  place expects, then its arguments, and the default where none of them
+  says. An operator's, so resolved, takes part in the output requested.
+  For
   `operator window<T, const size: i64 = 3>(value: T) -> list<T, size>`,
   `let xs = window<f64>(x)` requests a `list<f64, 3>`, and
-  `let ys: list<f64, 5> = window<f64>(x)` a `list<f64, 5>`.
+  `let ys: list<f64, 5> = window<f64>(x)` a `list<f64, 5>`; a
+  `const fn window` declared so gives the same two types.
 - **GEN-9.** Property clauses apply to explicit concrete domains. Missing
   metadata gives no algebraic guarantee. Recorded laws are contracts, not
   proofs authorizing reassociation across overflow or floating-point effects.
@@ -1512,7 +1514,10 @@ operator window<T, const size: i64 = 3>(value: T) -> list<T, size>
 is a `Window<3>`, and `Window<5>` is as written. `let xs = window<f64>(x)`
 requests a `list<f64, 3>`; `window<f64, 5>(x)` a `list<f64, 5>`; and
 `let ys: list<f64, 5> = window<f64>(x)` a `list<f64, 5>`, since the place
-says what `size` is before the default does. An argument does too: for
+says what `size` is before the default does, of a function as of an
+operator (GEN-8): with
+`const fn sized<T, const size: i64 = 3>(value: T) -> list<T, size>`,
+`let ws: list<f64, 5> = sized<f64>(x)` has `size` 5. An argument does too: for
 `operator copy<const size: i64 = 3>(value: list<f64, size>) -> list<f64, size>`
 and a `list<f64, 5>` `xs`, `copy(xs)` requests a `list<f64, 5>`.
 Deliberate rejections:
