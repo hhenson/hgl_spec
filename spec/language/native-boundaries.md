@@ -47,7 +47,10 @@ ordinary HGL statements. Target-specific bodies are separate provider artifacts.
   `ref` mark, constraints, and admitted failures. Native implicit conversions
   cannot satisfy an incompatible contract. Duplicate declarations or selected
   implementations are errors, not overloads. An implementation with no
-  declaration of its name and role in its module rejects, selected or not.
+  declaration of its name and role in its module rejects, selected or not
+  (`native.missing_declaration`). One whose name and role a declaration of
+  its module has, and whose signature matches no such declaration, rejects
+  too (`native.signature`).
   Implementations in different parts are alternatives for selection; two in
   one part are duplicates. Native candidates of one operator that differ in
   role or parameter types are distinct declarations, and an implementation
@@ -55,8 +58,10 @@ ordinary HGL statements. Target-specific bodies are separate provider artifacts.
 - **NATIVE-3.** A temporal implementation `{}` denotes a graph; `{ when; }`
   denotes a node. Start and stop hooks require `when`, and each is written at
   most once; a repeated `when` marker adds nothing. A native const
-  implementation stays value-level and admits neither `inject` nor temporal
-  lifecycle hooks.
+  implementation stays value-level and admits neither `inject`
+  (`native.const_inject`) nor temporal lifecycle hooks
+  (`native.const_hook`). Those two are its codes: `node.in_value_function`
+  is the code of a `const fn` whose body is HGL (FN-1).
   A missing body is a declaration, not an empty implementation.
 - **NATIVE-4.** Target selection is explicit. Part/folder names have no magic
   selection priority, and assembly order changes no match. Selected injectables
@@ -126,7 +131,13 @@ repeat `export`: the declaration has said it. Deliberate rejections: a
 scalar provider bound to the temporal accumulate declaration;
 `export native impl const fn total(...)`, and `export` on the part's
 `describe`; `handle.size = 1`, a property assigned; `Handle(size: 1)`, a
-native type constructed; and a second `size` in `Handle`. Conformance is
+native type constructed; and a second `size` in `Handle`. In the part,
+`native const fn describe(value: str) -> str {}` matches no declaration
+of `describe` (`native.signature`), and `native const fn absent() -> i64 {}`
+has none of its name (`native.missing_declaration`);
+`native const fn describe(value: i64) -> str { inject out }` rejects
+(`native.const_inject`), and so does that body with `start;` in the
+`inject`'s place (`native.const_hook`). Conformance is
 planned.
 
 ## Core boundary
