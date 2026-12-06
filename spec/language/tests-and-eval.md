@@ -396,6 +396,61 @@ valid (UNIT-8). A `false` ticks a signal only through a connection, as
 `from_beat` gives it one: written in the signal's own trace it rejects.
 Conformance source is planned, not supplied by this example.
 
+Accepted illustration, complete module, a fixed collection that has no
+child (TIME-7, TIME-9):
+
+```hgl
+module examples.no_child
+
+struct Empty {}
+
+fn mark(x: i64) -> tuple<> {
+    when modified(x) {
+        return ()
+    }
+}
+
+fn count_ticks(value: tuple<>) -> i64 {
+    when modified(value) {
+        return 1
+    }
+}
+
+fn count_empty(value: Empty) -> i64 {
+    when modified(value) {
+        return 1
+    }
+}
+
+fn count_none(value: list<i64, 0>) -> i64 {
+    when modified(value) {
+        return 1
+    }
+}
+
+fn left(pair: tuple<i64, tuple<>>) -> i64 {
+    when all_valid(pair) {
+        return pair[0]
+    }
+}
+
+test a_collection_with_no_child {
+    assert eval mark(x: [1, 2, 3]) == [(), _, _]
+    assert eval count_ticks(value: [(), _, ()]) == [1, _, _]
+    assert eval count_empty(value: [Empty(), _, Empty()]) == [1, _, _]
+    assert eval count_none(value: [[], _, []]) == [1, _, _]
+    assert eval left(pair: [(7, ()), _, (8, ())]) == [7, _, 8]
+}
+```
+
+The first `()` makes the `tuple<>` valid and ticks. Each later one is
+given to a valid `tuple<>` and is no tick, so `mark` publishes once and
+`count_ticks` is evaluated once (TIME-7). A struct with no field and a
+`list<V, 0>` do the same. In `left` the inner `tuple<>` is valid once it
+is published, so the pair is `all_valid` and is read whole (TIME-9); its
+third cycle ticks for the 8, and the `()` beside it is no tick.
+Conformance source is planned, not supplied by this example.
+
 Deliberate rejection, complete module, value code in a test (TST-3):
 
 ```hgl
