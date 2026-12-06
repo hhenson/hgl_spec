@@ -78,8 +78,12 @@ admits one as a member name.
   the expected type. Any parameter but a pack and a `var` parameter (FN-15)
   may have one: a value function's, const configuration, or a temporal input. An omitted temporal argument is
   wired as a constant of its default, so the default is a value a constant of
-  the parameter's type can publish. A default of `null` marks a temporal input
-  optional: an omitted argument binds an input that is never valid. For an
+  the parameter's type can publish. `null` is the default only of a
+  parameter whose type is written `T?`, as it is no value of a type written
+  with no `?` (TYPE-14), `any` and a generic parameter among them, whatever
+  a call binds that parameter to (TYPE-4), and of a `signal` input, which
+  takes no other (TYPE-12). Either marks a temporal input optional: an omitted argument
+  binds an input that is never valid. For an
   optional signal input, writing `null` is equivalent to omission (TYPE-14). A
   parameter whose type is written `T?` needs no default to be omitted: it is
   taken to have a default of `null`, so an omitted value parameter is null
@@ -229,7 +233,12 @@ imports is that binding within its scope, where it hides the other
 (UNIT-12); one of a function type named `seed` hides the module's function
 with a warning (`name.hides_function`).
 Deliberate source rejections: a default of `base` in place of `seed()` reads
-a formal argument (UNIT-7); a local named
+a formal argument (UNIT-7);
+`fn latest(price: f64 = null) -> f64`, `value: any = null`, and
+`const fn first<T>(value: T = null) -> T`, which rejects where it is
+declared, each a null default of a type written with no `?`
+(`type.mismatch`, UNIT-8), where `price: f64?` and
+`tick: signal = null` are each an optional input; a local named
 `base` in a block body of `choose`, a local of an inner block named for an
 earlier local of a block around it, a local declared in two cases of one
 `switch`, a test helper named `choose`, a function named `delta_value` or
