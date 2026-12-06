@@ -88,16 +88,13 @@ argument. A result's failure is raised by the place the result is given
   `error`. No success output is written; completed effects stand.
   Returning Err as result data does not fail the node.
 - **ERR-6.** Brackets on an ordinary or atomic dictionary are a strict
-  point-in-time read: absence fails (`value.missing_key`). `get(dictionary,
-  key)` is the read that can fail and says so (ERR-15): its place takes the
-  result, whose failure has that code, or the value, raising it, or a null
-  for an absent key; a `let` that writes no type holds the result. No
-  other function is the strict read. Where V is nullable the result tells
-  a held null from an absent key. `get(dictionary, key, fallback)` gives a
-  V: the fallback has exact V type and is evaluated even for a present
-  key. Only a `null` written as the fallback is no fallback, and that call
-  is the plain read; any other fallback is a V, a null it evaluates to
-  where V is nullable included. A present zero/false/empty value is not absent.
+  point-in-time read: absence fails (`value.missing_key`). Core's
+  `get(dictionary, key)` is the read that can fail and says so (ERR-15):
+  its place takes the result, whose failure has that code, or the value,
+  raising it, or a null for an absent key; a `let` that writes no type
+  holds the result. No other function is the strict read. Core's
+  [indexing contract](https://github.com/hhenson/hgl_core/blob/main/spec/indexing-and-members.md)
+  gives what `get` reads of a dictionary, and its fallback form (IDX-4).
   An inferred immutable local that holds that result, used where a V is
   expected with no test, gives its value or raises its error (ERR-15).
   Explicit nullable annotations follow TYPE-14; this lookup contract adds no
@@ -457,7 +454,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | type | `trace.style` | Dense and timed traces in one eval, its expectation included (TST-7); the later trace |
 | type | `trace.key_order` | Constant keys of a timed trace that do not strictly increase (TST-7); the later key |
 | type | `trace.escape` | A trace stored in a field, returned, or given as a temporal argument outside an eval (TST-3); the use |
-| type | `lookup.default_type` | Non-null fallback is not exact V; fallback |
+| type | `lookup.default_type` | Non-null fallback of `get` is not exact V (core's IDX-4); fallback |
 | type | `result.context_type` | Missing complete outcome context; constructor |
 | type | `result.required_variant` | Unguarded tag payload; property |
 | type | `result.propagation_type` | A result given where its T is expected whose E may not be raised there: in a function that gives a `result<U, E>`, another E; elsewhere, an E that is not `error` (ERR-5); or an `expect` of a value function that gives a `result<U, E>` whose E is not `error` (FN-20); the result, or the `expect` line |
@@ -577,24 +574,6 @@ const fn price_or_zero(book: dict<str, i64>, key: str) -> i64 {
 Returned before that test, `price` gives the value, or raises its error,
 coded `value.missing_key`, for such a key. A strict lookup, `book[key]`,
 fails with that code too. Conformance planned.
-
-Accepted fragments, the fallback of `get` (ERR-6), with `book` a
-`dict<str, i64>`, `notes` a `dict<str, i64?>`, and `other` an `i64?`:
-
-```hgl
-let a: i64 = get(book, key, 0)
-let b = get(book, key, null)
-let c = get(notes, key, other)
-```
-
-`a` is the book's value for the key, or 0 for a key it has not: the
-fallback gives an `i64`, and nothing fails. In `b` the `null` is written,
-so it is no fallback and the call is the plain read: `b` holds a
-`result<i64, error>`, as `get(book, key)` gives. In `c` the fallback is an
-expression of exactly the dictionary's value type, `i64?`, so `c` is an
-`i64?` and no result: for a key `notes` has not it is what `other`
-evaluates to, a null included. Deliberate rejection: `get(book, key,
-"none")`, a fallback that is not exactly V (`lookup.default_type`).
 
 Accepted illustration, complete module, a child read when it runs (ERR-14):
 
