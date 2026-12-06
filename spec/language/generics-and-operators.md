@@ -3646,11 +3646,12 @@ expression; group a constant expression that uses them as operand data.
 
   GEN-20c. **A list write that would fail.** Into an ordinary list, a
   write at an index outside the list fails (EXPR-3). GEN-21 says which
-  writes into a connection's list fail: a structural list is extended at
-  or past its end, under the option too. Core's list candidates take an
-  option under which a write that would fail does nothing instead. A
-  constant index outside a fixed-size list still rejects where it is
-  compiled.
+  writes into a connection's list fail: a structural list that grows,
+  `list<V>`, is extended at or past its end, under the option too, where
+  a fixed-size one, `list<V, N>`, fails there. Core's list candidates
+  take an option under which a write that would fail does nothing
+  instead. A constant index outside a fixed-size list still rejects
+  where it is compiled.
 
   1. Core's candidates of `setitem_` for a list, the value one and the
      temporal ones, for a structural list and for an atomic one
