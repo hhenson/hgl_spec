@@ -593,10 +593,10 @@ expression; group a constant expression that uses them as operand data.
   Proposed: a type that writes an expansion is matched part for part as
   any other is (GEN-2), with the type a place expects of a result, with
   the value a field is given in a construction, and with an argument,
-  and the match binds an unresolved pack through its expansion. The other
-  arguments of the expansion's list, an expansion of a resolved pack
-  counted as the types it holds, are matched from the front and from the
-  back, and the pack is the types between them, in their order, each
+  and the match binds an unresolved pack through its expansion. Proposed:
+  the other arguments of the expansion's list, an expansion of a
+  resolved pack counted as the types it holds, are matched from the
+  front and from the back, and the pack is the types between them, in their order, each
   matched with the pattern where the expansion has one:
   `tuple<bool, ...Ts>` matched with `tuple<bool, i64, str>` binds `Ts` to
   `i64` and `str`, and `tuple<...list<Ts>>` matched with
@@ -610,16 +610,17 @@ expression; group a constant expression that uses them as operand data.
   function's parameters, it is the types alone: for `kwargs: ...{Ks}`
   given `size: 2, side: "bid"`, `tuple<...Ks>` is `tuple<i64, str>`.
   Proposed: binding a pack through an expansion decides its types, and so
-  their number, in order, and no key. A named pack, `...{Ks}` (FN-8), or
-  a function type, `fn(...{Ps})` (GEN-17), of the declaration gives the
+  their number, in order, and no key. Proposed: a named pack, `...{Ks}`
+  (FN-8), or a function type, `fn(...{Ps})` (GEN-17), of the declaration
+  gives the
   pack its keys, whether it is matched before the expansion or after it
-  (GEN-2). Matched after, it is checked against the types the expansion
-  decided, as against a pack the call writes (GEN-8): a named pack given
+  (GEN-2). Proposed: matched after, it is checked against the types the
+  expansion decided, as against a pack the call writes (GEN-8): a named pack given
   an entry more or fewer rejects (`pack.cardinality`), one given an entry
   of another type rejects (`type.mismatch`), and a function whose
   parameters are not of those types, in that order, does not fit the
-  function type (FN-17). An entry that neither gives a name keeps its
-  position as its key (GEN-17).
+  function type (FN-17). Proposed: an entry that neither gives a name
+  keeps its position as its key (GEN-17).
   Proposed: the form in braces, `...{Ks}`, which gives each entry under
   its name where names are taken, in a named pack and in a function type
   (FN-8, GEN-17), is no type argument, since none is given by name:
