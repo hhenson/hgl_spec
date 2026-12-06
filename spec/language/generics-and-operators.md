@@ -894,7 +894,7 @@ expression; group a constant expression that uses them as operand data.
   | Atomic projection of a connection (EXPR-7) | The lifted call of the value candidate (FN-6) |
   | A child of a structural connection by a key or an index that is itself a connection (GEN-21, TIME-10) | The temporal candidate, the key its input, or the value candidate lifted (FN-6) where the type declares no temporal one |
   | Structural projection of a connection, in composition (EXPR-7) | The temporal candidate, or the value candidate lifted (FN-6) where the type declares no temporal one; core's selects the child connection and creates no node, but for an index of a list that grows which GEN-21 has followed as a connection is |
-  | In a hook, a collection's child, `parts[i]` or `quote.bid`, a `ref` parameter's child among them (ERR-14, TIME-9, FN-16) | No call: it is an endpoint, and ERR-14 says how its payload is read |
+  | In a hook, a child of a type with children, `parts[i]` or `quote.bid`, a `ref` parameter's child among them (ERR-14, TIME-9, FN-16) | No call: it is an endpoint, and ERR-14 says how its payload is read |
   | A property of a capability (TIME-8), of a native type (NATIVE-6) or of a `delta<T>` (TYPE-16); `.value` and `.error` of a result (ERR-3) or of a capture (ERR-7) | No call: each is the language's own form, and takes no candidate |
 
   Accepted illustration, a fragment; the parameter names are those core's

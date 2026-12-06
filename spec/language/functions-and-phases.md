@@ -100,8 +100,8 @@ Local source/native declaration matching is defined in the native chapter.
   A runtime hook can call value helpers but cannot silently
   construct a temporal child call. In a hook a temporal parameter that is
   not `ref` (FN-16) is a value of its declared type, read as in a value
-  function, a collection's child
-  where it is admitted (TIME-1); TIME-9 has the operations on the endpoint
+  function, a child of it (TIME-9)
+  where that child is admitted (TIME-1); TIME-9 has the operations on the endpoint
   itself. Mixed incompatible phase work is rejected.
   A composition body calls any function: a value function called there is
   evaluated during wiring, or lifted when an argument is temporal (FN-6). A

@@ -457,7 +457,7 @@ guard (TIME-5); `stop { last = value }` is an unguarded read
 none has a value (`input.lifecycle`).
 Conformance planned.
 
-Accepted illustration, complete module, collection validity (TIME-9):
+Accepted illustration, complete module, the validity of types with children (TIME-9):
 
 ```hgl
 module examples.collection_validity
