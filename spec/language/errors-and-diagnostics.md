@@ -460,7 +460,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | type | `lookup.default_type` | Non-null fallback is not exact V; fallback |
 | type | `result.context_type` | Missing complete outcome context; constructor |
 | type | `result.required_variant` | Unguarded tag payload; property |
-| type | `result.propagation_type` | A result given where its T is expected whose E may not be raised there: in a function that gives a `result<U, E>`, another E; elsewhere, an E that is not `error` (ERR-5); the result |
+| type | `result.propagation_type` | A result given where its T is expected whose E may not be raised there: in a function that gives a `result<U, E>`, another E; elsewhere, an E that is not `error` (ERR-5); or an `expect` of a value function that gives a `result<U, E>` whose E is not `error` (FN-20); the result, or the `expect` line |
 | phase | `capture.phase` | Non-temporal capture/context; call |
 | type | `capture.output_field` | Value requested from outputless capture; property |
 | type | `value.constant_capability` | Required constant lacks contained capability; operation |
@@ -530,7 +530,12 @@ execution failure as well, though the source catalog has no row for it.
 It is a source rejection, of category `constraint` and at the call, where
 the call is compiled with constants of which the condition is false, and
 an execution failure where the condition is found false as the program
-runs.
+runs. A value function that gives a `result<U, error>` is the exception
+as the program runs: the error is the `err` it gives (ERR-5), result
+data, and an execution failure only where its caller raises it.
+In the condition of an `expect` a parameter is its value, and no
+temporal input of its function for `endpoint.argument`: an endpoint
+operation given one there has that code (FN-20).
 
 ## Warning annotation
 
