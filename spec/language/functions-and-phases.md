@@ -6,7 +6,8 @@ of FN-9 that begins "Proposed:" is proposed. FN-17, a
 parameter that takes a function, and the pack of FN-8 declared `for` one
 are agreed, but for each sentence of FN-17 that begins "Proposed:".
 FN-18, configuration parameters, is agreed, and so is FN-19, a pack as a
-value. The native endpoint packs of FN-8 are agreed.
+value. The native endpoint packs of FN-8 are agreed. FN-20, what a
+declaration expects of a call, is agreed.
 
 ## Grammar
 
@@ -15,7 +16,8 @@ function_decl = { warning_annotation, NL },
                 [ "export" | "impl" ], [ "const" ], "fn",
                 callable_name, [ generic_parameters ],
                 [ configuration_parameters ], function_signature,
-                [ requires_clause ], function_body ;
+                [ requires_clause ], { expect_clause }, function_body ;
+expect_clause = "expect", expression, "raises", STRING_LITERAL ;
 configuration_parameters = "{", configuration_parameter,
                            { ",", configuration_parameter }, [ "," ], "}" ;
 configuration_parameter = [ "const" ], IDENTIFIER, ":", type,
@@ -100,8 +102,8 @@ Local source/native declaration matching is defined in the native chapter.
   A runtime hook can call value helpers but cannot silently
   construct a temporal child call. In a hook a temporal parameter that is
   not `ref` (FN-16) is a value of its declared type, read as in a value
-  function, a collection's child
-  where it is admitted (TIME-1); TIME-9 has the operations on the endpoint
+  function, a child of it (TIME-9)
+  where that child is admitted (TIME-1); TIME-9 has the operations on the endpoint
   itself. Mixed incompatible phase work is rejected.
   A composition body calls any function: a value function called there is
   evaluated during wiring, or lifted when an argument is temporal (FN-6). A
@@ -113,7 +115,7 @@ Local source/native declaration matching is defined in the native chapter.
   (GEN-5).
 - **FN-4.** A temporal/value pair may share a name. A call written in
   composition takes the definition it matches directly, before one it
-  matches only by lifting, as among an operator's candidates (GEN-5): a
+  matches only by lifting, as among an operator's candidates (GEN-5, R8): a
   call with a temporal argument takes the temporal definition, and an
   all-scalar call (FN-6) takes the value definition. An eval's target
   takes the temporal definition if one exists; runtime/value evaluation
@@ -134,7 +136,7 @@ Local source/native declaration matching is defined in the native chapter.
   the node; FN-11 defines admission and binding. Each admitted evaluation
   publishes its result, including an equal result. An outputless helper lifts
   to a sink. A helper that marks a parameter `var` is not lifted, and
-  is not selected for a call with a connection argument (FN-15, GEN-5). All-scalar calls execute
+  is not selected for a call with a connection argument (FN-15; GEN-5, A2). All-scalar calls execute
   directly and invent no source timing. Ordinary validity is not `all_valid`.
   In value code, a test's outside an `eval` or a `run` and an
   application's statements, nothing is lifted (TST-3, UNIT-14).
@@ -310,7 +312,7 @@ Local source/native declaration matching is defined in the native chapter.
   `setitem_` and `setattr_`. One the operator leaves unmarked a value
   candidate may mark. The mark ranks no candidate, though a
   value candidate that marks one is none for a call with a connection
-  argument (GEN-5): a call of an operator is resolved as any other, and the candidate
+  argument (GEN-5, A2): a call of an operator is resolved as any other, and the candidate
   it resolves to says which of its arguments are places. A function or a
   candidate that declares one is not lifted (FN-6): a call of it stands in a
   value function, in a runtime hook, in a source's statements (SOURCE-1),
@@ -401,7 +403,7 @@ Local source/native declaration matching is defined in the native chapter.
   gives what its body gives: the type of its value, `fn(x) => x + 1`, or
   none where the body gives no value, `fn(x) => record(x)` for a `record`
   that gives none. Among an operator's candidates what its body gives
-  selects (GEN-5). Proposed: a parameter the
+  selects (GEN-5, R5). Proposed: a parameter the
   function type writes is a plain one, and the function given has a plain
   parameter there. One it marks `var`, `const`, or `ref` does not fit the
   template (`type.mismatch`): the body's call, `f(x)`, could not give it
@@ -441,10 +443,12 @@ Local source/native declaration matching is defined in the native chapter.
   The function is known where the call is compiled.
   A function type is written only as a parameter's type, and the argument
   is none of a connection, a binding's value, or anything computed while
-  the program runs (`function.argument`). In the body the parameter is
+  the program runs (`function.argument`). The one pack a function type
+  writes is a named pack, `fn(...{Ps})` (GEN-17): a positional pack
+  there, `fn(...Ts)`, rejects (`pack.function_type`). In the body the parameter is
   called as the function it was given, `f(a, b)`, and is given on to
   another parameter that takes a function; it is not read, stored, or
-  returned. The call gives its arguments by position, or by a name the
+  returned (`function.value`): `let g = f` rejects. The call gives its arguments by position, or by a name the
   function type writes: the body knows the template and nothing of the
   function given, so a name the type does not write names no parameter
   (`argument.unknown`).
@@ -470,8 +474,11 @@ Local source/native declaration matching is defined in the native chapter.
   that may be omitted before one that may not (UNIT-8). A native
   declaration declares them as any other does (NATIVE-1), and a
   candidate declares those of its operator (GEN-6). None is `ref`,
-  `var`, a pack, or one that takes a function, and its name is no other
-  parameter's and no generic parameter's of the declaration. Where a
+  `var`, a pack, or one that takes a function (`parameter.configuration`), and its name is no other
+  parameter's and no generic parameter's of the declaration. A `ref` or
+  a `var` on one is given that code and no other, in a node as in a
+  value function: `ref.position` (FN-16) and `parameter.var` (FN-15) are
+  of a parameter of the parentheses. Where a
   declaration has a pack declared for a function (FN-8), every argument
   in the parentheses after that function is the function's own, so what
   the declaration itself takes by name is a configuration parameter or a
@@ -507,6 +514,90 @@ Local source/native declaration matching is defined in the native chapter.
   name, and an entry under a position rejects as a positional argument
   does there (TYPE-5). A pack is bound with `let` and given to a
   call; nothing else holds one, and none is a connection's value.
+- **FN-20.** A function or a candidate may state, after its signature and
+  its `requires`, what it expects of a call:
+  `expect places >= 0 raises "numeric.out_of_range"`, any number of
+  lines. The condition is a `bool` expression of the declaration's
+  parameters, its configuration and its generic value parameters, of
+  constants, and of calls of value functions and operators on them. A
+  parameter is its value there, in a node and a graph as in a value
+  function: a temporal input is read as the argument of a lifted
+  function is (FN-12), and is no endpoint. A `ref` parameter of a node
+  is the exception: it has no value to read (FN-16), so a condition that
+  reads one, or a child of one, rejects where it is declared
+  (`ref.read`), whatever a call gives it. A condition is no hook, so an
+  endpoint operation of core given a parameter there, `valid(floor)` or
+  `delta_value(floor)`, rejects (`endpoint.argument`, TIME-9), and one
+  given a `ref` parameter as any other: `delta_value(low)` of a
+  `ref low` has that code in a condition, and `ref.read` in a hook,
+  where the operation may stand. The
+  code is a string literal that is an accepted code of the module
+  (`error_code.unknown`, ERR-16), and a line that lists none is
+  incomplete (`syntax.expected_token`). An `expect` takes no part in selection
+  (GEN-5): it is checked of the call a candidate has been selected for,
+  and never admits, excludes or ranks one. As the program runs the lines
+  are guards, checked in the order written: the first whose condition is
+  false raises an `error` of its code, whose message is `expect` and the
+  condition as written, as a `result<T, error>` given where its T is
+  expected does (ERR-5), and the lines after it are not evaluated. What
+  raising is, ERR-5 says for the place. A node fails, a graph's building
+  or a hook's phase fails, and a value function has an execution failure
+  (ERR-1). A value function that gives a `result<U, error>` gives the
+  error as its own failure instead, an `err(...)` that is result data
+  unless its caller raises it. One that gives a `result<U, E>` of
+  another E takes no `expect`: the line rejects where it is declared
+  (`result.propagation_type`), as a `result<T, error>` given where its T
+  is expected rejects there. A
+  value function's lines are checked at each call, before its body, and
+  so at each evaluation where it is lifted (FN-6). A graph's are checked
+  where the graph is built, and a condition there reads only what is
+  fixed then (FN-1): a connection rejects (`connection.as_constant`). In
+  a node, a line that reads no input is checked once, as the node
+  starts, before the `start` hook's own statements. A line that reads an
+  input is checked each time the node evaluates, before its first `when`
+  condition (TIME-3), with the values its inputs hold. It is checked
+  where every input it reads is valid, and `all_valid` where that is a
+  struct, a tuple, a fixed list or a window (FN-12), and is passed over
+  in an evaluation where one is not. Such a line is no handler: it
+  subscribes to no input and wakes nothing. It is checked at every wake
+  of the node, one at which no handler runs included: node-wide validity
+  counts the line with the handlers, by the inputs it reads (TIME-4), so
+  an input that a handler requires and the line does not read does not
+  hold the check back. Where a call by name or by
+  symbol gives a compile-time constant (GEN-8) for every parameter a
+  condition reads, or leaves it to a default that is a value (UNIT-8),
+  the condition is
+  evaluated where the call is compiled, as a constant's expression is
+  (UNIT-13). It is evaluated there only where its value needs no
+  provider, which checking does not load (NATIVE-7). A condition that
+  calls a native value function or a native candidate of an operator
+  (NATIVE-1), itself or through a function it calls, has no value where
+  the call is compiled: the line is evaluated nowhere there and rejects
+  nothing, whatever a provider would give, and is a guard as the program
+  runs, as every line is. A native of core whose result core's
+  specification fixes for its arguments, `>=` of two `i64` among them,
+  is no such call. An optional temporal input that a call leaves out has no
+  such value: it is never valid, and a `null` written for a `signal`
+  input leaves it out too (UNIT-8). A line that reads it is evaluated
+  nowhere, and is passed over in every evaluation; a `null` given to an
+  input of an ordinary `T?` is a constant (FN-3), and is checked. The
+  first line, in the order written, whose condition is
+  false there rejects the call with its own code, a source rejection of
+  category `constraint`, whatever the function gives. The rejection is
+  at the call (TST-13), and its report gives the condition as written
+  and names the line of the declaration that states it, which tells two
+  lines of one code apart. In a generic body
+  the call is judged where its callee and those constants are known
+  (GEN-7): where the body is declared, with no call of it needed, if the
+  callee is fixed there and no constant the condition reads names a
+  generic parameter (D1); and else in each instance, of the candidate
+  the instance selects (I2) and of a constant that a generic parameter
+  gives (I8). A condition whose evaluation fails there rejects nothing: the
+  guard fails as the program runs (ERR-9). A call of a function that a
+  parameter holds (FN-17) is checked as the program runs only. A
+  declaration with no body, an operator's or a native one, takes no
+  `expect`. `expect` is a contextual name (LEX-10): it begins a clause
+  only here, and is an ordinary identifier everywhere else.
 
 Accepted illustration, complete module (FN-3, FN-8, FN-19, TIME-9).
 Here the example native returns the number of its borrowed inputs that are
@@ -590,7 +681,13 @@ argument that no parameter is left to take (`argument.unexpected`);
 of the parentheses (`argument.unknown`); `sampled(price)`, which gives
 `every` nothing (`argument.missing`); and
 `const fn twice{places: i64}(places: i64) -> i64`, whose configuration
-parameter takes the name of a parameter. Conformance planned.
+parameter takes the name of a parameter.
+A `ref` or `var` mark on a configuration parameter is
+`parameter.configuration` at the mark, whatever declares it:
+`const fn sample{ref option: i64}() -> i64 => 0` rejects with it and
+not with `ref.position`, which `const fn sample(ref option: i64) -> i64 => 0`
+is given, and `fn held{var every: duration}(value: f64) -> f64 => value`
+with it and not with `parameter.var`. Conformance planned.
 
 Accepted illustration, complete module, ranges, loop forms and packs
 (EXPR-16, EXPR-17, FN-19, CTRL-16):
@@ -672,6 +769,89 @@ whose number of entries is not known where the graph is built
 (EXPR-17); `f(...given, price: other)` in `passed_on`, which gives
 `price` twice (`argument.duplicate`); and `args["rate"]` there, a name
 the pack has not (`pack.name`). Conformance planned.
+
+Accepted declaration fragments, what a declaration expects of a call
+(FN-20):
+
+```hgl
+const fn rounded{places: i64 = 2}(value: f64) -> f64
+    expect places >= 0 raises "numeric.out_of_range"
+    expect places <= 15 raises "numeric.out_of_range"
+{
+    return value
+}
+
+fn clipped(price: f64, floor: f64, const scale: f64 = 1.0) -> f64
+    expect scale > 0.0 raises "numeric.out_of_range"
+    expect floor >= 0.0 raises "order.floor"
+    expect price >= 0.0 raises "order.price"
+{
+    when modified(price) {
+        if price < floor { return floor * scale }
+        return price * scale
+    }
+}
+
+fn floored(price: f64, floor: f64?) -> f64
+    expect floor != null raises "order.floor"
+{
+    when modified(price) && valid(price) { return price }
+}
+
+const fn stepped(step: i64) -> result<i64, error>
+    expect step > 0 raises "numeric.out_of_range"
+{
+    return ok(step)
+}
+
+native const fn allowed(lot: i64) -> bool
+
+const fn sized(lot: i64) -> i64
+    expect lot > 0 raises "numeric.out_of_range"
+    expect allowed(lot) raises "order.lot"
+{
+    return lot
+}
+```
+
+The module of these declares
+`errors { "order.floor", "order.price", "order.lot" }` (ERR-16).
+
+| Call | Observation |
+| --- | --- |
+| `rounded{places: -1}(x)` | Rejects where it is compiled, with `numeric.out_of_range`: `places` is given a constant, and the first line is false |
+| `rounded{places: 16}(x)` | Rejects where it is compiled, with the same code. The rejection is at the call, and its report gives `places <= 15` and names the line of `rounded` that states it, so the second line is told from the first |
+| `rounded{places: n}(x)`, `n` a parameter of the function that calls it | Compiles. A call with `n` below 0 or above 15 fails with `numeric.out_of_range`, and the body is not run |
+| `rounded{places: n}(x)` in a graph, `x` a connection | The lifted call is checked each time it is evaluated, and a false line fails its node |
+| `clipped(price, floor, scale: 0.0)` | Rejects where it is compiled, with `numeric.out_of_range` |
+| `clipped(price, -1.0)` | Rejects where it is compiled, with `order.floor`: the input is given a constant (FN-3) |
+| `clipped(price, floor, scale: n)`, `n` a `const` parameter of the graph | The node fails as it starts where `n` is not above zero, before any tick |
+| `clipped(price, floor)`, before `floor` has a value | The second line is passed over in each evaluation, and nothing fails where `price` is not below zero |
+| `clipped(price, floor)`, `price` ticking -2.0 before `floor` has a value | The node fails with `order.price` in that evaluation. The third line reads `price` alone, so it is checked though the handler, which requires `floor` valid as well, does not run (TIME-4) |
+| `clipped(price, floor)`, `floor` holding -1.0 at a tick of `price` | The node fails with `order.floor` in that evaluation, before its `when` is checked |
+| `clipped(price, floor)`, `floor` ticking -1.0 in a cycle where `price` does not | Nothing fails in that cycle: no handler subscribes to `floor`, so the node is not woken. It fails at the next tick of `price` if `floor` still holds a value below zero |
+| `floored(price)` | Compiles. `floor` is left out: it is never valid and no constant (UNIT-8), so the line is passed over in every evaluation and nothing fails |
+| `floored(price, null)` | Rejects where it is compiled, with `order.floor`: the input is given the constant `null` |
+| `let r = stepped(n)`, `n` a parameter that holds 0 | Nothing fails: `r` is an `err` whose error has the code `numeric.out_of_range`, and `is_err(r)` is true. `let s: i64 = stepped(n)` raises it where it is written (ERR-5) |
+| `stepped(0)` | Rejects where it is compiled, with `numeric.out_of_range`, as a call of any other function does |
+| `sized(0)` | Rejects where it is compiled, with `numeric.out_of_range`: the first line needs no provider |
+| `sized(5)` | Compiles, whatever a provider's `allowed` gives: the second line is evaluated nowhere where the call is compiled (NATIVE-7). As the program runs the call fails with `order.lot` where `allowed(5)` is false |
+
+In a generic body, `const fn bad<T>(x: T) -> f64 => rounded{places: -1}(1.0)`
+rejects where `bad` is declared, with `numeric.out_of_range` and with no
+call of `bad`: the call names no generic parameter (GEN-7, D1). In
+`const fn tidy<const P: i64>(value: f64) -> f64 => rounded{places: P}(value)`
+the call is judged in each instance: `tidy<2>(x)` compiles, and
+`tidy<16>(x)` rejects at that call with `numeric.out_of_range` (I8).
+Deliberate source rejections: `expect valid(floor) raises "order.floor"`
+in `clipped`, an endpoint operation given a parameter of a condition
+(`endpoint.argument`); `expect low >= 0.0 raises "order.floor"` in a
+node whose parameter is `ref low: f64`, a read of a `ref` parameter
+(`ref.read`), and `expect delta_value(low) >= 0.0 raises "order.floor"`
+there, an endpoint operation in a condition too (`endpoint.argument`);
+and an `expect` in
+`const fn parse_step(places: i64, text: str) -> result<i64, str>`, whose
+failure is no `error` (`result.propagation_type`). Conformance planned.
 
 Accepted declaration fragment, a temporal input with a default (UNIT-8):
 

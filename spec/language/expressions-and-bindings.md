@@ -136,7 +136,8 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   connection. Scalar/connection reassignment across categories rejects.
   Persistent runtime history uses state/cache.
 - **EXPR-5.** An expected type contextualizes literals, constructors, a
-  collection's child read where that is checked when it runs (ERR-14), and
+  child of a type with children read where that is checked when it runs
+  (ERR-14), and
   a result (ERR-5, ERR-15), but
   cannot erase structural/atomic boundaries or nominal identity. An integer
   literal is an `f64` where one is expected: `let x: f64 = 1` binds `1.0`
@@ -150,7 +151,23 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   (ERR-5); and a `T?` where a T is expected is read (ERR-12). A const
   expression
   uses the same syntax with required-constant semantic restrictions; it
-  cannot inspect temporal values.
+  cannot inspect temporal values. An argument that takes its type from
+  its place is judged once for each candidate that may take it (GEN-5),
+  and where such arguments are nested in one statement, as in
+  `wrap([wrap([wrap([1])])])` for a `wrap` with a candidate for a
+  `list<i64>` and one for a `list<f64>`, what is judged grows with each
+  level. An implementation has a bound on what it judges so for one
+  statement, and rejects a statement that passes it, with the code
+  `reading.limit`, at the statement, whatever the statements before it
+  are. Written as smaller statements, each `let` its own, it is judged.
+  A node's `state` or `cache` declaration is a statement here. The bound
+  holds too of the expressions of one declaration that no statement
+  holds: a body written as one expression after `=>`, a constant's
+  initializer, the default of a parameter or of a field. A declaration
+  whose expressions pass it rejects with the same code at its name, the
+  function's for a body or a parameter's default and the struct's for a
+  field's default: `const fn deep() -> i64 => wrap([wrap([wrap([1])])])`,
+  nested far enough, at `deep`.
 - **EXPR-6.** In value/runtime contexts, Boolean connectives short-circuit left
   to right. The operands of `&&`, `||`, and `!` are bools.
   A valid or tag guard must precede the protected payload read; a nullable
@@ -181,8 +198,27 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   `f()` supplies zero arguments. A value function returning `()` produces one tuple value.
   Harness
   `_` and timed cells exist only in test traces; outside them a sequence is
-  ordinary data and a placeholder is not a value. Tuple syntax does not
-  construct graph connections from separate temporal endpoints.
+  ordinary data and a placeholder is not a value. In composition a
+  tuple written with an entry that is a connection is a connection of
+  its tuple, by the rule of a struct's constructor so given (TYPE-5):
+  each position is what its entry gives, a connection or the constant an
+  ordinary value is (FN-3), no node is made, and where an `atomic` of
+  the tuple is expected it rejects (`type.mismatch`, EXPR-5). With
+  `bid` and `ask` connections of `f64`, `(bid, ask)` is a connection of
+  `tuple<f64, f64>`, and `(bid, ask)[1]` is `ask` (EXPR-7). Its type is
+  the tuple of the types its entries carry. Where its place expects a
+  `tuple<...>`, each entry is taken as its position's type, as a field
+  takes what it is given and with the form taken where a field's is
+  (TYPE-5, EXPR-5): in `let t: tuple<f64?, f64> = (bid, ask)` the first
+  position is `bid` as an `f64?`, and its delta is a `delta<f64?>`
+  (TYPE-16). An entry that is a connection of `signal` or of `signal?`
+  rejects: a signal is part of no other type (TYPE-12). Where the entry
+  would be its position's type it rejects with `signal.position`, in an
+  instance of a generic declaration that binds the entry's type to one
+  too (GEN-7, I11). Where the place expects another type of that
+  position, it rejects as a value of another type does
+  (`type.mismatch`). A tuple with no entry that is a connection is an
+  ordinary value there, as anywhere.
 - **EXPR-9.** Brackets always delimit a sequence. Entries are either all values
   or all colon-separated pairs; mixing these forms is a source error. `[a]`
   has one value entry; `[a: b]` has one pair entry, not a standalone pair value.
@@ -221,6 +257,17 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   too, as what a slip of the hand writes: `[1, 2, 1]`. Proposed: with the
   code `set.duplicate_member`. Where the compiler does not see that two
   are one, the set holds the member once.
+  In composition a list written out with an entry that is a connection,
+  `[bid, ask]`, is a connection of `list<T, N>`, N the number of its
+  entries, by the rule of a struct's constructor so given (TYPE-5), as
+  the list a loop makes is (EXPR-17): each entry is the connection
+  given, an entry that is an ordinary value being the constant it is
+  wherever a connection is expected (FN-3), and no node is made. T is
+  the one type the entries carry, or the element type its place
+  expects, which each entry is then taken as, as a tuple's entry is
+  taken as its position's (EXPR-8). An entry that is a connection of
+  `signal` or of `signal?` rejects as a tuple's does: `[tick, tick]`
+  (`signal.position`).
 - **EXPR-10.** A symbol operator may carry named configuration immediately
   after its token: `a /{zero: .ieee} b`. The brace is the next token; spaces
   may stand between. Bind these arguments to the same core identity as the
@@ -291,13 +338,16 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   `const`, what is fixed when the graph is built (FN-18). EXPR-12 still
   requires result-type selectors to resolve during checking. Configuration
   grants no purity or phase exemption.
-- **EXPR-15.** In a graph, an assignment into a place of a `var` is copy on
-  write. A graph's `var` denotes a connection (EXPR-4), and a field of a
+- **EXPR-15.** In a graph, an assignment into a place of a `var` that
+  denotes a connection (EXPR-4) is copy on write. A field of a
   connection is no storage: `point.x = price` rebinds `point` to a new
   connection, which is `point` with its `x` from `price`. Nothing is
   changed in place: what read `point` before the assignment keeps the
   connection it had. The place, the type of its value, and a compound
-  assignment are as EXPR-3 has them.
+  assignment are as EXPR-3 has them. A graph's `var` that holds an
+  ordinary value, one fixed where the graph is built (FN-3), denotes no
+  connection: an assignment into a place of it assigns in place, as in
+  value code (GEN-20, EXPR-18).
 - **EXPR-16.** `a..<b` is a range: the `i64` values from `a` up
   to and not including `b`, in order, and none where `b` is not more than
   `a`. It is written as what a `for` iterates, in a statement and in a
@@ -603,10 +653,14 @@ delta_argument = member_name, ":", expression ;
 ```
 
 Proposed: sparse fields use the shared sequence-of-pairs syntax, including
-empty brackets; their key/index expressions must satisfy the
-required-constant restrictions.
-Entries retain exact originating shape. Names, key/index types, duplicate
-entries, and fixed bounds are checked before publication admission. Omitted
+empty brackets. A key, a member or a position is any expression of its
+type. Entries retain exact originating shape. Names and key, member and
+position types are checked where the constructor is compiled. So are
+duplicate entries, overlaps and a list's positions, for the entries the
+sequence gives as compile-time constants (TYPE-16). Of an entry made as
+the program runs, a list's position alone is checked, where its delta is
+published (TYPE-16). A key or a member has no check there: one given
+twice is held as EXPR-9 says, and an overlap is as TYPE-16 says. Omitted
 children are sparse omissions, not ordinary unset required fields. Construction
 and payload evaluation follow written order and retain independent values.
 

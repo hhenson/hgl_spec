@@ -107,12 +107,16 @@ endpoint delta error
   reserved word included: the name of a struct field or enum member, a member
   reached with `.`, and a named-argument label cannot be taken for what the
   word reserves: `quote.time`, `ranges.list`, `.error`, `order.if`. A
-  reserved word names no parameter, local, function, or type. `const` is a
+  reserved word names no parameter, local, function, or type: written
+  where a name is expected it is no identifier, and rejects as any token
+  out of its place does (`syntax.expected_token`), `fn if()`. `const` is a
   modifier only in positions that admit it; elsewhere it is an ordinary
   identifier, including callable and imported names (FN-5).
 - **LEX-10.** The contextual names are `const`, `native`, `type`, and `Type` (TYPE-18);
-  `application`, at the head of a file (UNIT-14), and `integration_test`,
-  before a test's name (TST-17);
+  `application`, at the head of a file (UNIT-14), `integration_test`,
+  before a test's name (TST-17), `errors`, before the `{` of a
+  module's block of error codes (ERR-16), and `expect`, at the head of a
+  clause after a declaration's signature (FN-20);
   `case`, `default`, `in`, `each`, `without`, `unbounded`, `properties`,
   `associative`, `commutative`, `identity`, `suppress_warning`, and
   `timeout`;
@@ -122,7 +126,8 @@ endpoint delta error
   `error(message: text)` is a constructor despite `error` being reserved in
   ordinary name positions. No other reserved type name is called
   directly: `str(value)`, `bytes(value)`, and `any(value)` are no
-  expressions, and a conversion is written `convert<str>(value)` or
+  expressions, and each rejects as a token that begins none does
+  (`syntax.expected_token`); a conversion is written `convert<str>(value)` or
   `convert<bytes>(value)`. `delta<T>(...)` is the constructor TYPE-16
   gives.
 
@@ -235,7 +240,14 @@ PUNCTUATION = "..." | "..<" | "<=>" | "//="
   valid literal, all of it is rejected. `12abc` is one malformed literal, not
   `12` followed by `abc`; so are `1.5x`, `1e`, `1_`, and `1h_`. `@` directly
   followed by a digit or `[` begins a temporal literal and is rejected when
-  none matches.
+  none matches. A run in which every part is a digit run (LEX-22), with
+  a fraction that is a digit run or without one, followed by a unit, the
+  units all a duration's or all a tenor's, has the form of a duration or
+  of a tenor: where it breaks LEX-13 it rejects with `duration.invalid`,
+  `1m1h`, `1.5h30m`, `1_000m1_000h`, and where it breaks LEX-28 with
+  `tenor.invalid`, `1M1M`, `1.5D`, `1_000.5D`. Any other run that begins
+  with a digit and has the form of no literal rejects with
+  `number.malformed`: `1e5m` (LEX-8), `5q`, `1hh`, `1_s`, `1__0s`, `1h1D`.
 - **LEX-19.** A UTC offset has hours `00` to `23` and minutes `00` to `59`.
 - **LEX-20.** A float literal denotes the f64 nearest its exact decimal value,
   ties to even. One that rounds to infinity is rejected under LEX-7. A nonzero
