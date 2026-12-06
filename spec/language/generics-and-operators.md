@@ -12,9 +12,9 @@ GEN-24, the code of two rejections of GEN-16, and GEN-25, that a
 modifier stands nowhere else in a constraint call, are proposed.
 GEN-19, which
 reads are calls of `getitem_` and `getattr_`, is agreed. GEN-20, what an
-assignment into a place binds, is agreed, but for the parameter names
-of `setitem_` and `setattr_` in its illustration and the name, kind and
-values of its list option, which are proposed. GEN-21, the same
+assignment into a place binds, is agreed. GEN-26, the name, kind and
+values of its list option, and GEN-27, the parameter names of
+`setitem_` and `setattr_` in its illustration, are proposed. GEN-21, the same
 identities in composition, is agreed, but for those names and values
 where its illustration uses them and each sentence of it that begins
 "Proposed:".
@@ -3464,83 +3464,281 @@ expression; group a constant expression that uses them as operand data.
       return next
   }
   ```
-- **GEN-20.** An assignment into a place binds `setitem_` and
-  `setattr_`, as a read binds `getitem_` and `getattr_` (GEN-19).
-  `x[k] = v` is `setitem_(x, k, v)`. `x.name = v` is
-  `setattr_(x, "name", v)`, the member's name given as a `str` constant.
-  Each identity's declaration marks its first parameter `var`
-  (FN-15, GEN-6): it is the place that holds what is assigned into, and
-  the call assigns that place and gives no result. Places nest.
-  `book.rows[0].qty = 1` is `setattr_(book.rows[0], "qty", 1)`, whose
-  first argument is itself a place (FN-15), here of the language's own
-  types. Core declares both
-  identities and owns the candidates of the language's own types. The
-  value ones' contract is EXPR-3:
-  a list's index within its size, counted from the
-  end where it is below zero, a dictionary's key,
-  added where the dictionary has it not, a tuple's constant position, and
-  a struct's field. GEN-21 gives the temporal ones'. A candidate declared for another type gives
-  that type the syntax. `x = v`, the assignment of a whole
-  binding, binds no identity. The table says what each assignment is.
-  Core's candidates of `setitem_` for a list, the value one and the
-  temporal ones, for a structural list and for an atomic one (GEN-21),
-  each declare an option (GEN-6) under which an index that would fail the write
-  writes nothing instead. The call by name gives it
-  (GEN-21), as it gives any option (EXPR-10),
-  `setitem_{outside: .skip}(row, i, v)`: the `assignment` production
-  takes no configuration after `=`, where a brace is the value assigned
-  (TYPE-5). Proposed: the option's name, `outside`, its kind (GEN-6),
-  and its values, `.fail`, the default, and `.skip`, which core's
-  declaration settles.
+- **GEN-20.** An assignment into part of a value, `x[k] = v` or
+  `x.name = v`, is a call of `setitem_` or `setattr_`, as a read is a
+  call of `getitem_` or `getattr_` (GEN-19). This rule says which call
+  each assignment is, which [candidate](#terms) it selects, and what is
+  read and written back where a program's own type gives the syntax.
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.assignment_into_place
+
+  struct Line {
+      qty: i64
+      price: f64
+  }
+
+  struct Book {
+      rows: list<Line>
+  }
+
+  const fn edited(book: Book) -> Book {
+      var next = book
+      next.rows[0].qty = 1
+      return next
+  }
+
+  const fn fixed(xs: list<i64>) -> list<i64> {
+      # expect-error(name, "binding.immutable")
+      xs[0] = 7
+      return xs
+  }
+
+  test nested {
+      assert edited(Book(rows: [Line(qty: 5, price: 1.0)])).rows[0].qty == 1
+  }
+  ```
+
+  `next.rows[0].qty = 1` is `setattr_(next.rows[0], "qty", 1)`: its
+  place is `next.rows[0]`, inside the `var` `next`. `xs[0] = 7` rejects:
+  `xs` is a parameter that is not `var`, and is read-only all the way
+  down (EXPR-3).
+
+  1. An assignment into a place binds `setitem_` and `setattr_`, as a
+     read binds `getitem_` and `getattr_` (GEN-19).
+  2. `x = v`, the assignment of a whole binding, binds no identity.
+  3. Core declares both identities and owns the candidates of the
+     language's own types. A candidate declared for another type gives
+     that type the syntax.
+
+  | Of an assignment into a place | Rejects | Detail |
+  | --- | --- | --- |
+  | The call it is | | GEN-20a |
+  | The candidate it binds, by where it is written and what the place holds | `binding.immutable` | GEN-20b |
+  | A list's index outside its size, under an [option](#terms) | | GEN-20c |
+  | A compound assignment, `x[k] += v` | `operator.no_candidate` | GEN-20d |
+  | A place inside what a program's candidate reads | `operator.no_candidate` | GEN-20e |
+  | A step that fails | | GEN-20f |
+
+  GEN-20a. **The call an assignment is.** Brackets on the left of `=`
+  are `setitem_`, and a member there is `setattr_`. The first argument
+  is the place assigned into.
+
+  1. `x[k] = v` is `setitem_(x, k, v)`.
+  2. `x.name = v` is `setattr_(x, "name", v)`, the member's name given
+     as a `str` constant.
+  3. Each identity's declaration marks its first parameter `var` (FN-15,
+     GEN-6): it is the place that holds what is assigned into, and the
+     call assigns that place and gives no result.
+  4. Places nest. `book.rows[0].qty = 1` is
+     `setattr_(book.rows[0], "qty", 1)`, whose first argument is itself
+     a place (FN-15), here of the language's own types.
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.assignment_calls
+
+  struct Point {
+      x: f64
+      y: f64
+  }
+
+  const fn moved(point: Point, rows: list<Point>) -> list<Point> {
+      var p = point
+      p.x = 1.0
+      var next = rows
+      next[0] = p
+      next[1].y = 2.0
+      return next
+  }
+
+  test calls {
+      let rows = moved(Point(x: 0.0, y: 0.0), [Point(x: 5.0, y: 5.0), Point(x: 6.0, y: 6.0)])
+      assert rows[0].x == 1.0
+      assert rows[1].y == 2.0
+  }
+  ```
+
+  `p.x = 1.0` is `setattr_(p, "x", 1.0)` and `next[0] = p` is
+  `setitem_(next, 0, p)`. `next[1].y = 2.0` is
+  `setattr_(next[1], "y", 2.0)`, whose place `next[1]` is inside the
+  place `next` (condition 4).
+
+  GEN-20b. **The candidate an assignment binds.** Core has the
+  candidates for lists, dictionaries, tuples and structs. Which one an
+  assignment binds turns on what the place holds, an ordinary value or a
+  [connection](#terms), and on where it is written.
+
+  1. Core declares both identities and owns the candidates of the
+     language's own types. The value ones' contract is EXPR-3: a list's
+     index within its size, counted from the end where it is below zero,
+     a dictionary's key, added where the dictionary has it not, a
+     tuple's constant position, and a struct's field. GEN-21 gives the
+     temporal ones'.
+  2. A candidate declared for another type gives that type the syntax.
+  3. The table says what each assignment is.
 
   | Assignment into a place | Binding |
   | --- | --- |
-  | Of an ordinary value: in a value function, a hook, a source's statements (SOURCE-1), a test, or composition where the place holds one | The value candidate, the place its `var` |
-  | Of a connection, in composition (EXPR-15) | The temporal candidate, the place its `var`, rebound to the connection the candidate leaves it (GEN-21); no storage is created |
+  | Of an ordinary value: in a value function, a hook, a source's statements (SOURCE-1), a test, or [composition](#terms) where the place holds one | The [value candidate](#terms), the place its `var` |
+  | Of a connection, in composition (EXPR-15) | The [temporal candidate](#terms), the place its `var`, rebound to the connection the candidate leaves it (GEN-21); no storage is created |
   | In `out`, in a `when` (TIME-7), of a shape EXPR-18 admits | The candidate whose first parameter is a `var` `endpoint<T>` (FN-15): the publication TIME-7 gives |
   | A property of a capability, of a native type or of a `delta<T>`; a field of an `error`; `.value` and `.error` of a result or a capture; a part of `out` of a `ref` result | Rejects, as EXPR-3 and FN-16 have it (`binding.immutable`) |
 
-  A compound assignment (EXPR-18) into a place of an ordinary value
-  that a candidate a program declares reads, `track[0] += 1.0` or `track.level += 1.0`,
-  reads it by the identity its read binds, `getitem_` or `getattr_`,
-  applies the compound candidate to what it read, and writes the result
-  by the matching `setitem_` or `setattr_`; a type that declares the read
-  and not the write rejects it (`operator.no_candidate`). The order is
-  EXPR-18's: the key is evaluated once and given to both calls, then the
-  configuration, which is the compound candidate's, then the right
-  operand; the read, the compound candidate and the write follow. Into a
-  place of the language's own types the compound candidate is given the
-  place itself.
-  The same holds wherever such a place is written through.
-  What a program's candidate reads, `shelf[0]` for a `Shelf` that
-  declares `getitem_`, is a value and no storage. So an assignment into
-  a place inside it, `shelf[0][1] = 0.0`, and a call that gives it to a
-  `var` parameter, `scale(track[0], 2.0)`, read it into a temporary by
-  `getitem_` or `getattr_`, assign into the temporary or give it as the
-  place, and write the temporary back by the matching `setitem_` or
-  `setattr_`. Each key is evaluated once, and where such places nest
-  the innermost is written back first. The read follows every argument
-  of the call, the value assigned among them, and a call given several
-  such places writes them back in the order of its parameters (FN-15).
-  It reads them in that order too, whatever order its
-  arguments are written in, so the first read to fail in the order of
-  the parameters is the failure of the call.
-  A type that declares the read and
-  not the write rejects there (`operator.no_candidate`). `shelf[0] = t`
-  reads nothing: it is `setitem_(shelf, 0, t)`.
-  Where the read, the compound candidate, the assignment into the
-  temporary or the call fails, the write is not called. That is no
-  rollback: nothing a step had changed before the failure is undone
-  (FN-15), a write already made for an inner place among them, and what
-  the place holds after such a failure is unspecified.
-  In composition, where the place is a connection, no compound
-  candidate is selected (EXPR-18): `next[k] += v` is
-  `next[k] = next[k] + v`, the candidate that of `+`, the read GEN-19's
-  and the write GEN-21's, and `k` evaluated once for both (EXPR-18).
+  Accepted illustration, complete module:
 
-  Accepted illustration, a fragment. Proposed: the parameter names of
-  `setitem_`, which core's declarations settle; those of `getitem_` are
-  core's (GEN-19). Conformance planned:
+  ```hgl
+  module examples.assignment_candidates
+
+  const fn changed(xs: list<i64>) -> list<i64> {
+      var next = xs
+      next[0] = 7
+      next = [next[0], 8]
+      return next
+  }
+
+  const fn keyed(d: dict<str, i64>) -> dict<str, i64> {
+      var next = d
+      next["b"] = 2
+      return next
+  }
+
+  const fn paired(t: tuple<i64, str>) -> tuple<i64, str> {
+      var next = t
+      next[0] = 5
+      return next
+  }
+
+  fn replaced(prices: list<f64, 2>, by: f64) -> list<f64, 2> {
+      var next = prices
+      next[1] = by
+      return next
+  }
+
+  test value_candidates {
+      assert changed([1, 2, 3]) == [7, 8]
+      let d: dict<str, i64> = ["a": 1]
+      assert keyed(d)["b"] == 2
+      assert paired((1, "a"))[0] == 5
+  }
+  ```
+
+  Each place of the value functions holds an ordinary value and binds
+  the value candidate: a list's, a dictionary's, whose key `"b"` is
+  added, and a tuple's. `next = [next[0], 8]` assigns the whole binding
+  and binds no identity. In `replaced` the place is a connection, and
+  binds the temporal candidate (GEN-21). Bounded fragments: with `var e`
+  an `error`, `e.message = "other"` rejects (`binding.immutable`);
+  `next[-1] = 9`, for a list of three, assigns its last element.
+
+  GEN-20c. **A list's index outside its size.** Assigning at an index a
+  list does not have fails the write. Core's list candidates take an
+  option that makes such a write do nothing instead.
+
+  1. Core's candidates of `setitem_` for a list, the value one and the
+     temporal ones, for a structural list and for an atomic one
+     (GEN-21), each declare an option (GEN-6) under which an index that
+     would fail the write writes nothing instead. GEN-26 proposes the
+     option's name, its kind and its values.
+  2. The call by name gives it (GEN-21), as it gives any option
+     (EXPR-10): the `assignment` production takes no configuration after
+     `=`, where a brace is the value assigned (TYPE-5).
+
+  Accepted illustration, bounded fragment, with the option as GEN-26
+  proposes it, a `var row` that is a `list<i64>` of two, and `i` an
+  `i64`:
+
+  ```hgl
+  row[i] = 0
+  setitem_{outside: .skip}(row, i, 0)
+  ```
+
+  With `i` 5, the first statement fails the write, and the second
+  writes nothing and `row` is as it was. With `i` 1 each assigns the
+  second element.
+
+  GEN-20d. **A compound assignment.** `x[k] += v` reads the place,
+  applies the compound candidate and writes the result back, where a
+  program's candidate does the reading. For the language's own types
+  the compound candidate works on the place itself.
+
+  1. A compound assignment (EXPR-18) into a place of an ordinary value
+     that a candidate a program declares reads, `track[0] += 1.0` or
+     `track.level += 1.0`, reads it by the identity its read binds,
+     `getitem_` or `getattr_`, applies the compound candidate to what it
+     read, and writes the result by the matching `setitem_` or
+     `setattr_`; a type that declares the read and not the write rejects
+     it (`operator.no_candidate`).
+  2. The order is EXPR-18's: the key is evaluated once and given to both
+     calls, then the configuration, which is the compound candidate's,
+     then the right operand; the read, the compound candidate and the
+     write follow.
+  3. Into a place of the language's own types the compound candidate is
+     given the place itself.
+  4. In composition, where the place is a connection, no compound
+     candidate is selected (EXPR-18): `next[k] += v` is
+     `next[k] = next[k] + v`, the candidate that of `+`, the read
+     GEN-19's and the write GEN-21's, and `k` evaluated once for both
+     (EXPR-18).
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.assignment_compound
+
+  const fn bumped(xs: list<f64>) -> list<f64> {
+      var next = xs
+      next[0] += 1.5
+      return next
+  }
+
+  fn stepped(prices: list<f64, 2>, by: f64) -> list<f64, 2> {
+      var next = prices
+      next[0] += by
+      return next
+  }
+
+  test compound {
+      assert bumped([1.0, 2.0]) == [2.5, 2.0]
+  }
+  ```
+
+  In `bumped` the place is a list's element, and the compound candidate
+  is given it (condition 3). In `stepped` the place is a connection:
+  `next[0] += by` is `next[0] = next[0] + by` (condition 4). GEN-20e's
+  fragment has the case of condition 1, `next[1] += 1.5` for a `Track`.
+
+  GEN-20e. **A place inside what a candidate reads.** What a program's
+  `getitem_` gives is a copy, not a part of the container. To change
+  something inside it, the program reads it into a temporary, changes
+  the temporary, and writes it back with `setitem_`.
+
+  1. What GEN-20d says of a compound assignment, read, change and write
+     back, holds wherever such a place is written through. What a
+     program's candidate reads, `shelf[0]` for a `Shelf` that declares
+     `getitem_`, is a value and no storage.
+  2. So an assignment into a place inside it, `shelf[0][1] = 0.0`, and a
+     call that gives it to a `var` parameter, `scale(track[0], 2.0)`,
+     read it into a temporary by `getitem_` or `getattr_`, assign into
+     the temporary or give it as the place, and write the temporary back
+     by the matching `setitem_` or `setattr_`.
+  3. Each key is evaluated once, and where such places nest the
+     innermost is written back first.
+  4. The read follows every argument of the call, the value assigned
+     among them, and a call given several such places writes them back
+     in the order of its parameters (FN-15). It reads them in that order
+     too, whatever order its arguments are written in, so the first read
+     to fail in the order of the parameters is the failure of the call.
+  5. A type that declares the read and not the write rejects there
+     (`operator.no_candidate`).
+  6. `shelf[0] = t` reads nothing: it is `setitem_(shelf, 0, t)`.
+
+  Accepted illustration, a fragment; the parameter names of `setitem_`
+  are proposed (GEN-27), and those of `getitem_` are core's (GEN-19).
+  Conformance planned:
 
   ```hgl
   struct Track { points: list<f64> }
@@ -3585,9 +3783,26 @@ expression; group a constant expression that uses them as operand data.
 
   Deliberate source rejections: `track[0] = 0.0` for a parameter `track`
   that is not `var` (`binding.immutable`); `next["a"] = 0.0`, a key no
-  candidate takes (`operator.no_candidate`); and
-  `next[0][1] = 0.0` for a `Shelf` that declares `getitem_` and no
-  `setitem_` (`operator.no_candidate`).
+  candidate takes (`operator.no_candidate`); and `next[0][1] = 0.0` for
+  a `Shelf` that declares `getitem_` and no `setitem_`
+  (`operator.no_candidate`).
+
+  GEN-20f. **A step that fails.** Reading, changing and writing back are
+  separate steps. Where one fails, the steps after it are not taken, and
+  the steps before it are not undone.
+
+  1. Where the read, the compound candidate, the assignment into the
+     temporary or the call fails, the write is not called.
+  2. That is no rollback: nothing a step had changed before the failure
+     is undone (FN-15), a write already made for an inner place among
+     them, and what the place holds after such a failure is unspecified.
+
+  Accepted illustration, bounded fragment, with GEN-20e's declarations
+  and `next` a `Track` of four points: in `scale(next[9], 2.0)` the read
+  `getitem_(next, 9)` fails, so `scale` is not called and `setitem_` is
+  not called. In `spread(high: next[9], low: next[0])` the read of
+  `next[0]`, for `low`, is made first and the read of `next[9]` fails:
+  nothing is written back, and that failure is the call's.
 - **GEN-21.** In composition the same four identities bind: a structural
   projection of a connection, and an assignment into one, call the
   identity's temporal candidate (GEN-19, GEN-20), or, for a read of a
@@ -3887,6 +4102,13 @@ expression; group a constant expression that uses them as operand data.
   operator requirement (GEN-16g) and nowhere else: before an argument of
   a constraint predicate, `associative(var f)`, or before what is no
   type, a category or a set, it rejects.
+- **GEN-26.** Proposed: of the option that core's candidates of
+  `setitem_` for a list declare (GEN-20c, condition 1), its name,
+  `outside`, its kind (GEN-6), and its values, `.fail`, the default, and
+  `.skip`, which core's declaration settles.
+- **GEN-27.** Proposed: the parameter names of `setitem_` and of
+  `setattr_` that an illustration of GEN-20 or of GEN-21 writes, which
+  core's declarations settle.
 
 A symbol is the call of a core identity, and a chain of `&&` or of `||`
 one call: EXPR-19 and EXPR-20 say which. GEN-19 to GEN-21 say which
