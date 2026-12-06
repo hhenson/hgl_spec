@@ -455,7 +455,7 @@ expression; group a constant expression that uses them as operand data.
   | I6 | What a generic argument unrolls or selects (CTRL-15, CTRL-16). A loop unrolled, as a statement or as a loop form (EXPR-17, FN-19), over the keys of a pack among the declaration's generic parameters (GEN-17), over the fields of a struct that a type parameter stands for (GEN-10), or over a range or a fixed-size list whose bound or size names a generic value parameter (EXPR-16): it has its passes only where that is known, and what each pass composes is judged here. The branch a constant `if` selects where a generic argument decides it: in a pass, by a condition that names a generic value parameter or the name of such a loop, and by `key in arg_keys(Ps)` for such a pack, in a pass or outside one. The pack given to a call (FN-19) | The code the pass, the branch or the call written out would have |
   | I7 | The instances a call makes: the one its generic arguments name, and those that instance's body calls for, at any depth, within the implementation's bound (GEN-13) | `generic.instance_limit` |
   | I8 | Proposed: as I5 judges an index, so every other rule that rejects for the value of a constant is judged here, where the constant is a generic value parameter or is worked out from one (UNIT-13). That head decides which rules they are; such as a `switch` label that duplicates another (CTRL-6), a size that is no size (TYPE-10, TYPE-11), a number or a name that is no member of its enum (TYPE-7), a key or a member written twice in a dictionary or a set (EXPR-9), a duration or a key that TIME-8 bounds, and a constant expression that fails where a constant is required (ERR-9). The `requires` of what the body calls or applies is not among them: D3 judges it, the value of a constant included | The code the rule gives |
-  | I9 | A `delta<T>` the body writes of a type parameter: it stays as written where it is declared and is the instance's type's delta here (TYPE-16). A type that has none, a `signal`, rejects | `delta.unsupported_shape` |
+  | I9 | The delta of a type that names a type parameter: a `delta` type the body writes of one, `delta<T>` or `delta<Box<T>>`, and the delta that `delta_value` of an endpoint of such a type gives, its type written in the body or not (ERR-14). It stays as written where it is declared and is the delta of the instance's type here (TYPE-16). A type that has none rejects: a `signal` and, proposed, a `Type` or a type that holds one (TYPE-18). And a read of the delta of what the instance makes a window of a duration rejects where its place is neither a `result` nor a `delta<T>?` (TYPE-11): a place of `result<delta<T>, error>` or of `delta<T>?` is one that every instance that has a delta admits (ERR-14) | `delta.unsupported_shape`; for the window's read, `payload.unguarded` |
 
   An instance in which an entry of I1 to I6, I8 or I9 does not hold
   rejects at the call that makes the instance, with the code its entry
@@ -1435,7 +1435,7 @@ declarations of one row stand together.
 | I6 | `tagged` and `labelled` of FN-19's fragments ([functions](functions-and-phases.md)), and `fn numbered(key: i64, price: f64) -> f64 => price`, with `price` a connection of `f64` | `tagged(labelled, price)` is accepted. `tagged(numbered, price)` rejects at that call (`type.mismatch`): in its instance the pass for `key` gives a `str`, and `f(...given)` gives it to a parameter that is an `i64` |
 | I7 | `climb`, below | `climb<0>(3)` rejects (`generic.instance_limit`) |
 | I8, proposed | `pick`, below | `pick` is accepted where declared, and so is `pick<2>(v)`. `pick<1>(v)` rejects at that call (`switch.duplicate_label`), the report naming the instance `pick<1>` and the label `K` |
-| I9 | `watch`, below, with `count` a connection of `i64` and `tick` a `signal` | `watch` is accepted where declared, and so is `watch(count)`. `watch(tick)` rejects at that call (`delta.unsupported_shape`), the report naming the instance and the `delta<T>` |
+| I9 | `watch`, below, with `count` a connection of `i64`, `prices` one of `rolling_window<f64, 3s, 2s>` and `tick` a `signal` | `watch` is accepted where declared, and so are `watch(count)` and `watch(prices)`. `watch(tick)` rejects at that call (`delta.unsupported_shape`), the report naming the instance and the `delta<T>`. With `let d: delta<T> = delta_value(x)` in its place, `watch` is still accepted where declared and `watch(count)` with it, and `watch(prices)` rejects at that call (`payload.unguarded`) |
 
 ```hgl
 const fn pick<const K: i64>(v: i64) -> str {
@@ -1448,7 +1448,7 @@ const fn pick<const K: i64>(v: i64) -> str {
 
 fn watch<T>(x: T) -> bool {
     when modified(x) {
-        let d: delta<T> = delta_value(x)
+        let d: result<delta<T>, error> = delta_value(x)
         return true
     }
 }

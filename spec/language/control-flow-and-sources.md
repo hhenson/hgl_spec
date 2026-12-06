@@ -226,12 +226,18 @@ CTRL-9 places the opening brace of an `if`, `for`, `switch`, `when`, or
   in which `arg` is `key` has the type of `i` and does not read `args`.
   So does `if key in arg_keys(Ps)` (GEN-17) in any body, in a pass or
   not, where `key` is a generic value parameter or a constant that is a
-  key, `<const key: str = "key">`. In a generic body, where the loop,
-  the pack or the condition names a generic parameter of the
-  declaration, the loop has its passes and the branch is selected and
-  checked in each instance (GEN-7, I6). Any other `if`
-  checks both its branches, whatever its condition (GEN-7, D1), as one
-  whose condition is no constant expression does.
+  key, `<const key: str = "key">`. In a generic body, such a loop has
+  its passes in each instance where what it is unrolled over names a
+  generic parameter of the declaration, and such an `if`, one in a pass
+  or one on `key in arg_keys(Ps)`, has its branch selected and checked
+  in each instance where its loop, its pack or its condition names one
+  (GEN-7, I6). Where none of them names one, the passes and the branch
+  are those of the declaration, as in a body that is not generic
+  (GEN-7, D1). Elsewhere, outside a pass and on a condition other than
+  `key in arg_keys(Ps)`, an `if` checks both its branches, whatever its
+  condition, a constant one that names a generic value parameter
+  included (GEN-7, D1). A condition that is no constant expression
+  checks both branches, as any `if` does.
 
 Accepted illustrations, statement fragments with `ready` a bool, `items` a
 list, `step` a function in scope, and `scaled` a value function with signature
