@@ -147,14 +147,24 @@ GEN-3 what a `strip_null_type` is.
   `NotedQuote(bid: bid)` is valid and all valid once `bid` is and not
   before (TIME-9), and read whole its `note` is null, which `valid` of
   that child tells from a published null (TIME-1, TYPE-15). `null`
-  written for a field is the constant null where the field's type
-  publishes one, a `T?` of an ordinary value type or an `atomic<T?>`:
+  written for a field has the type the field expects (TYPE-14), so the
+  field's type, taken whole, says what it is. Where that type is a `T?`
+  of an ordinary value type or an `atomic<T?>`, `null` written is the
+  constant null, which the type publishes:
   the `note` of `NotedQuote(bid: bid, note: null)` is valid from when
-  the graph starts. Where the field's type publishes none, a `V?` of a
+  the graph starts. Where it is a `V?` of a
   V that is no ordinary value type (TYPE-14, TYPE-16), `null` written is
   the field left out, as `null` written for an optional `signal` input
   is (UNIT-8): with a field `prices: rolling_window<f64, 5>?`,
-  `Book(bid: bid, prices: null)` is `Book(bid: bid)`.
+  `Book(bid: bid, prices: null)` is `Book(bid: bid)`. That holds
+  whatever V publishes, a null of its own included: the `null` is the
+  `V?`'s, whose `?` says only that the field may be left out, and it is
+  not taken as a V. With a field `levels: atomic<list<i64>?>?`,
+  `Depth(bid: bid, levels: null)` is `Depth(bid: bid)`, and `valid` of
+  its `levels` is false in every cycle. A null that such a field
+  publishes is one that a connection of `atomic<list<i64>?>` given to
+  it publishes, and `valid` of the field is true from the cycle in
+  which that connection first publishes.
   Each field is the connection it was given, in the same cycle, and the
   struct's validity, modification and delta are its fields' (TIME-9,
   TYPE-16). Where the connection carries the field's type, the field is
@@ -762,6 +772,14 @@ fn unnoted(bid: f64) -> NotedQuote => NotedQuote(bid: bid)
 fn noted_null(bid: f64) -> NotedQuote => NotedQuote(bid: bid, note: null)
 fn wired_ask(ask: f64, maybe_bid: f64?) -> f64 => Quote(bid: maybe_bid, ask: ask).ask
 fn both(bid: f64, ask: f64) -> list<f64, 2> => [bid, ask]
+
+struct Depth {
+    bid: f64
+    levels: atomic<list<i64>?>?
+}
+
+fn no_levels(bid: f64) -> Depth => Depth(bid: bid, levels: null)
+fn with_levels(bid: f64, levels: atomic<list<i64>?>) -> Depth => Depth(bid: bid, levels: levels)
 ```
 
 In `wired` the constructor makes no node, and the `bid` of what it
@@ -781,6 +799,12 @@ graph starts. `eval wired_ask(ask: [101.0, 102.0], maybe_bid: [null, 99.0])`
 is `[101.0, 102.0]`: no node reads the `bid`, so the null fails none
 (ERR-12). `both` is a connection of `list<f64, 2>` whose entries are
 `bid` and `ask` (EXPR-9), so `both(bid, ask)[1]` is `ask`.
+In `no_levels` the `null` is that of the field's own `?`, though an
+`atomic<list<i64>?>` publishes a null too: the `levels` is left out, as
+the `note` of `unnoted` is, and `valid` of the result's `levels` is
+false in every cycle. In `with_levels`, given a `levels` that publishes
+a null in the first cycle, `valid` of the result's `levels` is true from
+that cycle, and it holds null.
 Deliberate source rejections:
 `fn held(bid: f64, ask: f64) -> atomic<Quote> => Quote(bid: bid, ask: ask)`,
 a structural connection where an atomic one is expected
