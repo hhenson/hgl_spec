@@ -74,7 +74,11 @@ is written, the run's (RUN-6).
   yield, or return; an integration test injects `run_config`, and no other
   capability (TST-17). The helper functions it begins with (TST-1) are
   declared as any function is, and a node among them has what a node
-  has. An example that runs in a documentation comment is a named test
+  has. An `eval` of the test, and in an integration test a `run` beside it
+  (TST-17), stands among the test's own statements and in no helper's
+  body (RUN-3): a helper takes a trace such a statement made (TST-16)
+  and writes no eval or run of its own.
+  An example that runs in a documentation comment is a named test
   as well (SDOC-9).
   Eval traces are test-local values. An eval of a target that has a result
   is a trace of that result's type, and source writes no type for it. A
@@ -336,6 +340,34 @@ never lifted. `assert twice(2) == 4` and
 `1 + 2`. `1 +{invalid: .identity} 2`, whose one candidate that takes the
 option is temporal (core's OPS-9), rejects the same way. Both reject with
 `call.role`.
+
+Deliberate rejection, complete module, an eval in a function body (RUN-3):
+
+```hgl
+module examples.eval_placement
+
+fn pass(value: i64) -> i64 => value
+
+const fn outside() -> i64 {
+    let seen = eval pass(value: [7])
+    return 7
+}
+
+test outer {
+    const fn helper() -> i64 {
+        let seen = eval pass(value: [7])
+        return 7
+    }
+    assert helper() == 7
+}
+```
+
+Each `eval` stands in a function body — `outside`'s, and `helper`'s, one
+`outer` declares (TST-1) — and rejects with `run.position` where its word
+stands (RUN-3); consuming or discarding the trace does not admit it. The
+eval belongs among `outer`'s own statements, where
+`let seen = eval pass(value: [7])` is written and `helper` may take `seen`
+as an argument (TST-16).
 
 ## Execution-error expectations
 

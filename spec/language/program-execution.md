@@ -17,8 +17,10 @@ run_target = ( IDENTIFIER | qualified_name ), [ generic_arguments ],
 [expressions](expressions-and-bindings.md), and `generic_arguments` in
 [generics](generics-and-operators.md). The target is a call of a function
 (RUN-1, TST-5), and the configuration, where one is written, the run's
-(RUN-6). As an expression, `run_expression` is read in an integration
-test's block and nowhere else (TST-17).
+(RUN-6). A run statement stands among the own statements of a test or of
+an application and in no function body (RUN-3); as an expression,
+`run_expression` is written among an integration test's own statements and
+nowhere else (TST-17).
 
 ## Rules
 
@@ -42,9 +44,19 @@ test's block and nowhere else (TST-17).
   until no scheduled work remains or the configuration's end. `run` runs it
   in real time: it follows the host clock and admits outside events, from
   the present or the configuration's start, until the configuration's end
-  or until its host stops it. Start is inclusive, end exclusive. `eval` is
-  written in a test and in an application; `run` in an application and in
-  an integration test (TST-17). Core's
+  or until its host stops it. Start is inclusive, end exclusive. A run
+  statement is written only among the own statements of a test or of an
+  application: `eval` in either, `run` in an application and in an
+  integration test (TST-17). No function body writes one, a helper a test
+  declares included (TST-1): where a trace is consumed or discarded does
+  not move where the eval that makes it is written, and a helper takes a
+  trace an eval of the test made, a run's output beside it in an
+  integration test (TST-16, TST-17), and creates none of its own.
+  Written outside the own statements of a test or of an application, in a
+  module, in an application before a declaration of it (UNIT-14), in a
+  declaration expression such as a const initializer or a parameter or
+  field default, or in a function body, a run statement rejects
+  (`run.position`). Core's
   execution contract gives the earliest start, the smallest step between two
   cycles, what a start or an end left out means, and how a configuration
   gives its end, as an instant or as a length from its start; a source file
@@ -182,7 +194,8 @@ application's run statement (`run.configuration`); `inject clock{step: 1s}`
 in `heartbeat` (`inject.configuration`); `inject run_config` there
 (`inject.position`); an application with no run
 statement, or a second one (`application.run_count`); a run statement in a
-module, or one that a declaration follows (`run.position`); `export fn` in an application
+module, or one that a declaration follows, or one in a function body, a
+helper a test declares included (`run.position`); `export fn` in an application
 (`application.export`); `use examples.entry.live::{heartbeat}`, an
 import of an application (`application.import`); and a second file headed
 `application examples.entry.live`, or one headed `module
