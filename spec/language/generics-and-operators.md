@@ -34,10 +34,10 @@ first uses it.
 | Lifted | Of a value function or a value candidate called in composition with a temporal argument: it becomes a node, and its temporal arguments the node's inputs | FN-6 |
 | Admit | A candidate admits a call where it passes A1 to A6 | GEN-5 |
 | Outrank | At a rank step, R1 to R8, the candidate the step prefers outranks the other, which is discarded | GEN-5 |
-| Requested output | The type the call's place expects of the call's result, where it expects one | GEN-2 |
-| Option | A named argument a call gives in braces after the callee, `opt{fast: true}(1)`, and what it names: a generic value parameter or a configuration parameter | GEN-6, FN-18, EXPR-10 |
+| Requested output | The result type a call asks for, where it asks for one: what the generic arguments it writes say of the result, `parsed<i64>("a")`, then what its place expects of it. For an operator given as a function, the function type's result | GEN-2, GEN-8, FN-17 |
+| Option | What a call gives by name beyond the operator's parameters: a generic value parameter, which can select among candidates, or a parameter a candidate declares of its own, in its braces or in its parentheses. The call writes it in braces after the callee or after a symbol, `opt{fast: true}(1)`, `a /{zero: .ieee} b`, or, but for one declared in braces, as a named argument, `ratio(a, b, zero: .error)` | GEN-6, GEN-8, FN-18, EXPR-10, EXPR-14 |
 | Condition | A `requires` clause, of an operator or of a candidate | GEN-3 |
-| Widened | Of an argument taken as a wider type than its own: a T as `T?`, a delta as the delta of the nullable, a struct as one it inherits from, any value as `any` | TYPE-14, TYPE-16, TYPE-8 |
+| Widened | Of an argument taken as a wider type than its own: a T as `T?`, a delta as the delta of the nullable, a struct as one it inherits from, any value as `any` | TYPE-14, TYPE-16, TYPE-3, TYPE-8 |
 | Read | Of a `T?` given where a T is expected, or a `result<T, error>` given where a T or a `T?` is: its value is taken. A null fails the read; a failure is raised or, as a `T?`, is null | ERR-12, ERR-15 |
 | Whole | Of a `T?` or a `result<T, error>` operand: given as it is, and not read | ERR-12, ERR-15 |
 | Integer literal | `1`: an `i64`, or an `f64` where its place expects one | EXPR-5 |
@@ -243,16 +243,16 @@ expression; group a constant expression that uses them as operand data.
   ```
 
   For `pick(1)`, A5 drops the `str` candidate, and R5 ranks the `i64`
-  candidate above the `i64?` one, which would widen the argument. For
-  `pick(true)` A5 drops all three, and the call rejects where it is
-  compiled.
+  candidate above the `i64?` one, which would [widen](#terms) the
+  argument. For `pick(true)` A5 drops all three, and the call rejects
+  where it is compiled.
 
   The steps apply in their order:
 
-  1. A1 to A6 say which candidates the call admits, each judged on its
-     own. A candidate that fails one is none for the call, and takes no
-     part in a later step, but as GEN-5i says of one that A6 alone
-     excludes.
+  1. A1 to A6 say which candidates the call [admits](#terms), each
+     judged on its own. A candidate that fails one is none for the call,
+     and takes no part in a later step, but as GEN-5i says of one that
+     A6 alone excludes.
   2. R1 to R8 rank those admitted. Each is applied to the candidates the
      steps before it left, and discards each one that another
      [outranks](#terms) (GEN-5e).
@@ -263,35 +263,35 @@ expression; group a constant expression that uses them as operand data.
   4. Library membership and registration order grant no priority. No
      other rule orders candidates: each cites a step here.
 
-  | Step | A candidate is [admitted](#terms) where | Detail |
+  | Step | A candidate is admitted where | Detail |
   | --- | --- | --- |
   | A1 | The candidate is one the call's setting takes | GEN-5a |
-  | A2 | It is no value candidate that marks a parameter `var`, where an argument is a connection, and no temporal one that marks it for a place that holds an ordinary value | GEN-5b |
-  | A3 | The call's arguments, options and omissions bind its parameters | GEN-6; FN-17 for a parameter of function type |
-  | A4 | It gives the requested output | GEN-5c |
+  | A2 | It is no [value candidate](#terms) that marks a parameter `var`, where an argument is a [connection](#terms), and no temporal one that marks it for a place that holds an ordinary value | GEN-5b |
+  | A3 | The call's arguments, [options](#terms) and omissions bind its parameters | GEN-6; FN-17 for a parameter of function type |
+  | A4 | It gives the [requested output](#terms) | GEN-5c |
   | A5 | Each argument fits its parameter | GEN-5d |
   | A6 | Its [conditions](#terms) hold: the operator's `requires` and the candidate's own | GEN-3, GEN-6, GEN-16 |
 
   | Step | A candidate outranks another where | Detail |
   | --- | --- | --- |
   | R1 | It takes the T of fewer `result` operands (ERR-15) | GEN-5f |
-  | R2 | It reads an inline sequence as a list where the other reads a set or a dictionary | GEN-5g |
-  | R3 | It takes every integer literal as an `i64` where the other widens one | GEN-5h, GEN-5i, GEN-5j |
-  | R4 | It takes every `T?` operand whole where the other reads the T of one (ERR-12) | GEN-5k |
+  | R2 | It reads an [inline sequence](#terms) as a list where the other reads a set or a dictionary | GEN-5g |
+  | R3 | It takes every [integer literal](#terms) as an `i64` where the other widens one | GEN-5h, GEN-5i, GEN-5j |
+  | R4 | It takes every `T?` operand [whole](#terms) where the other [reads](#terms) the T of one (ERR-12) | GEN-5k |
   | R5 | It takes an argument as the type it is where the other widens it | GEN-5l, GEN-5m |
   | R6 | Its parameter types are structurally more specific (GEN-12) | GEN-5n |
   | R7 | It takes every integer literal as an `f64` where the others differ only in that | GEN-5h |
-  | R8 | It matches the call directly where the other is lifted, or the reverse in value code | GEN-5o |
+  | R8 | It matches the call directly where the other is [lifted](#terms), or the reverse in [value code](#terms) | GEN-5o |
 
   GEN-5a. **The call's setting (A1).** Where a call is written decides
-  whether it selects among the [value candidates](#terms) alone or
+  whether it selects among the value candidates alone or
   among the [temporal candidates](#terms) too.
 
   | The call is written in | It selects among | And |
   | --- | --- | --- |
   | A value function or a runtime body | The value candidates | |
-  | A test's or an application's [value code](#terms) (TST-3, UNIT-14) | All of them | A temporal candidate it selects rejects |
-  | [Composition](#terms) | All of them | A value candidate it selects for temporal arguments is [lifted](#terms) (FN-6) |
+  | A test's or an application's value code (TST-3, UNIT-14) | All of them | A temporal candidate it selects rejects |
+  | [Composition](#terms) | All of them | A value candidate it selects for temporal arguments is lifted (FN-6) |
 
   Accepted illustration and deliberate rejections, complete module:
 
@@ -337,7 +337,7 @@ expression; group a constant expression that uses them as operand data.
   candidate in the two cases below, and in no other.
 
   1. A value candidate that marks a parameter `var` is not lifted
-     (FN-15): where any argument of the call is a [connection](#terms)
+     (FN-15): where any argument of the call is a connection
      it is no candidate, and the call selects among the others.
   2. A temporal candidate that marks one, of `setitem_` or `setattr_`
      (GEN-21), is none where the place given it holds an ordinary value,
@@ -390,9 +390,11 @@ expression; group a constant expression that uses them as operand data.
   is a connection, condition 1 drops the first candidate, and
   `eval through(count: [5])` gives `[2]`.
 
-  GEN-5c. **The requested output (A4).** Where the call's place expects
-  a type of the result, the [requested output](#terms), a candidate is
-  admitted only where its result meets it.
+  GEN-5c. **The requested output (A4).** Where a call asks for a type
+  of its result, a candidate is admitted only where its result meets
+  it. The call asks by the generic arguments it writes (GEN-8), then by
+  what its place expects (GEN-2); an operator given as a function is
+  asked for the function type's result (FN-17).
 
   1. Candidates are matched against the requested output before their
      inputs.
@@ -400,7 +402,7 @@ expression; group a constant expression that uses them as operand data.
      `T?` as one that gives T does, and its call takes the form the
      place expects (ERR-15): the place does not choose between them.
   3. A candidate that gives `T?` meets a requested T the same way, and
-     its result is [read](#terms) there (ERR-12).
+     its result is read there (ERR-12).
   4. Where the operator declares `result<T, error>` and the candidate
      guarantees its T (GEN-6), the candidate meets a request for the
      complete result: the call gives a success containing the
@@ -434,8 +436,10 @@ expression; group a constant expression that uses them as operand data.
   test output {
       let n: i64 = parsed("a")
       let s: str = parsed("a")
+      let written = parsed<i64>("a")
       assert n == 7
       assert s == "a"
+      assert written == 7
       let v: i64 = checked(3)
       let m: i64? = checked(-3)
       let r: result<i64, error> = checked(-3)
@@ -456,6 +460,8 @@ expression; group a constant expression that uses them as operand data.
 
   The place of `n` asks an `i64` and that of `s` a `str`, and each
   admits one candidate of `parsed` (condition 1); a `bool` admits none.
+  `parsed<i64>("a")` asks an `i64` by what it writes, where its place
+  expects no type.
   The one candidate of `checked` meets an `i64`, an `i64?` and the
   result itself (condition 2). `half(4)` meets an `i64`, and is read
   (condition 3). `scaled` gives an `i64` and meets a request for the
@@ -468,9 +474,9 @@ expression; group a constant expression that uses them as operand data.
   | An argument fits | By |
   | --- | --- |
   | As the type it is. A list of a fixed size fits a sized list pattern, `list<T, N>`, and an unsized one, `list<T>`, alike | TYPE-10 |
-  | [Widened](#terms): to a `T?`; a delta's, to the delta of the nullable; to a struct its type inherits from; to `any`. These four are the widenings R5 compares | TYPE-14, TYPE-16, TYPE-8 |
+  | Widened: to a `T?`; a delta's, to the delta of the nullable; to a struct its type inherits from; to `any`. These four are the widenings R5 compares | TYPE-14, TYPE-16, TYPE-3, TYPE-8 |
   | Read: a `T?` as its T; a `result<T, error>` as its T or its `T?`; a read that is checked when it runs, in the form the parameter expects | ERR-12, ERR-15, ERR-14 |
-  | From its parameter's type: a literal, a constructor, an enum member written `.member`, or a tuple or a collection written out, which the expected type contextualizes. An [integer literal](#terms) so fits an `f64` (R3) | EXPR-5, EXPR-8, EXPR-9, TYPE-5, TYPE-7 |
+  | From its parameter's type: a literal, a constructor, an enum member written `.member`, or a tuple or a collection written out, which the expected type contextualizes. An integer literal so fits an `f64` (R3) | EXPR-5, EXPR-8, EXPR-9, TYPE-5, TYPE-7 |
   | In composition, a connection given to a value candidate, as lifting passes it: its value, an `atomic<S>` as its S, a window as the list it reads as | FN-6, FN-11, FN-12, TYPE-9, TYPE-11 |
 
   Accepted illustration and deliberate rejection, complete module:
@@ -597,10 +603,10 @@ expression; group a constant expression that uses them as operand data.
   two.
 
   GEN-5g. **A list before a set or a dictionary (R2).** Brackets written
-  in a call, `[8, 13]`, are an [inline sequence literal](#terms)
-  (EXPR-9), which a list parameter takes, and a set or a dictionary
-  parameter too. Where the candidates supply both, the list reading is
-  preferred, and the call warns.
+  in a call, `[8, 13]`, are an inline sequence literal (EXPR-9), which a
+  list parameter takes, and a set or a dictionary parameter too. Where
+  the candidates supply both, the list reading is preferred, and the
+  call warns.
 
   1. When candidates supply more than one of a list, a set and a
      dictionary context for an inline sequence literal, compare the
@@ -781,7 +787,7 @@ expression; group a constant expression that uses them as operand data.
   GEN-5i. **A candidate its conditions alone exclude (R3).** A candidate
   that fails A6 and no other step is never selected, but it still
   settles at R3 whether an integer literal is widened. An
-  [option](#terms) so does not change what a literal is.
+  option so does not change what a literal is.
 
   1. A candidate that A6 alone excludes is still compared at R3, but
      only where it stands with the candidates R1 and R2 left: it takes
@@ -867,7 +873,7 @@ expression; group a constant expression that uses them as operand data.
   is where a candidate takes it so, and is read, which fails on a null
   (ERR-12), only where none does.
 
-  1. A candidate that takes every `T?` operand [whole](#terms), as the
+  1. A candidate that takes every `T?` operand whole, as the
      type it is or widened, outranks one that reads the T of one.
 
   Accepted illustration, complete module:
