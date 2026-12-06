@@ -166,7 +166,7 @@ ERR-15), and no operator raises one.
   between them: the call rejects (`operator.ambiguous`), and the
   candidate's own conditions are what say which it means. Between two
   candidates that both admit the call, the one that takes the T of fewer
-  operands is selected, whatever else ranks them: given two
+  operands is selected (GEN-5, R1): given two
   `result<i64, error>`, a candidate that takes `(result<i64, error>, i64)`
   is selected over one that takes `(i64, i64)`, as one that takes both
   whole is over either. Candidates that take the T of as many are ranked

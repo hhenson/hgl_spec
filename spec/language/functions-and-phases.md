@@ -113,7 +113,7 @@ Local source/native declaration matching is defined in the native chapter.
   (GEN-5).
 - **FN-4.** A temporal/value pair may share a name. A call written in
   composition takes the definition it matches directly, before one it
-  matches only by lifting, as among an operator's candidates (GEN-5): a
+  matches only by lifting, as among an operator's candidates (GEN-5, R6): a
   call with a temporal argument takes the temporal definition, and an
   all-scalar call (FN-6) takes the value definition. An eval's target
   takes the temporal definition if one exists; runtime/value evaluation
@@ -134,7 +134,7 @@ Local source/native declaration matching is defined in the native chapter.
   the node; FN-11 defines admission and binding. Each admitted evaluation
   publishes its result, including an equal result. An outputless helper lifts
   to a sink. A helper that marks a parameter `var` is not lifted, and
-  is not selected for a call with a connection argument (FN-15, GEN-5). All-scalar calls execute
+  is not selected for a call with a connection argument (FN-15; GEN-5, A2). All-scalar calls execute
   directly and invent no source timing. Ordinary validity is not `all_valid`.
   In value code, a test's outside an `eval` or a `run` and an
   application's statements, nothing is lifted (TST-3, UNIT-14).
@@ -310,7 +310,7 @@ Local source/native declaration matching is defined in the native chapter.
   `setitem_` and `setattr_`. One the operator leaves unmarked a value
   candidate may mark. The mark ranks no candidate, though a
   value candidate that marks one is none for a call with a connection
-  argument (GEN-5): a call of an operator is resolved as any other, and the candidate
+  argument (GEN-5, A2): a call of an operator is resolved as any other, and the candidate
   it resolves to says which of its arguments are places. A function or a
   candidate that declares one is not lifted (FN-6): a call of it stands in a
   value function, in a runtime hook, in a source's statements (SOURCE-1),
