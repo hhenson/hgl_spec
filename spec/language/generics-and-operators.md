@@ -421,7 +421,7 @@ expression; group a constant expression that uses them as operand data.
   operator checked(value: i64) -> result<i64, error>
 
   impl const fn checked(value: i64) -> result<i64, error> {
-      if value < 0 { return err(error(code: "negative", message: "negative")) }
+      if value < 0 { return err(error(message: "negative")) }
       return ok(value)
   }
 
