@@ -129,8 +129,8 @@ expression; group a constant expression that uses them as operand data.
   of types, `requires T in {i64, f64}`, authorizes in the body (GEN-7) an
   operation that each listed type has a candidate for, `a < b` there, and
   a conversion or a function-type match that every listed type admits
-  (GEN-7); each instance selects its own candidate (GEN-5). An operation that a
-  listed type lacks rejects at the declaration. A membership of a
+  (GEN-7); each instance selects its own candidate (GEN-5). One that a
+  listed type does not admit rejects at the declaration (GEN-7). A membership of a
   generic value parameter, `requires M in {.fast, .slow}`, authorizes in
   the body a call that gives M as an option (GEN-6) where each listed value
   has a candidate that admits it, and each instance selects its own. A
@@ -427,16 +427,8 @@ expression; group a constant expression that uses them as operand data.
   the declaration rejects where they do not (`operator.no_candidate`). They
   make one known where a candidate takes every generic argument they
   admit, where a named operator requirement states the call (GEN-16), and,
-  under a membership, where each listed type has one (GEN-3). A membership
-  authorizes a conversion and a function-type match the same way: under
-  `requires T in {i64}`, the body may give an argument whose conversion
-  (TYPE-3) or whose match against a parameter of function type (FN-17)
-  every listed type admits, a `Child<T>` that inherits `Base<T>` where a
-  `Base<i64>` is expected, and a named function that takes a `Stamp<i64>`
-  where a `const fn(Stamp<T>) -> i64` is expected. Where some listed type
-  does not admit the conversion or the match, the declaration rejects
-  (`type.mismatch`). Each instance takes the conversion and the function
-  its own type admits, and selects its own candidate (GEN-5). What that candidate asks of
+  under a membership, where each listed type has one (GEN-3). Each instance
+  then selects its own candidate (GEN-5). What that candidate asks of
   the call is checked in the instance, as it is for the same call
   written with the instance's types: a `var` parameter is given a place
   (FN-15), a `const` parameter a constant, and the candidate is one the
@@ -466,7 +458,17 @@ expression; group a constant expression that uses them as operand data.
   pass composes is checked there, the branch a constant `if` selects
   (CTRL-16) and the pack given to a call (FN-19) with it, and one that
   does not check rejects the call that made the instance. An operator
-  called in a pass is still one the requirements make known.
+  called in a pass is still one the requirements make known. A membership
+  authorizes a conversion or a function-type match that every listed type
+  admits (GEN-3), at any place that expects a type (an annotation, a
+  `var`, a result, an operand, an element, an argument; EXPR-5) and at a
+  parameter of function type (FN-17): under `requires T in {i64}`, the
+  body may give a `Child<T>` that inherits `Base<T>` where a `Base<i64>`
+  is expected (TYPE-3), and a named function that takes a `Stamp<i64>`
+  where a `const fn(Stamp<T>) -> i64` is expected. Each instance takes
+  the conversion or the function its own type admits. Where some listed
+  type does not admit the conversion or the match, the declaration
+  rejects (`type.mismatch`).
 - **GEN-8.** `instantiate` requests candidates, not calls or exports. `_` there
   retains a generic parameter. A call may supply its generic arguments as a
   generic constructor does, `count<i64>(3)`. It may supply the first of them
@@ -2388,7 +2390,7 @@ for a `struct Point { x: f64 }` that `<` has no candidate for; and `wrap`
 with no `requires`, as the two candidates of `kind_of` between them take
 every `U` and neither takes every one. Conformance planned.
 
-Accepted declaration fragments and deliberate source rejections, a parent
+Accepted declaration fragments and deliberate source rejections, a
 conversion and a function-type match a membership authorizes (GEN-3, GEN-7,
 TYPE-3, FN-17):
 
@@ -2401,25 +2403,28 @@ const fn parent<T>(x: Child<T>) -> Base<i64> requires T in {i64} => x
 
 struct Stamp<A> { a: A }
 
-fn stamp_of(s: Stamp<i64>) -> i64 => s.a
+const fn stamp_of(s: Stamp<i64>) -> i64 => s.a
 
-operator run<T>(f: const fn(Stamp<T>) -> i64, s: Stamp<T>) -> i64
+const fn apply_stamp<U>(s: Stamp<U>, f: const fn(Stamp<U>) -> i64) -> i64 =>
+  f(s)
 
-const fn go<T>(s: Stamp<T>) -> i64 requires T in {i64} => run(stamp_of, s)
+const fn go<T>(s: Stamp<T>) -> i64 requires T in {i64} => apply_stamp(s,
+  stamp_of)
 ```
 
 The one listed type admits the parent conversion: `Child<i64>` is a
 `Base<i64>` (TYPE-3), so the body may give `x` where the result `Base<i64>`
-is expected, and `parent` is accepted. In `go`'s body the call of `run`
-binds `run`'s `T` from `s`, so its first parameter is read as
-`const fn(Stamp<T>) -> i64`, and the named `stamp_of`, which takes a
-`Stamp<i64>`, matches it for the one listed type (FN-17); the declaration
-is accepted. Deliberate rejections, each at its declaration
-(`type.mismatch`): `parent` with no `requires`, as nothing makes
-`Child<T>` a `Base<i64>` for the unresolved `T` (TYPE-3); `parent` with
-`requires T in {str}`, as `Child<str>` is no `Base<i64>`; and `go` with
-`requires T in {str}`, as `stamp_of` takes no `Stamp<str>`. Conformance
-planned.
+is expected, and `parent` is accepted. In `go`'s body the call of
+`apply_stamp` binds its `U` from the first argument, so its second
+parameter is read as `const fn(Stamp<T>) -> i64`, and the named
+`stamp_of`, which takes a `Stamp<i64>`, matches it for the one listed
+type (FN-17); the declaration is accepted. Deliberate rejections, each at
+its declaration (`type.mismatch`): `parent` with no `requires`, as
+nothing makes `Child<T>` a `Base<i64>` for the unresolved `T` (TYPE-3);
+`parent` with `requires T in {str}`, as `Child<str>` is no `Base<i64>`;
+`go` with no `requires`, as nothing makes the match for the unresolved
+`T`; and `go` with `requires T in {str}`, as `stamp_of` takes no
+`Stamp<str>`. Conformance planned.
 
 Accepted declaration fragment, candidates for the values of an option that
 selects among them (GEN-6):
