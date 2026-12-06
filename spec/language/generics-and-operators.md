@@ -14,10 +14,9 @@ GEN-19, which
 reads are calls of `getitem_` and `getattr_`, is agreed. GEN-20, what an
 assignment into a place binds, is agreed. GEN-26, the name, kind and
 values of its list option, and GEN-27, the parameter names of
-`setitem_` and `setattr_` in its illustration, are proposed. GEN-21, the same
-identities in composition, is agreed, but for those names and values
-where its illustration uses them and each sentence of it that begins
-"Proposed:".
+`setitem_` and `setattr_` in an illustration of GEN-20 or GEN-21, are
+proposed. GEN-21, the same identities in composition, is agreed, but
+for each sentence of it that begins "Proposed:".
 
 ## Terms
 
@@ -3464,11 +3463,13 @@ expression; group a constant expression that uses them as operand data.
       return next
   }
   ```
-- **GEN-20.** An assignment into part of a value, `x[k] = v` or
-  `x.name = v`, is a call of `setitem_` or `setattr_`, as a read is a
-  call of `getitem_` or `getattr_` (GEN-19). This rule says which call
-  each assignment is, which [candidate](#terms) it selects, and what is
-  read and written back where a program's own type gives the syntax.
+- **GEN-20.** An assignment into a place, `x[k] = v` or `x.name = v`,
+  is a call of `setitem_` or `setattr_`, as a read is a call of
+  `getitem_` or `getattr_` (GEN-19). The place may hold an ordinary
+  value or a [connection](#terms), or be part of `out`. This rule says
+  which call each assignment is, which [candidate](#terms) it selects,
+  which assignments reject, and what is read and written back where a
+  program's own type gives the syntax.
 
   Accepted illustration and deliberate rejection, complete module:
 
@@ -3512,14 +3513,21 @@ expression; group a constant expression that uses them as operand data.
   3. Core declares both identities and owns the candidates of the
      language's own types. A candidate declared for another type gives
      that type the syntax.
+  4. A program's candidate is selected as any candidate is (GEN-5), and
+     an assignment that none admits rejects (`operator.no_candidate`).
+     The language's own types keep the narrower codes of EXPR-3 and
+     EXPR-7.
+  5. A place whose root is read-only, a `let`, a parameter that is not
+     `var` or an iteration binding, rejects as EXPR-3 has it
+     (`binding.immutable`).
 
-  | Of an assignment into a place | Rejects | Detail |
+  | Of a write into a place | Rejects | Detail |
   | --- | --- | --- |
-  | The call it is | | GEN-20a |
-  | The candidate it binds, by where it is written and what the place holds | `binding.immutable` | GEN-20b |
-  | A list's index outside its size, under an [option](#terms) | | GEN-20c |
+  | The call an assignment is | | GEN-20a |
+  | The candidate it binds, by what the place holds and where it is written, and the places that are never assigned | `binding.immutable` | GEN-20b |
+  | A list write whose index would fail, under an [option](#terms) | | GEN-20c |
   | A compound assignment, `x[k] += v` | `operator.no_candidate` | GEN-20d |
-  | A place inside what a program's candidate reads | `operator.no_candidate` | GEN-20e |
+  | A place that a program's candidate reads: assigned inside, or given to a `var` parameter | `operator.no_candidate` | GEN-20e |
   | A step that fails | | GEN-20f |
 
   GEN-20a. **The call an assignment is.** Brackets on the left of `=`
@@ -3568,9 +3576,10 @@ expression; group a constant expression that uses them as operand data.
   place `next` (condition 4).
 
   GEN-20b. **The candidate an assignment binds.** Core has the
-  candidates for lists, dictionaries, tuples and structs. Which one an
-  assignment binds turns on what the place holds, an ordinary value or a
-  [connection](#terms), and on where it is written.
+  candidates for the language's own types, and a program may declare
+  one for its own. Which one an assignment binds turns on what the place
+  holds, an ordinary value, a connection or `out` in a `when`, and on
+  where it is written. A few places are never assigned, and reject.
 
   1. Core declares both identities and owns the candidates of the
      language's own types. The value ones' contract is EXPR-3: a list's
@@ -3634,9 +3643,11 @@ expression; group a constant expression that uses them as operand data.
   an `error`, `e.message = "other"` rejects (`binding.immutable`);
   `next[-1] = 9`, for a list of three, assigns its last element.
 
-  GEN-20c. **A list's index outside its size.** Assigning at an index a
-  list does not have fails the write. Core's list candidates take an
-  option that makes such a write do nothing instead.
+  GEN-20c. **A list write that would fail.** A list write at an index
+  outside the list fails (EXPR-3; GEN-21 says which index is outside a
+  connection's list). Core's list candidates take an option under which
+  such a write does nothing instead. A constant index outside a
+  fixed-size list still rejects where it is compiled.
 
   1. Core's candidates of `setitem_` for a list, the value one and the
      temporal ones, for a structural list and for an atomic one
@@ -3660,10 +3671,12 @@ expression; group a constant expression that uses them as operand data.
   writes nothing and `row` is as it was. With `i` 1 each assigns the
   second element.
 
-  GEN-20d. **A compound assignment.** `x[k] += v` reads the place,
-  applies the compound candidate and writes the result back, where a
-  program's candidate does the reading. For the language's own types
-  the compound candidate works on the place itself.
+  GEN-20d. **A compound assignment.** Where a program's candidate reads
+  the place, `x[k] += v` reads it, applies the compound candidate and
+  writes the result back. For the language's own types the compound
+  candidate is given the place itself. In composition, where the place
+  is a connection, there is no compound candidate: `x[k] += v` is
+  `x[k] = x[k] + v`.
 
   1. A compound assignment (EXPR-18) into a place of an ordinary value
      that a candidate a program declares reads, `track[0] += 1.0` or
@@ -3676,8 +3689,9 @@ expression; group a constant expression that uses them as operand data.
      calls, then the configuration, which is the compound candidate's,
      then the right operand; the read, the compound candidate and the
      write follow.
-  3. Into a place of the language's own types the compound candidate is
-     given the place itself.
+  3. Into a place of the language's own types, other than a connection
+     in composition (condition 4), the compound candidate is given the
+     place itself (EXPR-18).
   4. In composition, where the place is a connection, no compound
      candidate is selected (EXPR-18): `next[k] += v` is
      `next[k] = next[k] + v`, the candidate that of `+`, the read
@@ -3711,15 +3725,16 @@ expression; group a constant expression that uses them as operand data.
   `next[0] += by` is `next[0] = next[0] + by` (condition 4). GEN-20e's
   fragment has the case of condition 1, `next[1] += 1.5` for a `Track`.
 
-  GEN-20e. **A place inside what a candidate reads.** What a program's
-  `getitem_` gives is a copy, not a part of the container. To change
-  something inside it, the program reads it into a temporary, changes
-  the temporary, and writes it back with `setitem_`.
+  GEN-20e. **A place that a program's candidate reads.** What a
+  program's `getitem_` or `getattr_` gives is a value, not a part of the
+  container. To assign inside it, or to give it to a `var` parameter,
+  the program reads it into a temporary and writes the temporary back.
 
   1. What GEN-20d says of a compound assignment, read, change and write
-     back, holds wherever such a place is written through. What a
-     program's candidate reads, `shelf[0]` for a `Shelf` that declares
-     `getitem_`, is a value and no storage.
+     back, holds wherever a place of an ordinary value that a program's
+     candidate reads is written through. What a program's candidate
+     reads, `shelf[0]` for a `Shelf` that declares `getitem_`, is a
+     value and no storage.
   2. So an assignment into a place inside it, `shelf[0][1] = 0.0`, and a
      call that gives it to a `var` parameter, `scale(track[0], 2.0)`,
      read it into a temporary by `getitem_` or `getattr_`, assign into
@@ -4000,8 +4015,9 @@ expression; group a constant expression that uses them as operand data.
   temporal candidate of its own, or, for a read, by its value candidate
   lifted (FN-6).
 
-  Accepted illustration, a fragment. Proposed, as in GEN-20: the
-  parameter names and the option's name and values. Conformance planned:
+  Accepted illustration, a fragment; the parameter names of `setitem_`
+  (GEN-27) and the option's name and values (GEN-26) are proposed.
+  Conformance planned:
 
   ```hgl
   struct Quote {
