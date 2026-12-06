@@ -39,12 +39,9 @@ nowhere else (TST-17).
   constant checked against the type it replaces: what the application
   writes is the default. It does not change the word of the run statement.
   Missing/unknown configuration and incompatible providers fail admission.
-- **RUN-3.** The word of a run statement is its mode. `eval` evaluates the
-  call in simulation: logical evaluation time, each cycle without waiting,
-  until no scheduled work remains or the configuration's end. `run` runs it
-  in real time: it follows the host clock and admits outside events, from
-  the present or the configuration's start, until the configuration's end
-  or until its host stops it. Start is inclusive, end exclusive. A run
+- **RUN-3.** The word of a run statement is its mode: `eval` evaluates the
+  call in simulation, and `run` runs it in real time, where it admits
+  outside events. A run
   statement is written only among the own statements of a test or of an
   application: `eval` in either, `run` in an application and in an
   integration test (TST-17). No function body writes one, a helper a test
@@ -57,10 +54,13 @@ nowhere else (TST-17).
   declaration expression such as a const initializer or a parameter or
   field default, or in a function body, a run statement rejects
   (`run.position`). Core's
-  execution contract gives the earliest start, the smallest step between two
-  cycles, what a start or an end left out means, and how a configuration
-  gives its end, as an instant or as a length from its start; a source file
-  does not read the host clock to choose its own semantics.
+  [execution contract](https://github.com/hhenson/hgl_core/blob/main/spec/execution.md)
+  says what a run in each mode does: its bounds, what a start or an end
+  left out means, and how a configuration gives its end, as an instant or
+  as a length from its start (CRUN-2); the earliest start and the smallest
+  step between two cycles (CRUN-3); and when a cycle runs, in simulation
+  (CRUN-4) and in real time (CRUN-5). A source file does not read the host
+  clock to choose its own semantics.
 - **RUN-4.** Each run has independent runtime-owned state, captures,
   capabilities, store, and lifecycle. Start and stop follow the required
   graph order; construction/start/evaluation/stop failures preserve their
@@ -136,7 +136,8 @@ run heartbeat()
 `backtest` evaluates the entry in simulation, and its output is the run's:
 from the earliest start for three seconds, where what starts it gives no
 bound of its own. `live` runs the same entry in real time, from the
-present until its host stops it where it is given no bound. What starts
+present until its host stops it where it is given no bound (core's
+CRUN-2). What starts
 either may give `every` another value (RUN-2), and gives the run its
 configuration (RUN-6). The timing of a `yield` remains
 proposed. Each yield captures its payload before waiting, so its datetime
