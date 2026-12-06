@@ -3,7 +3,8 @@
 Status: agreed expression/binding baseline. The sparse-field rules of
 structural delta construction are proposed. EXPR-16, a range, and EXPR-17,
 a list made by a loop, are agreed. EXPR-18, a compound assignment, is
-agreed, but for its sentences that begin "Proposed:".
+agreed, but for its sentences that begin "Proposed:". EXPR-21, `x in c`,
+is agreed.
 
 ## Grammar
 
@@ -14,9 +15,8 @@ and_expr = equality_expr, { "&&", [ operator_configuration ], equality_expr } ;
 equality_expr = comparison_expr,
                 { ( "==" | "!=" ), [ operator_configuration ], comparison_expr } ;
 comparison_expr = additive_expr,
-                  { ( "<" | "<=" | ">" | ">=" | "<=>" ),
-                    [ operator_configuration ], additive_expr }
-                | IDENTIFIER, "in", "arg_keys", "(", IDENTIFIER, ")" ;
+                  { ( "<" | "<=" | ">" | ">=" | "<=>" | "in" ),
+                    [ operator_configuration ], additive_expr } ;
 additive_expr = multiplicative_expr,
                 { ( "+" | "-" ), [ operator_configuration ], multiplicative_expr } ;
 multiplicative_expr = unary_expr,
@@ -451,6 +451,53 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   omit `mode`; `total +={mode: .fast, scale: 2} b` and
   `out +={mode: .fast, scale: 2} reading`, as the candidate declares no
   `scale`. Conformance planned.
+- **EXPR-21.** `x in c` is whether `c` holds `x`, a `bool`. It is the
+  call `in_(x, c)` of a core identity, as a symbol is the call of its
+  own, and its candidate is selected as any call's is (GEN-5). It stands
+  at the tier of a comparison (EXPR-1): `a + 1 in members` tests
+  `a + 1`, and `!x in c` negates `x` first. Core owns its candidates for
+  the language's own collections: a list's entries, searched with `==`,
+  a set's members, and a dictionary's keys. A candidate of `in_` gives
+  the form to another type. Brackets on its right are read as any
+  argument's are (EXPR-9; GEN-5, R2): `n in [1, 2]` searches a list and
+  warns that a set fits (`operator.sequence_reading`), and
+  `name in ["a": 1]`, for a `str`, reads a dictionary, as a list of
+  pairs holds no `str`. A brace after `in` is read as one after a
+  symbol is (EXPR-10): `n in {1, 2}` is a set and a brace of named
+  entries is configuration, so a keyed literal stands in parentheses,
+  `name in ({"a": 1})`. In the header
+  of an `if`, `for`, `switch`, `when`, or `while` a braced set stands in
+  parentheses too (CTRL-9). `in` is the membership word only after a
+  complete operand on its line (LEX-10). At the start of a line it is a
+  name and begins a statement (LEX-5); a line may break after it. It
+  has no negated form: `!(x in c)`. The `in` of a `for` (CTRL-12), of a
+  loop form (EXPR-17), of a `requires` (GEN-3) and before `arg_keys(Ps)`
+  (GEN-17) is that rule's own and no call of `in_`.
+
+  Accepted illustration, a fragment; core's contract gives the
+  candidates:
+
+  ```hgl
+  const fn closed_on(closed: set<date>, day: date) -> bool => day in closed
+  const fn known(limits: dict<str, i64>, name: str) -> bool => name in limits
+  const fn listed(names: list<str>, name: str) -> bool => name in names
+  const fn small(n: i64) -> bool => n in {1, 2, 3}
+  const fn sized(n: i64) -> str {
+      if n in ({1, 2, 3}) { return "small" }
+      return "large"
+  }
+
+  fn open_today(day: date, closed: set<date>) -> bool => !(day in closed)
+  ```
+
+  `small(2)` is true and `small(7)` false. `n in [1, 2, 3]` there gives
+  the same and warns. `known(["a": 1], "a")` is true and
+  `known(["a": 1], "b")` false: a key is tested, and no value. In
+  `open_today`, a graph, the candidate is lifted (FN-6): it is evaluated
+  when `day` or `closed` ticks. Deliberate source rejections: `n in 7`,
+  which no candidate takes (`operator.no_candidate`); and, after the
+  line `let found = day`, a line `in closed`, which begins a statement
+  (LEX-5) and is none. Conformance planned.
 
 Accepted illustration, complete module:
 

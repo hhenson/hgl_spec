@@ -1628,9 +1628,9 @@ expression; group a constant expression that uses them as operand data.
   compared with a constant `str` or `i64` by `==` and `!=`, and one of the
   other kind is not equal to it. `arg in arg_keys(As)` is whether the pack
   has that key, a constant where the program is compiled: it is written
-  as a condition, at the tier of a comparison, and its left is a name
-  that is a key. A key the pack has not rejects
-  (`pack.name`). Nothing of a
+  as a condition, at the tier of a comparison, its left is a name
+  that is a key, and it is no call of `in_` (EXPR-21). A key the pack
+  has not rejects (`pack.name`). Nothing of a
   function is read but its parameters' names and types, its result type,
   and the laws it declares (GEN-18), and nothing is read while the program
   runs.
@@ -2127,6 +2127,7 @@ arguments are, the type its place expects is requested of the candidates
 | `//`, `%`, unary `-` | `floordiv_`, `mod_`, `neg_` |
 | `==`, `!=`, `<`, `<=`, `>`, `>=` | `eq_`, `ne_`, `lt_`, `le_`, `gt_`, `ge_` |
 | `<=>` | `compare_`, the core full-comparison identity |
+| `x in c` | `in_` as EXPR-21 says |
 | `+=`, `-=`, `*=`, `/=`, `//=`, `%=` | The compound identities of EXPR-18, each taking a `var` first |
 | `x[k]`, `x.name` | `getitem_`, `getattr_` as GEN-19 says |
 | `x[k] = v`, `x.name = v` | `setitem_`, `setattr_` as GEN-20 says |

@@ -68,7 +68,9 @@ A lone `_` is classified as a placeholder token, not an identifier.
   reaches into what the line before ended with and continues it likewise:
   `.member` (TYPE-7) begins no statement after another. Where no statement
   precedes it in its block it is an expression, and may be the block's
-  value (CTRL-10): `{ .buy }`. Two or more line breaks between two tokens,
+  value (CTRL-10): `{ .buy }`. `in` after a statement that can end is a
+  name and begins a statement: the membership word continues no line
+  (EXPR-21). Two or more line breaks between two tokens,
   as around a blank line, always separate. A body's opening brace
   continues its header across one line break: the header is incomplete
   without its body.
