@@ -1,8 +1,8 @@
 # Types and values
 
 Status: agreed type foundation, `delta<T>` (TYPE-16), `tenor` (TYPE-17) and
-a type as a value (TYPE-18) included, but for the sentences of TYPE-16 and
-TYPE-18 that begin "Proposed:". The storage extensions below are proposed.
+a type as a value (TYPE-18) included, but for the sentence of TYPE-18 that
+begins "Proposed:". The storage extensions below are proposed.
 
 ## Grammar
 
@@ -395,7 +395,7 @@ GEN-3 what a `strip_null_type` is.
   `updated: [slot: reading]`. A `list<V, N>` keeps its
   bounds: a constant entry past them rejects (`delta.index_bounds`), and
   one in a delta made as the program runs fails the write that publishes
-  it, as an index outside a list does (EXPR-3). Proposed: that write, and
+  it, as an index outside a list does (EXPR-3). That write, and
   each other write this rule fails for a position, has that index's
   code, `value.index_out_of_range`. A delta's positions are
   absolute: one below zero, in `updated` or `removed`, counts from no
