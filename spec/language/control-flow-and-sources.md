@@ -226,12 +226,12 @@ CTRL-9 places the opening brace of an `if`, `for`, `switch`, `when`, or
   in which `arg` is `key` has the type of `i` and does not read `args`.
   So does `if key in arg_keys(Ps)` (GEN-17) in any body, in a pass or
   not, where `key` is a generic value parameter or a constant that is a
-  key, `<const key: str = "key">`. Where the pack is among the
-  declaration's generic parameters, that branch is selected and checked
-  in each instance, as a loop's passes are (GEN-7, I6). Elsewhere an `if`
-  checks both its branches, whatever its condition (GEN-7, D1). A
-  condition that is no constant
-  expression checks both branches, as any `if` does.
+  key, `<const key: str = "key">`. In a generic body, where the loop,
+  the pack or the condition names a generic parameter of the
+  declaration, the loop has its passes and the branch is selected and
+  checked in each instance (GEN-7, I6). Any other `if`
+  checks both its branches, whatever its condition (GEN-7, D1), as one
+  whose condition is no constant expression does.
 
 Accepted illustrations, statement fragments with `ready` a bool, `items` a
 list, `step` a function in scope, and `scaled` a value function with signature
@@ -461,7 +461,7 @@ proposed, but for the sentences of SOURCE-2 and SOURCE-3 that begin
   type is a generic parameter is accepted where the declaration's
   `requires` leaves that parameter no type but `duration` or `datetime`,
   `requires T == duration` or `requires T in {duration, datetime}`: the
-  body is judged under what it requires (GEN-7), and each instance has
+  body is judged under what it requires (GEN-7, D1), and each instance has
   one of the two.
 - **SOURCE-3.** Targets strictly increase across the invocation, including
   skipped past targets. The first has no predecessor. Agreed: a past
