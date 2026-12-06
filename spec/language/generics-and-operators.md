@@ -178,9 +178,10 @@ expression; group a constant expression that uses them as operand data.
   is `!(a == b)`, and binds nothing.
 - **GEN-4.** An operator has nominal identity `(module, name)`, or
   `(module, test, name)` where a named test declares it (TST-1), and owns public
-  names/order, roles, generic relationships, and requirements, the
-  defaults of its own generic value parameters (GEN-8), and the default a
-  candidate takes where it writes none (GEN-6). An
+  names/order, roles, generic relationships, and requirements, and the
+  defaults it declares: those of its own generic value parameters (GEN-8),
+  and those of its parameters, which a candidate that writes none may
+  take (GEN-6). An
   `impl fn` is a temporal candidate of the operator it names and an
   `impl const fn` a value candidate. Each binds that operator through local
   declaration, selective import, or the prelude. An operator is neither
