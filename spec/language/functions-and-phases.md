@@ -6,7 +6,8 @@ of FN-9 that begins "Proposed:" is proposed. FN-17, a
 parameter that takes a function, and the pack of FN-8 declared `for` one
 are agreed, but for each sentence of FN-17 that begins "Proposed:".
 FN-18, configuration parameters, is agreed, and so is FN-19, a pack as a
-value. The native endpoint packs of FN-8 are agreed.
+value. The native endpoint packs of FN-8 are agreed. FN-20, what a
+declaration expects of a call, is agreed.
 
 ## Grammar
 
@@ -15,7 +16,8 @@ function_decl = { warning_annotation, NL },
                 [ "export" | "impl" ], [ "const" ], "fn",
                 callable_name, [ generic_parameters ],
                 [ configuration_parameters ], function_signature,
-                [ requires_clause ], function_body ;
+                [ requires_clause ], { expect_clause }, function_body ;
+expect_clause = "expect", expression, "raises", STRING_LITERAL ;
 configuration_parameters = "{", configuration_parameter,
                            { ",", configuration_parameter }, [ "," ], "}" ;
 configuration_parameter = [ "const" ], IDENTIFIER, ":", type,
@@ -506,6 +508,45 @@ Local source/native declaration matching is defined in the native chapter.
   name, and an entry under a position rejects as a positional argument
   does there (TYPE-5). A pack is bound with `let` and given to a
   call; nothing else holds one, and none is a connection's value.
+- **FN-20.** A function or a candidate may state, after its signature and
+  its `requires`, what it expects of a call:
+  `expect places >= 0 raises "numeric.out_of_range"`, any number of
+  lines. The condition is a `bool` expression of the declaration's
+  parameters, its configuration and its generic value parameters, of
+  constants, and of calls of value functions and operators on them. The
+  code is a string literal that is an accepted code of the module
+  (`error_code.unknown`, ERR-16), and a line that lists none is
+  incomplete (`syntax.expected_token`). An `expect` takes no part in selection
+  (GEN-5): it is checked of the call a candidate has been selected for,
+  and never admits, excludes or ranks one. As the program runs the lines
+  are guards, checked in the order written: the first whose condition is
+  false raises an `error` of its code, whose message is `expect` and the
+  condition as written, as a `result<T, error>` given where its T is
+  expected does (ERR-5), and the lines after it are not evaluated. A
+  value function's lines are checked at each call, before its body, and
+  so at each evaluation where it is lifted (FN-6). A graph's are checked
+  where the graph is built, and a condition there reads only what is
+  fixed then (FN-1): a connection rejects (`connection.as_constant`). In
+  a node, a line that reads no input is checked once, as the node
+  starts, before the `start` hook's own statements. A line that reads an
+  input is checked each time the node evaluates, before its first `when`
+  condition (TIME-3), with the values its inputs hold. It is checked
+  where every input it reads is valid, and `all_valid` where that is a
+  struct, a tuple, a fixed list or a window (FN-12), and is passed over
+  in an evaluation where one is not. Such a line is no handler: it
+  subscribes to no input and wakes nothing. Where a call by name or by
+  symbol gives a compile-time constant (GEN-8) for every parameter a
+  condition reads, or leaves it to its default, the condition is
+  evaluated where the call is compiled, as a constant's expression is
+  (UNIT-13). The first line, in the order written, whose condition is
+  false there rejects the call with its own code, a source rejection of
+  category `constraint`; in a generic body, in each instance (GEN-7,
+  I8). A condition whose evaluation fails there rejects nothing: the
+  guard fails as the program runs (ERR-9). A call of a function that a
+  parameter holds (FN-17) is checked as the program runs only. A
+  declaration with no body, an operator's or a native one, takes no
+  `expect`. `expect` is a contextual name (LEX-10): it begins a clause
+  only here, and is an ordinary identifier everywhere else.
 
 Accepted illustration, complete module (FN-3, FN-8, FN-19, TIME-9).
 Here the example native returns the number of its borrowed inputs that are
@@ -671,6 +712,43 @@ whose number of entries is not known where the graph is built
 (EXPR-17); `f(...given, price: other)` in `passed_on`, which gives
 `price` twice (`argument.duplicate`); and `args["rate"]` there, a name
 the pack has not (`pack.name`). Conformance planned.
+
+Accepted declaration fragments, what a declaration expects of a call
+(FN-20). No compiler has the clause yet, so the observations are the
+rule's and were not run:
+
+```hgl
+const fn rounded{places: i64 = 2}(value: f64) -> f64
+    expect places >= 0 raises "numeric.out_of_range"
+    expect places <= 15 raises "numeric.out_of_range"
+{
+    return value
+}
+
+fn clipped(price: f64, floor: f64, const scale: f64 = 1.0) -> f64
+    expect scale > 0.0 raises "numeric.out_of_range"
+    expect floor >= 0.0 raises "order.floor"
+{
+    when modified(price) {
+        if price < floor { return floor * scale }
+        return price * scale
+    }
+}
+```
+
+The module of `clipped` declares `errors { "order.floor" }` (ERR-16).
+
+| Call | Observation |
+| --- | --- |
+| `rounded{places: -1}(x)` | Rejects where it is compiled, with `numeric.out_of_range`: `places` is given a constant, and the first line is false |
+| `rounded{places: n}(x)`, `n` a parameter of the function that calls it | Compiles. A call with `n` below 0 or above 15 fails with `numeric.out_of_range`, and the body is not run |
+| `rounded{places: n}(x)` in a graph, `x` a connection | The lifted call is checked each time it is evaluated, and a false line fails its node |
+| `clipped(price, floor, scale: 0.0)` | Rejects where it is compiled, with `numeric.out_of_range` |
+| `clipped(price, -1.0)` | Rejects where it is compiled, with `order.floor`: the input is given a constant (FN-3) |
+| `clipped(price, floor, scale: n)`, `n` a `const` parameter of the graph | The node fails as it starts where `n` is not above zero, before any tick |
+| `clipped(price, floor)`, before `floor` has a value | The second line is passed over in each evaluation, and nothing fails |
+| `clipped(price, floor)`, `floor` holding -1.0 at a tick of `price` | The node fails with `order.floor` in that evaluation, before its `when` is checked |
+| `clipped(price, floor)`, `floor` ticking -1.0 in a cycle where `price` does not | Nothing fails in that cycle: no handler subscribes to `floor`, so the node is not woken. It fails at the next tick of `price` if `floor` still holds a value below zero |
 
 Accepted declaration fragment, a temporal input with a default (UNIT-8):
 

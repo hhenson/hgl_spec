@@ -112,8 +112,9 @@ endpoint delta error
   identifier, including callable and imported names (FN-5).
 - **LEX-10.** The contextual names are `const`, `native`, `type`, and `Type` (TYPE-18);
   `application`, at the head of a file (UNIT-14), `integration_test`,
-  before a test's name (TST-17), and `errors`, before the `{` of a
-  module's block of error codes (ERR-16);
+  before a test's name (TST-17), `errors`, before the `{` of a
+  module's block of error codes (ERR-16), and `expect`, at the head of a
+  clause after a declaration's signature (FN-20);
   `case`, `default`, `in`, `each`, `without`, `unbounded`, `properties`,
   `associative`, `commutative`, `identity`, `suppress_warning`, and
   `timeout`;

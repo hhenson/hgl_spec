@@ -264,7 +264,7 @@ of the [module grammar](units-and-names.md) and no expression (ERR-16).
   accepts it. A `code` argument of `error(...)` written as a string
   literal is an accepted code of the module it is written in
   (`error_code.unknown`), and so is the code `assert raises` names
-  (TST-10). A code given any other way, by a constant's name, a
+  (TST-10) and the code an `expect` lists (FN-20). A code given any other way, by a constant's name, a
   parameter, or another error's `.code`, is not checked, where it is
   written or when the program runs: an error is made with it as with any
   other, and a failure whose code no module accepts fails as any other
@@ -329,7 +329,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | name | `alias.unknown` | Name before `::` is no import alias of its file (UNIT-2); name |
 | name | `name.unknown` | Name that nothing in scope binds: no local, parameter, generic parameter, declaration, import, or prelude declaration (UNIT-10); name |
 | name | `test.duplicate_name` | Two tests of a module share a name (TST-2); later name |
-| name | `error_code.unknown` | A `code` of `error(...)` written as a string literal that is no accepted code of the module it is written in (ERR-4, ERR-16); the literal |
+| name | `error_code.unknown` | A `code` of `error(...)` written as a string literal, or the code an `expect` lists, that is no accepted code of the module it is written in (ERR-4, ERR-16, FN-20); the literal |
 | name | `error_code.duplicate` | A second `errors` block of a module; or, in a block, a code written twice, a code that is an execution code of the catalogue (a row of its table headed "Execution code"; a code that only its table of source rejections or its table headed "Warning code" lists is not one), or a code that a module the block's module imports, directly or through their imports, declares (ERR-16); the later block, the later of the two codes, and else the code in the block |
 | module | `test.export` | Exported declaration in a test context (TST-1); `export` |
 | operator | `test.implementation` | Operator candidate in a test context (TST-1); operator name |
@@ -372,7 +372,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | phase | `endpoint.argument` | Fixed endpoint parameter or borrowed pack entry given what is no temporal input of its function, no child of one, and neither `out` nor a place in it (TIME-9, FN-15), or `all_valid` given neither a collection (a list, tuple, struct or dictionary) nor a window (TIME-9); argument |
 | type | `schedule.duration_bounds` | A wake asked for with a `duration` that is not more than zero, other than a zero in `start`, whose value the compiler sees (TIME-8); the duration |
 | phase | `scheduled.lifecycle` | `scheduled()` in `start` or `stop` (TIME-9); the selector |
-| phase | `connection.as_constant` | Temporal connection where composition requires a constant (FN-3), given to a function that declares a `var` parameter, which is not lifted (FN-15), a temporal candidate of `setitem_` or `setattr_` aside, which an assignment into a connection alone selects among: one that no temporal candidate takes is `operator.no_candidate` and not this code (GEN-5, GEN-21); given to a value function's configuration parameter (EXPR-14), or given to a call on the store a graph injects (FN-9); expression |
+| phase | `connection.as_constant` | Temporal connection where composition requires a constant (FN-3), given to a function that declares a `var` parameter, which is not lifted (FN-15), a temporal candidate of `setitem_` or `setattr_` aside, which an assignment into a connection alone selects among: one that no temporal candidate takes is `operator.no_candidate` and not this code (GEN-5, GEN-21); given to a value function's configuration parameter (EXPR-14), given to a call on the store a graph injects (FN-9), or read by the condition of a graph's `expect` (FN-20); expression |
 | type | `generic.invalid_application` | Generic type's name before a `<` that opens no arguments (GEN-14); name |
 | type | `pack.default` | Pack parameter has a default (FN-8); `=` |
 | type | `pack.const` | Pack parameter is const (FN-8); `const` |
@@ -523,6 +523,13 @@ no `raises` names it. Delta equality/bounds checks require
 prior typing/formation; provider-backed key checks use the required run context.
 The numeric code applies to a raised Err, not to IEEE division or an Err
 kept as data. Other arithmetic codes are defined only when separately agreed.
+
+A code that an `expect` lists (FN-20) is a source rejection and an
+execution failure as well, though the source catalog has no row for it.
+It is a source rejection, of category `constraint` and at the call, where
+the call is compiled with constants of which the condition is false, and
+an execution failure where the condition is found false as the program
+runs.
 
 ## Warning annotation
 

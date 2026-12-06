@@ -475,7 +475,10 @@ as an argument (TST-16).
   `expect-error` after `#`
   and any spaces or tabs, without that form or not alone on its line, is
   invalid metadata (TST-14). The code is read as a string literal and, with
-  its category, must be a row of the diagnostic catalog. The enclosing named
+  its category, must be a row of the diagnostic catalog; with the category
+  `constraint` it may also be any accepted code of the module (ERR-16), the
+  code of a call that an `expect` rejects where it is compiled (FN-20).
+  The enclosing named
   test/declaration/import owns the whole rejection case: the one whose lines
   include the annotated line, a helper or test of an unnamed context owning
   its own lines. Reliable source boundaries are required: an item that shares

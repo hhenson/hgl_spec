@@ -103,7 +103,8 @@ chapter.
   undefined. Input activity controls notification; required validity
   controls admission. Mutation of output and mutation of configuration are
   different effects.
-- **TIME-3.** Function-level `when` conditions are checked in source order.
+- **TIME-3.** Function-level `when` conditions are checked in source order,
+  after the node's `expect` lines that read an input (FN-20).
   The first satisfied condition runs its body first. If that body completes
   without returning, checking continues with the next condition. A `return`
   exits the function's current evaluation; later handlers are not reached
