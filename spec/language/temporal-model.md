@@ -395,6 +395,18 @@ chapter.
   another. Where the result is given the
   designation it holds, that gives the reader no tick: it goes on
   observing the endpoint, a publication of it in that cycle included.
+  A child that core's temporal candidate reads from a structural
+  dictionary or list, by a key or an index that is a connection or by a
+  constant index below zero of a list that grows (GEN-21), is observed
+  the same way. An ordinary reader of the read observes the child the
+  key or the index then selects as the reader above observes the
+  endpoint designated. Another child coming to be selected, as the key
+  or the index ticks or as the collection changes under one that does
+  not, `xs[-1]` as `xs` grows, is the result coming to designate another
+  endpoint. A key or an index that is not valid, or that selects no
+  child of a dictionary or of a list that grows, is the result given the
+  empty designation. An index that is a connection and is outside a
+  `list<V, N>` is no designation: it fails the read (GEN-21).
   In a node, a `ref` parameter is passive to what it designates: a
   publication of that endpoint does not wake the node and satisfies no
   test of the parameter, and the endpoint operations given the parameter
