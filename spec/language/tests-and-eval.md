@@ -5,7 +5,8 @@ what a `const fn` is given for a trace, TST-16, and integration tests,
 TST-17, are agreed, and so are which modules' tests are a run's cases
 and that a case an integration test owns goes with its test (TST-14).
 The scope of a candidate a test declares (TST-1) is agreed. The error
-expectation contracts retain their status below.
+expectation contracts retain their status below, and the sentence of
+TST-12 that begins "Proposed:" is proposed.
 
 ## Grammar
 
@@ -386,7 +387,11 @@ as an argument (TST-16).
 - **TST-12.** `# expect-error(category, "code")` is a standalone annotation: a
   line comment of the form `expect_error`, alone on its line. It applies to
   the next physical source line that is not itself an annotation, so several
-  may precede one line. A line comment that begins `expect-error` after `#`
+  may precede one line. Proposed: where that line begins the documentation
+  comment of a declaration (SDOC-1), the annotation applies to the line the
+  declaration begins on: it stands before the comment and never between
+  the comment and its declaration, where it would leave the comment
+  unattached. A line comment that begins `expect-error` after `#`
   and any spaces or tabs, without that form or not alone on its line, is
   invalid metadata (TST-14). The code is read as a string literal and, with
   its category, must be a row of the diagnostic catalog. The enclosing named
@@ -446,6 +451,20 @@ test survives { assert true }
 
 The function is checked for rejection; survives runs. The expected error is
 located at the mixed-kind minimum. No executable conformance is claimed here.
+
+Proposed illustration, declaration fragment of a module, a documented
+constant (TST-12):
+
+```hgl
+# expect-error(type, "constant.failure")
+/** A constant whose division has a zero divisor. */
+const ZERO: i64 = 7 // 0
+```
+
+The annotation applies to the `const` line, where the failure is reported,
+and the constant owns the case. Written between the comment and the
+constant, the annotation is a comment there: the documentation comment is
+unattached (`doc.unattached`, SDOC-1).
 
 ## Core boundary
 
