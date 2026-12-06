@@ -3,8 +3,9 @@
 Status: agreed expression/binding baseline. The sparse-field rules of
 structural delta construction are proposed. EXPR-16, a range, and EXPR-17,
 a list made by a loop, are agreed. EXPR-18, a compound assignment, is
-agreed, but for its sentences that begin "Proposed:". EXPR-21, `x in c`,
-is agreed.
+agreed, but for its sentences that begin "Proposed:". EXPR-19, a symbol
+as the call of its identity, and EXPR-20, the Boolean forms and their
+chains, are agreed. EXPR-21, `x in c`, is agreed.
 
 ## Grammar
 
@@ -78,7 +79,8 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
 ## Rules
 
 - **EXPR-1.** The grammar gives precedence from low `||` to high postfix forms.
-  Repeated binary forms associate left; unary forms associate right. A chained
+  Repeated binary forms associate left, but for a chain of `&&` or of `||`
+  (EXPR-20); unary forms associate right. A chained
   comparison is not implicit mathematical conjunction. Parentheses select
   grouping; every nonempty tuple literal has a comma. Newline constraints follow source-text rules.
 - **EXPR-2.** Evaluate ordinary call/constructor arguments once in written
@@ -169,7 +171,7 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   field's default: `const fn deep() -> i64 => wrap([wrap([wrap([1])])])`,
   nested far enough, at `deep`.
 - **EXPR-6.** In value/runtime contexts, Boolean connectives short-circuit left
-  to right. The operands of `&&`, `||`, and `!` are bools.
+  to right, a link and a chain alike (EXPR-20). The operands of `&&`, `||`, and `!` are bools.
   A valid or tag guard must precede the protected payload read; a nullable
   one is read as ERR-12 says.
   Composition forms describe dependencies and select core identities; they do
@@ -392,7 +394,7 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   program runs, and a `const` parameter takes it (FN-1). What it iterates
   is what a `for` statement iterates in that phase (CTRL-12, CTRL-15).
 - **EXPR-18.** A compound assignment binds a core identity of its own, as
-  a symbol binds one (GEN-4): the place on its left is given to that
+  a symbol binds one (EXPR-19): the place on its left is given to that
   identity's first parameter, a `var` (FN-15), and the expression on its
   right to the second. The identities are `iadd_` for `+=`,
   `isub_` for `-=`, `imul_` for `*=`, `idiv_` for `/=`, `ifloordiv_` for
@@ -504,6 +506,46 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   omit `mode`; `total +={mode: .fast, scale: 2} b` and
   `out +={mode: .fast, scale: 2} reading`, as the candidate declares no
   `scale`. Conformance planned.
+- **EXPR-19.** A symbol is the call of its identity, an operator of core
+  (GEN-4), whatever binding of that name is in scope (UNIT-12). Its
+  operands are read as that call's arguments are, the type its place
+  expects is requested of the candidates (GEN-5), and its configuration
+  gives the call's named arguments (EXPR-10): operator configuration uses
+  the same identity. `n + 1` is core's `add_(n, 1)` wherever it stands.
+  The rules of the written form hold for it, among them EXPR-13 for the
+  order in which a configured symbol's operands and entries are
+  evaluated, which is not a named call's, EXPR-10 for a keyed literal in
+  parentheses as an operand, and LEX-7 for the literal under a unary
+  minus. EXPR-20 has the Boolean forms.
+
+  | Syntax | Identity |
+  | --- | --- |
+  | `+`, binary `-`, `*`, `/` | `add_`, `sub_`, `mul_`, `div_` |
+  | `//`, `%`, unary `-` | `floordiv_`, `mod_`, `neg_` |
+  | `==`, `!=`, `<`, `<=`, `>`, `>=` | `eq_`, `ne_`, `lt_`, `le_`, `gt_`, `ge_` |
+  | `<=>` | `compare_`, the core full-comparison identity (EXPR-11) |
+  | `x in c` | `in_` as EXPR-21 says |
+  | `+=`, `-=`, `*=`, `/=`, `//=`, `%=` | The compound identities of EXPR-18, each taking a `var` first |
+  | `x[k]`, `x.name` | `getitem_`, `getattr_` as GEN-19 says |
+  | `x[k] = v`, `x.name = v` | `setitem_`, `setattr_` as GEN-20 says |
+
+  The core [numeric contract](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md)
+  owns default and configured numeric behavior, including full
+  comparison. Harness comparison, null presence checks, and constraint
+  predicates have their own language rules; token shape alone does not
+  make them extensible candidate calls.
+- **EXPR-20.** Boolean forms `&&`, `||`, and `!` bind `and_`, `or_`, and
+  `not_` respectively (EXPR-19). A chain of three or more operands joined by `&&` alone,
+  with no parentheses among them, is one call of `all_` over its operands
+  in order: `ready && open && live` is `all_(ready, open, live)`. One
+  joined by `||` alone is one call of `any_`. This is the one exception
+  to EXPR-1's left association. The candidate selected for the operands'
+  types (GEN-5) takes the chain whole. `(ready && open) && live` is no
+  chain: it is `and_` twice. Written as a symbol, a link or a chain
+  short-circuits where EXPR-6 says, unlike a call by name, which
+  evaluates every argument (EXPR-2): `and_(a, b)` evaluates both. The core
+  [scalar operator contract](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md)
+  owns the default candidates of the five identities.
 - **EXPR-21.** `x in c` is whether `c` holds `x`, a `bool`. It is the
   call `in_(x, c)` of a core identity, as a symbol is the call of its
   own, and its candidate is selected as any call's is (GEN-5). It stands
