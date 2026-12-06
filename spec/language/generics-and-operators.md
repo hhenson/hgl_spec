@@ -23,7 +23,8 @@ generic_parameter = IDENTIFIER | "...", IDENTIFIER, [ cardinality ]
                   | "const", IDENTIFIER, ":", value_type, [ "=", const_expression ] ;
 cardinality = "{", INTEGER_LITERAL, [ ":", ( INTEGER_LITERAL | "*" ) ], "}" ;
 generic_arguments = "<", generic_argument, { ",", generic_argument }, [ "," ], ">" ;
-generic_argument = type | const_expression ;
+generic_argument = type | const_expression | type_expansion ;
+type_expansion = "...", type ;
 requires_clause = "requires", constraint_expression ;
 constraint_expression = constraint_or ;
 constraint_or = constraint_and, { "||", constraint_and } ;
@@ -545,14 +546,49 @@ expression; group a constant expression that uses them as operand data.
   number of arguments, none included. A generic struct takes an argument for
   each parameter that is no pack and, for its pack, as many as the pack
   admits; one whose only parameter is a pack that admits none may be named
-  bare. An argument that names a type pack stands for as many as that pack
-  holds; where that is a range, the application rejects only when no length
-  in it fits. A type pack is given to `tuple` too: `tuple<Ts>` is the
+  bare.
+  A type pack is given among type arguments, which are the types of a
+  `tuple` and the generic arguments of a struct or of a call, as an
+  expansion: `...` before the pack's name, `Pair<...Ts>`, as a pack of
+  values is given to a call (FN-19). An expansion stands for as many
+  arguments as its pack holds, the pack's types in their order, among
+  whatever other arguments the list writes: for a `Ts` of `i64` and `str`,
+  `Pair<...Ts>` is `Pair<i64, str>` and `tuple<bool, ...Ts>` is
+  `tuple<bool, i64, str>`. Where the number the pack holds is a range, the
+  application rejects only when no length in it fits. A type pack is no
+  type (GEN-2). Outside an expansion its name is no type argument, so
+  `Pair<Ts>` and `tuple<Ts>` reject (proposed code `pack.unexpanded`), at
+  the name, and where one type is written it rejects as no type
+  (`type.not_a_type`): `list<Ts>`, `value: Ts`.
+  `tuple<...Ts>` is the
   tuple of the pack's types, in their order, and a parameter of that
   type binds `Ts` from the tuple it is given. When `Ts` is empty,
-  `tuple<Ts>` is `tuple<>`. Passing `()` to a parameter of that type
+  `tuple<...Ts>` is `tuple<>`. Passing `()` to a parameter of that type
   binds `Ts` to the empty pack. The angle brackets are required even for
   the empty tuple type.
+  Proposed: what follows the `...` is a pattern, as `endpoint<As>` is in
+  a parameter's `...endpoint<As>` (FN-8): a type that names one type pack
+  of the declaration, once or more, where a type is written in it, and
+  the expansion is the pattern once for each type the pack holds, that
+  type where the name is. Proposed: `tuple<...list<Ts>>` is
+  `tuple<list<i64>, list<str>>` for that `Ts`, and a parameter of that
+  type binds `Ts` from the element types of the lists in the tuple it is
+  given. Proposed: a pack that an expansion
+  written inside the pattern names is that expansion's and none of the
+  pattern's, so `...tuple<...Ts>` names none, and a second pack's name in
+  a pattern stands as it does outside an expansion and rejects as there:
+  `tuple<...Pair<As, Bs>>` at `Bs` (`pack.unexpanded`).
+  Proposed: an expansion among type arguments whose pattern names no type
+  pack of the declaration, `tuple<...i64>`, rejects (`pack.undeclared`),
+  at its `...`. Proposed: an expansion among type arguments gives the
+  pack's types in the pack's order and none of its keys (GEN-17), so of a
+  pack that holds its entries under names, a named pack's (FN-8) or a
+  function's parameters, it is the types alone: for `kwargs: ...{Ks}`
+  given `size: 2, side: "bid"`, `tuple<...Ks>` is `tuple<i64, str>`.
+  Proposed: the form in braces, `...{Ks}`, which gives each entry under
+  its name where names are taken, in a named pack and in a function type
+  (FN-8, GEN-17), is no type argument, since none is given by name:
+  `tuple<...{Ks}>` rejects where it is parsed (`syntax.expected_token`).
   `field_types(S)`, of a struct type `S`, is a view of its fields' types,
   read where the program is compiled: the declared type of each field,
   one for each, a field `S` has from a parent included, in the order a
@@ -1376,7 +1412,7 @@ struct Label {
 operator shown<T>(value: T) -> str
 impl const fn shown<T>(value: T) -> str requires T in struct => "a struct"
 impl const fn shown(value: Point) -> str => "a point"
-impl const fn shown<...Ts>(value: tuple<Ts>) -> str => "a tuple"
+impl const fn shown<...Ts>(value: tuple<...Ts>) -> str => "a tuple"
 
 test selection {
     assert shown(Label(text: "a")) == "a struct"
@@ -1387,7 +1423,7 @@ test selection {
 
 A `Label` selects the candidate for any concrete struct. A `Point` selects the
 candidate that names it: a concrete type outranks a variable (GEN-5). A
-tuple selects the candidate whose `tuple<Ts>` binds `Ts` to `i64` and
+tuple selects the candidate whose `tuple<...Ts>` binds `Ts` to `i64` and
 `str`. Deliberate rejection: `shown(1)`, an `i64`, which is no struct and
 no tuple (`operator.no_candidate`). Conformance planned.
 
@@ -1397,7 +1433,7 @@ Accepted illustration, complete module (GEN-5).
 module examples.tuple_specificity
 
 operator p<T>(value: T) -> str
-impl const fn p<...Ts>(value: tuple<Ts>) -> str => "pack"
+impl const fn p<...Ts>(value: tuple<...Ts>) -> str => "pack"
 impl const fn p<A, B>(value: tuple<A, B>) -> str => "pair"
 
 test pair { assert p((1, "a")) == "pair" }
@@ -1848,6 +1884,96 @@ same. `f<i64>(1, true)` rejects at `true`: the pack is `i64` alone, and
 one argument more is given than it takes (`pack.cardinality`).
 `f<i64>(true)` rejects too, the one argument being no `i64`
 (`type.mismatch`).
+
+Accepted illustration, complete module, a type pack among type arguments
+(GEN-10):
+
+```hgl
+module examples.pack_expansion
+
+struct Pair<A, B> {
+    first: A
+    second: B
+}
+
+struct Row<...Ts> {
+    cells: tuple<...Ts>
+}
+
+struct Tagged<...Ts> {
+    cells: tuple<str, ...Ts>
+}
+
+const fn echo<...Ts>(value: tuple<...Ts>) -> tuple<...Ts> => value
+
+const fn row<...Ts>(value: tuple<...Ts>) -> Row<...Ts> => Row<...Ts>(cells: value)
+
+const fn pairs<...Ts{2}>(value: tuple<...Ts>) -> bool {
+    let pair: Pair<...Ts>? = null
+    return true
+}
+
+test expansion {
+    let same: tuple<i64, str> = echo((1, "a"))
+    let cells: Row<i64, str> = row((1, "a"))
+    let tagged = Tagged<i64, bool>(cells: ("n", 1, true))
+    assert same[1] == "a"
+    assert cells.cells[0] == 1
+    assert tagged.cells[2]
+    assert pairs((1, "a"))
+}
+```
+
+`echo((1, "a"))` binds `Ts` to `i64` and `str`, and gives a
+`tuple<i64, str>`. In that instance of `row`, `Row<...Ts>` is
+`Row<i64, str>`. `Tagged<i64, bool>` has a field of
+`tuple<str, i64, bool>`. In `pairs`, `Pair<...Ts>` gives `Pair` the two
+types its pack holds. Deliberate rejections where the program is compiled
+(GEN-10): `value: tuple<Ts>` in `echo` and `let pair: Pair<Ts>? = null` in
+`pairs`, each a pack's name with no `...`, at `Ts` (proposed code
+`pack.unexpanded`); `value: list<Ts>`, a pack where one type is written
+(`type.not_a_type`); and `pairs` declared with `...Ts{3:*}`, of which no
+length fits `Pair` (`generic.argument_count`). Conformance planned.
+
+Proposed illustration, complete module, a pattern and a pack that holds
+its entries under names (GEN-10, GEN-17):
+
+```hgl
+module examples.pack_patterns
+
+const fn columns<...Ts>(value: tuple<...list<Ts>>) -> tuple<...list<Ts>> => value
+
+const fn sample<R, ...Ps>(f: const fn(...{Ps}) -> R, given: tuple<...Ps>) -> bool => true
+
+const fn sized<...Ks>(kwargs: ...{Ks}) -> bool
+    requires tuple<...Ks> == tuple<i64, str> => true
+
+const fn scaled(scale: f64, count: i64) -> f64 => scale
+
+test patterns {
+    let ints = [1, 2]
+    let names = ["a"]
+    let both: tuple<list<i64>, list<str>> = columns((ints, names))
+    assert sample(scaled, (2.0, 3))
+    assert sized(size: 2, side: "bid")
+}
+```
+
+`columns((ints, names))` binds `Ts` to `i64` and `str` from the lists'
+element types. `Ps` is the parameters of `scaled`, `scale: f64` and
+`count: i64`, and `tuple<...Ps>` is `tuple<f64, i64>`, their types
+without their names. `Ks` is `size: i64` and `side: str`, and
+`tuple<...Ks>` is `tuple<i64, str>`. Deliberate rejections where the
+program is compiled: `sample(scaled, (2.0, "a"))`, a `str` where
+`count`'s `i64` stands (`type.mismatch`);
+`sized(side: "bid", size: 2)`, whose pack is in the
+order given and makes `tuple<str, i64>` (`requires.unmet`);
+`value: tuple<...i64>`, a pattern that names no pack, at its `...`
+(`pack.undeclared`); `value: tuple<...Pair<As, Bs>>` in a declaration of
+`<...As, ...Bs>`, with the `Pair` above, a second pack in the pattern, at
+`Bs` (`pack.unexpanded`); and `held: tuple<...{Ks}>`, the form in braces
+among type arguments, at `{` (`syntax.expected_token`). Conformance
+planned.
 
 Deliberate rejection (ERR-15, `operator.ambiguous`), a candidate whose
 condition admits two arrangements:
