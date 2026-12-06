@@ -171,19 +171,39 @@ GEN-3 what a `strip_null_type` is.
   valid, ticks and has its delta as that connection does. Where it
   carries another type that the field takes, a T for a field of `T?`
   (TYPE-14), a `T?` for a field of T (ERR-12), or a `result<T, error>`
-  for either (ERR-15), the field is that connection in the form the
-  field's type gives it, valid and ticking as the connection does. The
+  for a field that takes one of its forms (ERR-15), the field is that
+  connection in the form the
+  field's type gives it, valid and ticking as the connection does. A
+  result's form is the one ERR-15 selects for the field's type, and no
+  other. A field of `result<T, error>?` is given the result itself, as
+  any T is given to a field of `T?`: a failure is the field's value and
+  keeps its error. A field of the result's own T, nullable or not,
+  takes the T form: a success's value, which is a null where a success
+  holds one, and a failure raised with its own error. A field of U,
+  where T is `U?`, takes the T form and reads it (ERR-12). Only a field
+  of `T?`, where T is not nullable, takes the `T?` form, in which a
+  failure is a null and its error is not kept. The
   form is taken where ERR-12 and ERR-15 have it taken. A call that
   gives a `result<T, error>`, written as the field's value, takes it as
   the connection the call gives, in the call's own node. Any other
   connection takes it in each node that reads the field: one that has
   the field as an input, alone or in a struct, a tuple or a list that
   holds it. The constructor is no node: it reads nothing and fails
-  nothing. As a `T?`, the field's delta is the `delta<T?>` of what the
-  connection publishes (TYPE-16), a failure being a null. As a T, a
-  node that reads the field fails in a cycle in which the connection
-  publishes a null (`value.null`) or a failure, whether or not a handler
-  of it would have read the field. With `maybe_bid` a connection of
+  nothing. The field's delta is that of the field's type (TYPE-16), of
+  what the connection publishes in the form taken: a failure is a null
+  in it only in the `T?` form. Where the form raises a failure, or
+  reads a `T?` as a T, the node in which it is taken fails in a cycle
+  in which the connection
+  publishes that failure, with its error, or that null (`value.null`);
+  a node that reads the field does so whether or not a handler
+  of it would have read the field. With `checked` a connection of
+  `result<i64, error>`, in a cycle in which it publishes `err(e)` a
+  field `outcome: result<i64, error>?` given it holds `err(e)`, and a
+  field `count: i64?` given it is null. With `parsed` a connection of
+  `result<i64?, error>`, a field `count: i64?` given it is null in a
+  cycle in which `parsed` publishes `ok(null)`, and a node that reads
+  the field fails with `e` in one in which it publishes `err(e)`. With
+  `maybe_bid` a connection of
   `f64?`, `Quote(bid: maybe_bid, ask: ask).ask` is `ask` and fails in no
   cycle, and a node given `Quote(bid: maybe_bid, ask: ask)` as an input
   fails in a cycle in which `maybe_bid` publishes a null.
