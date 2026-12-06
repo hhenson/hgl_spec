@@ -139,23 +139,63 @@ GEN-3 what a `strip_null_type` is.
   nothing is read where the graph is built (FN-3). A field takes what it
   is given as a temporal parameter of the field's type takes its
   argument: a connection, or an ordinary value, which is the constant it
-  is wherever a connection is expected (FN-3). A field left out is its
-  default, or null where it is optional and has none, as such a
-  constant. Each field so is the connection it was given: it is valid,
-  ticks and has its delta as that connection does, in the same cycle,
-  and the struct's validity, modification and delta are its fields'
-  (TIME-9, TYPE-16). With `bid` and `ask` connections of `f64`,
+  is wherever a connection is expected (FN-3). A field left out is as
+  such a parameter left out is (UNIT-8). One with a default that is not
+  null is the constant of that default. An optional field (TYPE-4) with
+  no default, or with a default of null, is a child that is never valid:
+  with a struct `NotedQuote` of the fields `bid: f64` and `note: str?`,
+  `NotedQuote(bid: bid)` is valid and all valid once `bid` is and not
+  before (TIME-9), and read whole its `note` is null, which `valid` of
+  that child tells from a published null (TIME-1, TYPE-15). `null`
+  written for a field is the constant null where the field's type
+  publishes one, a `T?` of an ordinary value type or an `atomic<T?>`:
+  the `note` of `NotedQuote(bid: bid, note: null)` is valid from when
+  the graph starts. Where the field's type publishes none, a `V?` of a
+  V that is no ordinary value type (TYPE-14, TYPE-16), `null` written is
+  the field left out, as `null` written for an optional `signal` input
+  is (UNIT-8): with a field `prices: rolling_window<f64, 5>?`,
+  `Book(bid: bid, prices: null)` is `Book(bid: bid)`.
+  Each field is the connection it was given, in the same cycle, and the
+  struct's validity, modification and delta are its fields' (TIME-9,
+  TYPE-16). Where the connection carries the field's type, the field is
+  valid, ticks and has its delta as that connection does. Where it
+  carries another type that the field takes, a T for a field of `T?`
+  (TYPE-14), a `T?` for a field of T (ERR-12), or a `result<T, error>`
+  for either (ERR-15), the field is that connection in the form the
+  field's type gives it, valid and ticking as the connection does. The
+  form is taken where ERR-12 and ERR-15 have it taken. A call that
+  gives a `result<T, error>`, written as the field's value, takes it as
+  the connection the call gives, in the call's own node. Any other
+  connection takes it in each node that reads the field: one that has
+  the field as an input, alone or in a struct, a tuple or a list that
+  holds it. The constructor is no node: it reads nothing and fails
+  nothing. As a `T?`, the field's delta is the `delta<T?>` of what the
+  connection publishes (TYPE-16), a failure being a null. As a T, a
+  node that reads the field fails in a cycle in which the connection
+  publishes a null (`value.null`) or a failure, whether or not a handler
+  of it would have read the field. With `maybe_bid` a connection of
+  `f64?`, `Quote(bid: maybe_bid, ask: ask).ask` is `ask` and fails in no
+  cycle, and a node given `Quote(bid: maybe_bid, ask: ask)` as an input
+  fails in a cycle in which `maybe_bid` publishes a null.
+  With `bid` and `ask` connections of `f64`,
   `Quote(bid: bid, ask: ask).bid` is `bid`, valid before `ask` is, where
   a value function that constructs the `Quote`, lifted, publishes
-  nothing until both are valid (FN-11). A constructor or a tuple
-  (EXPR-8) given a connection may itself be a field's value, at any
-  depth, and a keyed literal describes the connection its constructor
-  does. Generic arguments are inferred from the types the connections
-  carry, as from values (GEN-2, GEN-11). The connection is structural:
-  where an `atomic<S>` is expected, by a result, a parameter or a field,
-  it rejects (`type.mismatch`, EXPR-5). A `signal` is no field
-  (TYPE-12): one given to a field whose type is a type parameter rejects
-  (`signal.position`). A constructor given no connection is an ordinary
+  nothing until both are valid (FN-11). A constructor, a tuple (EXPR-8)
+  or a list written out (EXPR-9) given a connection may itself be a
+  field's value, at any depth, and a keyed literal describes the
+  connection its constructor does. Generic arguments are inferred from
+  the types the connections carry, as from values (GEN-2, GEN-11). The
+  connection is structural: where an `atomic` of the struct is expected
+  it rejects (`type.mismatch`, EXPR-5). A `signal` is no field, with `?`
+  or without (TYPE-12, TYPE-14). A connection of `signal` or of
+  `signal?` given to a field whose type is a type parameter, `value: T`,
+  or the nullable of one, `value: T?`, would be that field's type, and
+  rejects (`signal.position`). So does a connection whose type is a
+  type parameter, in an instance of a generic declaration that binds
+  that parameter to `signal` or to `signal?` (GEN-7, I11). Given to a
+  field of any other type, a signal is a value of another type
+  (`type.mismatch`), as it is given to a parameter of that type.
+  A constructor given no connection is an ordinary
   value in composition too, as it is in value code and in a hook, where
   no argument is a connection.
 - **TYPE-6.** A struct holds the structs its fields' types name at any depth,
@@ -697,8 +737,8 @@ Deliberate source rejections: `let side = .buy`, where nothing gives a type;
 and `Side(1.5)`, which is neither an `i64` nor a `str`. Conformance is
 planned.
 
-Accepted declaration fragments, a struct and a tuple made of connections
-(TYPE-5, EXPR-8):
+Accepted declaration fragments, a struct, a tuple and a list made of
+connections (TYPE-5, EXPR-8, EXPR-9):
 
 ```hgl
 struct Quote {
@@ -712,6 +752,16 @@ fn wired(bid: f64, ask: f64) -> f64 => Quote(bid: bid, ask: ask).bid
 fn lifted(bid: f64, ask: f64) -> f64 => quote_of(bid, ask).bid
 fn second(bid: f64, ask: f64) -> f64 => (bid, ask)[1]
 fn part_fixed(bid: f64) -> Quote => Quote(bid: bid, ask: 101.0)
+
+struct NotedQuote {
+    bid: f64
+    note: str?
+}
+
+fn unnoted(bid: f64) -> NotedQuote => NotedQuote(bid: bid)
+fn noted_null(bid: f64) -> NotedQuote => NotedQuote(bid: bid, note: null)
+fn wired_ask(ask: f64, maybe_bid: f64?) -> f64 => Quote(bid: maybe_bid, ask: ask).ask
+fn both(bid: f64, ask: f64) -> list<f64, 2> => [bid, ask]
 ```
 
 In `wired` the constructor makes no node, and the `bid` of what it
@@ -723,11 +773,22 @@ none until both inputs are valid (FN-11). `second` gives the ticks of
 `ask`, `[_, 101.0]` for the same inputs. In `part_fixed` the result's
 `ask` is the constant 101.0, published once when the graph starts
 (FN-3): the result is valid from then, and all valid once `bid` is.
+In `unnoted` the result's `note` is left out and is never valid
+(UNIT-8): the result is valid and all valid once `bid` is, `valid` of
+its `note` is false in every cycle, and read whole its `note` is null.
+In `noted_null` the `note` is the constant null, valid from when the
+graph starts. `eval wired_ask(ask: [101.0, 102.0], maybe_bid: [null, 99.0])`
+is `[101.0, 102.0]`: no node reads the `bid`, so the null fails none
+(ERR-12). `both` is a connection of `list<f64, 2>` whose entries are
+`bid` and `ask` (EXPR-9), so `both(bid, ask)[1]` is `ask`.
 Deliberate source rejections:
 `fn held(bid: f64, ask: f64) -> atomic<Quote> => Quote(bid: bid, ask: ask)`,
 a structural connection where an atomic one is expected
-(`type.mismatch`), and `(tick, bid)` for a `tick` that is a `signal`
-(`signal.position`). Conformance is planned.
+(`type.mismatch`); `(tick, bid)` and `[tick, tick]` for a `tick` that is
+a `signal` or a `signal?`, and `OptBox(value: tick)` for
+`struct OptBox<T> { value: T? }` (`signal.position`); and
+`Quote(bid: tick, ask: ask)`, a signal given to a field of `f64`
+(`type.mismatch`). Conformance is planned.
 
 Accepted value-function fragment:
 

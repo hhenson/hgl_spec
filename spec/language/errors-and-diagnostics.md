@@ -348,7 +348,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | type | `switch.label_constant` | Proposed: a `switch` label that is no compile-time constant (CTRL-12, UNIT-13); the label |
 | type | `type.not_a_type` | Name in a type position is no type: a function, operator, local, generic value parameter, a type pack where one type is needed (UNIT-10, GEN-2, GEN-13), or the `strip_null` of a `requires` written elsewhere (GEN-3); name |
 | type | `type.not_ordinary` | `rolling_window`, `atomic` or `signal` where an ordinary value type is required, or under a `?` that is not on the whole type of an input or a field (TYPE-12, TYPE-14, FN-1); offending type |
-| type | `signal.position` | `signal` other than as the whole type of a function's temporal parameter (TYPE-12), or a `signal` given as an entry of a tuple or to a field whose type is a type parameter (EXPR-8, TYPE-5); `signal`, or what is given |
+| type | `signal.position` | `signal` other than as the whole type of a function's temporal parameter (TYPE-12), or a connection of `signal` or of `signal?` given as an entry of a tuple or of a list written out where no other type is expected of that entry, or to a field whose type is a type parameter or the nullable of one, in an instance of a generic declaration too (EXPR-8, EXPR-9, TYPE-5; GEN-7, I11); `signal`, or what is given |
 | type | `endpoint.position` | Endpoint type outside a native value function's fixed endpoint parameter or endpoint pack (TYPE-12, FN-8); `endpoint` |
 | type | `nullable.key` | Set element or dictionary key has a `?` (TYPE-14); the nullable type |
 | type | `key.unstable` | Set element or dictionary key is an `f64`, or a type that holds one (TYPE-1); the type |
