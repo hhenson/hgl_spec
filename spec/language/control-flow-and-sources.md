@@ -54,11 +54,16 @@ CTRL-9 places the opening brace of an `if`, `for`, `switch`, `when`, or
   its `last_modified` (core's END-6) is that cycle's evaluation time: the
   branch's nodes run once with the values held. The delta of such an
   input in that cycle (TIME-9) is the value it holds, whole, whatever its
-  type but a window and whatever it published in the cycle: the delta of that value
-  published whole to an endpoint that holds nothing (TIME-7), with every
+  type but a window and whatever it published in the cycle: the delta
+  that takes an endpoint that holds nothing to what this one holds
+  (TIME-7), with every
   entry of a dictionary and every position of a list that holds a value in
   `updated`, every member of a set in `added`, every valid field of a
-  struct and position of a tuple, and nothing removed. A node that starts
+  struct and position of a tuple, the size of a `list<V>`, where it is
+  not zero, in `size_modified` (TYPE-16), and nothing removed. An
+  endpoint that is valid and has no value to read whole (TIME-1), as a
+  struct one of whose fields holds none, has there the delta of the
+  children that hold one. A node that starts
   in a branch has seen no earlier delta, so its first holds everything.
   A window is the exception, its delta being one V, which cannot hold it
   whole (TYPE-11): as its branch starts a window counts as modified and
@@ -389,7 +394,8 @@ fn changes_while(open: bool, values: list<i64>) -> list<i64> {
 `delta<list<i64>>(updated: [1: 21])`, then nothing, and `open` publishes
 false, nothing, true. The branch starts in the third cycle, where
 `values` publishes nothing: it counts as modified, and its delta there is
-the list it holds, whole, both positions in `updated`. So
+the list it holds, whole, both positions in `updated` and its size, 2,
+in `size_modified`. So
 `eval changes_while(open: [false, _, true], values: [[10, 20], delta<list<i64>>(updated: [1: 21]), _])`
 is `[_, _, [10, 21]]`. Where the branch starts in the cycle of the change,
 `open: [false, true]`, the delta is the whole list too, and not the one
