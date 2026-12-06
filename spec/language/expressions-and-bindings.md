@@ -551,11 +551,15 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   own, and its candidate is selected as any call's is (GEN-5). It stands
   at the tier of a comparison (EXPR-1): `a + 1 in members` tests
   `a + 1`, and `!x in c` negates `x` first. Core owns its candidates for
-  the language's own collections: a list's entries, searched with `==`,
-  a set's members, and a dictionary's keys. For a dictionary `d`,
-  `(k, v) in d` is true when `d` contains `k` with a value equal to `v`.
-  A candidate of `in_` gives
-  the form to another type. Brackets on its right are read as any
+  the language's own collections: a list's entries, searched with `==`;
+  a set's members; a dictionary's keys; and an entry candidate whose
+  operands have types `tuple<K, V>` and `dict<K, V>`. For `d: dict<K, V>`,
+  an operand `entry: tuple<K, V>` tests an entry: `entry in d` is true
+  when `d` contains the entry's key with a value equal to the entry's
+  value by `==`. `(k, v) in d`, for `k: K` and `v: V`, and `pair in d`,
+  for `pair: tuple<K, V>`, are this form; GEN-5 decides from the operand
+  types whether a tuple is an entry or itself a key. A candidate of `in_`
+  gives the form to another type. Brackets on its right are read as any
   argument's are (EXPR-9; GEN-5, R2): `n in [1, 2]` searches a list and
   warns that a set fits (`operator.sequence_reading`), and
   `name in ["a": 1]`, for a `str`, reads a dictionary, as a list of
@@ -598,7 +602,10 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
 
   `small(2)` is true and `small(7)` false. `n in [1, 2, 3]` there gives
   the same and warns. `known(["a": 1], "a")` is true and
-  `known(["a": 1], "b")` false: a key is tested, and no value. In
+  `known(["a": 1], "b")` false: a key is tested, and no value.
+  `has_limit(["a": 1], "a", 1)` is true, while
+  `has_limit(["a": 1], "a", 2)` and `has_limit(["a": 1], "b", 1)` are
+  false: the key and value are tested together. In
   `open_today`, a graph, the candidate is lifted (FN-6): it is evaluated
   when `day` or `closed` ticks. Deliberate source rejections: `n in 7`,
   which no candidate takes (`operator.no_candidate`); and, after the
