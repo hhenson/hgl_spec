@@ -269,7 +269,7 @@ as a switch case constant. Conformance planned.
 Accepted declaration fragments, graphs (CTRL-13, CTRL-14, CTRL-15) and a
 struct one of them reads, with the functions `window`, `scale`, and an
 outputless `log_tick<T>(value: T)` in scope; the read in `each_field` is
-written as CTRL-15 proposes:
+written as CTRL-15 states:
 
 ```hgl
 fn sized(price: f64, const wide: bool) -> f64 {
