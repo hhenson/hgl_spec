@@ -197,12 +197,15 @@ expression; group a constant expression that uses them as operand data.
   call, and takes no part in a later step, but as R3 says of one that A6
   alone excludes. R1 to R9 rank those admitted. Each rank step is
   applied to the candidates the steps before it left, and discards each
-  one that another outranks. R5 and R6 compare the arguments one by
-  one: there one candidate outranks another where it is better at one
-  argument and worse at none; where each is better at one, neither
-  outranks, and both go on. Every other rank step compares the call
-  whole, as it says, and where R2 leaves two combinations the call is
-  ambiguous there, whatever a later step would make of them. Exactly
+  one that another outranks. R5 and R6 compare one by one, R5 the
+  arguments the call gives and R6 the parameters the operator declares,
+  one the call leaves to its default and a pack it gives nothing
+  included (GEN-12): there one candidate outranks another where it is
+  better at one of them and worse at none; where each is better at one,
+  neither outranks, and both go on. Every other rank step compares the
+  call whole, as it says, and where R2 leaves more than one combination
+  the call is ambiguous there, whatever a later step would make of
+  them. Exactly
   one candidate is selected. Where the steps leave none the call
   rejects (`operator.no_candidate`), but where A2 gives it another
   code, and where they leave more than one it is ambiguous
@@ -323,13 +326,25 @@ expression; group a constant expression that uses them as operand data.
   and not by A6: where a candidate that gives the requested output takes
   every integer literal as an `i64`, none is widened, and the conditions
   select among the candidates that do. So a candidate that A6 alone
-  excludes is still compared here, where its reading of the call's
-  sequence literals is the one R2 left: where it takes every integer
-  literal as an `i64` it outranks each candidate that widens one, and
-  where the conditions then select none the call has no candidate. An
-  option so does not change what a literal is.
-  Proposed: a condition on a type, a membership or a named operator
-  requirement (GEN-3, GEN-16), is counted with the types, and one on an
+  excludes is still compared here, but only where it stands with the
+  candidates R1 and R2 left: it takes the T of no more `result`
+  operands than they do (R1), and it reads each inline sequence literal
+  of the call, as a list or as a set, as they do (R2), whether R2
+  compared any combinations or not. Where such a candidate takes every
+  integer literal as an `i64` it outranks each candidate that widens
+  one, and where the conditions then select none the call has no
+  candidate. It outranks nothing at any other step. An option so does
+  not change what a literal is, and a condition that fails does not
+  bring back what R1 or R2 discards: with
+  `k<const mode: i64 = 0>(r: i64, n: i64) -> i64 requires mode == 1`
+  and `k<const mode: i64 = 0>(r: result<i64, error>, n: f64) -> i64`,
+  and `res` a `result<i64, error>`, `k{mode: 1}(res, 1)` selects the
+  second at R1, and `k(res, 1)` selects it too, with `1` an `f64`: the
+  first, which A6 excludes there, takes the T of one `result` operand
+  more and is not compared.
+  Proposed: a condition on a type, a relation between types (`T == U`,
+  `T != U`, `T is S`), a membership or a named operator requirement
+  (GEN-3, GEN-16), is counted with the types, and one on an
   option (GEN-6) or quantified over a pack or over a struct's fields
   (GEN-10) is not: a candidate whose condition on a type forbids the
   `i64` does not take the literal as one, and is not compared here; with
