@@ -523,16 +523,23 @@ The numeric code applies to a raised Err, not to IEEE division or an Err
 kept as data. Other arithmetic codes are defined only when separately agreed.
 
 A code that an `expect` lists (FN-20) is a source rejection and an
-execution failure as well, though the source catalog has no row for it.
+execution failure as well, and needs no row of the source catalog for
+it. A listed code that has such a row, as `key.unstable` has, keeps that
+row for its own rejection, of its own category.
 It is a source rejection, of category `constraint` and at the call, where
 the call is compiled with constants of which the condition is false, and
 an execution failure where the condition is found false as the program
-runs. A value function that gives a `result<U, error>` is the exception
+runs. The report of the source rejection gives the condition as written
+and names the line of the declaration that states it. A condition whose
+value needs a provider is found false only as the program runs
+(NATIVE-7). A value function that gives a `result<U, error>` is the exception
 as the program runs: the error is the `err` it gives (ERR-5), result
 data, and an execution failure only where its caller raises it.
 In the condition of an `expect` a parameter is its value, and no
 temporal input of its function for `endpoint.argument`: an endpoint
-operation given one there has that code (FN-20).
+operation given one there has that code (FN-20), `delta_value` of a
+`ref` parameter included, which is `ref.read` in a hook. A `ref`
+parameter read any other way there is `ref.read` (FN-16).
 
 ## Warning annotation
 

@@ -516,9 +516,15 @@ Local source/native declaration matching is defined in the native chapter.
   constants, and of calls of value functions and operators on them. A
   parameter is its value there, in a node and a graph as in a value
   function: a temporal input is read as the argument of a lifted
-  function is (FN-12), and is no endpoint. A condition is no hook, so an
+  function is (FN-12), and is no endpoint. A `ref` parameter of a node
+  is the exception: it has no value to read (FN-16), so a condition that
+  reads one, or a child of one, rejects where it is declared
+  (`ref.read`), whatever a call gives it. A condition is no hook, so an
   endpoint operation of core given a parameter there, `valid(floor)` or
-  `delta_value(floor)`, rejects (`endpoint.argument`, TIME-9). The
+  `delta_value(floor)`, rejects (`endpoint.argument`, TIME-9), and one
+  given a `ref` parameter as any other: `delta_value(low)` of a
+  `ref low` has that code in a condition, and `ref.read` in a hook,
+  where the operation may stand. The
   code is a string literal that is an accepted code of the module
   (`error_code.unknown`, ERR-16), and a line that lists none is
   incomplete (`syntax.expected_token`). An `expect` takes no part in selection
@@ -556,14 +562,25 @@ Local source/native declaration matching is defined in the native chapter.
   condition reads, or leaves it to a default that is a value (UNIT-8),
   the condition is
   evaluated where the call is compiled, as a constant's expression is
-  (UNIT-13). An optional temporal input that a call leaves out has no
+  (UNIT-13). It is evaluated there only where its value needs no
+  provider, which checking does not load (NATIVE-7). A condition that
+  calls a native value function or a native candidate of an operator
+  (NATIVE-1), itself or through a function it calls, has no value where
+  the call is compiled: the line is evaluated nowhere there and rejects
+  nothing, whatever a provider would give, and is a guard as the program
+  runs, as every line is. A native of core whose result core's
+  specification fixes for its arguments, `>=` of two `i64` among them,
+  is no such call. An optional temporal input that a call leaves out has no
   such value: it is never valid, and a `null` written for a `signal`
   input leaves it out too (UNIT-8). A line that reads it is evaluated
   nowhere, and is passed over in every evaluation; a `null` given to an
   input of an ordinary `T?` is a constant (FN-3), and is checked. The
   first line, in the order written, whose condition is
   false there rejects the call with its own code, a source rejection of
-  category `constraint`, whatever the function gives. In a generic body
+  category `constraint`, whatever the function gives. The rejection is
+  at the call (TST-13), and its report gives the condition as written
+  and names the line of the declaration that states it, which tells two
+  lines of one code apart. In a generic body
   the call is judged where its callee and those constants are known
   (GEN-7): where the body is declared, with no call of it needed, if the
   callee is fixed there and no constant the condition reads names a
@@ -774,14 +791,24 @@ const fn stepped(step: i64) -> result<i64, error>
 {
     return ok(step)
 }
+
+native const fn allowed(lot: i64) -> bool
+
+const fn sized(lot: i64) -> i64
+    expect lot > 0 raises "numeric.out_of_range"
+    expect allowed(lot) raises "order.lot"
+{
+    return lot
+}
 ```
 
-The module of `clipped` and `floored` declares
-`errors { "order.floor", "order.price" }` (ERR-16).
+The module of these declares
+`errors { "order.floor", "order.price", "order.lot" }` (ERR-16).
 
 | Call | Observation |
 | --- | --- |
 | `rounded{places: -1}(x)` | Rejects where it is compiled, with `numeric.out_of_range`: `places` is given a constant, and the first line is false |
+| `rounded{places: 16}(x)` | Rejects where it is compiled, with the same code. The rejection is at the call, and its report gives `places <= 15` and names the line of `rounded` that states it, so the second line is told from the first |
 | `rounded{places: n}(x)`, `n` a parameter of the function that calls it | Compiles. A call with `n` below 0 or above 15 fails with `numeric.out_of_range`, and the body is not run |
 | `rounded{places: n}(x)` in a graph, `x` a connection | The lifted call is checked each time it is evaluated, and a false line fails its node |
 | `clipped(price, floor, scale: 0.0)` | Rejects where it is compiled, with `numeric.out_of_range` |
@@ -795,6 +822,8 @@ The module of `clipped` and `floored` declares
 | `floored(price, null)` | Rejects where it is compiled, with `order.floor`: the input is given the constant `null` |
 | `let r = stepped(n)`, `n` a parameter that holds 0 | Nothing fails: `r` is an `err` whose error has the code `numeric.out_of_range`, and `is_err(r)` is true. `let s: i64 = stepped(n)` raises it where it is written (ERR-5) |
 | `stepped(0)` | Rejects where it is compiled, with `numeric.out_of_range`, as a call of any other function does |
+| `sized(0)` | Rejects where it is compiled, with `numeric.out_of_range`: the first line needs no provider |
+| `sized(5)` | Compiles, whatever a provider's `allowed` gives: the second line is evaluated nowhere where the call is compiled (NATIVE-7). As the program runs the call fails with `order.lot` where `allowed(5)` is false |
 
 In a generic body, `const fn bad<T>(x: T) -> f64 => rounded{places: -1}(1.0)`
 rejects where `bad` is declared, with `numeric.out_of_range` and with no
@@ -804,7 +833,11 @@ the call is judged in each instance: `tidy<2>(x)` compiles, and
 `tidy<16>(x)` rejects at that call with `numeric.out_of_range` (I8).
 Deliberate source rejections: `expect valid(floor) raises "order.floor"`
 in `clipped`, an endpoint operation given a parameter of a condition
-(`endpoint.argument`); and an `expect` in
+(`endpoint.argument`); `expect low >= 0.0 raises "order.floor"` in a
+node whose parameter is `ref low: f64`, a read of a `ref` parameter
+(`ref.read`), and `expect delta_value(low) >= 0.0 raises "order.floor"`
+there, an endpoint operation in a condition too (`endpoint.argument`);
+and an `expect` in
 `const fn parse_step(places: i64, text: str) -> result<i64, str>`, whose
 failure is no `error` (`result.propagation_type`). Conformance planned.
 
