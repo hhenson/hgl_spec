@@ -3,7 +3,8 @@
 Status: agreed expression/binding baseline. The sparse-field rules of
 structural delta construction are proposed. EXPR-16, a range, and EXPR-17,
 a list made by a loop, are agreed. EXPR-18, a compound assignment, is
-agreed, but for its sentences that begin "Proposed:".
+agreed, but for its sentences that begin "Proposed:". EXPR-21, `x in c`,
+is agreed.
 
 ## Grammar
 
@@ -14,9 +15,8 @@ and_expr = equality_expr, { "&&", [ operator_configuration ], equality_expr } ;
 equality_expr = comparison_expr,
                 { ( "==" | "!=" ), [ operator_configuration ], comparison_expr } ;
 comparison_expr = additive_expr,
-                  { ( "<" | "<=" | ">" | ">=" | "<=>" ),
-                    [ operator_configuration ], additive_expr }
-                | IDENTIFIER, "in", "arg_keys", "(", IDENTIFIER, ")" ;
+                  { ( "<" | "<=" | ">" | ">=" | "<=>" | "in" ),
+                    [ operator_configuration ], additive_expr } ;
 additive_expr = multiplicative_expr,
                 { ( "+" | "-" ), [ operator_configuration ], multiplicative_expr } ;
 multiplicative_expr = unary_expr,
@@ -244,7 +244,24 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   an ordinary value and remains restricted by EXPR-8 and the trace profile.
   Both `let xs: list<i64> = [8, 13]` and `let ys: set<i64> = [8, 13]`
   use the same sequence syntax. The annotation selects the collection type.
-  GEN-5 specifies the order when operator candidates supply both contexts.
+  So does the type of a parameter or a field, whether or not its element
+  types are bound: given to `values: set<T>`, `[8, 13]` is a set, and
+  given to `values: dict<K, V>`, `["a": 1]` is a dictionary. The entries
+  say what `T`, `K` and `V` are, as a list's do (GEN-2). Entries that
+  give no type say nothing of them. Where something else resolves them
+  (GEN-2), `[]` there is the empty set or dictionary: the other argument
+  does in `set_then([], 0)`, for
+  `const fn set_then<T>(values: set<T>, fallback: T)`. Where nothing
+  does, a function's call or a constructor rejects as with no expected
+  type (`sequence.context_type`), and an operator's candidate does not
+  fit (GEN-5, A5). A parameter or a field whose type is a type variable
+  that nothing has resolved, `values: C`, expects no collection: brackets
+  given to it are a list. Pairs make a list or a dictionary and no set:
+  `let s: set<tuple<str, i64>> = ["a": 1]` rejects (`type.mismatch`).
+  Where operator candidates supply more than one of these contexts,
+  GEN-5's R2 decides: a list reading ranks before a set or a dictionary
+  reading, as the default here. R2 says where the call then selects one
+  candidate and warns, and where its readings cross and it is ambiguous.
   With no expected type, value entries make a list of the one type they
   have: `[1, 2.5]` is a `list<f64>`, its integer literal an `f64` (EXPR-5),
   and `[1, null]` a `list<i64?>`. Entries of two types reject, and so do
@@ -487,6 +504,61 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   omit `mode`; `total +={mode: .fast, scale: 2} b` and
   `out +={mode: .fast, scale: 2} reading`, as the candidate declares no
   `scale`. Conformance planned.
+- **EXPR-21.** `x in c` is whether `c` holds `x`, a `bool`. It is the
+  call `in_(x, c)` of a core identity, as a symbol is the call of its
+  own, and its candidate is selected as any call's is (GEN-5). It stands
+  at the tier of a comparison (EXPR-1): `a + 1 in members` tests
+  `a + 1`, and `!x in c` negates `x` first. Core owns its candidates for
+  the language's own collections: a list's entries, searched with `==`,
+  a set's members, and a dictionary's keys. A candidate of `in_` gives
+  the form to another type. Brackets on its right are read as any
+  argument's are (EXPR-9; GEN-5, R2): `n in [1, 2]` searches a list and
+  warns that a set fits (`operator.sequence_reading`), and
+  `name in ["a": 1]`, for a `str`, reads a dictionary, as a list of
+  pairs holds no `str`. A brace after `in` is read as one after a
+  symbol is (EXPR-10): `n in {1, 2}` is a set and `name in {"a": 1}` a
+  dictionary. A named-entry brace there is configuration, so a keyed
+  literal whose keys are names stands in parentheses,
+  `name in ({key: 1})`. In the header of an `if`, `for`, `switch`,
+  `when`, or `while` every brace of an operand stands in parentheses
+  (CTRL-9): `if n in ({1, 2}) { ... }`. `in` is the membership word
+  only where an operand precedes it on its line (LEX-10). A line break
+  ignored inside parentheses, brackets, an angle-bracketed list or a
+  list's braces (LEX-5), or continued by `\` (LEX-26), begins no line
+  for this: `(day` and then a line `in closed)` is the test. Elsewhere
+  `in` first on its line is no membership word (LEX-5). After a
+  declaration or statement that can end it is a name and begins the
+  next. After an incomplete one it is none either: a header `if day`
+  and then a line `in closed { ... }` rejects. A line may break after
+  it. It has no negated form: `!(x in c)`. The `in` of a `for` (CTRL-12,
+  CTRL-15), of a loop form (EXPR-17, FN-19), of a `requires` (GEN-3) and
+  before `arg_keys(Ps)` (GEN-17) is that rule's own and no call of
+  `in_`.
+
+  Accepted illustration, a fragment; core's contract gives the
+  candidates:
+
+  ```hgl
+  const fn closed_on(closed: set<date>, day: date) -> bool => day in closed
+  const fn known(limits: dict<str, i64>, name: str) -> bool => name in limits
+  const fn listed(names: list<str>, name: str) -> bool => name in names
+  const fn small(n: i64) -> bool => n in {1, 2, 3}
+  const fn sized(n: i64) -> str {
+      if n in ({1, 2, 3}) { return "small" }
+      return "large"
+  }
+
+  fn open_today(day: date, closed: set<date>) -> bool => !(day in closed)
+  ```
+
+  `small(2)` is true and `small(7)` false. `n in [1, 2, 3]` there gives
+  the same and warns. `known(["a": 1], "a")` is true and
+  `known(["a": 1], "b")` false: a key is tested, and no value. In
+  `open_today`, a graph, the candidate is lifted (FN-6): it is evaluated
+  when `day` or `closed` ticks. Deliberate source rejections: `n in 7`,
+  which no candidate takes (`operator.no_candidate`); and, after the
+  line `let found = day`, a line `in closed`, which begins a statement
+  (LEX-5) and is none. Conformance planned.
 
 Accepted illustration, complete module:
 
