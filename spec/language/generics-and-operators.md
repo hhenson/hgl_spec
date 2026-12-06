@@ -1315,37 +1315,9 @@ expression; group a constant expression that uses them as operand data.
   `native impl fn setitem_(var container: Track, key: i64, value: f64)`,
   a native temporal candidate that is not core's (`parameter.var`).
 
-Syntax binds these core identities independently of local same-named functions.
-A symbol is the call of its identity: its operands are read as that call's
-arguments are, the type its place expects is requested of the candidates
-(GEN-5), and its configuration gives the call's named arguments (EXPR-10).
-`n + 1` is `add_(n, 1)` wherever it stands.
-
-| Syntax | Identity |
-| --- | --- |
-| `+`, binary `-`, `*`, `/` | `add_`, `sub_`, `mul_`, `div_` |
-| `//`, `%`, unary `-` | `floordiv_`, `mod_`, `neg_` |
-| `==`, `!=`, `<`, `<=`, `>`, `>=` | `eq_`, `ne_`, `lt_`, `le_`, `gt_`, `ge_` |
-| `<=>` | `compare_`, the core full-comparison identity |
-| `+=`, `-=`, `*=`, `/=`, `//=`, `%=` | The compound identities of EXPR-18, each taking a `var` first |
-| `x[k]`, `x.name` | `getitem_`, `getattr_` as GEN-19 says |
-| `x[k] = v`, `x.name = v` | `setitem_`, `setattr_` as GEN-20 says |
-
-Boolean forms `&&`, `||`, and `!` bind `and_`, `or_`, and `not_` respectively.
-A chain of three or more operands joined by `&&` alone, with no parentheses
-among them, binds `all_` over its operands in order: `ready && open && live`
-is `all_(ready, open, live)`. One joined by `||` alone binds `any_`. The
-candidate selected for the operands' types (GEN-5) takes the chain whole.
-The core [scalar operator contract](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md)
-owns the default candidates of both identities. `(ready && open) && live`
-is no chain: it binds `and_` twice.
-Operator configuration uses the same identity; EXPR-10 defines its source form.
-The core [numeric contract](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md)
-owns default and configured numeric behavior, including full comparison.
-
-Harness comparison, null presence checks, and constraint predicates have their
-own language rules; token shape alone does not make them extensible candidate
-calls. GEN-19 to GEN-21 say which projections are candidate calls.
+A symbol is the call of a core identity, and a chain of `&&` or of `||`
+one call: EXPR-19 and EXPR-20 say which. GEN-19 to GEN-21 say which
+projections are candidate calls.
 
 Accepted illustration, complete module:
 
