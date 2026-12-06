@@ -103,7 +103,8 @@ chapter.
   undefined. Input activity controls notification; required validity
   controls admission. Mutation of output and mutation of configuration are
   different effects.
-- **TIME-3.** Function-level `when` conditions are checked in source order.
+- **TIME-3.** Function-level `when` conditions are checked in source order,
+  after the node's `expect` lines that read an input (FN-20).
   The first satisfied condition runs its body first. If that body completes
   without returning, checking continues with the next condition. A `return`
   exits the function's current evaluation; later handlers are not reached
@@ -153,7 +154,11 @@ chapter.
   A `when` nested in another block is rejected.
 - **TIME-4.** Aggregate subscriptions cover every handler. Node-wide validity
   includes only requirements common to executable handlers; other guards stay
-  per-handler. A payload read under manual admission must be dominated by a
+  per-handler. An `expect` line that reads an input (FN-20) counts
+  here with the handlers, the inputs it reads being what it requires:
+  node-wide validity includes no input that such a line does not read,
+  so the line is checked at a wake where those inputs are valid and a
+  handler's are not. It adds no subscription. A payload read under manual admission must be dominated by a
   successful guard. A guard is a test of `valid(input)` or of
   `modified(input)`, on the input by its
   name, that holds where the read stands: in the branch it holds for, in the
