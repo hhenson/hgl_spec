@@ -5,8 +5,7 @@ structural delta construction are proposed. EXPR-16, a range, and EXPR-17,
 a list made by a loop, are agreed. EXPR-18, a compound assignment, is
 agreed, but for its sentences that begin "Proposed:". EXPR-19, a symbol
 as the call of its identity, and EXPR-20, the Boolean forms and their
-chains, are the text that stood without a rule ID after GEN-21, with its
-status.
+chains, are agreed.
 
 ## Grammar
 
@@ -442,12 +441,16 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   `out +={mode: .fast, scale: 2} reading`, as the candidate declares no
   `scale`. Conformance planned.
 - **EXPR-19.** A symbol is the call of its identity, an operator of core
-  (GEN-4), whatever function of the same name is in scope. Its operands
-  are that call's arguments, the type its place expects is requested of
-  the candidates (GEN-5), and its configuration gives the call's named
-  arguments (EXPR-10): operator configuration uses the same identity.
-  `n + 1` is `add_(n, 1)` wherever it stands. EXPR-20 has the Boolean
-  forms.
+  (GEN-4), whatever binding of that name is in scope (UNIT-12). Its
+  operands are read as that call's arguments are, the type its place
+  expects is requested of the candidates (GEN-5), and its configuration
+  gives the call's named arguments (EXPR-10): operator configuration uses
+  the same identity. `n + 1` is core's `add_(n, 1)` wherever it stands.
+  The rules of the written form hold for it, among them EXPR-13 for the
+  order in which a configured symbol's operands and entries are
+  evaluated, which is not a named call's, EXPR-10 for a keyed literal in
+  parentheses as an operand, and LEX-7 for the literal under a unary
+  minus. EXPR-20 has the Boolean forms.
 
   | Syntax | Identity |
   | --- | --- |
@@ -472,9 +475,8 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   to EXPR-1's left association. The candidate selected for the operands'
   types (GEN-5) takes the chain whole. `(ready && open) && live` is no
   chain: it is `and_` twice. Written as a symbol, a link or a chain
-  short-circuits where EXPR-6 says, which is the one exception to
-  EXPR-19's reading of operands as arguments: `and_(a, b)` called by
-  name evaluates both (EXPR-2). The core
+  short-circuits where EXPR-6 says, unlike a call by name, which
+  evaluates every argument (EXPR-2): `and_(a, b)` evaluates both. The core
   [scalar operator contract](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md)
   owns the default candidates of the five identities.
 
