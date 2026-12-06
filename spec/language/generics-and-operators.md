@@ -8,8 +8,8 @@ membership included, GEN-3's `strip_null`, and the law predicates of
 GEN-18. Each sentence
 of GEN-3 and GEN-10 that begins "Proposed:" is proposed.
 GEN-22 and GEN-23, the codes of three rejections of GEN-6, are proposed.
-GEN-24, the code of a rejection of GEN-16, and GEN-25, where a modifier
-stands in a requirement, are proposed.
+GEN-24, the code of two rejections of GEN-16, and GEN-25, that a
+modifier stands nowhere else in a constraint call, are proposed.
 GEN-19, which
 reads are calls of `getitem_` and `getattr_`, is agreed. GEN-20, what an
 assignment into a place binds, is agreed, but for the parameter names
@@ -49,7 +49,7 @@ first uses it.
 | Generic argument | What a generic parameter is in a call or an application: written after the name, `count<i64>(3)`; given by name, as an option is, `div_(a, b, zero: .error)`; resolved from the place and the arguments; bound by a `requires`; or the default of a value parameter the call leaves out | GEN-2, GEN-3, GEN-8 |
 | Instance | A generic declaration with the generic arguments a call gives it: `less(1, 2)` makes the instance of `less` whose `T` is `i64` | GEN-7, GEN-13 |
 | Membership | A term of a `requires` written with `in`: what stands on its left is one of what its right lists or names. The right lists types, `T in {i64, f64}`, or values, `M in {.fast, .slow}`, or names a category, `T in struct`. The left is a parameter, the type of a value parameter, `type(N)`, or another type or constant the `requires` may write | GEN-3, GEN-10, GEN-13 |
-| Constraint predicate | A term of a `requires` written as a call that tests what is known where the program is compiled, as `associative(f)` tests a law of the function given | GEN-16, GEN-18 |
+| Constraint predicate | A term of a `requires` written as a call that tests what is known where the program is compiled, as `associative(f)` tests a law of the function given. One may also be the default of a generic value parameter of type `bool`, `<const associative: bool = associative(f)>` | GEN-16, GEN-18 |
 | Named operator requirement | A term of a `requires` that names an operator and types, with a result, `kind_of(U) -> i64`, or without: one most-specific value candidate of the operator takes those types. The types and the result are taken as written, with no `T?` and no `result` read. An argument may state `var` or `const`, `iadd_(var T, T)`, and the candidate then marks it so | GEN-16 |
 | Pass | One turn of a loop that is unrolled where the program is compiled, a statement or a loop form: its body, or its expression, is taken once for each key, field, element or number the loop is over | CTRL-7, CTRL-12, CTRL-15, CTRL-16, EXPR-17, FN-19 |
 | Expansion | `...Ts` written among type arguments, `Pair<...Ts>`: it stands for as many arguments as the pack holds | GEN-10 |
@@ -2931,11 +2931,11 @@ expression; group a constant expression that uses them as operand data.
   disjunction: `A || B && C` means `A || (B && C)`, for Boolean constraints
   A, B, and C. Evaluate binding equalities under GEN-3's restrictions.
 - **GEN-16.** A `requires` may hold a term written as a call,
-  `label(T) -> str`. This rule says what such a term means: a predicate
-  on what is known where the program is compiled, or a
-  [named operator requirement](#terms), which asks that an
-  [operator](#terms) can be called with the types given, so that the
-  body may call it.
+  `label(T) -> str`. This rule says what such a term means: a
+  [constraint predicate](#terms), which tests what is known where the
+  program is compiled, or a [named operator requirement](#terms), which
+  asks that an [operator](#terms) can be called with the types given, so
+  that the body may call it.
 
   Accepted illustration and deliberate rejection, complete module:
 
@@ -2965,29 +2965,32 @@ expression; group a constant expression that uses them as operand data.
   `text(7)` is accepted. It has none for a `Point`: the requirement does
   not hold, and `text(Point(x: 1.0))` rejects at that call.
 
-  1. A term written as a call is a [constraint predicate](#terms) or a
-     named operator requirement (GEN-16a).
+  1. A term written as a call is a constraint predicate or a named
+     operator requirement (GEN-16a).
   2. A named operator requirement holds where one most-specific value
-     candidate of the operator takes the types it gives, taken as they
-     are written (GEN-16b, GEN-16c).
-  3. A test of a requirement may come back to a candidate it is already
-     testing. GEN-16d to GEN-16f say what that gives.
-  4. A type in a requirement may carry a modifier (GEN-16g).
+     candidate of the operator takes the types it gives, and gives the
+     result where one is written (GEN-16b, GEN-16c).
+  3. A term that does not hold may make its `requires` not hold. A call
+     of a function, or an application of a struct, whose `requires` does
+     not hold rejects (`requires.unmet`, GEN-3). A candidate whose
+     `requires` does not hold is not [admitted](#terms) (GEN-5, A6), and
+     a call of its operator left with no candidate rejects
+     (`operator.no_candidate`).
 
-  | Of a requirement | Rejects | Detail |
+  | Of a constraint call | Rejects | Detail |
   | --- | --- | --- |
   | Its form, and what it is given: types | `requirement.operand`, where it is written | GEN-16a |
   | What it is tested against: [value candidates](#terms) | | GEN-16b |
-  | Its types and its result, taken as written | | GEN-16c |
+  | Its types and its result: taken as written, [widened](#terms), never [read](#terms) | | GEN-16c |
   | A test that comes back to a candidate it is testing | `operator.no_candidate`, for a call left with no candidate | GEN-16d |
   | The same with a negation on the way | Proposed code, GEN-24 | GEN-16e |
-  | The same where the answer turns on the candidate left out | As GEN-10 has it | GEN-16f |
+  | The same where a requirement on the way holds only with the candidate left out | Proposed code, GEN-24 | GEN-16f |
   | A modifier, `var` or `const`, before a type | | GEN-16g |
 
-  GEN-16a. **A predicate or a requirement.** Two things are written as
-  a call in a `requires`, and what is named says which: a predicate,
-  which tests what is known where the program is compiled, or an
-  operator, which makes the term a requirement.
+  GEN-16a. **A predicate or a requirement.** A term of a `requires`
+  written as a call is one of two things, and what it names says which:
+  a predicate, which tests what is known where the program is compiled,
+  or an operator, which makes the term a requirement.
 
   1. Constraint calls share one syntactic form. Resolve their meaning
      from the referenced declaration or intrinsic: a constraint
@@ -3036,9 +3039,8 @@ expression; group a constant expression that uses them as operand data.
   (`requirement.operand`).
 
   GEN-16b. **Tested against value candidates.** A requirement asks for
-  an operation on values, so only the operator's
-  value candidates can answer it, whatever kind of function
-  writes the requirement.
+  an operation on values, so only the operator's value candidates can
+  answer it, whatever declares the requirement.
 
   1. A requirement names a value operation, whatever declares it: it is
      tested against the operator's value candidates, and holds where one
@@ -3085,18 +3087,18 @@ expression; group a constant expression that uses them as operand data.
   holds, and `pass(x)` is accepted. For an `i64` it has a temporal
   candidate alone, which a call in [composition](#terms) may select and a
   requirement is not tested against: the requirement does not hold, no
-  candidate of `pass` [admits](#terms) `pass(n)`, and it rejects.
+  candidate of `pass` admits `pass(n)`, and it rejects.
 
   GEN-16c. **Types and result as written.** A call can
-  [read](#terms) a `T?` or a `result`, and its place can give a result
-  its form. A requirement has no value and no place, so its types and
-  its result are matched as they are written.
+  read a `T?` or a `result`, and its place can give a result
+  its form. A requirement has no value to read and no place: neither an
+  argument nor a candidate's result is read. Widening still applies.
 
   1. The types are taken as supplied. A requirement gives no value to
      read: a candidate that takes a T answers no requirement of a `T?`
      (ERR-12) or of a `result<T, error>` (ERR-15), and one that takes
      either [whole](#terms) does.
-  2. An argument is [widened](#terms) as at a call (GEN-5).
+  2. An argument is widened as at a call (GEN-5).
   3. A result arrow is taken as written too. A requirement has no place
      for a result to take its form at: a candidate that gives a
      `result<R, error>` or an `R?` answers no requirement of `-> R`,
@@ -3164,8 +3166,8 @@ expression; group a constant expression that uses them as operand data.
 
   GEN-16d. **A requirement that comes back to itself.** A candidate's
   own `requires` may hold a requirement, so testing one can lead round
-  to a candidate already under test. That candidate is then left out: no
-  candidate answers its own requirement.
+  to a candidate already under test. With no negation on the way, that
+  candidate is left out: no candidate answers its own requirement.
 
   1. Testing a requirement tests the `requires` of the candidates it is
      tested against, and so may come to a repeat: a candidate whose
@@ -3274,17 +3276,20 @@ expression; group a constant expression that uses them as operand data.
   of `same`, not between its `requires` and the repeat, so nothing
   rejects.
 
-  GEN-16f. **Where the answer turns on the candidate left out.** Leaving
-  the repeating candidate out is safe only where a requirement tested on
-  the way gives the same answer with it counted. Where it does not, the
-  program rejects.
+  GEN-16f. **Where a requirement holds only with the candidate left
+  out.** A repeat with no negation on the way leaves its candidate out
+  (GEN-16d). In one case that is refused: a requirement tested on the
+  way holds with the candidate left out, and would not hold with it
+  counted. The program then rejects.
 
   1. What a repeat through `field_types` with no negation on the way
      gives, GEN-10 says.
   2. Of any other repeat with no negation on the way: where a
      requirement tested on the way to it holds with the candidate left
-     out and does not hold with it counted, the program rejects as
-     GEN-10 says of a repeat through `field_types`.
+     out and does not hold with it counted, the program rejects, at the
+     call or the requirement that began the whole test, as GEN-10 says
+     of a repeat through `field_types`. GEN-24 proposes the diagnostic
+     code.
 
   Accepted illustration, complete module:
 
@@ -3312,7 +3317,7 @@ expression; group a constant expression that uses them as operand data.
 
   Each call of the test fits one candidate, and tests no requirement.
   Deliberate rejections, bounded fragment, each at the call written
-  (proposed code `requires.cycle`, as GEN-10 has it):
+  (GEN-24, proposed: `requires.cycle`):
   `a(R(x: 1), R(x: 2))`, where `a2` asks `b(i64, i64)`, `b2` asks
   `a(R, R)` and comes back to `a2`. Left out, `a1` alone takes
   `a(R, R)` and it holds; counted, `a2` ties with `a1` and it does not.
@@ -3332,7 +3337,7 @@ expression; group a constant expression that uses them as operand data.
   3. A body is still checked against the candidate its instance selects
      (GEN-7, I2): where that one marks a parameter `var`, the argument
      given is a place (FN-15).
-  4. Where a modifier may stand is proposed by GEN-25.
+  4. That a modifier stands nowhere else is proposed by GEN-25.
 
   Accepted declaration fragments:
 
@@ -3865,11 +3870,13 @@ expression; group a constant expression that uses them as operand data.
   condition 1), and of one that leaves out a `const` or a `var` its
   operator states (GEN-6c, condition 1). The primary location of each
   is the candidate parameter's name.
-- **GEN-24.** Proposed: the rejection of a test of a requirement that
-  comes to a repeat with a negation on the way (GEN-16e, condition 1)
-  has the code `requires.cycle`, in the category `constraint`. Its
-  primary location is the call or the requirement that began the whole
-  test.
+- **GEN-24.** Proposed: two rejections of a test of a requirement share
+  the code `requires.cycle`, in the category `constraint`: of one that
+  comes to a repeat with a negation on the way (GEN-16e, condition 1),
+  and of one where a requirement tested on the way to a repeat holds
+  with the candidate left out and does not hold with it counted
+  (GEN-16f, condition 2). The primary location of each is the call or
+  the requirement that began the whole test.
 - **GEN-25.** Proposed: a modifier stands before a type argument of an
   operator requirement (GEN-16g) and nowhere else: before an argument of
   a constraint predicate, `associative(var f)`, or before what is no
