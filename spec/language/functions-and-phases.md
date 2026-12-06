@@ -113,7 +113,7 @@ Local source/native declaration matching is defined in the native chapter.
   (GEN-5).
 - **FN-4.** A temporal/value pair may share a name. A call written in
   composition takes the definition it matches directly, before one it
-  matches only by lifting, as among an operator's candidates (GEN-5, R6): a
+  matches only by lifting, as among an operator's candidates (GEN-5, R8): a
   call with a temporal argument takes the temporal definition, and an
   all-scalar call (FN-6) takes the value definition. An eval's target
   takes the temporal definition if one exists; runtime/value evaluation
@@ -401,7 +401,7 @@ Local source/native declaration matching is defined in the native chapter.
   gives what its body gives: the type of its value, `fn(x) => x + 1`, or
   none where the body gives no value, `fn(x) => record(x)` for a `record`
   that gives none. Among an operator's candidates what its body gives
-  selects (GEN-5). Proposed: a parameter the
+  selects (GEN-5, R5). Proposed: a parameter the
   function type writes is a plain one, and the function given has a plain
   parameter there. One it marks `var`, `const`, or `ref` does not fit the
   template (`type.mismatch`): the body's call, `f(x)`, could not give it
