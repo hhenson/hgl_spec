@@ -40,7 +40,7 @@ first uses it.
 | Widened | Of an argument taken as a wider type than its own: a T as `T?`, a delta as the delta of the nullable, a struct as one it inherits from, any value as `any` | TYPE-14, TYPE-16, TYPE-3, TYPE-8 |
 | Read | Of a `T?` given where a T is expected, or a `result<T, error>` given where a T or a `T?` is: its value is taken. A null fails the read; a failure is raised or, as a `T?`, is null | ERR-12, ERR-15 |
 | Whole | Of a `T?` or a `result<T, error>` operand: given as it is, and not read | ERR-12, ERR-15 |
-| Integer literal | `1`: an `i64`, or an `f64` where its place expects one. Taken as an `f64` it is not widened: that word is for the four widenings above | EXPR-5 |
+| Integer literal | `1`: an `i64`, or an `f64` where its place expects one. Taking it as an `f64` is no widening: that word is for the four widenings above | EXPR-5 |
 | Inline sequence literal | Brackets written where the value is used, `[8, 13]`: a list, or a set where the place expects one | EXPR-9 |
 
 ## Grammar
@@ -696,10 +696,13 @@ expression; group a constant expression that uses them as operand data.
 
   1. R3. A candidate that takes each integer literal as the `i64` it is
      outranks one that takes a literal as an `f64`.
-  2. A literal is taken as an `f64` only by a parameter that expects an
-     `f64`. Given to any other, an `i64?` or an `any` among them, it is
-     taken as the `i64` it is: that is a widening (GEN-5d), which R5
-     compares and R3 does not.
+  2. A literal is taken as an `f64` where its place expects one
+     (EXPR-5): by an `f64` parameter; by one that GEN-5d widens an `f64`
+     to, an `f64?` among them; and as an entry of a tuple or a
+     collection written out whose parameter gives it an `f64`, `[1, 2]`
+     for a `list<f64>`. Elsewhere it is the `i64` it is: taken so by an
+     `i64` parameter, or widened as GEN-5d has it, to an `i64?` or an
+     `any` among them. R5 compares a widening, and R3 does not.
   3. Whether a literal is taken as an `f64` is settled by the
      candidates' result and parameter types, by A1 to A5 and not by A6:
      where a candidate that gives the requested output takes every
