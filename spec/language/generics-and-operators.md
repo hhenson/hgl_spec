@@ -3514,7 +3514,8 @@ expression; group a constant expression that uses them as operand data.
      language's own types. A candidate declared for another type gives
      that type the syntax.
   4. A program's candidate is selected as any candidate is (GEN-5), and
-     an assignment that none admits rejects (`operator.no_candidate`).
+     an assignment that none [admits](#terms) rejects
+     (`operator.no_candidate`).
      The language's own types keep the narrower codes of EXPR-3 and
      EXPR-7.
   5. A place whose root is read-only, a `let`, a parameter that is not
@@ -3643,11 +3644,13 @@ expression; group a constant expression that uses them as operand data.
   an `error`, `e.message = "other"` rejects (`binding.immutable`);
   `next[-1] = 9`, for a list of three, assigns its last element.
 
-  GEN-20c. **A list write that would fail.** A list write at an index
-  outside the list fails (EXPR-3; GEN-21 says which index is outside a
-  connection's list). Core's list candidates take an option under which
-  such a write does nothing instead. A constant index outside a
-  fixed-size list still rejects where it is compiled.
+  GEN-20c. **A list write that would fail.** Into an ordinary list, a
+  write at an index outside the list fails (EXPR-3). GEN-21 says which
+  writes into a connection's list fail: a structural list is extended at
+  or past its end, under the option too. Core's list candidates take an
+  option under which a write that would fail does nothing instead. A
+  constant index outside a fixed-size list still rejects where it is
+  compiled.
 
   1. Core's candidates of `setitem_` for a list, the value one and the
      temporal ones, for a structural list and for an atomic one
@@ -3671,12 +3674,13 @@ expression; group a constant expression that uses them as operand data.
   writes nothing and `row` is as it was. With `i` 1 each assigns the
   second element.
 
-  GEN-20d. **A compound assignment.** Where a program's candidate reads
-  the place, `x[k] += v` reads it, applies the compound candidate and
-  writes the result back. For the language's own types the compound
-  candidate is given the place itself. In composition, where the place
-  is a connection, there is no compound candidate: `x[k] += v` is
-  `x[k] = x[k] + v`.
+  GEN-20d. **A compound assignment.** Take a place that holds an
+  ordinary value. Where a program's candidate reads it, `x[k] += v`
+  reads it, applies the compound candidate and writes the result back.
+  Where it is of the language's own types, the compound candidate is
+  given the place itself. In composition, where the place is a
+  connection, neither holds: there is no compound candidate, and
+  `x[k] += v` is `x[k] = x[k] + v`.
 
   1. A compound assignment (EXPR-18) into a place of an ordinary value
      that a candidate a program declares reads, `track[0] += 1.0` or
