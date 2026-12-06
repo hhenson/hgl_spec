@@ -43,7 +43,8 @@ nowhere else (TST-17).
   Missing/unknown configuration and incompatible providers fail admission.
 - **RUN-3.** The word of a run statement is its mode: `eval` evaluates the
   call in simulation, and `run` runs it in real time, where it admits
-  outside events. A run
+  outside events and its host may stop it before the configuration's end.
+  A run
   statement is written only among the own statements of a test or of an
   application: `eval` in either, `run` in an application and in an
   integration test (TST-17). No function body writes one, a helper a test
