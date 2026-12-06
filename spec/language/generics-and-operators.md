@@ -40,7 +40,7 @@ first uses it.
 | Widened | Of an argument taken as a wider type than its own: a T as `T?`, a delta as the delta of the nullable, a struct as one it inherits from, any value as `any` | TYPE-14, TYPE-16, TYPE-3, TYPE-8 |
 | Read | Of a `T?` given where a T is expected, or a `result<T, error>` given where a T or a `T?` is: its value is taken. A null fails the read; a failure is raised or, as a `T?`, is null | ERR-12, ERR-15 |
 | Whole | Of a `T?` or a `result<T, error>` operand: given as it is, and not read | ERR-12, ERR-15 |
-| Integer literal | `1`: an `i64`, or an `f64` where its place expects one | EXPR-5 |
+| Integer literal | `1`: an `i64`, or an `f64` where its place expects one. Taken as an `f64` it is not widened: that word is for the four widenings above | EXPR-5 |
 | Inline sequence literal | Brackets written where the value is used, `[8, 13]`: a list, or a set where the place expects one | EXPR-9 |
 
 ## Grammar
@@ -278,7 +278,7 @@ expression; group a constant expression that uses them as operand data.
   | --- | --- | --- |
   | R1 | It takes the T of fewer `result` operands (ERR-15) | GEN-5f |
   | R2 | It reads an [inline sequence](#terms) as a list where the other reads a set | GEN-5g |
-  | R3 | It takes every [integer literal](#terms) as an `i64` where the other widens one | GEN-5h, GEN-5i, GEN-5j |
+  | R3 | It takes every [integer literal](#terms) as an `i64` where the other takes one as an `f64` | GEN-5h, GEN-5i, GEN-5j |
   | R4 | It takes every `T?` operand [whole](#terms) where the other [reads](#terms) the T of one (ERR-12) | GEN-5k |
   | R5 | It takes an argument as the type it is where the other widens it | GEN-5l, GEN-5m |
   | R6 | Its parameter types are structurally more specific (GEN-12) | GEN-5n |
@@ -692,16 +692,21 @@ expression; group a constant expression that uses them as operand data.
 
   GEN-5h. **Integer literals (R3, R7).** The integer literals of a call
   stay the `i64` they are where a candidate takes every one of them so,
-  and one is widened to an `f64` (EXPR-5) only where no candidate does.
+  and one is taken as an `f64` (EXPR-5) only where no candidate does.
 
   1. R3. A candidate that takes each integer literal as the `i64` it is
-     outranks one for which a literal is widened to an `f64`.
-  2. Whether a literal is widened is settled by the candidates' result
-     and parameter types, by A1 to A5 and not by A6: where a candidate
-     that gives the requested output takes every integer literal as an
-     `i64`, none is widened, and the conditions select among the
-     candidates that do. GEN-5i and GEN-5j say what follows.
-  3. R7. Among candidates that tie and differ only in which integer
+     outranks one that takes a literal as an `f64`.
+  2. A literal is taken as an `f64` only by a parameter that expects an
+     `f64`. Given to any other, an `i64?` or an `any` among them, it is
+     taken as the `i64` it is: that is a widening (GEN-5d), which R5
+     compares and R3 does not.
+  3. Whether a literal is taken as an `f64` is settled by the
+     candidates' result and parameter types, by A1 to A5 and not by A6:
+     where a candidate that gives the requested output takes every
+     integer literal as an `i64`, none is taken as an `f64`, and the
+     conditions select among the candidates that take every one as an
+     `i64`. GEN-5i and GEN-5j say what follows.
+  4. R7. Among candidates that tie and differ only in which integer
      literals they take as an `f64`, the one that takes every one of
      them as an `f64` is selected.
 
@@ -719,6 +724,11 @@ expression; group a constant expression that uses them as operand data.
 
   impl const fn halved(value: f64) -> str => "f64"
 
+  operator kept<T>(value: T) -> str
+
+  impl const fn kept(value: i64?) -> str => "i64?"
+  impl const fn kept(value: f64) -> str => "f64"
+
   operator added<A, B>(a: A, b: B) -> str
 
   impl const fn added(a: i64, b: f64) -> str => "i64, f64"
@@ -728,18 +738,21 @@ expression; group a constant expression that uses them as operand data.
   test literals {
       assert doubled(1) == "i64"
       assert halved(1) == "f64"
+      assert kept(1) == "i64?"
       assert added(1, 2) == "f64, f64"
   }
   ```
 
   `doubled(1)` selects `doubled(value: i64)`, and `halved(1)`, where
-  there is none, `halved(value: f64)`. No candidate of `added` takes
+  there is none, `halved(value: f64)`. `kept(1)` selects
+  `kept(value: i64?)`, which takes `1` as an `i64` and outranks the
+  `f64` one (condition 2). No candidate of `added` takes
   both literals as an `i64`, so R3 discards none, and R7 selects the one
   that takes both as an `f64`.
 
   GEN-5i. **A candidate its conditions alone exclude (R3).** A candidate
   that fails A6 and no other step is never selected, but it still
-  settles at R3 whether an integer literal is widened. An
+  settles at R3 whether an integer literal is taken as an `f64`. An
   option so does not change what a literal is.
 
   1. A candidate that A6 alone excludes is still compared at R3, but
@@ -748,9 +761,9 @@ expression; group a constant expression that uses them as operand data.
      each inline sequence literal of the call, as a list or as a set, as
      they do (R2), whether R2 compared any combinations or not.
   2. Where such a candidate takes every integer literal as an `i64` it
-     outranks each candidate that widens one, and where the conditions
-     then select none the call has no candidate
-     (`operator.no_candidate`).
+     outranks each candidate that takes one as an `f64`, and no other
+     (GEN-5h, condition 2). Where the conditions then select none the
+     call has no candidate (`operator.no_candidate`).
   3. It outranks nothing at any other step.
   4. A condition that fails does not bring back what R1 or R2 discards.
 
@@ -764,8 +777,17 @@ expression; group a constant expression that uses them as operand data.
   impl const fn opt<const fast: bool = false>(v: i64) -> str requires fast == true => "i64"
   impl const fn opt(v: f64) -> str => "f64"
 
+  operator cap<T>(v: T) -> str
+
+  impl const fn cap<const strict: bool = false>(v: i64) -> str requires strict == true => "i64"
+  impl const fn cap(v: i64?) -> str => "i64?"
+
   test option_given {
       assert opt{fast: true}(1) == "i64"
+  }
+
+  test nullable_is_no_f64 {
+      assert cap(1) == "i64?"
   }
 
   test option_left_out {
@@ -775,9 +797,12 @@ expression; group a constant expression that uses them as operand data.
   ```
 
   In `opt(1)` the first candidate fails its condition alone. It takes
-  `1` as an `i64`, so it outranks the second, which widens it, and the
-  call has no candidate (condition 2). Bounded fragment for condition 4,
-  with `res` a `result<i64, error>`:
+  `1` as an `i64`, so it outranks the second, which takes it as an
+  `f64`, and the call has no candidate (condition 2). In `cap(1)` the
+  first candidate fails its condition alone too, but the second takes
+  `1` as an `i64`, widened to an `i64?`: R3 discards nothing, and the
+  call selects the second. Bounded fragment for condition 4, with `res`
+  a `result<i64, error>`:
 
   ```hgl
   operator k<R, N>(r: R, n: N) -> i64
