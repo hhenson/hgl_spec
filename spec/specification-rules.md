@@ -20,7 +20,15 @@ and explanation documents.
 - **WRITE-2.** Each document states its status. Mixed documents label each
   agreed/proposed section. Track open questions and pending decisions in issues;
   they specify no default behavior. Promotion to agreed requires an explicit
-  design decision.
+  design decision. Give each proposal that can be decided on its own a rule
+  of its own: a stable, numbered ID in its chapter's family, with WRITE-3's
+  head, and its status directly after the head, `- **ID.** Proposed: text`.
+  The proposed obligation stands under that head and nowhere else. An agreed
+  rule may cite a proposal by its ID; what the agreed rule states stays
+  agreed. The status line of a mixed chapter lists the IDs of its proposals.
+  A proposal keeps its ID when it is promoted: its `Proposed:` and its entry
+  in the status line then go. Label an example by the status of what it
+  shows (WRITE-10).
 - **WRITE-3.** Give each semantic obligation a stable, unique rule ID. Preserve
   IDs across moves. Write a rule's head as a list item beginning `- **ID.**`
   with the rule's text following; only the ID and its period are inside the

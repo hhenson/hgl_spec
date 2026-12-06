@@ -6,7 +6,8 @@ GEN-17, a function's parameters read as a named pack, is agreed, and so
 are the `any` of GEN-10, its binding through the alternatives of a
 membership included, GEN-3's `strip_null`, and the law predicates of
 GEN-18. Each sentence
-of GEN-3, GEN-6, GEN-10 and GEN-16 that begins "Proposed:" is proposed.
+of GEN-3, GEN-10 and GEN-16 that begins "Proposed:" is proposed.
+GEN-22 and GEN-23, the codes of three rejections of GEN-6, are proposed.
 GEN-19, which
 reads are calls of `getitem_` and `getattr_`, is agreed. GEN-20, what an
 assignment into a place binds, is agreed, but for the parameter names
@@ -49,6 +50,8 @@ first uses it.
 | Named operator requirement | A term of a `requires` that names an operator and types, with a result, `kind_of(U) -> i64`, or without: one most-specific value candidate of the operator takes those types. The types and the result are taken as written, with no `T?` and no `result` read. An argument may state `var` or `const`, `iadd_(var T, T)`, and the candidate then marks it so | GEN-16 |
 | Pass | One turn of a loop that is unrolled where the program is compiled, a statement or a loop form: its body, or its expression, is taken once for each key, field, element or number the loop is over | CTRL-7, CTRL-12, CTRL-15, CTRL-16, EXPR-17, FN-19 |
 | Expansion | `...Ts` written among type arguments, `Pair<...Ts>`: it stands for as many arguments as the pack holds | GEN-10 |
+| Configuration parameter | A parameter a declaration writes in braces between its name and its parameters, `rounded{places: i64 = 2}(value: f64)`. A call gives it only by name and only in braces, after the callee, `rounded{places: 3}(x)`, or after a symbol; it may leave out one that has a default | FN-18, EXPR-10 |
+| Parameter pack | A parameter that captures the arguments the fixed parameters leave. A positional pack captures those given by position, all of one type, `values: ...i64`, or each of its own, `items: ...Ts`. A named pack captures those given by name, `named: ...{Fields}`, or those a call of a function parameter takes, `args: ...{As for f}`. A pack follows the fixed parameters and has no default and no `const`. A cardinality bounds how many it takes: `{n}` exactly n, `{n:*}` n or more, `{n:m}` from n to m. With none it takes any number, none included | FN-8, GEN-10 |
 
 ## Grammar
 
@@ -1172,139 +1175,635 @@ expression; group a constant expression that uses them as operand data.
   are of the same parameter types, and the temporal one is selected.
   `marked{upper: true}(count)` gives an option the value candidate alone
   declares: A3 admits it alone, and it is lifted (condition 4).
-- **GEN-6.** An operator declares the parameters every candidate takes.
-  Where the operator declares a pack, a candidate declares a pack there
-  too: one that declares a fixed parameter in a pack's place rejects where
-  it is declared. Proposed: with the code `impl.pack`. A candidate for one
-  argument alone writes the pack with that cardinality,
-  `values: ...i64{1}`. The operator's configuration parameters (FN-18)
-  are among those every candidate takes: a candidate that does not
-  declare one of them in its own configuration rejects where it is
-  declared (`impl.configuration`): with
-  `operator rounded{places: i64 = 2}(value: f64) -> f64`,
-  `impl const fn rounded(value: f64) -> f64` does.
-  A candidate's shape honors them and the operator's generic relationships,
-  and it may declare further options of its own, each with a default or
-  without. A candidate takes each parameter the operator declares as the
-  type the operator gives it, the operator's generic parameters bound to
-  what the candidate is for: one that writes another type there does not
-  match its operator and rejects where it is declared. Proposed: with the
-  code `impl.parameter`. `any` is a type of its own (TYPE-8) and no generic
-  parameter, and a candidate does not narrow it: with
-  `operator pick<R>(value: any) -> R`, `impl fn pick(value: i64) -> i64`
-  rejects, though an `i64` is a value an `any` holds. An operator whose
-  candidates take a parameter as different types declares a generic
-  parameter for it, `operator pick<T, R>(value: T) -> R`, which a
-  candidate may bind to `any`, `impl fn pick(value: any) -> i64`. Two
-  differences are no other type: a parameter the operator declares
-  nullable a candidate may take as required, as
-  `choose(value: i64, zero: i64)` below does, and a parameter it declares
-  as another type a candidate may take as `any`: with
-  `operator pick(value: i64) -> i64`, `impl fn pick(value: any) -> i64`
-  is its candidate.
-  `const` and `var` are modifiers, and no part of the type that is
-  matched: one the operator states a candidate states too, and one it
-  does not state a candidate may state. So a function the operator
-  declares `fn(...)` a value candidate may take as `const fn(...)`, as
-  below, and a parameter it declares plain a candidate may take as
-  `const`, or a value candidate as `var` (FN-15). With
-  `operator at(value: i64, const n: i64) -> i64`,
-  `impl fn at(value: i64, n: i64) -> i64` rejects where it is declared.
-  Proposed: with the code `impl.parameter`.
-  A candidate whose result is not the type its operator's
-  declaration gives for the candidate's parameters, one that gives a
-  result where the declaration gives none among them, rejects where it
-  is declared (`impl.result`): with `operator fixed<T>(value: T) -> T`,
-  `impl const fn fixed(value: i64) -> f64` does. So does a candidate for
-  types its operator's `requires` does not admit (`impl.requires`): one
-  for a `str` where the operator `requires T in {i64, f64}`. Where the
-  operator's result, or the result of a function type it declares, is a
-  type parameter that admits none (GEN-1), a candidate may write none
-  there: with `operator visit<R>(f: fn(i64) -> R, a: i64) -> R`,
-  `impl fn visit(f: fn(i64), a: i64)` is a candidate, and the call that
-  selects it gives no result. When the operator and the candidate's
-  inputs determine a result T, a candidate giving `T?` or
-  `result<T, error>` in its place rejects with `impl.result`.
-  A candidate giving T may implement a declared `T?` or
-  `result<T, error>`. A result type parameter independent
-  of the inputs can instead bind to the candidate's whole result.
-  GEN-5, ERR-12 and ERR-15 govern the result at the call. An
-  option that selects among candidates is a generic value
-  parameter, `<const zero: Zero = .ieee>` (GEN-13): its value is known when
-  the call is checked, which is what lets it select. An option that does
-  not select is a parameter. Across the candidates of one operator an
-  option's name is one kind: a generic value parameter in every candidate
-  that declares it, or a parameter in every one, so that what
-  `{zero: .error}` names is known before a candidate is selected. Scalar
-  specialization may accept a constant where the contract admits temporal
-  lifting; it cannot require temporal data for a declared const argument.
-  A call is matched against each candidate's own signature. One that names
-  an option admits only the candidates that declare it, but for a
-  compound assignment into `out`, whose options are those of the
-  payload's candidate (EXPR-18). An option the call
-  omits takes its candidate's default, and a candidate whose option has
-  none is admitted only when the call gives it. The same holds of a
-  parameter the call leaves out: a candidate for which it has no default
-  is not admitted, and the call selects among the others. Of a parameter
-  the operator declares, a default the candidate writes is the
-  candidate's: with `operator scale(value: f64, by: f64 = 2.0) -> f64` and
-  the candidate `scale(value: f64, by: f64 = 3.0)`, `scale(1.0)` is given
-  3.0. A candidate that writes none takes the operator's, where its own
-  parameter admits that default (UNIT-8): one it marks `var` admits none
-  (FN-15), and an `i64` no `null` (TYPE-14).
-  Where it takes none from the operator it has only the `null` that a
-  parameter written `T?` has of itself (UNIT-8): with
-  `operator choose<T>(value: T, zero: T? = null)` and the candidates
-  `choose<T>(value: T, zero: T? = null)` and `choose(value: i64, zero: i64)`,
-  `null` is no default for an `i64`, and `choose(1)` selects the first.
-  A candidate states in `requires`
-  the values of a generic value parameter it is for, by comparing it with
-  constants: `requires zero == .error`, `requires zero in {.ieee, .nan}`.
-  One of type `bool` is also named alone, as a term of the `requires`
-  that holds where it is true: `requires associative && !ordered`. A
-  call admits the candidate only where that holds for the parameter's value
-  at the call, a default included. Candidates for different values may
-  differ in result type (EXPR-12). A candidate may give any of its inputs a
-  default. A value candidate may mark a parameter `var` (FN-15), and so
-  may the operator's declaration: every candidate then marks it. The mark
-  ranks no candidate for a call, though a value candidate that marks
-  one is none for a call with a connection argument, and a temporal one
-  none for a place that holds an ordinary value (GEN-5); a requirement may
-  ask for it (GEN-16). A native candidate may take a parameter
-  its operator declares `var` of a type L as a `var` `endpoint<L>`, under
-  the operator's name for it: the output of that type (FN-15). L is then
-  the payload's type, and no generic parameter is bound to an endpoint. The candidates of an operator are meant to stay resolvable
-  together: once defaults fill what a call omits, no call matches two of
-  them equally. Two that some call would match equally, with no other
-  candidate the more specific for it, are a warning, reported at each of
-  the two (`operator.candidates_tie`), and the call that does match them
-  equally rejects (`operator.ambiguous`, GEN-5). With candidates
-  `add(lhs = 1, rhs = 1)` and `add(lhs = 1.0, rhs = 2.0)`, `add()` is
-  such a call; with `amb<B>(a: i64, b: B)` and `amb<A>(a: A, b: i64)`, a
-  call given two `i64` is. A candidate that takes exactly what ties,
-  `amb(a: i64, b: i64)`, is the more specific and ends it. Neither of
-  two that tie is ever taken for its place in the source (GEN-5). A
-  value candidate and a temporal candidate with the same parameter types
-  stay resolvable: GEN-5 selects between them, by A1 where the call's
-  setting takes value candidates alone and by R8 elsewhere. So do a
-  value candidate and a temporal candidate alike but for a parameter
-  that takes a function (FN-17), `const fn(...)` in the value one and
-  `fn(...)` in the temporal one, which are of the same parameter types
-  (GEN-5, R8). A
-  temporal function is taken by the `fn(...)` alone (FN-17), so the
-  temporal candidate alone admits it (GEN-5, A3): value code selects it
-  and then rejects (`call.role`), and
-  in a value function or a runtime body, which select among the value
-  candidates (GEN-5, A1), no candidate admits the call
-  (`operator.no_candidate`).
-  Where both take the function given, a value function, which the
-  `fn(...)` lifts (FN-17), or an anonymous function, which takes the kind
-  of either, R8 selects as between any two of the same parameter types.
-  Where the arguments are temporal and the value candidate
-  alone admits the call, it is lifted (FN-6), but for one that marks a
-  parameter `var`, which takes no connection there (GEN-5, A2). Nor does a
-  temporal candidate of `setitem_` or `setattr_` take a place that holds
-  an ordinary value, whatever its other arguments are (GEN-5, A2; GEN-21).
+- **GEN-6.** An [operator](#terms) is a contract: it declares the
+  parameters and the result that every [candidate](#terms) takes and
+  gives. This rule says how closely a candidate must match its operator,
+  what it may add of its own, and how a call is matched against each
+  candidate.
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.operator_contract
+
+  operator area<T>(shape: T, scale: f64 = 1.0) -> f64
+
+  impl const fn area(shape: f64, scale: f64 = 1.0) -> f64 => shape * shape * scale
+  impl const fn area(shape: tuple<f64, f64>, scale: f64 = 1.0, exact: bool = false) -> f64 => shape[0] * shape[1] * scale
+
+  # expect-error(operator, "impl.result")
+  impl const fn area(shape: i64, scale: f64 = 1.0) -> i64 => shape
+
+  test contract {
+      assert area(2.0) == 4.0
+      assert area((2.0, 3.0), 2.0) == 12.0
+      assert area((2.0, 3.0), exact: true) == 6.0
+  }
+
+  test option_of_one {
+      # expect-error(operator, "operator.no_candidate")
+      assert area(2.0, exact: true) == 4.0
+  }
+  ```
+
+  The first two candidates take `shape` as the types they are for and
+  give the `f64` the operator declares. The third gives an `i64`, and
+  rejects where it is declared. `exact` is an [option](#terms) of the
+  second candidate alone, so a call that gives it [admits](#terms) that
+  candidate only: `area(2.0, exact: true)` has none.
+
+  1. An operator declares the parameters every candidate takes.
+  2. A candidate that does not match its operator rejects where it is
+     declared, in the five ways of the first table.
+  3. The second table names the sub-rules for what a candidate may add
+     and how a call is matched against it.
+
+  | A candidate must | Rejects where it is declared | Detail |
+  | --- | --- | --- |
+  | Declare a [pack](#terms) where its operator declares one, and each [configuration parameter](#terms) of its operator | Proposed code, GEN-22. `impl.configuration` | GEN-6a |
+  | Take each parameter as the type its operator gives it, and be for types its operator's `requires` admits | Proposed code, GEN-23. `impl.requires` | GEN-6b |
+  | State each `const` and `var` its operator states | Proposed code, GEN-23 | GEN-6c |
+  | Give the result its operator's declaration gives for its parameters | `impl.result` | GEN-6d |
+  | Not declare as a parameter an option that another candidate of its operator declares as a generic value parameter | `impl.option_kind` | GEN-6e |
+
+  | Of a candidate | Detail |
+  | --- | --- |
+  | Its options, their two kinds, and the values it is for | GEN-6e |
+  | How a call is matched against it | GEN-6f |
+  | Its defaults | GEN-6g |
+  | Two that tie for some call, a warning (`operator.candidates_tie`) | GEN-6h |
+  | A [value candidate](#terms) and a [temporal candidate](#terms) of one operator, and when a value one is [lifted](#terms) | GEN-6i, GEN-6j |
+
+  GEN-6a. **Packs and configuration.** A candidate has the shape of its
+  operator: a pack where the operator has a pack, and every
+  configuration parameter the operator declares.
+
+  1. Where the operator declares a pack, a candidate declares a pack
+     there too: one that declares a fixed parameter in a pack's place
+     rejects where it is declared. GEN-22 proposes the diagnostic code.
+  2. A candidate for one argument alone writes the pack with that
+     cardinality, `values: ...i64{1}`.
+  3. The operator's configuration parameters (FN-18) are among those
+     every candidate takes: a candidate that does not declare one of
+     them in its own configuration rejects where it is declared
+     (`impl.configuration`).
+  4. A candidate's shape honors them and the operator's generic
+     relationships, and it may declare further options of its own, each
+     with a default or without.
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.candidate_shape
+
+  operator joined(sep: str, values: ...i64) -> str
+
+  impl const fn joined(sep: str, values: ...i64) -> str => sep
+
+  operator single(values: ...i64) -> i64
+
+  impl const fn single(values: ...i64{1}) -> i64 => values[0]
+
+  operator rounded{places: i64 = 2}(value: f64) -> f64
+
+  impl const fn rounded{places: i64 = 2}(value: f64) -> f64 => value
+
+  test shape {
+      assert joined("-", 1, 2) == "-"
+      assert single(7) == 7
+      assert rounded{places: 3}(1.5) == 1.5
+  }
+  ```
+
+  The candidate of `single` is for one argument, and writes its pack so
+  (condition 2). Deliberate rejections, bounded fragment, each where it
+  is declared: `impl const fn rounded(value: f64) -> f64`, which leaves
+  out `places` (`impl.configuration`); and
+  `impl const fn joined(sep: str, values: i64) -> str`, a fixed
+  parameter where the operator declares a pack (GEN-22, proposed:
+  `impl.pack`).
+
+  GEN-6b. **Parameter types.** A candidate takes each parameter of its
+  operator as the type the operator gives it. Where candidates are to
+  differ in a parameter's type, the operator declares a
+  [generic parameter](#terms) for it.
+
+  1. A candidate takes each parameter the operator declares as the type
+     the operator gives it, the operator's generic parameters bound to
+     what the candidate is for: one that writes another type there does
+     not match its operator and rejects where it is declared. GEN-23
+     proposes the diagnostic code.
+  2. `any` is a type of its own (TYPE-8) and no generic parameter, and a
+     candidate does not narrow it.
+  3. An operator whose candidates take a parameter as different types
+     declares a generic parameter for it, which a candidate may bind to
+     `any`.
+  4. Two differences are no other type: a parameter the operator
+     declares nullable a candidate may take as required, and a
+     parameter it declares as another type a candidate may take as
+     `any`.
+  5. A candidate for types its operator's `requires` does not admit
+     rejects where it is declared (`impl.requires`).
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.candidate_parameter_type
+
+  operator pick<T, R>(value: T) -> R
+
+  impl const fn pick(value: any) -> i64 => 1
+  impl const fn pick(value: str) -> str => value
+
+  operator fixed(value: i64) -> i64
+
+  impl const fn fixed(value: any) -> i64 => 2
+
+  operator choose<T>(value: T, zero: T? = null) -> T
+
+  impl const fn choose<T>(value: T, zero: T? = null) -> T => value
+  impl const fn choose(value: i64, zero: i64) -> i64 => zero
+
+  operator bounded<T>(value: T) -> T requires T in {i64, f64}
+
+  impl const fn bounded(value: i64) -> i64 => value
+
+  # expect-error(operator, "impl.requires")
+  impl const fn bounded(value: str) -> str => value
+
+  test types {
+      assert pick("a") == "a"
+      assert choose(1, 5) == 5
+      assert bounded(3) == 3
+  }
+  ```
+
+  `pick` declares `T` for its parameter, so one candidate binds it to
+  `any` and one to `str` (condition 3). `fixed` declares an `i64`, which
+  its candidate takes as `any`, and the second candidate of `choose`
+  takes the nullable `zero` as required (condition 4). A candidate of
+  `bounded` for a `str` rejects where it is declared. Deliberate
+  rejection, bounded fragment: with `operator held<R>(value: any) -> R`,
+  `impl fn held(value: i64) -> i64` rejects where it is declared, though
+  an `i64` is a value an `any` holds (GEN-23, proposed:
+  `impl.parameter`).
+
+  GEN-6c. **`const` and `var`.** The two modifiers are no part of a
+  parameter's type. A candidate keeps each one its operator states, and
+  may state one its operator does not.
+
+  1. `const` and `var` are modifiers, and no part of the type that is
+     matched: one the operator states a candidate states too, and one it
+     does not state a candidate may state. A candidate that leaves one
+     out rejects where it is declared. GEN-23 proposes the diagnostic
+     code.
+  2. So a function the operator declares `fn(...)` a value candidate
+     may take as `const fn(...)`, and a
+     parameter it declares plain a candidate may take as `const`, or a
+     value candidate as `var` (FN-15).
+  3. A value candidate may mark a parameter `var` (FN-15), and so may
+     the operator's declaration: every candidate then marks it.
+  4. The mark ranks no candidate for a call, though a value candidate
+     that marks one is none for a call with a [connection](#terms)
+     argument, and a temporal one none for a place that holds an
+     ordinary value (GEN-5); a [requirement](#terms) may ask for it
+     (GEN-16).
+  5. A native candidate may take a parameter its operator declares `var`
+     of a type L as a `var` `endpoint<L>`, under the operator's name for
+     it: the output of that type (FN-15). L is then the payload's type,
+     and no generic parameter is bound to an endpoint.
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.candidate_modifiers
+
+  operator at(value: i64, const n: i64) -> i64
+
+  impl const fn at(value: i64, const n: i64) -> i64 => value + n
+
+  operator bump<T>(value: T) -> i64
+
+  impl const fn bump(var value: i64) -> i64 {
+      value += 1
+      return 1
+  }
+
+  operator applied<V>(f: fn(V) -> V, x: V) -> V
+
+  impl const fn applied(f: const fn(i64) -> i64, x: i64) -> i64 => f(x)
+
+  const fn inc(x: i64) -> i64 => x + 1
+
+  test modifiers {
+      assert at(1, 2) == 3
+      var n = 5
+      bump(n)
+      assert n == 6
+      assert applied(inc, 1) == 2
+  }
+  ```
+
+  The candidate of `at` keeps the `const` of `n`. That of `bump` marks
+  `var` a parameter its operator declares plain, and that of `applied`
+  takes as `const fn(...)` a function its operator declares `fn(...)`
+  (condition 2). Deliberate rejections, bounded fragment (GEN-23,
+  proposed: `impl.parameter`): `impl fn at(value: i64, n: i64) -> i64`
+  leaves out the `const`; and with `operator wiped<T>(var value: T)`,
+  `impl const fn wiped(value: str)` leaves out the `var`.
+
+  GEN-6d. **The result.** A candidate gives the result its operator
+  declares for the types the candidate is for, and none where the
+  operator declares none. Three things it may do beside: write no result
+  where the operator's, or a function type's, is a type parameter that
+  admits none; give a plain T for a declared `T?` or `result<T, error>`;
+  and give any result to a type parameter its inputs do not decide.
+
+  1. A candidate whose result is not the type its operator's declaration
+     gives for the candidate's parameters, one that gives a result where
+     the declaration gives none among them, rejects where it is declared
+     (`impl.result`).
+  2. Where the operator's result, or the result of a function type it
+     declares, is a type parameter that admits none (GEN-1), a candidate
+     may write none there, and the call that selects it gives no result.
+  3. When the operator and the candidate's inputs determine a result T,
+     a candidate giving `T?` or `result<T, error>` in its place rejects
+     with `impl.result`.
+  4. A candidate giving T may implement a declared `T?` or
+     `result<T, error>`.
+  5. A result type parameter independent of the inputs can instead bind
+     to the candidate's whole result.
+  6. The result at the call is governed by GEN-5, ERR-12 and ERR-15.
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.candidate_result
+
+  operator fixed<T>(value: T) -> T
+
+  impl const fn fixed(value: i64) -> i64 => value
+
+  # expect-error(operator, "impl.result")
+  impl const fn fixed(value: f64) -> i64 => 1
+
+  # expect-error(operator, "impl.result")
+  impl const fn fixed(value: str) -> str? => value
+
+  operator parsed(text: str) -> result<i64, error>
+
+  impl const fn parsed(text: str) -> i64 => 7
+
+  operator made<T, R>(value: T) -> R
+
+  impl const fn made(value: i64) -> result<i64, error> => ok(value)
+
+  fn record(value: i64) {
+  }
+
+  operator visit<R>(f: fn(i64) -> R, a: i64) -> R
+
+  impl fn visit(f: fn(i64), a: i64) {
+      f(a)
+  }
+
+  fn recorded(count: i64) {
+      visit(record, count)
+  }
+
+  test results {
+      assert fixed(3) == 3
+      let p: i64 = parsed("a")
+      assert p == 7
+      let m: result<i64, error> = made(1)
+      assert is_ok(m)
+  }
+  ```
+
+  For an `f64`, `fixed` gives an `f64`, so a candidate that gives an
+  `i64` rejects, and so does one that gives a `str?` for a `str`
+  (condition 3). The candidate of `parsed` gives an `i64` where the
+  operator declares a `result<i64, error>` (condition 4). `R` of `made`
+  is independent of its input, and binds to the whole result
+  (condition 5). The candidate of `visit` writes no result, and
+  `visit(record, count)` gives none (condition 2).
+
+  GEN-6e. **Options.** A candidate may declare options its operator does
+  not. An option is one kind in every candidate that declares it: a
+  generic value parameter, which can select among candidates, or a
+  parameter, which does not. A candidate says in its `requires` which
+  values of a selecting option it is for.
+
+  1. An option that selects among candidates is a generic value
+     parameter, `<const zero: Zero = .ieee>` (GEN-13): its value is
+     known when the call is checked, which is what lets it select.
+  2. An option that does not select is a parameter.
+  3. Across the candidates of one operator an option's name is one kind:
+     a generic value parameter in every candidate that declares it, or a
+     parameter in every one, so that what `{zero: .error}` names is
+     known before a candidate is selected. A candidate that declares as
+     a parameter an option another candidate of its operator declares as
+     a generic value parameter rejects where it is declared
+     (`impl.option_kind`).
+  4. A candidate states in `requires` the values of a generic value
+     parameter it is for, by comparing it with constants:
+     `requires zero == .error`, `requires zero in {.ieee, .nan}`. One of
+     type `bool` is also named alone, as a term of the `requires` that
+     holds where it is true: `requires associative && !ordered`.
+  5. A call admits the candidate only where that holds for the
+     parameter's value at the call, a default included.
+  6. Candidates for different values may differ in result type
+     (EXPR-12).
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.candidate_options
+
+  enum Zero { ieee, nan, error }
+
+  operator ratio<L, R, O>(lhs: L, rhs: R) -> O
+
+  impl const fn ratio<const zero: Zero = .ieee>(lhs: f64, rhs: f64) -> f64
+      requires zero in {.ieee, .nan} => lhs / rhs
+
+  impl const fn ratio<const zero: Zero>(lhs: f64, rhs: f64) -> result<f64, error>
+      requires zero == .error => ok(lhs / rhs)
+
+  operator sorted<T>(values: list<T>) -> str
+
+  impl const fn sorted<const stable: bool = false>(values: list<i64>) -> str requires stable => "stable"
+  impl const fn sorted<const stable: bool = false>(values: list<i64>) -> str requires !stable => "fast"
+
+  operator weighed<L, R, O>(lhs: L, rhs: R) -> O
+
+  # expect-error(operator, "impl.option_kind")
+  impl const fn weighed(lhs: f64, rhs: f64, exact: bool = false) -> f64 => lhs * rhs
+
+  impl const fn weighed<const exact: bool = false>(lhs: i64, rhs: i64) -> i64 => lhs * rhs
+
+  test options {
+      assert ratio(1.0, 2.0) == 0.5
+      assert ratio(1.0, 2.0, zero: .nan) == 0.5
+      let r: result<f64, error> = ratio(1.0, 2.0, zero: .error)
+      assert is_ok(r)
+      let xs: list<i64> = [2, 1]
+      assert sorted(xs) == "fast"
+      assert sorted(xs, stable: true) == "stable"
+  }
+  ```
+
+  `ratio(1.0, 2.0)` takes the default `.ieee`, which the first candidate
+  is for (condition 5). `zero: .error` selects the second, which gives a
+  `result<f64, error>` (condition 6). `stable` is a `bool` named alone
+  (condition 4). `exact` is a parameter in the first candidate of
+  `weighed` and a generic value parameter in the second: the first
+  rejects (condition 3).
+
+  GEN-6f. **A call against each candidate's own signature.** Candidates
+  of one operator may differ in their options and defaults, so a call is
+  matched against each candidate as that candidate is written.
+
+  1. A call is matched against each candidate's own signature.
+  2. One that names an option admits only the candidates that declare
+     it, but for a compound assignment into `out`, whose options are
+     those of the payload's candidate (EXPR-18).
+  3. An option the call omits takes its candidate's default, and a
+     candidate whose option has none is admitted only when the call
+     gives it.
+  4. The same holds of a parameter the call leaves out: a candidate for
+     which it has no default is not admitted, and the call selects among
+     the others.
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.candidate_signature
+
+  operator scaled<L, R, O>(lhs: L, rhs: R) -> O
+
+  impl const fn scaled(lhs: f64, rhs: f64, exact: bool = false) -> f64 => lhs * rhs
+  impl const fn scaled(lhs: str, rhs: i64) -> str => lhs
+
+  operator padded<T>(value: T) -> str
+
+  impl const fn padded(value: i64, width: i64) -> str => "wide"
+  impl const fn padded(value: i64) -> str => "plain"
+
+  test signatures {
+      assert scaled(2.0, 3.0) == 6.0
+      assert scaled(2.0, 3.0, exact: true) == 6.0
+      assert padded(1) == "plain"
+      assert padded(1, width: 4) == "wide"
+  }
+
+  test option_not_declared {
+      # expect-error(operator, "operator.no_candidate")
+      assert scaled("a", 3, exact: true) == "a"
+  }
+  ```
+
+  `exact` is declared by the first candidate of `scaled` alone: the call
+  for a `str` that names it admits no candidate (condition 2). `width`
+  has no default, so `padded(1)` does not admit the first candidate of
+  `padded`, and selects the second (condition 3).
+
+  GEN-6g. **Defaults.** A candidate may give any of its inputs a
+  default. For a parameter its operator declares, it takes the
+  operator's default where it writes none of its own and its own
+  parameter admits that default.
+
+  1. A candidate may give any of its inputs a default.
+  2. Of a parameter the operator declares, a default the candidate
+     writes is the candidate's.
+  3. A candidate that writes none takes the operator's, where its own
+     parameter admits that default (UNIT-8): one it marks `var` admits
+     none (FN-15), and an `i64` no `null` (TYPE-14).
+  4. Where it takes none from the operator it has only the `null` that a
+     parameter written `T?` has of itself (UNIT-8).
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.candidate_defaults
+
+  operator scale(value: f64, by: f64 = 2.0) -> f64
+
+  impl const fn scale(value: f64, by: f64 = 3.0) -> f64 => value * by
+
+  operator grow(value: f64, by: f64 = 2.0) -> f64
+
+  impl const fn grow(value: f64, by: f64) -> f64 => value * by
+
+  operator choose<T>(value: T, zero: T? = null) -> T
+
+  impl const fn choose<T>(value: T, zero: T? = null) -> T => value
+  impl const fn choose(value: i64, zero: i64) -> i64 => zero
+
+  test own_default {
+      assert scale(1.0) == 3.0
+      assert choose(1) == 1
+  }
+
+  test operator_default {
+      assert grow(1.0) == 2.0
+  }
+  ```
+
+  `scale(1.0)` is given 3.0, the candidate's default (condition 2), and
+  `grow(1.0)` 2.0, the operator's (condition 3). `null` is no default
+  for the `i64` of the second candidate of `choose`, so it has none, and
+  `choose(1)` selects the first (condition 4; GEN-6f, condition 4).
+
+  GEN-6h. **Candidates that tie.** Two candidates that some call would
+  match equally, with no other candidate the more specific for it, are
+  warned of where they are declared, before any call is written. The
+  call itself rejects.
+
+  1. The candidates of an operator are meant to stay resolvable
+     together: once defaults fill what a call omits, no call matches two
+     of them equally.
+  2. Two that some call would match equally, with no other candidate the
+     more specific for it, are a warning, reported at each of the two
+     (`operator.candidates_tie`), and the call that does match them
+     equally rejects (`operator.ambiguous`, GEN-5).
+  3. A candidate that takes exactly what ties is the more specific and
+     ends it.
+  4. Neither of two that tie is ever taken for its place in the source
+     (GEN-5).
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.candidates_resolvable
+
+  operator amb<A, B>(a: A, b: B) -> i64
+
+  impl const fn amb<B>(a: i64, b: B) -> i64 => 1
+  impl const fn amb<A>(a: A, b: i64) -> i64 => 2
+  impl const fn amb(a: i64, b: i64) -> i64 => 3
+
+  test resolvable {
+      assert amb(1, "a") == 1
+      assert amb("a", 1) == 2
+      assert amb(1, 1) == 3
+  }
+  ```
+
+  The third candidate takes exactly what the first two tie on, two
+  `i64`, and no candidate warns (condition 3). Deliberate rejections,
+  bounded fragment: without the third candidate each of the first two
+  warns, and `amb(1, 1)` rejects (`operator.ambiguous`). With candidates
+  `add(lhs: i64 = 1, rhs: i64 = 1)` and
+  `add(lhs: f64 = 1.0, rhs: f64 = 2.0)`, each warns, and `add()` is such
+  a call.
+
+  GEN-6i. **Value and temporal candidates.** An operator may have
+  candidates of both kinds. Two with the same parameter types do not
+  tie: GEN-5 selects between them by where the call is written and by
+  what it is given. A value candidate that alone admits temporal
+  arguments is lifted, and a temporal candidate of `setitem_` or
+  `setattr_` takes no place that holds an ordinary value.
+
+  1. A value candidate and a temporal candidate with the same parameter
+     types stay resolvable: GEN-5 selects between them, by A1 where the
+     call's setting takes value candidates alone and by R8 elsewhere.
+  2. Where the arguments are temporal and the value candidate alone
+     admits the call, it is lifted (FN-6), but for one that marks a
+     parameter `var`, which takes no connection there (GEN-5, A2).
+  3. Nor does a temporal candidate of `setitem_` or `setattr_` take a
+     place that holds an ordinary value, whatever its other arguments
+     are (GEN-5, A2; GEN-21).
+  4. Scalar specialization may accept a constant where the contract
+     admits temporal lifting; it cannot require temporal data for a
+     declared const argument.
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.candidate_roles
+
+  operator doubled<T>(value: T) -> T
+
+  impl const fn doubled(value: i64) -> i64 => value * 2
+  impl fn doubled(value: i64) -> i64 => value * 3
+
+  operator tripled<T>(value: T) -> T
+
+  impl const fn tripled(value: i64) -> i64 => value * 3
+
+  fn wired(count: i64) -> i64 => doubled(count)
+
+  fn lifted(count: i64) -> i64 => tripled(count)
+
+  test roles {
+      assert doubled(2) == 4
+      assert eval wired(count: [2]) == [6]
+      assert eval lifted(count: [2]) == [6]
+  }
+  ```
+
+  `doubled(2)` in the test selects the value candidate, and
+  `doubled(count)` in `wired` the temporal one (condition 1).
+  `tripled(count)` has the value candidate alone, and lifts it
+  (condition 2).
+
+  GEN-6j. **Alike but for the kind of a function.** A value candidate
+  may take as `const fn(...)` the function its operator declares
+  `fn(...)` (GEN-6c). Beside a temporal candidate that takes it as
+  `fn(...)`, the function the call gives decides which admit it.
+
+  1. A value candidate and a temporal candidate alike but for a
+     parameter that takes a function (FN-17), `const fn(...)` in the
+     value one and `fn(...)` in the temporal one, are of the same
+     parameter types (GEN-5, R8), and stay resolvable.
+  2. A temporal function is taken by the `fn(...)` alone (FN-17), so the
+     temporal candidate alone admits it (GEN-5, A3): [value code](#terms) selects
+     it and then rejects (`call.role`), and in a value function or a
+     runtime body, which select among the value candidates (GEN-5, A1),
+     no candidate admits the call (`operator.no_candidate`).
+  3. Where both take the function given, a value function, which the
+     `fn(...)` lifts (FN-17), or an anonymous function, which takes the
+     kind of either, R8 selects as between any two of the same parameter
+     types.
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.candidate_function_kind
+
+  operator applied<V>(f: fn(V) -> V, x: V) -> V
+
+  impl const fn applied(f: const fn(i64) -> i64, x: i64) -> i64 => f(x)
+  impl fn applied(f: fn(i64) -> i64, x: i64) -> i64 => f(x) + 100
+
+  const fn inc(x: i64) -> i64 => x + 1
+
+  fn step(x: i64) -> i64 => x + 2
+
+  fn stepped(count: i64) -> i64 => applied(step, count)
+
+  const fn in_value(n: i64) -> i64 => applied(inc, n)
+
+  test kinds {
+      assert eval stepped(count: [1]) == [103]
+      assert in_value(1) == 2
+  }
+
+  test temporal_function_in_value_code {
+      # expect-error(function-kind, "call.role")
+      assert applied(step, 1) == 3
+  }
+  ```
+
+  `step` is temporal, so the temporal candidate alone admits it:
+  `applied(step, count)` selects it, and `applied(step, 1)` in the test
+  selects it and rejects (condition 2). Bounded fragment of that module:
+  `applied(step, n)` in a value function has no candidate
+  (`operator.no_candidate`). Both candidates take `inc`, so R8 selects
+  (condition 3): `applied(inc, 1)` in a test the value candidate, and
+  `applied(inc, count)` in [composition](#terms) the temporal one, which
+  lifts `inc`.
 - **GEN-7.** The body of a generic declaration is checked in two places:
   once where it is declared, for what holds whatever
   [generic arguments](#terms) it is given, and once in each
@@ -2500,8 +2999,8 @@ expression; group a constant expression that uses them as operand data.
   ```
 
   Deliberate source rejection: `impl const fn bump(value: f64, by: f64)`,
-  which leaves out the `var` its operator states (GEN-6; proposed code
-  `impl.parameter`).
+  which leaves out the `var` its operator states (GEN-6; GEN-23,
+  proposed: `impl.parameter`).
 
   Accepted declaration fragments, two requirements that each negate the
   other:
@@ -3094,6 +3593,16 @@ expression; group a constant expression that uses them as operand data.
   node (`parameter.var`); and, in a program,
   `native impl fn setitem_(var container: Track, key: i64, value: f64)`,
   a native temporal candidate that is not core's (`parameter.var`).
+- **GEN-22.** Proposed: the rejection of a candidate that declares a
+  fixed parameter where its operator declares a pack (GEN-6a,
+  condition 1) has the code `impl.pack`, in the category `operator`.
+  Its primary location is the candidate parameter's name.
+- **GEN-23.** Proposed: two rejections of a candidate share the code
+  `impl.parameter`, in the category `operator`: of one that writes for a
+  parameter a type that is not the one its operator gives it (GEN-6b,
+  condition 1), and of one that leaves out a `const` or a `var` its
+  operator states (GEN-6c, condition 1). The primary location of each
+  is the candidate parameter's name.
 
 A symbol is the call of a core identity, and a chain of `&&` or of `||`
 one call: EXPR-19 and EXPR-20 say which. GEN-19 to GEN-21 say which
@@ -3812,7 +4321,7 @@ raise a different error: the call rejects. `read_one(left, 3)` and
 means one arrangement says so in its condition, with the first
 alternative alone.
 
-Deliberate rejection (GEN-6; proposed: `impl.pack`), given
+Deliberate rejection (GEN-6; GEN-22, proposed: `impl.pack`), given
 `operator first_of<T>(values: ...T{1:*}) -> T`:
 `impl const fn first_of(values: i64) -> i64`, a fixed parameter where the
 operator declares a pack, reported at `values`.
