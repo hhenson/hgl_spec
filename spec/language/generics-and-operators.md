@@ -571,10 +571,17 @@ expression; group a constant expression that uses them as operand data.
   the view of a `Box<i64?>` is `i64?`. It is the type declared, whatever
   the field holds: a field of an abstract struct gives that struct. The
   view is written after the `in` of an `each` or an `any` in a `requires`
-  (GEN-3), and nowhere else. It is given one argument, the name of a
-  type: given none, several, or what is no type's name, it rejects
-  (`field_types.form`), as `field_types()`, `field_types(S, U)` and
-  `field_types(3)` do. `each T in field_types(S) { ... }` checks
+  (GEN-3), and nowhere else. It is given one argument, positional and
+  written as a name: given none, several, a named argument, or one that
+  is no name, it rejects (`field_types.form`), as `field_types()`,
+  `field_types(S, U)`, `field_types(s: S)` and `field_types(3)` do.
+  That code is of the argument's form alone. The name stands in a type
+  position and rejects there as any name does, at the name: one that
+  nothing binds with `name.unknown` (UNIT-10), `field_types(Missing)`,
+  and one that binds no single type, a local, a function, a generic
+  value parameter or a type pack, with `type.not_a_type`,
+  `field_types(value)` of a parameter `value`.
+  `each T in field_types(S) { ... }` checks
   every field's type, and holds for a struct that has no field, where an
   `any` does not. An `any` over the view that stands as a positive
   conjunct binds an unresolved generic as one over a pack does, the
