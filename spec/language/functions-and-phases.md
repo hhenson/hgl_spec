@@ -595,8 +595,8 @@ of the parentheses (`argument.unknown`); `sampled(price)`, which gives
 `every` nothing (`argument.missing`); and
 `const fn twice{places: i64}(places: i64) -> i64`, whose configuration
 parameter takes the name of a parameter.
-A mark on a configuration parameter is `parameter.configuration` at
-the mark, whatever declares it:
+A `ref` or `var` mark on a configuration parameter is
+`parameter.configuration` at the mark, whatever declares it:
 `const fn sample{ref option: i64}() -> i64 => 0` rejects with it and
 not with `ref.position`, which `const fn sample(ref option: i64) -> i64 => 0`
 is given, and `fn held{var every: duration}(value: f64) -> f64 => value`
