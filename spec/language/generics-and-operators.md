@@ -208,7 +208,10 @@ expression; group a constant expression that uses them as operand data.
   is `!(a == b)`, and binds nothing.
 - **GEN-4.** An operator has nominal identity `(module, name)`, or
   `(module, test, name)` where a named test declares it (TST-1), and owns public
-  names/order, roles, defaults, generic relationships, and requirements. An
+  names/order, roles, generic relationships, and requirements, and the
+  defaults it declares: those of its own generic value parameters (GEN-8),
+  and those of its parameters, which a candidate that writes none may
+  take (GEN-6). An
   `impl fn` is a temporal candidate of the operator it names and an
   `impl const fn` a value candidate. Each binds that operator through local
   declaration, selective import, or the prelude. An operator is neither
@@ -1235,8 +1238,15 @@ expression; group a constant expression that uses them as operand data.
   omits takes its candidate's default, and a candidate whose option has
   none is admitted only when the call gives it. The same holds of a
   parameter the call leaves out: a candidate for which it has no default
-  is not admitted, and the call selects among the others. The operator
-  owns the defaults of the parameters it declares: with
+  is not admitted, and the call selects among the others. Of a parameter
+  the operator declares, a default the candidate writes is the
+  candidate's: with `operator scale(value: f64, by: f64 = 2.0) -> f64` and
+  the candidate `scale(value: f64, by: f64 = 3.0)`, `scale(1.0)` is given
+  3.0. A candidate that writes none takes the operator's, where its own
+  parameter admits that default (UNIT-8): one it marks `var` admits none
+  (FN-15), and an `i64` no `null` (TYPE-14).
+  Where it takes none from the operator it has only the `null` that a
+  parameter written `T?` has of itself (UNIT-8): with
   `operator choose<T>(value: T, zero: T? = null)` and the candidates
   `choose<T>(value: T, zero: T? = null)` and `choose(value: i64, zero: i64)`,
   `null` is no default for an `i64`, and `choose(1)` selects the first.
@@ -1365,13 +1375,15 @@ expression; group a constant expression that uses them as operand data.
   literal, an enum member however it is written (TYPE-7), `Zero.nan` or
   `.nan`, a constant (UNIT-13), a generic value parameter in scope, or a
   constant expression of those. Any other rejects. A generic value parameter the call does not
-  give takes its default, when it has one. An operator's takes part in
-  the output requested, in GEN-2's order: what the call writes, then what
-  its place expects, then its arguments, and the default where none of
-  them says. For
+  give takes its default, when it has one, last of all and only where
+  resolution under GEN-2 and GEN-3 leaves it unresolved, whatever the
+  callee is, a function as an operator. An operator's, so resolved, takes
+  part in the output requested.
+  For
   `operator window<T, const size: i64 = 3>(value: T) -> list<T, size>`,
   `let xs = window<f64>(x)` requests a `list<f64, 3>`, and
-  `let ys: list<f64, 5> = window<f64>(x)` a `list<f64, 5>`.
+  `let ys: list<f64, 5> = window<f64>(x)` a `list<f64, 5>`; a
+  `const fn window` declared so gives the same two types.
 - **GEN-9.** Property clauses apply to explicit concrete domains. Missing
   metadata gives no algebraic guarantee. Recorded laws are contracts, not
   proofs authorizing reassociation across overflow or floating-point effects.
@@ -2561,7 +2573,10 @@ operator window<T, const size: i64 = 3>(value: T) -> list<T, size>
 is a `Window<3>`, and `Window<5>` is as written. `let xs = window<f64>(x)`
 requests a `list<f64, 3>`; `window<f64, 5>(x)` a `list<f64, 5>`; and
 `let ys: list<f64, 5> = window<f64>(x)` a `list<f64, 5>`, since the place
-says what `size` is before the default does. An argument does too: for
+says what `size` is before the default does, of a function as of an
+operator (GEN-8): with
+`const fn sized<T, const size: i64 = 3>(value: T) -> list<T, size>`,
+`let ws: list<f64, 5> = sized<f64>(x)` has `size` 5. An argument does too: for
 `operator copy<const size: i64 = 3>(value: list<f64, size>) -> list<f64, size>`
 and a `list<f64, 5>` `xs`, `copy(xs)` requests a `list<f64, 5>`.
 Deliberate rejections:
