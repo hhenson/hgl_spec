@@ -3166,8 +3166,9 @@ expression; group a constant expression that uses them as operand data.
 
   GEN-16d. **A requirement that comes back to itself.** A candidate's
   own `requires` may hold a requirement, so testing one can lead round
-  to a candidate already under test. With no negation on the way, that
-  candidate is left out: no candidate answers its own requirement.
+  to a candidate already under test. With no negation on the way, and
+  but for a repeat through `field_types`, which holds as GEN-10 says,
+  that candidate is left out: no candidate answers its own requirement.
 
   1. Testing a requirement tests the `requires` of the candidates it is
      tested against, and so may come to a repeat: a candidate whose
@@ -3277,10 +3278,10 @@ expression; group a constant expression that uses them as operand data.
   rejects.
 
   GEN-16f. **Where a requirement holds only with the candidate left
-  out.** A repeat with no negation on the way leaves its candidate out
-  (GEN-16d). In one case that is refused: a requirement tested on the
-  way holds with the candidate left out, and would not hold with it
-  counted. The program then rejects.
+  out.** Take a candidate that GEN-16d has left out. In one case that
+  is refused: a requirement tested on the way holds with the candidate
+  left out, and would not hold with it counted. The program then
+  rejects.
 
   1. What a repeat through `field_types` with no negation on the way
      gives, GEN-10 says.
