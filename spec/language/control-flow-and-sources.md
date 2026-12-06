@@ -416,12 +416,13 @@ TYPE-11) in a branch that starts over a window that holds values is run,
 its window counting as modified, and publishes an `err` coded
 `value.unset_read`, in a cycle in which a value arrives as in one in
 which none does; a handler that reads the window's value there, where it
-is all valid, reads all it holds. A `dict<str, rolling_window<i64, 3>>`
-in the list's place, each window holding values, counts as modified and
-gives `delta<dict<str, rolling_window<i64, 3>>>()`, a delta with no
-entry: no window has one to put there, and a read of an entry's value
-reads all that window holds. A `signal` in its place runs
-`when modified(tick)` and has no delta to read (TYPE-16).
+is all valid, reads all it holds. An input of
+`dict<str, rolling_window<i64, 3>>` whose windows hold values counts as
+modified as its branch starts, and its delta there is
+`delta<dict<str, rolling_window<i64, 3>>>()`, one with no entry: no
+window has a delta to put there, and a read of an entry's value reads
+all that window holds. An input `tick: signal` runs a
+`when modified(tick)` there and has no delta to read (TYPE-16).
 Conformance planned.
 
 Accepted declaration fragments, value functions (CTRL-10, CTRL-11, FN-7):
