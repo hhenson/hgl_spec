@@ -217,14 +217,29 @@ GEN-3 what a `strip_null_type` is.
   the types the connections carry, as from values (GEN-2, GEN-11). The
   connection is structural: where an `atomic` of the struct is expected
   it rejects (`type.mismatch`, EXPR-5). A `signal` is no field, with `?`
-  or without (TYPE-12, TYPE-14). A connection of `signal` or of
-  `signal?` given to a field whose type is a type parameter, `value: T`,
-  or the nullable of one, `value: T?`, would be that field's type, and
-  rejects (`signal.position`). So does a connection whose type is a
+  or without (TYPE-12, TYPE-14). What a connection of `signal` or of
+  `signal?` given to a field rejects with follows the field's type as
+  GEN-2 resolves it for that constructor. Where the field's type is a
+  type parameter, `value: T`,
+  or the nullable of one, `value: T?`, and that connection is what
+  decides the parameter, the connection would be that field's type, and
+  rejects (`signal.position`): `Box(value: tick)`, for
+  `struct Box<T> { value: T }`, where nothing else says what T is. So
+  does a connection whose type is a
   type parameter, in an instance of a generic declaration that binds
-  that parameter to `signal` or to `signal?` (GEN-7, I11). Given to a
+  that parameter to `signal` or to `signal?` (GEN-7, I11). Where the
+  parameter is decided before that connection is checked, by the
+  generic arguments the constructor writes, by the type its place
+  expects, or by another field, where that field is the one that
+  decides it (GEN-2), the field has
+  the type so decided. Given to such a field, or to a
   field of any other type, a signal is a value of another type
-  (`type.mismatch`), as it is given to a parameter of that type.
+  (`type.mismatch`), as it is given to a parameter of that type:
+  `Box<i64>(value: tick)`, `let b: Box<i64> = Box(value: tick)`, and,
+  with a struct `Pair<T>` of the fields `first: T` and `second: T`, the
+  `second` of `Pair(first: bid, second: tick)`, where
+  `Pair(first: tick, second: bid)` rejects at `first`
+  (`signal.position`).
   A constructor given no connection is an ordinary
   value in composition too, as it is in value code and in a hook, where
   no argument is a connection.
@@ -832,7 +847,11 @@ a structural connection where an atomic one is expected
 a `signal` or a `signal?`, and `OptBox(value: tick)` for
 `struct OptBox<T> { value: T? }` (`signal.position`); and
 `Quote(bid: tick, ask: ask)`, a signal given to a field of `f64`
-(`type.mismatch`). Conformance is planned.
+(`type.mismatch`). The field's type is the one GEN-2 resolves: for
+`struct Box<T> { value: T }`, `Box(value: tick)` leaves T to the
+signal (`signal.position`), and `Box<i64>(value: tick)` and
+`let b: Box<i64> = Box(value: tick)` give a signal to a field that is
+an `i64` (`type.mismatch`). Conformance is planned.
 
 Accepted value-function fragment:
 
