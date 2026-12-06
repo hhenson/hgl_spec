@@ -211,11 +211,16 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   So does the type of a parameter or a field, whether or not its element
   types are bound: given to `values: set<T>`, `[8, 13]` is a set, and
   given to `values: dict<K, V>`, `["a": 1]` is a dictionary. The entries
-  say what `T`, `K` and `V` are, as a list's do (GEN-2), and entries that
-  give no type say nothing of them: `[]` there rejects as it does with no
-  expected type. A parameter whose type is a type variable that nothing
-  has resolved, `values: C`, expects no collection: brackets given to it
-  are a list. Pairs make a list or a dictionary and no set:
+  say what `T`, `K` and `V` are, as a list's do (GEN-2). Entries that
+  give no type say nothing of them. Where something else resolves them
+  (GEN-2), `[]` there is the empty set or dictionary: the other argument
+  does in `set_then([], 0)`, for
+  `const fn set_then<T>(values: set<T>, fallback: T)`. Where nothing
+  does, a function's call or a constructor rejects as with no expected
+  type (`sequence.context_type`), and an operator's candidate does not
+  fit (GEN-5, A5). A parameter or a field whose type is a type variable
+  that nothing has resolved, `values: C`, expects no collection: brackets
+  given to it are a list. Pairs make a list or a dictionary and no set:
   `let s: set<tuple<str, i64>> = ["a": 1]` rejects (`type.mismatch`).
   Where operator candidates supply a list context and a set or a
   dictionary context, the list is taken, as the default here, and the
@@ -463,16 +468,24 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   warns that a set fits (`operator.sequence_reading`), and
   `name in ["a": 1]`, for a `str`, reads a dictionary, as a list of
   pairs holds no `str`. A brace after `in` is read as one after a
-  symbol is (EXPR-10): `n in {1, 2}` is a set and a brace of named
-  entries is configuration, so a keyed literal stands in parentheses,
-  `name in ({"a": 1})`. In the header
-  of an `if`, `for`, `switch`, `when`, or `while` a braced set stands in
-  parentheses too (CTRL-9). `in` is the membership word only after a
-  complete operand on its line (LEX-10). At the start of a line it is a
-  name and begins a statement (LEX-5); a line may break after it. It
-  has no negated form: `!(x in c)`. The `in` of a `for` (CTRL-12), of a
-  loop form (EXPR-17), of a `requires` (GEN-3) and before `arg_keys(Ps)`
-  (GEN-17) is that rule's own and no call of `in_`.
+  symbol is (EXPR-10): `n in {1, 2}` is a set and `name in {"a": 1}` a
+  dictionary. A named-entry brace there is configuration, so a keyed
+  literal whose keys are names stands in parentheses,
+  `name in ({key: 1})`. In the header of an `if`, `for`, `switch`,
+  `when`, or `while` every brace of an operand stands in parentheses
+  (CTRL-9): `if n in ({1, 2}) { ... }`. `in` is the membership word
+  only where an operand precedes it on its line (LEX-10). A line break
+  ignored inside parentheses, brackets, an angle-bracketed list or a
+  list's braces (LEX-5), or continued by `\` (LEX-26), begins no line
+  for this: `(day` and then a line `in closed)` is the test. Elsewhere
+  `in` first on its line is no membership word (LEX-5). After a
+  declaration or statement that can end it is a name and begins the
+  next. After an incomplete one it is none either: a header `if day`
+  and then a line `in closed { ... }` rejects. A line may break after
+  it. It has no negated form: `!(x in c)`. The `in` of a `for` (CTRL-12,
+  CTRL-15), of a loop form (EXPR-17, FN-19), of a `requires` (GEN-3) and
+  before `arg_keys(Ps)` (GEN-17) is that rule's own and no call of
+  `in_`.
 
   Accepted illustration, a fragment; core's contract gives the
   candidates:

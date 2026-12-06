@@ -602,10 +602,10 @@ expression; group a constant expression that uses them as operand data.
   parameter too. Where the candidates supply both, the list reading is
   preferred, and the call warns.
 
-  1. When candidates supply a list context and a set or a dictionary
-     context for an inline sequence literal, compare the otherwise
-     admitted combinations of readings across all such literals
-     together. The combinations compared are those of the candidates
+  1. When candidates supply more than one of a list, a set and a
+     dictionary context for an inline sequence literal, compare the
+     otherwise admitted combinations of readings across all such
+     literals together. The combinations compared are those of the candidates
      that A1 to A6 admit and R1 left, each taking the call's integer
      literals as its own parameters do.
   2. One combination outranks another if it takes a list where the other
@@ -696,6 +696,11 @@ expression; group a constant expression that uses them as operand data.
   impl const fn split(a: list<i64>, b: dict<str, i64>) -> str => "list, dictionary"
   impl const fn split(a: set<i64>, b: list<tuple<str, i64>>) -> str => "set, list"
 
+  operator empty<A, C>(a: A, items: C) -> str
+
+  impl const fn empty(a: i64, items: set<i64>) -> str => "set"
+  impl const fn empty(a: f64, items: dict<str, i64>) -> str => "dictionary"
+
   test list_readings {
       assert choose([8, 13]) == "list"
       assert lists([1], [2]) == "list, list"
@@ -709,6 +714,11 @@ expression; group a constant expression that uses them as operand data.
       # expect-error(operator, "operator.ambiguous")
       assert split([1, 2], ["a": 1]) == "list, dictionary"
   }
+
+  test set_or_dictionary {
+      # expect-error(operator, "operator.ambiguous")
+      assert empty(1, []) == "set"
+  }
   ```
 
   `choose([8, 13])` selects the list and warns. The third candidate of
@@ -718,6 +728,8 @@ expression; group a constant expression that uses them as operand data.
   of one pair and warns that a dictionary fits. Each call of `size`
   selects the list and warns (condition 8). `split([1, 2], ["a": 1])`
   is ambiguous: each candidate takes a list where the other does not.
+  So is `empty(1, [])`, with no list among its readings (condition 7),
+  though R3 would rank the first candidate.
 
   GEN-5h. **Integer literals (R3, R7).** The integer literals of a call
   stay the `i64` they are where a candidate takes every one of them so,
