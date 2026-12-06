@@ -398,8 +398,8 @@ valid (UNIT-8). A `false` ticks a signal only through a connection, as
 `from_beat` gives it one: written in the signal's own trace it rejects.
 Conformance source is planned, not supplied by this example.
 
-Accepted illustration, complete module, a fixed collection that has no
-child (TIME-7, TIME-9):
+Accepted illustration, complete module, a tuple, a struct and a fixed
+list that have no child (TIME-7, TIME-9):
 
 ```hgl
 module examples.no_child
@@ -436,7 +436,7 @@ fn left(pair: tuple<i64, tuple<>>) -> i64 {
     }
 }
 
-test a_collection_with_no_child {
+test a_type_with_no_child {
     assert eval mark(x: [1, 2, 3]) == [(), _, _]
     assert eval count_ticks(value: [(), _, ()]) == [1, _, _]
     assert eval count_empty(value: [Empty(), _, Empty()]) == [1, _, _]

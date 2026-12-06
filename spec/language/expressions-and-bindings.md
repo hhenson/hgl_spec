@@ -136,7 +136,8 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   connection. Scalar/connection reassignment across categories rejects.
   Persistent runtime history uses state/cache.
 - **EXPR-5.** An expected type contextualizes literals, constructors, a
-  collection's child read where that is checked when it runs (ERR-14), and
+  child of a type with children read where that is checked when it runs
+  (ERR-14), and
   a result (ERR-5, ERR-15), but
   cannot erase structural/atomic boundaries or nominal identity. An integer
   literal is an `f64` where one is expected: `let x: f64 = 1` binds `1.0`

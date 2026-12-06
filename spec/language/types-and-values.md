@@ -200,8 +200,10 @@ GEN-3 what a `strip_null_type` is.
 - **TYPE-15.** The suffix applies to the complete preceding type: `list<f64?>`
   has nullable elements; `list<f64>?` is a nullable list value. A present null
   is ordinary data, distinct from an invalid temporal input or silence. In a
-  collection read whole, an optional child that is not valid is null as well
-  (TIME-1); `valid` of the child tells the two apart.
+  type with children read whole (TIME-9), an optional child that is not
+  valid and that the whole value keeps, a field or a position, is null as
+  well (TIME-1), where a dictionary's entry that is not valid is left out
+  of it; `valid` of the child tells the two apart.
   Nullable/default lifted argument binding follows FN-11. `?` is written
   only in a type, where it declares nullability; no expression takes it.
   Field requiredness/defaults still follow TYPE-4.
