@@ -327,8 +327,10 @@ where a list of tuples is taken (`type.mismatch`); for
 given to a parameter or a pack entry of `signal` (`type.mismatch`,
 TST-5), where `fn from_beat(beat: bool) -> bool => on_tick(beat)` and
 `eval from_beat(beat: [true, _, false])` are admitted, and so are
-`eval on_ticks()` and, for `fn on_opt(tick: signal?) -> bool`,
-`eval on_opt()` and `eval on_opt(tick: null)`, which are one; and
+`eval on_ticks()` and, for `fn on_opt(tick: signal = null) -> bool`,
+`eval on_opt()` and `eval on_opt(tick: null)`, which are one, where
+`eval on_tick(tick: null)`, a `null` for a signal that is not optional,
+rejects (`type.mismatch`, TYPE-14); and
 `@timeout(5s)` before
 a `test` that is no integration test, and `@timeout(5)`, whose argument is no
 duration (`syntax.expected_token`); a declaration in a named test
