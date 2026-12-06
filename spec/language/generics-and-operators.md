@@ -73,7 +73,7 @@ expression; group a constant expression that uses them as operand data.
   that gives none binds such a parameter to none (FN-17); the declaration
   then gives no result where its result is that parameter, and its call
   is a statement: `fn through<R>(f: fn(i64) -> R, a: i64) -> R`, given a
-  function that gives none, gives none. GEN-7 checks that instance's body.
+  function that gives none, gives none. That instance's body is judged as GEN-7's I4 says.
 - **GEN-2.** Resolve every needed generic from actual inputs, requested output,
   or solvable equality. A generic struct application supplies all arguments or
   infers them from constructor fields and expected type. A type position, a
@@ -127,14 +127,14 @@ expression; group a constant expression that uses them as operand data.
   `requires T in enum` for every enum type and no other. The two struct
   categories are disjoint; a requirement for a struct of either kind
   writes `T in struct || T in abstract struct`. A membership of a type parameter in a set
-  of types, `requires T in {i64, f64}`, authorizes in the body (GEN-7) an
+  of types, `requires T in {i64, f64}`, authorizes in the body (GEN-7, D2) an
   operation that each listed type has a candidate for, `a < b` there, and
   a conversion or a function-type match that every listed type admits
-  (GEN-7); each instance selects its own candidate (GEN-5). One that a
-  listed type does not admit rejects at the declaration (GEN-7). A membership of a
+  (GEN-7, D4); each instance selects its own candidate (GEN-5; GEN-7, I1). One that a
+  listed type does not admit rejects at the declaration (GEN-7, D2, D4). A membership of a
   generic value parameter, `requires M in {.fast, .slow}`, authorizes in
   the body a call that gives M as an option (GEN-6) where each listed value
-  has a candidate that admits it, and each instance selects its own. A
+  has a candidate that admits it (GEN-7, D2), and each instance selects its own (GEN-7, I1). A
   positive conjunctive equality
   may bind one unresolved generic from known data, and so may a positive
   conjunctive `any` (GEN-10); under negation/disjunction
@@ -416,60 +416,56 @@ expression; group a constant expression that uses them as operand data.
   parameter `var`, which takes no connection there (GEN-5). Nor does a
   temporal candidate of `setitem_` or `setattr_` take a place that holds
   an ordinary value, whatever its other arguments are (GEN-5, GEN-21).
-- **GEN-7.** A generic body is checked under its stated requirements; choosing
-  a specialization does not authorize unrelated operations or reify a type/size
-  parameter as an ordinary numeric runtime value. A value parameter, a
-  list's size among them (GEN-13), is read in the body as the constant it
-  is: in `fn f<T, N>(items: list<T, N>)`, `N` may be a range's bound,
-  `0..<N`, or an index. It is judged once, where it
-  is declared, by what its `requires` states, and never again for the
-  generic arguments a call of it gives. A call of an operator in it is
-  admitted where those requirements make a candidate known to take it, and
-  the declaration rejects where they do not (`operator.no_candidate`). They
-  make one known where a candidate takes every generic argument they
-  admit, where a named operator requirement states the call (GEN-16), and,
-  under a membership, where each listed type has one (GEN-3). Each instance
-  then selects its own candidate (GEN-5). What that candidate asks of
-  the call is checked in the instance, as it is for the same call
-  written with the instance's types: a `var` parameter is given a place
-  (FN-15), a `const` parameter a constant, and the candidate is one the
-  call's setting admits, a value candidate in a node's hook or a value
-  function and, where a graph is built, a temporal candidate before a
-  value candidate that would be lifted, no value candidate that marks
-  a parameter `var` where an argument is a connection, no temporal one
-  that marks it for a place that holds an ordinary value, and the value candidate for an
-  all-scalar call (GEN-5). In the instance the call is of the type its
-  selected candidate gives, and what the body does with it is checked
-  there, as for the same body written with the instance's types. The
-  body of an instance that gives no result (GEN-1) is checked as that of
-  a function that declares no result (FN-7): in the instance of
-  `through` that a function giving none makes, a body `=> f(a)` is a
-  statement, and `{ return f(a) }` rejects (`type.mismatch`). A
-  constant index of a `list<T, N>` is checked in the instance too, where
-  N and the index are known (EXPR-7): `fn head<T, N>(xs: list<T, N>) -> T => xs[0]`
-  rejects for a `list<i64, 0>`. An
-  instance in which one of these does not hold rejects at the call that makes
-  the instance, with the code the call or the body written out would
-  have, and the report names the instance and the call in the body.
-  Where one instance makes another, that call is the one written outside
-  every generic body, and the report names each instance on the way.
-  A loop unrolled over
-  the keys of a pack among the declaration's generic parameters (GEN-17)
-  has its passes only where the pack is known, in an instance. What a
-  pass composes is checked there, the branch a constant `if` selects
-  (CTRL-16) and the pack given to a call (FN-19) with it, and one that
-  does not check rejects the call that made the instance. An operator
-  called in a pass is still one the requirements make known. A membership
-  authorizes a conversion or a function-type match that every listed type
-  admits (GEN-3), at any place that expects a type (an annotation, a
-  `var`, a result, an operand, an element, an argument; EXPR-5) and at a
-  parameter of function type (FN-17): under `requires T in {i64}`, the
-  body may give a `Child<T>` that inherits `Base<T>` where a `Base<i64>`
-  is expected (TYPE-3), and a named function that takes a `Stamp<i64>`
-  where a `const fn(Stamp<T>) -> i64` is expected. Each instance takes
-  the conversion or the function its own type admits. Where some listed
-  type does not admit the conversion or the match, the declaration
-  rejects (`type.mismatch`).
+- **GEN-7.** The body of a generic declaration is judged in two places,
+  and each thing judged of it is judged in one of them. Where it is
+  declared it is judged by what the declaration's `requires` states, for
+  all that holds whatever generic arguments it is given: the entries D1
+  to D4. Each instance, the declaration with the generic arguments a
+  call gives (GEN-13), is judged for what those arguments decide, and
+  for that alone: the entries I1 to I10. Both lists are closed for a
+  body. What is no body is judged by its own rule and is no entry here:
+  a signature and the kind of each parameter (GEN-1, GEN-13), a default
+  (UNIT-7, UNIT-8), a generic struct's or operator's declaration, and a
+  candidate against its operator (GEN-6). What D rejects is rejected
+  where the declaration is written, whatever its calls give: no call
+  excuses it, and it needs none to be reported. What D admits is judged
+  again for the generic arguments a call gives only as an entry of I
+  says. Choosing a specialization does not authorize unrelated
+  operations or reify a type/size parameter as an ordinary numeric
+  runtime value.
+
+  Where it is declared:
+
+  | Entry | What is judged | Rejects with |
+  | --- | --- | --- |
+  | D1 | The body under every rule of the language, a type parameter standing for a type of which the `requires` says all that is known, and a value parameter, a list's size among them (GEN-13), read as the constant it is, of a value not known: in `fn f<T, N>(items: list<T, N>)`, `N` may be a range's bound, `0..<N`, or an index. No rule rejects here for the value such a constant has, D2 and D3 aside: I5 and I8 judge that. A generic struct applied to a type pack is admitted here where some number of types the pack's cardinality admits fits the struct (GEN-10): I10 judges the number an instance has. What names no generic parameter is judged as in a declaration that has none: a loop unrolled over what names none has its passes here, and a constant `if` in a pass, where its condition names none, composes the branch it selects (CTRL-16). Any other `if` checks both its branches, whatever its condition, but where I6 selects one | The code the rule gives |
+  | D2 | A use of an operator whose candidate a call of the declaration decides (GEN-5). It is a call of the operator, by name or by symbol, that names a generic parameter in the type of an argument, in an option or a generic argument it gives (GEN-6, GEN-8), or in the output it requests; an operator given where a function type is expected (FN-17), where that type or a generic argument written with the operator names one; and a call given a function the body's own parameter holds, where a candidate requires a law of it (GEN-18). The use is admitted where the requirements make a candidate known to take it: a candidate takes every generic argument, and every function, they admit; a named operator requirement states the call (GEN-16); under a membership of a type parameter each listed type has one, and under a membership of a value parameter given as an option each listed value has one that admits it (GEN-3, GEN-6); or, in a loop over the fields of a struct, an `each` holds of the field's type (GEN-10). An operator called in a pass of I6 is still one the requirements make known | `operator.no_candidate` |
+  | D3 | A call of a function, or an application of a struct, that has a `requires` of its own: the body's stated requirements make that `requires` known to hold for what the call gives, a type, the type of a value parameter (GEN-13), the value of one or a constant worked out from it, and a law of a function the body's own parameter holds (GEN-18) alike. They make it known where it holds for everything they admit: under a membership, for each listed type or value. A condition on what names no generic parameter and no such function holds or does not, as in a declaration that has none. The caller states enough to satisfy the callee | `requires.unmet` |
+  | D4 | A conversion or a function-type match under a membership: every listed type admits it (GEN-3), at any place that expects a type (an annotation, a `var`, a result, an operand, an element, an argument; EXPR-5) and at a parameter of function type (FN-17). Under `requires T in {i64}`, the body may give a `Child<T>` that inherits `Base<T>` where a `Base<i64>` is expected (TYPE-3), and a named function that takes a `Stamp<i64>` where a `const fn(Stamp<T>) -> i64` is expected | `type.mismatch` |
+
+  In each instance:
+
+  | Entry | What is judged | Rejects with |
+  | --- | --- | --- |
+  | I1 | The candidate of each use of an operator that D2 admitted, and the conversion or the function of D4: each instance selects its own (GEN-5), as the same use written with the instance's types and values does, with the output a call requests, and one the call's setting admits: a value candidate in a node's hook or a value function and, where a graph is built, a temporal candidate before a value candidate that would be lifted, no value candidate that marks a parameter `var` where an argument is a connection, no temporal one that marks it for a place that holds an ordinary value, and the value candidate for an all-scalar call. An assignment into a connection whose type has no temporal candidate rejects here (GEN-16, GEN-21) | The code the use written out would have |
+  | I2 | What the selected candidate asks of the call: a `var` parameter is given a place (FN-15), a `const` parameter a constant | The code the call written out would have |
+  | I3 | The type the selected candidate gives: the call is of that type in the instance, and each use the body makes of it is judged there, as for the same body written with the instance's types | The code the body written out would have |
+  | I4 | A body that gives no result, a type parameter being bound to none (GEN-1): it is judged as that of a function that declares no result (FN-7). In the instance of `through` that a function giving none makes, a body `=> f(a)` is a statement, and `{ return f(a) }` rejects | `type.mismatch` |
+  | I5 | A constant index of a `list<V, N>` or of an `atomic<list<V, N>>` (EXPR-7, GEN-21), where the size or the index is a generic value parameter or is worked out from one, so that the two are known together only here: `fn head<T, N>(xs: list<T, N>) -> T => xs[0]` rejects for a `list<i64, 0>` | The code GEN-21 gives: proposed there, `list.index` |
+  | I6 | What a generic argument unrolls or selects (CTRL-15, CTRL-16). A loop unrolled, as a statement or as a loop form (EXPR-17, FN-19), over the keys of a pack among the declaration's generic parameters (GEN-17), over the fields of a struct that a type parameter stands for (GEN-10), or over a range or a fixed-size list whose bound or size names a generic value parameter (EXPR-16): it has its passes only where that is known, and what each pass composes is judged here. The branch a constant `if` selects where a generic argument decides it: in a pass, by a condition that names a generic value parameter or the name of such a loop, and by `key in arg_keys(Ps)` for such a pack, in a pass or outside one. The pack given to a call (FN-19) | The code the pass, the branch or the call written out would have |
+  | I7 | The instances a call makes: the one its generic arguments name, and those that instance's body calls for, at any depth, within the implementation's bound (GEN-13) | `generic.instance_limit` |
+  | I8 | As I5 judges an index, so every other rule that rejects for the value of a constant is judged here, where the constant is a generic value parameter or is worked out from one (UNIT-13). That head decides which rules they are; such as a `switch` label that duplicates another (CTRL-6), a size that is no size (TYPE-10, TYPE-11), a number or a name that is no member of its enum (TYPE-7), a key or a member written twice in a dictionary or a set (EXPR-9), a duration or a key that TIME-8 bounds, and a constant expression that fails where a constant is required (ERR-9). The `requires` of what the body calls or applies is not among them: D3 judges it, the value of a constant included | The code the rule gives |
+  | I9 | The delta of a type that names a type parameter: a `delta` type the body writes of one, `delta<T>` or `delta<Box<T>>`, and the delta that `delta_value` of an endpoint of such a type gives, its type written in the body or not (ERR-14). It stays as written where it is declared and is the delta of the instance's type here (TYPE-16). A type that has none rejects: a `signal` and, proposed, a `Type` or a type that holds one (TYPE-18). And a read of the delta of what the instance makes a window of a duration rejects where its place is neither a `result` nor a `delta<T>?` (TYPE-11): a place of `result<delta<T>, error>` or of `delta<T>?` is one that every instance that has a delta admits (ERR-14) | `delta.unsupported_shape`; for the window's read, `payload.unguarded` |
+  | I10 | An application of a generic struct in which an argument names a type pack among the declaration's generic parameters (GEN-10), `Pair<Ts>`, wherever the body writes it: in an annotation, a construction or a generic argument. The pack stands for as many arguments as it holds in the instance, and the struct takes that number or does not, as in the same application written with the instance's types: a `struct Pair<A, B>` takes a pack of two, and `Pair<Ts>` rejects in the instance whose pack holds one | `generic.argument_count` |
+
+  An instance in which an entry of I1 to I6 or I8 to I10 does not hold
+  rejects at the call that makes the instance, with the code its entry
+  gives, and the report names the instance and what in the body does
+  not hold: the call in the body, where the entry judges one, and else
+  the statement, the expression or the type. Where one instance makes
+  another, the call rejected is the one written outside every generic
+  body, and the report names each instance on the way. Where I7 does
+  not hold, the program rejects as GEN-13 says.
 - **GEN-8.** `instantiate` requests candidates, not calls or exports. `_` there
   retains a generic parameter. A call may supply its generic arguments as a
   generic constructor does, `count<i64>(3)`. It may supply the first of them
@@ -548,7 +544,8 @@ expression; group a constant expression that uses them as operand data.
   admits; one whose only parameter is a pack that admits none may be named
   bare. An argument that names a type pack stands for as many as that pack
   holds; where that is a range, the application rejects only when no length
-  in it fits. A type pack is given to `tuple` too: `tuple<Ts>` is the
+  in it fits (GEN-7, D1, I10). A type pack is given to `tuple` too:
+  `tuple<Ts>` is the
   tuple of the pack's types, in their order, and a parameter of that
   type binds `Ts` from the tuple it is given. When `Ts` is empty,
   `tuple<Ts>` is `tuple<>`. Passing `()` to a parameter of that type
@@ -596,8 +593,8 @@ expression; group a constant expression that uses them as operand data.
   `each` is a positive conjunct of it, a loop in the body over a value
   of `S` (CTRL-15) is judged where it is declared with a field of a type
   the `each` holds of, so its body makes an operation known for the
-  field as a requirement of `T` does for a `T` (GEN-7), and each
-  instance has the loop's passes for the fields of `S`: for an abstract
+  field as a requirement of `T` does for a `T` (GEN-7, D2), and each
+  instance has the loop's passes for the fields of `S` (GEN-7, I6): for an abstract
   `S`, only those `S` declares or inherits, not a concrete child's further
   fields (CTRL-15). Under
   any other `requires` the `each` makes nothing known in the body.
@@ -705,12 +702,12 @@ expression; group a constant expression that uses them as operand data.
   `requires iadd_(var T, T)` holds where the candidate for two T takes
   its first as a place, and `requires !bump(var T)` where no candidate
   for a T does. A body is still checked against the candidate its
-  instance selects (GEN-7): where that one marks a parameter `var`, the
+  instance selects (GEN-7, I2): where that one marks a parameter `var`, the
   argument given is a place (FN-15). A requirement of `setitem_` or
   `setattr_` so says nothing of a temporal candidate: an assignment into
   a connection in a generic graph is admitted under it where it is
-  declared, and each instance rejects where its type has no temporal
-  candidate (GEN-21, `operator.no_candidate`). Proposed: a modifier stands before a
+  declared (GEN-7, D2), and each instance rejects where its type has no temporal
+  candidate (GEN-7, I1; GEN-21, `operator.no_candidate`). Proposed: a modifier stands before a
   type argument of an operator requirement and nowhere else: before an
   argument of a constraint predicate, `associative(var f)`, or before
   what is no type, a category or a set, it rejects.
@@ -857,18 +854,20 @@ expression; group a constant expression that uses them as operand data.
   Of a body's own parameter that takes a function, a predicate holds in
   that body only where the declaration's `requires` states it: the body
   knows nothing of the function given (FN-17) and is judged where it is
-  declared (GEN-7). So a function that gives its parameter on to a call
+  declared (GEN-7, D2, D3). So a function that gives its parameter on to a call
   that requires a law states the law, `requires associative(f)`, and a
   call of it with a function that has not the law rejects at that call. One
   that states none and gives its parameter on to such a call rejects
-  where it is declared (`operator.no_candidate`), also where what it
-  calls has a candidate for the law holding and one for it not holding:
-  between them they take every function and neither takes every one
-  (GEN-7). A function that takes either declares the law as its own
+  where it is declared. A call of an operator rejects with
+  `operator.no_candidate` (GEN-7, D2), also where the operator
+  has a candidate for the law holding and one for it not holding:
+  between them they take every function and neither takes every one.
+  A call of a function whose own `requires` states the law rejects with
+  `requires.unmet` (GEN-7, D3). A function that takes either declares the law as its own
   generic value parameter, `<const associative: bool = associative(f)>`,
   with `requires associative in {true, false}`, and gives it on,
   `fold{associative: associative}(f, a, b)`: each instance then selects
-  its own candidate (GEN-3).
+  its own candidate (GEN-3; GEN-7, I1).
 
 - **GEN-19.** Index and member syntax bind `getitem_` and
   `getattr_` wherever a value or a connection is read by an index or a
@@ -1423,6 +1422,53 @@ given two `i64` matches them equally, and `amb(1, 1)` rejects
 (`operator.ambiguous`). `amb(1, "a")` and `amb("a", 1)` select one each.
 A third candidate, `impl const fn amb(a: i64, b: i64) -> i64`, takes
 `amb(1, 1)` and ends the warning.
+
+Accepted declaration fragments and deliberate rejections, one row for
+each entry of GEN-7. Each rejection is a source rejection, made where
+the program is compiled, with the code its row states; a code marked
+proposed is not yet agreed. "Below" is a fragment of this section; the
+declarations of one row stand together.
+
+| Entry | Program | Observation |
+| --- | --- | --- |
+| D1 | `const fn keep<T>(a: T) -> i64 => a` | Rejects where it is declared (`type.mismatch`): a `T` is no `i64`, though every call may give one |
+| D2 | `less` and `wrap`, below; `ratio_in`, below, whose call names `z` in an option alone | `less` with no `requires` rejects where it is declared (`operator.no_candidate`), and so does `ratio_in` with none |
+| D3 | `const fn bounded<T>(a: T) -> T requires T in {i64, f64} => a` and `const fn relay<U>(a: U) -> U => bounded(a)`. And `const fn one_only<const X: f64>(v: f64) -> f64 requires X == 1.0 => v` and `const fn outer<const Y: f64>(v: f64) -> f64 => one_only<Y>(v)` | `relay` rejects where it is declared (`requires.unmet`), though each call gives an `i64`. With `requires U in {i64, f64}`, or `requires U == i64`, it is accepted. `outer` rejects where it is declared too (`requires.unmet`), though each call gives 1.0; with `requires Y == 1.0` it is accepted |
+| D4 | `parent` and `go`, below | Each is accepted with `requires T in {i64}`, and rejects where it is declared (`type.mismatch`) with `requires T in {str}` |
+| I1 | `wrap`, below. And `operator amb<A, B>(a: A, b: B) -> i64` with candidates for `(i64, B)`, for `(A, i64)` and for `(A, B)`, called in `const fn pair<T>(a: T, b: T) -> i64 => amb(a, b)` | `wrap(7)` is 1 and `wrap(true)` is 2. `pair` is accepted: the third candidate takes every `T`. `pair("a", "b")` selects it; `pair(1, 1)` rejects at that call (`operator.ambiguous`), as `amb(1, 1)` does (GEN-6) |
+| I2 | `through` and `bump`, below | `through(3)` rejects at that call (`binding.immutable`) |
+| I3 | `inferred` and `first_of`, below | `inferred(3)` rejects at that call (`type.mismatch`); `first_of(5)` is 5 and `first_of("s")` is 1 |
+| I4 | `fn through<R>(f: fn(i64) -> R, a: i64) -> R { return f(a) }`, given a `record` that gives none | `through(record, count)` rejects at that call (`type.mismatch`); with the body `=> f(a)` it is a statement |
+| I5 | `fn head<T, N>(xs: list<T, N>) -> T => xs[0]` | Accepted where declared; rejects at a call that gives a `list<i64, 0>` (GEN-21; proposed code `list.index`) |
+| I6 | `tagged` and `labelled` of FN-19's fragments ([functions](functions-and-phases.md)), and `fn numbered(key: i64, price: f64) -> f64 => price`, with `price` a connection of `f64` | `tagged(labelled, price)` is accepted. `tagged(numbered, price)` rejects at that call (`type.mismatch`): in its instance the pass for `key` gives a `str`, and `f(...given)` gives it to a parameter that is an `i64` |
+| I7 | `climb`, below | `climb<0>(3)` rejects (`generic.instance_limit`) |
+| I8 | `pick`, below | `pick` is accepted where declared, and so is `pick<2>(v)`. `pick<1>(v)` rejects at that call (`switch.duplicate_label`), the report naming the instance `pick<1>` and the label `K` |
+| I9 | `watch`, below, with `count` a connection of `i64`, `prices` one of `rolling_window<f64, 3s, 2s>` and `tick` a `signal` | `watch` is accepted where declared, and so are `watch(count)` and `watch(prices)`. `watch(tick)` rejects at that call (`delta.unsupported_shape`), the report naming the instance and the `delta<T>`. With `let d: delta<T> = delta_value(x)` in its place, `watch` is still accepted where declared and `watch(count)` with it, and `watch(prices)` rejects at that call (`payload.unguarded`) |
+| I10 | `struct Pair<A, B> { fields: tuple<A, B> }` and `check`, below | `check` is accepted where declared: a pack of two fits `Pair`. `check((1, 2))` is accepted. `check((1,))` rejects at that call (`generic.argument_count`), the report naming the instance and `Pair<Ts>`. With `...Ts{3:*}`, `check` rejects where it is declared (`generic.argument_count`): no length it admits fits |
+
+```hgl
+const fn pick<const K: i64>(v: i64) -> str {
+    switch v {
+        case 1: return "one"
+        case K: return "other"
+    }
+    return "none"
+}
+
+fn watch<T>(x: T) -> bool {
+    when modified(x) {
+        let d: result<delta<T>, error> = delta_value(x)
+        return true
+    }
+}
+
+const fn check<...Ts>(xs: tuple<Ts>) -> bool {
+    let p: Pair<Ts>? = null
+    return true
+}
+```
+
+Conformance planned.
 
 An instance checked for what its candidate asks (GEN-7): with
 `operator bump<T>(value: T) -> i64`, a candidate for every `T`, and one
