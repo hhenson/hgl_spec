@@ -47,10 +47,17 @@ ordinary HGL statements. Target-specific bodies are separate provider artifacts.
   `ref` mark, constraints, and admitted failures. Native implicit conversions
   cannot satisfy an incompatible contract. Duplicate declarations or selected
   implementations are errors, not overloads. An implementation with no
-  declaration of its name and role in its module rejects, selected or not
-  (`native.missing_declaration`). One whose name and role a declaration of
-  its module has, and whose signature matches no such declaration, rejects
-  too (`native.signature`).
+  native declaration of its name and role in its module rejects, selected
+  or not (`native.missing_declaration`). One whose name and role a native
+  declaration of its module has, and whose signature matches no such
+  declaration, rejects too (`native.signature`). A declaration that is
+  not native is none of these: a function whose body is HGL completes
+  nothing. Where the implementation is of a function that is no candidate
+  and its name is not free to a function of its role in its module
+  (UNIT-5), a function of that role, a struct, a constant or an import
+  having it, it rejects as any second binding of the name does
+  (`name.duplicate`), and `native.missing_declaration` is its code only
+  where the name is free.
   Implementations in different parts are alternatives for selection; two in
   one part are duplicates. Native candidates of one operator that differ in
   role or parameter types are distinct declarations, and an implementation
@@ -135,6 +142,8 @@ native type constructed; and a second `size` in `Handle`. In the part,
 `native const fn describe(value: str) -> str {}` matches no declaration
 of `describe` (`native.signature`), and `native const fn absent() -> i64 {}`
 has none of its name (`native.missing_declaration`);
+`native const fn larger(handle: Handle, limit: i64) -> bool {}` takes the
+name of a function whose body is HGL (`name.duplicate`);
 `native const fn describe(value: i64) -> str { inject out }` rejects
 (`native.const_inject`), and so does that body with `start;` in the
 `inject`'s place (`native.const_hook`). Conformance is

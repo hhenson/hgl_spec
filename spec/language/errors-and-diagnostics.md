@@ -315,8 +315,8 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | operator | `impl.configuration` | Candidate does not declare a configuration parameter of its operator (GEN-6, FN-18); the candidate's name |
 | operator | `property.duplicate` | A domain that a second property clause of an operator names, or that one clause names twice, or a property that one clause gives twice (GEN-9); the later domain or property |
 | type | `property.domain` | Domain of a property clause names a generic parameter (GEN-9); the domain |
-| name | `native.missing_declaration` | Native implementation with no declaration of its name and role in its module (NATIVE-2); function name |
-| name | `native.signature` | Native implementation whose signature matches no declaration of its name and role (NATIVE-2); function name |
+| name | `native.missing_declaration` | Native implementation with no native declaration of its name and role in its module; one of a function that is no candidate, only where its name is free to it in that role (NATIVE-2, UNIT-5); function name |
+| name | `native.signature` | Native implementation whose name and role a native declaration of its module has, and whose signature matches no such declaration (NATIVE-2); function name |
 | phase | `native.const_hook` | Native const implementation has a lifecycle hook (NATIVE-3); hook |
 | phase | `native.const_inject` | Native const implementation has an `inject` (NATIVE-3); `inject` |
 | phase | `native.hook_without_when` | Start or stop hook with no `when` hook (NATIVE-3); hook |
