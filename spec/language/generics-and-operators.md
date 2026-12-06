@@ -108,9 +108,10 @@ expression; group a constant expression that uses them as operand data.
   a function's, a candidate's, a struct's, or an operator's, which it takes
   where a call or an application neither gives it nor resolves it (GEN-8).
   Defaults are taken together and last of all: each parameter that what is
-  written, the place, the arguments and the equalities of `requires` (GEN-3)
+  written, the place, the arguments and what `requires` binds, by an
+  equality or a positive `any` (GEN-3, GEN-10),
   leave unresolved takes its default, one that names an earlier generic
-  parameter being of what that parameter takes, and an equality may then bind
+  parameter being of what that parameter takes, and `requires` may then bind
   another parameter from them, so the order parameters are declared in never
   changes whether a call is admitted or what it resolves.
   A type parameter and a pack have none.
@@ -519,7 +520,7 @@ expression; group a constant expression that uses them as operand data.
   `any T in types(Ts)` holds where its body holds for at least one, and
   over none it does not hold. Where an `any` stands as a positive conjunct
   and its body is an equality that names an unresolved generic, the first
-  element, in the pack's order, for which the equality can hold binds that
+  element, in the pack's or the view's order, for which the equality can hold binds that
   generic (GEN-3), and what follows is checked against the binding:
   `any arg in arg_keys(As) { As[arg] == dict<K, Ps[arg]> }` holds where at
   least one argument is a dictionary of its parameter's type, and K is the
@@ -599,7 +600,13 @@ expression; group a constant expression that uses them as operand data.
   view is written after the `in` of an `each` or an `any` in a `requires`
   (GEN-3), and nowhere else. `each T in field_types(S) { ... }` checks
   every field's type, and holds for a struct that has no field, where an
-  `any` does not. It is tested wherever its `requires` is, as one term
+  `any` does not. An `any` over the view that stands as a positive
+  conjunct binds an unresolved generic as one over a pack does, the
+  fields taken in the view's order: with
+  `struct Row { cells: list<i64, 5> }` and
+  `const fn width<S, const N: i64 = 3>(value: S) -> i64 requires any T in field_types(S) { T in {list<i64, N>, list<f64, N>} } => N`,
+  `width(row)` of a `Row` is 5, the field binding N before its default is
+  taken (GEN-2). It is tested wherever its `requires` is, as one term
   of it, and reads no body. The whole `requires` decides (GEN-15): a
   candidate whose `requires` does not hold is no candidate of the call
   (GEN-5), nor of a named operator requirement that asks only whether
