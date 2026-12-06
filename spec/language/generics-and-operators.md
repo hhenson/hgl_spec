@@ -1066,7 +1066,12 @@ expression; group a constant expression that uses them as operand data.
   too: one that declares a fixed parameter in a pack's place rejects where
   it is declared. Proposed: with the code `impl.pack`. A candidate for one
   argument alone writes the pack with that cardinality,
-  `values: ...i64{1}`.
+  `values: ...i64{1}`. The operator's configuration parameters (FN-18)
+  are among those every candidate takes: a candidate that does not
+  declare one of them in its own configuration rejects where it is
+  declared (`impl.configuration`): with
+  `operator rounded{places: i64 = 2}(value: f64) -> f64`,
+  `impl const fn rounded(value: f64) -> f64` does.
   A candidate's shape honors them and the operator's generic relationships,
   and it may declare further options of its own, each with a default or
   without. A candidate takes each parameter the operator declares as the
@@ -1188,7 +1193,7 @@ expression; group a constant expression that uses them as operand data.
   all that holds whatever generic arguments it is given: the entries D1
   to D4. Each instance, the declaration with the generic arguments a
   call gives (GEN-13), is judged for what those arguments decide, and
-  for that alone: the entries I1 to I10. Both lists are closed for a
+  for that alone: the entries I1 to I11. Both lists are closed for a
   body. What is no body is judged by its own rule and is no entry here:
   a signature and the kind of each parameter (GEN-1, GEN-13), a default
   (UNIT-7, UNIT-8), a generic struct's or operator's declaration, and a
@@ -1214,17 +1219,18 @@ expression; group a constant expression that uses them as operand data.
   | Entry | What is judged | Rejects with |
   | --- | --- | --- |
   | I1 | The candidate of each use of an operator that D2 admitted, and the conversion or the function of D4: each instance selects its own (GEN-5), as the same use written with the instance's types and values does, with the output a call requests, and one the call's setting admits: a value candidate in a node's hook or a value function and, where a graph is built, a temporal candidate before a value candidate that would be lifted, no value candidate that marks a parameter `var` where an argument is a connection, no temporal one that marks it for a place that holds an ordinary value, and the value candidate for an all-scalar call. An assignment into a connection whose type has no temporal candidate rejects here (GEN-16, GEN-21) | The code the use written out would have |
-  | I2 | What the selected candidate asks of the call: a `var` parameter is given a place (FN-15), a `const` parameter a constant | The code the call written out would have |
+  | I2 | What the selected candidate asks of the call: a `var` parameter is given a place (FN-15), a `const` parameter a constant, and no `expect` of it is false of the constants the call gives (FN-20) | The code the call written out would have |
   | I3 | The type the selected candidate gives: the call is of that type in the instance, and each use the body makes of it is judged there, as for the same body written with the instance's types | The code the body written out would have |
   | I4 | A body that gives no result, a type parameter being bound to none (GEN-1): it is judged as that of a function that declares no result (FN-7). In the instance of `through` that a function giving none makes, a body `=> f(a)` is a statement, and `{ return f(a) }` rejects | `type.mismatch` |
   | I5 | A constant index of a `list<V, N>` or of an `atomic<list<V, N>>` (EXPR-7, GEN-21), where the size or the index is a generic value parameter or is worked out from one, so that the two are known together only here: `fn head<T, N>(xs: list<T, N>) -> T => xs[0]` rejects for a `list<i64, 0>` | The code GEN-21 gives: proposed there, `list.index` |
   | I6 | What a generic argument unrolls or selects (CTRL-15, CTRL-16). A loop unrolled, as a statement or as a loop form (EXPR-17, FN-19), over the keys of a pack among the declaration's generic parameters (GEN-17), over the fields of a struct that a type parameter stands for (GEN-10), or over a range or a fixed-size list whose bound or size names a generic value parameter (EXPR-16): it has its passes only where that is known, and what each pass composes is judged here. The branch a constant `if` selects where a generic argument decides it: in a pass, by a condition that names a generic value parameter or the name of such a loop, and by `key in arg_keys(Ps)` for such a pack, in a pass or outside one. The pack given to a call (FN-19) | The code the pass, the branch or the call written out would have |
   | I7 | The instances a call makes: the one its generic arguments name, and those that instance's body calls for, at any depth, within the implementation's bound (GEN-13) | `generic.instance_limit` |
-  | I8 | As I5 judges an index, so every other rule that rejects for the value of a constant is judged here, where the constant is a generic value parameter or is worked out from one (UNIT-13). That head decides which rules they are; such as a `switch` label that duplicates another (CTRL-6), a size that is no size (TYPE-10, TYPE-11), a number or a name that is no member of its enum (TYPE-7), a key or a member written twice in a dictionary or a set (EXPR-9), a duration or a key that TIME-8 bounds, and a constant expression that fails where a constant is required (ERR-9). The `requires` of what the body calls or applies is not among them: D3 judges it, the value of a constant included | The code the rule gives |
+  | I8 | As I5 judges an index, so every other rule that rejects for the value of a constant is judged here, where the constant is a generic value parameter or is worked out from one (UNIT-13). That head decides which rules they are; such as a `switch` label that duplicates another (CTRL-6), a size that is no size (TYPE-10, TYPE-11), a number or a name that is no member of its enum (TYPE-7), a key or a member written twice in a dictionary or a set (EXPR-9), a duration or a key that TIME-8 bounds, and a constant expression that fails where a constant is required (ERR-9). The rejection of a call by an `expect` of the function it calls is among them (FN-20), and for it a `Type` that names a type parameter, `type(x)` of an `x: T`, is such a constant too (TYPE-18). The `requires` of what the body calls or applies is not among them: D3 judges it, the value of a constant included | The code the rule gives |
   | I9 | The delta of a type that names a type parameter: a `delta` type the body writes of one, `delta<T>` or `delta<Box<T>>`, and the delta that `delta_value` of an endpoint of such a type gives, its type written in the body or not (ERR-14). It stays as written where it is declared and is the delta of the instance's type here (TYPE-16). A type that has none rejects: a `signal` and, proposed, a `Type` or a type that holds one (TYPE-18). And a read of the delta of what the instance makes a window of a duration rejects where its place is neither a `result` nor a `delta<T>?` (TYPE-11): a place of `result<delta<T>, error>` or of `delta<T>?` is one that every instance that has a delta admits (ERR-14) | `delta.unsupported_shape`; for the window's read, `payload.unguarded` |
   | I10 | An application of a generic struct in which an argument names a type pack among the declaration's generic parameters (GEN-10), `Pair<Ts>`, wherever the body writes it: in an annotation, a construction or a generic argument. The pack stands for as many arguments as it holds in the instance, and the struct takes that number or does not, as in the same application written with the instance's types: a `struct Pair<A, B>` takes a pack of two, and `Pair<Ts>` rejects in the instance whose pack holds one | `generic.argument_count` |
+  | I11 | A type parameter that the instance binds to `signal`, with `?` or without: the body is judged as the same body written with `signal` is, wherever a `signal` is no part of another type (TYPE-12, TYPE-14). A connection of that type as an entry of a tuple or of a list written out (EXPR-8, EXPR-9), or given to a field whose type is a type parameter or the nullable of one that this connection decides (TYPE-5, GEN-2). A field whose parameter the constructor's written arguments, the type expected or another field decides has that type where the body is declared, and D1 judges what it is given; and a type the body writes with the parameter that is none for a `signal`, `tuple<T, f64>`, `Box<T>` or a local's `T` | `signal.position` |
 
-  An instance in which an entry of I1 to I6 or I8 to I10 does not hold
+  An instance in which an entry of I1 to I6 or I8 to I11 does not hold
   rejects at the call that makes the instance, with the code its entry
   gives, and the report names the instance and what in the body does
   not hold: the call in the body, where the entry judges one, and else
@@ -1268,6 +1274,10 @@ expression; group a constant expression that uses them as operand data.
 - **GEN-9.** Property clauses apply to explicit concrete domains. Missing
   metadata gives no algebraic guarantee. Recorded laws are contracts, not
   proofs authorizing reassociation across overflow or floating-point effects.
+  A domain that names a generic parameter is not concrete, and rejects
+  where it is declared (`property.domain`), as
+  `properties<T> { associative }` does on
+  `operator joined<T>(lhs: T, rhs: T) -> T`.
   A clause gives its properties to each domain it names:
   `properties<i64, f64> { associative }` declares the law for `i64` and
   for `f64`. The identity it gives is a value of each of those types, and
@@ -1325,7 +1335,18 @@ expression; group a constant expression that uses them as operand data.
   the view of a `Box<i64?>` is `i64?`. It is the type declared, whatever
   the field holds: a field of an abstract struct gives that struct. The
   view is written after the `in` of an `each` or an `any` in a `requires`
-  (GEN-3), and nowhere else. `each T in field_types(S) { ... }` checks
+  (GEN-3), and nowhere else. It is given one argument, positional and
+  written as a name: given none, several, a named argument, or one that
+  is no name, it rejects (`field_types.form`), as `field_types()`,
+  `field_types(S, U)`, `field_types(s: S)`, `field_types(3)` and
+  `field_types((S))` do: a name in parentheses is not written as a name.
+  That code is of the argument's form alone. The name stands in a type
+  position and rejects there as any name does, at the name: one that
+  nothing binds with `name.unknown` (UNIT-10), `field_types(Missing)`,
+  and one that binds no single type, a local, a function, a generic
+  value parameter or a type pack, with `type.not_a_type`,
+  `field_types(value)` of a parameter `value`.
+  `each T in field_types(S) { ... }` checks
   every field's type, and holds for a struct that has no field, where an
   `any` does not. An `any` over the view that stands as a positive
   conjunct binds an unresolved generic as one over a pack does, the
@@ -1427,6 +1448,9 @@ expression; group a constant expression that uses them as operand data.
   compile-time data; a named operator requirement tests callability with the
   supplied types. A result arrow constrains that operator's result type and
   is not admitted on a predicate call. This grants no arbitrary function calls.
+  What a named operator requirement is given are types: an argument that
+  is a value, `leaf(7)`, or a set, `leaf({i64, str})`, rejects where the
+  requirement is written (`requirement.operand`).
   A requirement names a value operation, whatever declares it: it is tested
   against the operator's value candidates, and holds where one most-specific
   value candidate takes the types supplied (GEN-5). So what a graph requires
@@ -1659,7 +1683,7 @@ expression; group a constant expression that uses them as operand data.
   | Atomic projection of a connection (EXPR-7) | The lifted call of the value candidate (FN-6) |
   | A child of a structural connection by a key or an index that is itself a connection (GEN-21, TIME-10) | The temporal candidate, the key its input, or the value candidate lifted (FN-6) where the type declares no temporal one |
   | Structural projection of a connection, in composition (EXPR-7) | The temporal candidate, or the value candidate lifted (FN-6) where the type declares no temporal one; core's selects the child connection and creates no node, but for an index of a list that grows which GEN-21 has followed as a connection is |
-  | In a hook, a collection's child, `parts[i]` or `quote.bid`, a `ref` parameter's child among them (ERR-14, TIME-9, FN-16) | No call: it is an endpoint, and ERR-14 says how its payload is read |
+  | In a hook, a child of a type with children, `parts[i]` or `quote.bid`, a `ref` parameter's child among them (ERR-14, TIME-9, FN-16) | No call: it is an endpoint, and ERR-14 says how its payload is read |
   | A property of a capability (TIME-8), of a native type (NATIVE-6) or of a `delta<T>` (TYPE-16); `.value` and `.error` of a result (ERR-3) or of a capture (ERR-7) | No call: each is the language's own form, and takes no candidate |
 
   Accepted illustration, a fragment; the parameter names are those core's
@@ -2210,6 +2234,7 @@ declarations of one row stand together.
 | I8 | `pick`, below | `pick` is accepted where declared, and so is `pick<2>(v)`. `pick<1>(v)` rejects at that call (`switch.duplicate_label`), the report naming the instance `pick<1>` and the label `K` |
 | I9 | `watch`, below, with `count` a connection of `i64`, `prices` one of `rolling_window<f64, 3s, 2s>` and `tick` a `signal` | `watch` is accepted where declared, and so are `watch(count)` and `watch(prices)`. `watch(tick)` rejects at that call (`delta.unsupported_shape`), the report naming the instance and the `delta<T>`. With `let d: delta<T> = delta_value(x)` in its place, `watch` is still accepted where declared and `watch(count)` with it, and `watch(prices)` rejects at that call (`payload.unguarded`) |
 | I10 | `struct Pair<A, B> { fields: tuple<A, B> }` and `check`, below | `check` is accepted where declared: a pack of two fits `Pair`. `check((1, 2))` is accepted. `check((1,))` rejects at that call (`generic.argument_count`), the report naming the instance and `Pair<Ts>`. With `...Ts{3:*}`, `check` rejects where it is declared (`generic.argument_count`): no length it admits fits |
+| I11 | `second_of`, below, with `bid` a connection of `f64` and `tick` a `signal` | `second_of` is accepted where declared, and so is `second_of(bid, bid)`. `second_of(tick, bid)` rejects at that call (`signal.position`), the report naming the instance and the entry `x`: `tuple<signal, f64>` is no type (EXPR-8) |
 
 ```hgl
 const fn pick<const K: i64>(v: i64) -> str {
@@ -2231,6 +2256,8 @@ const fn check<...Ts>(xs: tuple<Ts>) -> bool {
     let p: Pair<Ts>? = null
     return true
 }
+
+fn second_of<T>(x: T, bid: f64) -> f64 => (x, bid)[1]
 ```
 
 Conformance planned.

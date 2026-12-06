@@ -3,9 +3,9 @@
 Status: agreed publication, handler, state/cache, and capability baseline.
 TIME-11, the alarm, is agreed. TIME-12, the run-wide keyed store, is
 agreed, but for what begins "Proposed:" in it: that sentence and those
-after it in its paragraph are proposed. Collection validity with
-`all_valid` (TIME-9), and the read of a collection's child and of a
-collection whole (TIME-1) are agreed. The sentence of TIME-9 that begins
+after it in its paragraph are proposed. The validity of a type with
+children, with `all_valid` (TIME-9), and the read of its child and of it
+whole (TIME-1) are agreed. The sentence of TIME-9 that begins
 "Proposed:" is proposed.
 
 ## Grammar
@@ -44,7 +44,7 @@ chapter.
   where the value is valid, is none (TIME-7). A
   payload read requires
   admission/readability; metadata may observe an invalid endpoint.
-  A child of a collection (TIME-9), an element, a field or an entry, is an
+  A child of a type with children (TIME-9), an element, a field or an entry, is an
   endpoint whether or not it is valid: `parts[1]` is given to `valid` and
   passed on as a connection while it is invalid. In a hook, a read of a
   child's value, or of its `delta_value`, requires that child's admission:
@@ -103,7 +103,8 @@ chapter.
   undefined. Input activity controls notification; required validity
   controls admission. Mutation of output and mutation of configuration are
   different effects.
-- **TIME-3.** Function-level `when` conditions are checked in source order.
+- **TIME-3.** Function-level `when` conditions are checked in source order,
+  after the node's `expect` lines that read an input (FN-20).
   The first satisfied condition runs its body first. If that body completes
   without returning, checking continues with the next condition. A `return`
   exits the function's current evaluation; later handlers are not reached
@@ -153,7 +154,11 @@ chapter.
   A `when` nested in another block is rejected.
 - **TIME-4.** Aggregate subscriptions cover every handler. Node-wide validity
   includes only requirements common to executable handlers; other guards stay
-  per-handler. A payload read under manual admission must be dominated by a
+  per-handler. An `expect` line that reads an input (FN-20) counts
+  here with the handlers, the inputs it reads being what it requires:
+  node-wide validity includes no input that such a line does not read,
+  so the line is checked at a wake where those inputs are valid and a
+  handler's are not. It adds no subscription. A payload read under manual admission must be dominated by a
   successful guard. A guard is a test of `valid(input)` or of
   `modified(input)`, on the input by its
   name, that holds where the read stands: in the branch it holds for, in the
@@ -210,7 +215,21 @@ chapter.
   A delta that names no change, `delta<set<i64>>()`,
   `delta<dict<str, i64>>()` or `delta<list<i64>>()`, ticks only where it
   changes validity. For a never-published or wholly invalidated `list<V>`,
-  dictionary or set, it publishes a valid empty value. A growing list whose
+  dictionary or set, it publishes a valid empty value. What a delta
+  does to a valid list follows from what it leaves. One that leaves the
+  list, sized or not, with a position and with none that is valid
+  invalidates it and is no tick: it satisfies no `modified` of it
+  (TIME-3), so an input is still not modified without being valid
+  (TIME-4). After `[10, 20]`, `delta<list<i64>>(removed: [0, 1])` runs no
+  `when modified(xs)`, and `valid(xs)` is false from then; so it is where
+  a reduction of the size drops the last valid position and leaves a
+  position, `size_modified: 1` on a list of two whose second position
+  alone is valid. One that gives a position a value leaves the list
+  valid, and ticks. So does one that reduces a `list<V>` that has a
+  position to none, `delta<list<i64>>(removed: [0, 1], size_modified: 0)`
+  after `[10, 20]` or `size_modified: 0` after `[10]`: it publishes a
+  valid empty list. One that names no change on a valid empty list
+  leaves it as it is, and is no tick, as below. A growing list whose
   last valid position loses its value keeps its size. While it still has
   positions, a delta that names no change leaves it invalid and wakes no
   subscriber. Writing `size_modified: 0` or publishing `[]` whole then
@@ -303,9 +322,11 @@ chapter.
   `removed_value`, `last_modified`, `invalidate`, `is_active`, `activate`,
   and `passivate`. `removed_value` takes a window (TYPE-11), and nothing
   else.
-  A collection is a type whose temporal form has children valid on their
-  own (TYPE-9): a list, a tuple, a struct and a dictionary. `valid` of a
-  collection is true where any element, field or entry is valid: work is
+  A type with children is one whose temporal form has children valid on
+  their own (TYPE-9): a list, a tuple, a struct and a dictionary. A set
+  has none: it is a collection, as a list and a dictionary are (TIME-7,
+  TYPE-6), and no type with children. `valid` of a
+  type with children is true where any element, field or entry is valid: work is
   possible on a partly populated value. It admits no child's read, and
   `all_valid` admits the read of the whole and of every child, but for a
   child read whole as a struct, a tuple or a fixed list, which needs its
@@ -317,13 +338,13 @@ chapter.
   deep, an optional child aside: one whose type is `T?`, or a field that
   TYPE-4 makes optional, is not asked. For a list of lists, each contained
   list is present and has a valid element or is a published empty list.
-  It is true of a valid empty collection. `all_valid` of a collection that
+  It is true of a valid one that has no child. `all_valid` of one that
   is not valid is false. Read as the child under `all_valid`,
   `order.note`, an optional child that is not valid is null, as it is in
   the whole value. A window is valid and all valid as TYPE-11
   has it.
-  `all_valid` takes only a collection or a window; another endpoint is
-  rejected (`endpoint.argument`). A hook gives a fixed endpoint parameter
+  `all_valid` takes only a type with children or a window; another
+  endpoint, a set's among them, is rejected (`endpoint.argument`). A hook gives a fixed endpoint parameter
   or an entry of a native endpoint pack (FN-8) a temporal input of its
   node, a child of one (`parts[1]`, `quote.bid` or `parts[i]`), or `out`.
   Proposed: or a child of `out`, `out.bid`, so that `valid(out.bid)`
@@ -459,7 +480,7 @@ guard (TIME-5); `stop { last = value }` is an unguarded read
 none has a value (`input.lifecycle`).
 Conformance planned.
 
-Accepted illustration, complete module, collection validity (TIME-9):
+Accepted illustration, complete module, the validity of types with children (TIME-9):
 
 ```hgl
 module examples.collection_validity
