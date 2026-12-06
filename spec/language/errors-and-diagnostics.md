@@ -20,8 +20,8 @@ capture_call = "capture", "(", ( IDENTIFIER | qualified_name ),
 
 Each is a `postfix_expr` of the [expression grammar](expressions-and-bindings.md):
 a call whose callee is the name written. `argument` is that grammar's call
-argument. A failure is raised by the place a result is given (ERR-5,
-ERR-15), and no operator raises one.
+argument. A result's failure is raised by the place the result is given
+(ERR-5, ERR-15).
 
 ## Rules
 
@@ -452,7 +452,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | `switch.unmatched` | A `switch` with no `default` is given a selector that matches none of its labels, in composition as elsewhere (CTRL-6) |
 | `store.key_type` | A `put` or a `get` of a key of the global store of another type than an earlier use of the key, where the two uses are not in one program (TIME-12, core's CAP-6) |
 | `store.reserved_key` | Proposed: a key of the global store that is the run's own, `"run.output"`, where the program's text does not fix the key and it takes that value as the graph is built, or in a call the run decides (TIME-12, core's CAP-6) |
-| `numeric.division_by_zero` | A checked division's Err is raised, given where its `f64` is expected (ERR-5, ERR-15); see the [core numeric contract](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md) |
+| `numeric.division_by_zero` | A division's divisor is zero under the `fail` policy of its `zero` option, or a checked division's Err is raised, given where its value is expected (ERR-5, ERR-15); see the [core numeric contract](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md) (NUM-3) |
 | `numeric.out_of_range` | A result is outside its type's range: an `i64`, a `duration`, an instant or a count of a `tenor`; or a `str` is repeated a count below zero; see the core [numeric](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md) and [scalar operator](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md) contracts |
 | `numeric.invalid_tolerance` | A tolerance of `==` or `!=`, `abs` or `rel`, is negative or not finite; see the [core numeric contract](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md) |
 | `tenor.mixed_units` | A sum or a difference of a `tenor` of business days and one of months and days; see the core [scalar operator contract](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md) |
@@ -749,8 +749,9 @@ Conformance planned.
 
 ## Checked-division propagation
 
-Accepted temporal declaration fragments, with an admitted f64 input
-publication; `error` is a member of the `zero` option's enum:
+Accepted temporal declaration fragments, with an admitted publication of
+each input, a zero for `step`; `error` is a member of the `zero` option's
+enum:
 
 ```hgl
 fn checked_data(value: f64) -> result<f64, error> {
@@ -760,14 +761,20 @@ fn checked_data(value: f64) -> result<f64, error> {
 fn propagated(value: f64) -> f64 {
     when { return value /{zero: .error} 0.0 }
 }
+
+fn failed(count: i64, step: i64) -> i64 {
+    when { return count // step }
+}
 ```
 
 `checked_data` publishes an ordinary Err carrying `numeric.division_by_zero`;
 it does not fail the node and cannot satisfy an escaping-error assertion.
 In `propagated` the same division is given where an `f64` is expected and
 takes that form (ERR-15): the error is raised, and the node fails under
-ERR-5, with no successful output publication. This is the catalogued
-execution code's condition. Core owns the
+ERR-5, with no successful output publication. `failed` gives no result
+anywhere: `//` of two `i64` defaults to the `fail` policy (core's NUM-12),
+under which a zero divisor fails the node with the same code (NUM-3). These
+are the catalogued execution code's two conditions. Core owns the
 [numeric observations](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md);
 executable conformance is planned.
 
