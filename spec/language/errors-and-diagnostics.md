@@ -376,7 +376,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | type | `generic.argument_kind` | Generic argument is a value where the parameter is a type, or a type where it is a value (GEN-14); argument |
 | type | `generic.unresolved` | Call leaves a generic parameter of its callee unresolved (GEN-2, GEN-8); callee name |
 | type | `generic.instance_limit` | Instances of one generic declaration past the implementation's bound, as instances that never end when the program is compiled are (GEN-13); the call that makes the first of them |
-| type | `reading.limit` | Statement past the implementation's bound on what it judges, for each candidate, of arguments that take their type from their place (EXPR-5); the statement |
+| type | `reading.limit` | Statement, or declaration in its expressions that no statement holds, past the implementation's bound on what it judges, for each candidate, of arguments that take their type from their place (EXPR-5); the statement, or the declaration's name |
 | type | `generic.argument_constant` | Call gives a generic value parameter of its callee no compile-time constant (GEN-8); argument |
 | constraint | `requirement.operand` | Argument of a named operator requirement that is a value or a set, where it is given types (GEN-16); the argument |
 | constraint | `requires.cycle` | Proposed: a test of a requirement that comes to a candidate whose `requires` it is already testing with the same types (GEN-16), with a negation on the way, or where a requirement tested on the way holds with that candidate left out and does not hold with it counted (GEN-10, GEN-16); the call or the requirement that began the whole test |

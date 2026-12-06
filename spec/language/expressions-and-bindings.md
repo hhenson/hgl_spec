@@ -159,6 +159,14 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   statement, and rejects a statement that passes it, with the code
   `reading.limit`, at the statement, whatever the statements before it
   are. Written as smaller statements, each `let` its own, it is judged.
+  A node's `state` or `cache` declaration is a statement here. The bound
+  holds too of the expressions of one declaration that no statement
+  holds: a body written as one expression after `=>`, a constant's
+  initializer, the default of a parameter or of a field. A declaration
+  whose expressions pass it rejects with the same code at its name, the
+  function's for a body or a parameter's default and the struct's for a
+  field's default: `const fn deep() -> i64 => wrap([wrap([wrap([1])])])`,
+  nested far enough, at `deep`.
 - **EXPR-6.** In value/runtime contexts, Boolean connectives short-circuit left
   to right. The operands of `&&`, `||`, and `!` are bools.
   A valid or tag guard must precede the protected payload read; a nullable
