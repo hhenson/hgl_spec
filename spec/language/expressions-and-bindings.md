@@ -291,13 +291,16 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   `const`, what is fixed when the graph is built (FN-18). EXPR-12 still
   requires result-type selectors to resolve during checking. Configuration
   grants no purity or phase exemption.
-- **EXPR-15.** In a graph, an assignment into a place of a `var` is copy on
-  write. A graph's `var` denotes a connection (EXPR-4), and a field of a
+- **EXPR-15.** In a graph, an assignment into a place of a `var` that
+  denotes a connection (EXPR-4) is copy on write. A field of a
   connection is no storage: `point.x = price` rebinds `point` to a new
   connection, which is `point` with its `x` from `price`. Nothing is
   changed in place: what read `point` before the assignment keeps the
   connection it had. The place, the type of its value, and a compound
-  assignment are as EXPR-3 has them.
+  assignment are as EXPR-3 has them. A graph's `var` that holds an
+  ordinary value, one fixed where the graph is built (FN-3), denotes no
+  connection: an assignment into a place of it assigns in place, as in
+  value code (GEN-20, EXPR-18).
 - **EXPR-16.** `a..<b` is a range: the `i64` values from `a` up
   to and not including `b`, in order, and none where `b` is not more than
   `a`. It is written as what a `for` iterates, in a statement and in a
@@ -603,8 +606,9 @@ delta_argument = member_name, ":", expression ;
 ```
 
 Proposed: sparse fields use the shared sequence-of-pairs syntax, including
-empty brackets; their key/index expressions must satisfy the
-required-constant restrictions.
+empty brackets. A key or an index is any expression of its type: a
+constant one is checked where it is compiled, and one made as the program
+runs where its delta is published (TYPE-16).
 Entries retain exact originating shape. Names, key/index types, duplicate
 entries, and fixed bounds are checked before publication admission. Omitted
 children are sparse omissions, not ordinary unset required fields. Construction

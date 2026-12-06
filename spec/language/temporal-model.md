@@ -377,6 +377,11 @@ chapter.
   another. Where the result is given the
   designation it holds, that gives the reader no tick: it goes on
   observing the endpoint, a publication of it in that cycle included.
+  A child read by a key or an index that is a connection (GEN-21) is
+  observed the same way. What reads it observes the child the key selects
+  as this reader observes the endpoint designated: a key that moves is a
+  result that comes to designate another endpoint, and one that selects
+  no child is the empty designation.
   In a node, a `ref` parameter is passive to what it designates: a
   publication of that endpoint does not wake the node and satisfies no
   test of the parameter, and the endpoint operations given the parameter
