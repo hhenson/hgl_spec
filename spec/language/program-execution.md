@@ -19,8 +19,8 @@ run_target = ( IDENTIFIER | qualified_name ), [ generic_arguments ],
 (RUN-1, TST-5), and the configuration, where one is written, the run's
 (RUN-6). A run statement stands among the own statements of a test or of
 an application and in no function body (RUN-3); as an expression,
-`run_expression` is read in an integration test's block and nowhere else
-(TST-17).
+`run_expression` is written among an integration test's own statements and
+nowhere else (TST-17).
 
 ## Rules
 
@@ -50,9 +50,13 @@ an application and in no function body (RUN-3); as an expression,
   integration test (TST-17). No function body writes one, a helper a test
   declares included (TST-1): where a trace is consumed or discarded does
   not move where the eval that makes it is written, and a helper takes a
-  trace an eval of the test made (TST-16) and creates none of its own.
-  Written elsewhere, in a module, before its application's declarations,
-  or in a function body, a run statement rejects (`run.position`). Core's
+  trace an eval of the test made, a run's output beside it in an
+  integration test (TST-16, TST-17), and creates none of its own.
+  Written outside the own statements of a test or of an application, in a
+  module, in an application before a declaration of it (UNIT-14), in a
+  declaration expression such as a const initializer or a parameter or
+  field default, or in a function body, a run statement rejects
+  (`run.position`). Core's
   execution contract gives the earliest start, the smallest step between two
   cycles, what a start or an end left out means, and how a configuration
   gives its end, as an instant or as a length from its start; a source file

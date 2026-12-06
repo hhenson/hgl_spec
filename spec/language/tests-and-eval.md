@@ -74,9 +74,10 @@ is written, the run's (RUN-6).
   yield, or return; an integration test injects `run_config`, and no other
   capability (TST-17). The helper functions it begins with (TST-1) are
   declared as any function is, and a node among them has what a node
-  has. An `eval` of the test stands among the test's own statements and
-  in no helper's body (RUN-3): a helper takes a trace such an eval made
-  (TST-16) and writes no eval of its own.
+  has. An `eval` of the test, and in an integration test a `run` beside it
+  (TST-17), stands among the test's own statements and in no helper's
+  body (RUN-3): a helper takes a trace such a statement made (TST-16)
+  and writes no eval or run of its own.
   An example that runs in a documentation comment is a named test
   as well (SDOC-9).
   Eval traces are test-local values. An eval of a target that has a result
