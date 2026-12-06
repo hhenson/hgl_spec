@@ -3,9 +3,9 @@
 Status: agreed publication, handler, state/cache, and capability baseline.
 TIME-11, the alarm, is agreed. TIME-12, the run-wide keyed store, is
 agreed, but for what begins "Proposed:" in it: that sentence and those
-after it in its paragraph are proposed. Collection validity with
-`all_valid` (TIME-9), and the read of a collection's child and of a
-collection whole (TIME-1) are agreed. The sentence of TIME-9 that begins
+after it in its paragraph are proposed. The validity of a type with
+children, with `all_valid` (TIME-9), and the read of its child and of it
+whole (TIME-1) are agreed. The sentence of TIME-9 that begins
 "Proposed:" is proposed.
 
 ## Grammar
@@ -44,7 +44,7 @@ chapter.
   where the value is valid, is none (TIME-7). A
   payload read requires
   admission/readability; metadata may observe an invalid endpoint.
-  A child of a collection (TIME-9), an element, a field or an entry, is an
+  A child of a type with children (TIME-9), an element, a field or an entry, is an
   endpoint whether or not it is valid: `parts[1]` is given to `valid` and
   passed on as a connection while it is invalid. In a hook, a read of a
   child's value, or of its `delta_value`, requires that child's admission:
@@ -303,9 +303,11 @@ chapter.
   `removed_value`, `last_modified`, `invalidate`, `is_active`, `activate`,
   and `passivate`. `removed_value` takes a window (TYPE-11), and nothing
   else.
-  A collection is a type whose temporal form has children valid on their
-  own (TYPE-9): a list, a tuple, a struct and a dictionary. `valid` of a
-  collection is true where any element, field or entry is valid: work is
+  A type with children is one whose temporal form has children valid on
+  their own (TYPE-9): a list, a tuple, a struct and a dictionary. A set
+  has none: it is a collection, as a list and a dictionary are (TIME-7,
+  TYPE-6), and no type with children. `valid` of a
+  type with children is true where any element, field or entry is valid: work is
   possible on a partly populated value. It admits no child's read, and
   `all_valid` admits the read of the whole and of every child, but for a
   child read whole as a struct, a tuple or a fixed list, which needs its
@@ -317,13 +319,13 @@ chapter.
   deep, an optional child aside: one whose type is `T?`, or a field that
   TYPE-4 makes optional, is not asked. For a list of lists, each contained
   list is present and has a valid element or is a published empty list.
-  It is true of a valid empty collection. `all_valid` of a collection that
+  It is true of a valid one that has no child. `all_valid` of one that
   is not valid is false. Read as the child under `all_valid`,
   `order.note`, an optional child that is not valid is null, as it is in
   the whole value. A window is valid and all valid as TYPE-11
   has it.
-  `all_valid` takes only a collection or a window; another endpoint is
-  rejected (`endpoint.argument`). A hook gives a fixed endpoint parameter
+  `all_valid` takes only a type with children or a window; another
+  endpoint, a set's among them, is rejected (`endpoint.argument`). A hook gives a fixed endpoint parameter
   or an entry of a native endpoint pack (FN-8) a temporal input of its
   node, a child of one (`parts[1]`, `quote.bid` or `parts[i]`), or `out`.
   Proposed: or a child of `out`, `out.bid`, so that `valid(out.bid)`
