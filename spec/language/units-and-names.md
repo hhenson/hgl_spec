@@ -20,7 +20,7 @@ top_level_item = use_decl | declaration | store_statement | run_statement ;
 store_statement = inject_decl | IDENTIFIER, call_suffix ;
 declaration = function_decl | struct_decl | enum_decl | operator_decl
             | instantiate_decl | native_type_decl | native_function_decl
-            | constant_decl | test_decl | test_context ;
+            | constant_decl | test_decl | test_context | error_codes_decl ;
 constant_decl = [ "export" ], "const", IDENTIFIER, ":", value_type,
                 "=", const_expression ;
 member_name = IDENTIFIER | ? a hard reserved word ? ;
@@ -28,7 +28,7 @@ callable_name = IDENTIFIER ;
 ```
 
 The referenced declarations belong to their type, function, generic, native,
-or test chapters, `run_statement` to
+error, or test chapters, `run_statement` to
 [program execution](program-execution.md), `inject_decl` to the
 [temporal model](temporal-model.md), and `call_suffix` to
 [expressions](expressions-and-bindings.md). Portable source is covered here;
@@ -200,7 +200,8 @@ admits one as a member name.
   temporal rejects the same way. Nothing there is lifted (FN-6). Those
   rejections have the code `call.role`. An application's path is no
   module's and no other application's. Its declarations are private: an application
-  exports nothing, and no `use` names one.
+  exports nothing, and no `use` names one. It declares the codes of its
+  own failures as a module does, in one `errors` block (ERR-16).
 
 Accepted illustration, complete module:
 
