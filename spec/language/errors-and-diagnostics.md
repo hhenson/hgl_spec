@@ -404,7 +404,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | type | `struct.abstract` | Abstract struct constructed (TYPE-3); name |
 | type | `call.not_callable` | Call of a native type's name, which no call constructs (NATIVE-6); name |
 | name | `member.unknown` | Struct has no field, or enum no member, of the name, or of the constant number or name an enum is constructed from (EXPR-7, TYPE-7); name or constant |
-| operator | `operator.no_candidate` | Call of an operator, by symbol or by name, that no candidate admits (GEN-5), or, in a generic body, that its requirements make no candidate known to take (GEN-7, D2); operator |
+| operator | `operator.no_candidate` | Call of an operator, by symbol or by name, or an operator given where a function type is expected (FN-17), that no candidate admits (GEN-5), or, in a generic body, that its requirements make no candidate known to take (GEN-7, D2); the operator's symbol or name, where it is called or given |
 | operator | `operator.ambiguous` | Call of an operator that two most-specific candidates admit equally (GEN-5), or that one candidate admits by more than one choice of which results to take the value of, none taking fewer than the others (ERR-15); operator |
 | type | `default.order` | Parameter that may not be omitted follows one that may (UNIT-8); the later parameter |
 | type | `list.index` | Proposed: a constant index outside a `list<V, N>`, or outside the payload of an `atomic<list<V, N>>`, read or assigned, whatever option the call gives (EXPR-3, EXPR-7, GEN-21); index |

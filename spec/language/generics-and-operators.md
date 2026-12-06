@@ -422,7 +422,7 @@ expression; group a constant expression that uses them as operand data.
   all that holds whatever generic arguments it is given: the entries D1
   to D4. Each instance, the declaration with the generic arguments a
   call gives (GEN-13), is judged for what those arguments decide, and
-  for that alone: the entries I1 to I9. Both lists are closed for a
+  for that alone: the entries I1 to I10. Both lists are closed for a
   body. What is no body is judged by its own rule and is no entry here:
   a signature and the kind of each parameter (GEN-1, GEN-13), a default
   (UNIT-7, UNIT-8), a generic struct's or operator's declaration, and a
@@ -438,7 +438,7 @@ expression; group a constant expression that uses them as operand data.
 
   | Entry | What is judged | Rejects with |
   | --- | --- | --- |
-  | D1 | The body under every rule of the language, a type parameter standing for a type of which the `requires` says all that is known, and a value parameter, a list's size among them (GEN-13), read as the constant it is, of a value not known: in `fn f<T, N>(items: list<T, N>)`, `N` may be a range's bound, `0..<N`, or an index. No rule rejects here for the value such a constant has, D2 and D3 aside: I5 and I8 judge that. What names no generic parameter is judged as in a declaration that has none: a loop unrolled over what names none has its passes here, and a constant `if` in a pass, where its condition names none, composes the branch it selects (CTRL-16). Any other `if` checks both its branches, whatever its condition, but where I6 selects one | The code the rule gives |
+  | D1 | The body under every rule of the language, a type parameter standing for a type of which the `requires` says all that is known, and a value parameter, a list's size among them (GEN-13), read as the constant it is, of a value not known: in `fn f<T, N>(items: list<T, N>)`, `N` may be a range's bound, `0..<N`, or an index. No rule rejects here for the value such a constant has, D2 and D3 aside: I5 and I8 judge that. A generic struct applied to a type pack is admitted here where some number of types the pack's cardinality admits fits the struct (GEN-10): I10 judges the number an instance has. What names no generic parameter is judged as in a declaration that has none: a loop unrolled over what names none has its passes here, and a constant `if` in a pass, where its condition names none, composes the branch it selects (CTRL-16). Any other `if` checks both its branches, whatever its condition, but where I6 selects one | The code the rule gives |
   | D2 | A use of an operator whose candidate a call of the declaration decides (GEN-5). It is a call of the operator, by name or by symbol, that names a generic parameter in the type of an argument, in an option or a generic argument it gives (GEN-6, GEN-8), or in the output it requests; an operator given where a function type is expected (FN-17), where that type or a generic argument written with the operator names one; and a call given a function the body's own parameter holds, where a candidate requires a law of it (GEN-18). The use is admitted where the requirements make a candidate known to take it: a candidate takes every generic argument, and every function, they admit; a named operator requirement states the call (GEN-16); under a membership of a type parameter each listed type has one, and under a membership of a value parameter given as an option each listed value has one that admits it (GEN-3, GEN-6); or, in a loop over the fields of a struct, an `each` holds of the field's type (GEN-10). An operator called in a pass of I6 is still one the requirements make known | `operator.no_candidate` |
   | D3 | A call of a function, or an application of a struct, that has a `requires` of its own: the body's stated requirements make that `requires` known to hold for what the call gives, a type, the type of a value parameter (GEN-13), the value of one or a constant worked out from it, and a law of a function the body's own parameter holds (GEN-18) alike. They make it known where it holds for everything they admit: under a membership, for each listed type or value. A condition on what names no generic parameter and no such function holds or does not, as in a declaration that has none. The caller states enough to satisfy the callee | `requires.unmet` |
   | D4 | A conversion or a function-type match under a membership: every listed type admits it (GEN-3), at any place that expects a type (an annotation, a `var`, a result, an operand, an element, an argument; EXPR-5) and at a parameter of function type (FN-17). Under `requires T in {i64}`, the body may give a `Child<T>` that inherits `Base<T>` where a `Base<i64>` is expected (TYPE-3), and a named function that takes a `Stamp<i64>` where a `const fn(Stamp<T>) -> i64` is expected | `type.mismatch` |
@@ -456,8 +456,9 @@ expression; group a constant expression that uses them as operand data.
   | I7 | The instances a call makes: the one its generic arguments name, and those that instance's body calls for, at any depth, within the implementation's bound (GEN-13) | `generic.instance_limit` |
   | I8 | Proposed: as I5 judges an index, so every other rule that rejects for the value of a constant is judged here, where the constant is a generic value parameter or is worked out from one (UNIT-13). That head decides which rules they are; such as a `switch` label that duplicates another (CTRL-6), a size that is no size (TYPE-10, TYPE-11), a number or a name that is no member of its enum (TYPE-7), a key or a member written twice in a dictionary or a set (EXPR-9), a duration or a key that TIME-8 bounds, and a constant expression that fails where a constant is required (ERR-9). The `requires` of what the body calls or applies is not among them: D3 judges it, the value of a constant included | The code the rule gives |
   | I9 | The delta of a type that names a type parameter: a `delta` type the body writes of one, `delta<T>` or `delta<Box<T>>`, and the delta that `delta_value` of an endpoint of such a type gives, its type written in the body or not (ERR-14). It stays as written where it is declared and is the delta of the instance's type here (TYPE-16). A type that has none rejects: a `signal` and, proposed, a `Type` or a type that holds one (TYPE-18). And a read of the delta of what the instance makes a window of a duration rejects where its place is neither a `result` nor a `delta<T>?` (TYPE-11): a place of `result<delta<T>, error>` or of `delta<T>?` is one that every instance that has a delta admits (ERR-14) | `delta.unsupported_shape`; for the window's read, `payload.unguarded` |
+  | I10 | An application of a generic struct in which an argument names a type pack among the declaration's generic parameters (GEN-10), `Pair<Ts>`, wherever the body writes it: in an annotation, a construction or a generic argument. The pack stands for as many arguments as it holds in the instance, and the struct takes that number or does not, as in the same application written with the instance's types: a `struct Pair<A, B>` takes a pack of two, and `Pair<Ts>` rejects in the instance whose pack holds one | `generic.argument_count` |
 
-  An instance in which an entry of I1 to I6, I8 or I9 does not hold
+  An instance in which an entry of I1 to I6 or I8 to I10 does not hold
   rejects at the call that makes the instance, with the code its entry
   gives, and the report names the instance and what in the body does
   not hold: the call in the body, where the entry judges one, and else
@@ -543,7 +544,8 @@ expression; group a constant expression that uses them as operand data.
   admits; one whose only parameter is a pack that admits none may be named
   bare. An argument that names a type pack stands for as many as that pack
   holds; where that is a range, the application rejects only when no length
-  in it fits. A type pack is given to `tuple` too: `tuple<Ts>` is the
+  in it fits (GEN-7, D1, I10). A type pack is given to `tuple` too:
+  `tuple<Ts>` is the
   tuple of the pack's types, in their order, and a parameter of that
   type binds `Ts` from the tuple it is given. When `Ts` is empty,
   `tuple<Ts>` is `tuple<>`. Passing `()` to a parameter of that type
@@ -1436,6 +1438,7 @@ declarations of one row stand together.
 | I7 | `climb`, below | `climb<0>(3)` rejects (`generic.instance_limit`) |
 | I8, proposed | `pick`, below | `pick` is accepted where declared, and so is `pick<2>(v)`. `pick<1>(v)` rejects at that call (`switch.duplicate_label`), the report naming the instance `pick<1>` and the label `K` |
 | I9 | `watch`, below, with `count` a connection of `i64`, `prices` one of `rolling_window<f64, 3s, 2s>` and `tick` a `signal` | `watch` is accepted where declared, and so are `watch(count)` and `watch(prices)`. `watch(tick)` rejects at that call (`delta.unsupported_shape`), the report naming the instance and the `delta<T>`. With `let d: delta<T> = delta_value(x)` in its place, `watch` is still accepted where declared and `watch(count)` with it, and `watch(prices)` rejects at that call (`payload.unguarded`) |
+| I10 | `struct Pair<A, B> { fields: tuple<A, B> }` and `check`, below | `check` is accepted where declared: a pack of two fits `Pair`. `check((1, 2))` is accepted. `check((1,))` rejects at that call (`generic.argument_count`), the report naming the instance and `Pair<Ts>`. With `...Ts{3:*}`, `check` rejects where it is declared (`generic.argument_count`): no length it admits fits |
 
 ```hgl
 const fn pick<const K: i64>(v: i64) -> str {
@@ -1451,6 +1454,11 @@ fn watch<T>(x: T) -> bool {
         let d: result<delta<T>, error> = delta_value(x)
         return true
     }
+}
+
+const fn check<...Ts>(xs: tuple<Ts>) -> bool {
+    let p: Pair<Ts>? = null
+    return true
 }
 ```
 
