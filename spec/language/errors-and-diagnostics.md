@@ -283,7 +283,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | type | `run.entry` | A run statement's call is of no entry (RUN-1); the call |
 | phase | `run.configuration` | A configuration on an application's run statement (RUN-6); the brace |
 | name | `name.duplicate` | Binding takes a name that is not free to it (UNIT-5, UNIT-12, TST-2, NATIVE-2); later name |
-| name | `name.used_before_declaration` | Local used before the statement that declares it (UNIT-6); use |
+| name | `name.used_before_declaration` | Local used before the statement that declares it, where nothing else binds the name (UNIT-6, UNIT-10); use |
 | name | `constant.cycle` | Constant whose value depends on itself (UNIT-13); name |
 | name | `default.cycle` | Default whose evaluation needs that default again: a field's default that constructs its own struct leaving that field out, or a parameter's default that calls its own function leaving that parameter out, directly or through a function it calls (UNIT-8); the default |
 | name | `name.reserved` | Proposed: a function named `scheduled` (UNIT-10, TIME-9), or a declaration introducing a type named `Type`, including a type parameter (TYPE-18); the declared name |
@@ -505,6 +505,7 @@ warning_annotation = "@", "suppress_warning", "(", STRING_LITERAL, ")" ;
 | Warning code | Condition |
 | --- | --- |
 | `name.hides_function` | A local, a parameter, or an iteration binding of a function type that takes the name of a function or an operator, which it hides in its scope (UNIT-12); the binding |
+| `name.hides_declaration` | A `let` or a `var` that takes the name of a module declaration, of a `use` of its file, or of the prelude, which it hides in its scope, where `name.hides_function` is not its warning (UNIT-12); the binding |
 | `node.no_activation` | The dormant-node warning: `modified([])` in a node that injects neither `scheduler` nor `alarm`, or whose `start` does not use the one it injects (TIME-3); the selector |
 | `operator.candidates_tie` | Two candidates of an operator that some call would match equally, with no other candidate the more specific for it (GEN-6); each of the two candidates |
 | `operator.sequence_reading` | An operator call selects one candidate after comparing list and set readings (GEN-5, EXPR-9); each literal taken as a list where an admitted combination took a set |
