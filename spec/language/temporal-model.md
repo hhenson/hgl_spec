@@ -219,7 +219,12 @@ chapter.
   marks nothing `modified`, wakes no subscriber, and a trace records
   nothing for it (TST-5). A struct, a tuple and a `list<V, N>` are valid where a
   child is (TIME-9), and such a delta of one, `delta<Quote>()`, sets no
-  child: it changes no validity, and is never a tick. A delta whose every
+  child: it changes no validity, and is never a tick. One that has no
+  child, `tuple<>`, a struct with no field or a `list<V, 0>`, is as an
+  empty collection is: its value given whole, or its delta, makes it valid
+  and ticks where it is not valid, and is no tick where it is.
+  `delta<tuple<>>` is `tuple<>` (TYPE-16): `()` is the value and its delta
+  alike. A delta whose every
   entry is ignored, the removal of a key, a member or a position that is
   not held (TYPE-16), names no change too, and ticks only where it makes
   the value valid: `delta<set<i64>>(removed: [9])` on a valid set that
@@ -306,7 +311,8 @@ chapter.
   child read whole as a struct, a tuple or a fixed list, which needs its
   own `all_valid` (TIME-1).
   A published empty list or dictionary, or one that a delta naming no
-  change makes valid (TIME-7), has no element and is valid.
+  change makes valid (TIME-7), has no element and is valid. So is a
+  published struct, tuple or `list<V, N>` that has no child.
   `all_valid` is true where every one is, by its own `valid`, one level
   deep, an optional child aside: one whose type is `T?`, or a field that
   TYPE-4 makes optional, is not asked. For a list of lists, each contained
@@ -377,6 +383,18 @@ chapter.
   another. Where the result is given the
   designation it holds, that gives the reader no tick: it goes on
   observing the endpoint, a publication of it in that cycle included.
+  A child that core's temporal candidate reads from a structural
+  dictionary or list, by a key or an index that is a connection or by a
+  constant index below zero of a list that grows (GEN-21), is observed
+  the same way. An ordinary reader of the read observes the child the
+  key or the index then selects as the reader above observes the
+  endpoint designated. Another child coming to be selected, as the key
+  or the index ticks or as the collection changes under one that does
+  not, `xs[-1]` as `xs` grows, is the result coming to designate another
+  endpoint. A key or an index that is not valid, or that selects no
+  child of a dictionary or of a list that grows, is the result given the
+  empty designation. An index that is a connection and is outside a
+  `list<V, N>` is no designation: it fails the read (GEN-21).
   In a node, a `ref` parameter is passive to what it designates: a
   publication of that endpoint does not wake the node and satisfies no
   test of the parameter, and the endpoint operations given the parameter

@@ -1,7 +1,8 @@
 # Errors and diagnostics
 
 Status: agreed result, lookup, child-read (ERR-14), fallible-call (ERR-15),
-nullable-read (ERR-12), capture, and structured-error contracts. A catalog
+nullable-read (ERR-12), capture, structured-error, and error-code registry
+(ERR-16) contracts. A catalog
 row whose condition begins "Proposed:" is a proposed code for an agreed
 rejection, and a sentence that begins so is proposed. Codes for proposed features apply only within those proposed
 profiles.
@@ -16,12 +17,16 @@ error_constructor = "error", "(", error_argument, [ ",", error_argument ],
 error_argument = ( "message" | "code" ), ":", expression ;
 capture_call = "capture", "(", ( IDENTIFIER | qualified_name ),
                { ",", argument }, [ "," ], ")" ;
+error_codes_decl = "errors", "{", [ NL ], STRING_LITERAL,
+                   { ",", [ NL ], STRING_LITERAL }, [ "," ], [ NL ], "}" ;
 ```
 
-Each is a `postfix_expr` of the [expression grammar](expressions-and-bindings.md):
+`result_constructor`, `tag_test`, `error_constructor` and `capture_call` are
+each a `postfix_expr` of the [expression grammar](expressions-and-bindings.md):
 a call whose callee is the name written. `argument` is that grammar's call
-argument. A failure is raised by the place a result is given (ERR-5,
-ERR-15), and no operator raises one.
+argument. A result's failure is raised by the place the result is given
+(ERR-5, ERR-15). `error_codes_decl` is a `declaration` of the
+[module grammar](units-and-names.md) and no expression (ERR-16).
 
 ## Rules
 
@@ -61,7 +66,8 @@ ERR-15), and no operator raises one.
   `bool` and no fact.
 - **ERR-4.** `error(message: text, code: optional_code)` owns a required string
   message and optional string code, each given by its name: `message` is a
-  `str`, and `code` a `str?` that is null when omitted. `.message` is the
+  `str`, and `code` a `str?` that is null when omitted. A `code` written
+  as a string literal is an accepted code of its module (ERR-16). `.message` is the
   `str` and `.code` the `str?`. `.context` is a read-only nullable record of
   `.node: str`, `.phase: str`, one of `"evaluate"`, `"start"`, and `"stop"`,
   and `.evaluation_time: datetime`; a constructed error has none.
@@ -174,7 +180,7 @@ ERR-15), and no operator raises one.
   between them: the call rejects (`operator.ambiguous`), and the
   candidate's own conditions are what say which it means. Between two
   candidates that both admit the call, the one that takes the T of fewer
-  operands is selected, whatever else ranks them: given two
+  operands is selected (GEN-5, R1): given two
   `result<i64, error>`, a candidate that takes `(result<i64, error>, i64)`
   is selected over one that takes `(i64, i64)`, as one that takes both
   whole is over either. Candidates that take the T of as many are ranked
@@ -246,6 +252,36 @@ ERR-15), and no operator raises one.
   defines, whatever else is in scope, and the name is free to nothing
   else (`name.duplicate`). No declaration, import alias,
   parameter, or local takes one of them (UNIT-12); a member may (LEX-9).
+- **ERR-16.** A module declares the codes of its own failures in one
+  block, `errors { "order.lot", "order.price" }`: one or more string
+  literals, each a code, the string the literal gives. The block is a declaration of
+  the module, in any one of its files and at any place among that file's
+  declarations, and is the module's registry; a module that declares no
+  code writes no block. A module's accepted codes are the execution codes
+  of the catalogue, its registry, and the registries of the modules it
+  imports, directly or through their imports. A code is no name: it is
+  not exported, not imported, and binds nothing. A module has one block:
+  a second, in the same file or in another of its files, rejects, and so
+  does a code the block writes twice, a code that is an execution code of
+  the catalogue, and a code that a module it imports, directly or through
+  their imports, declares (`error_code.duplicate`). The catalogue's
+  execution codes, here and among a module's accepted codes, are the
+  rows of its table headed "Execution code" and no others. A code that
+  only its table of source rejections or its table headed "Warning code"
+  lists is not one: no module accepts it unless a block declares it, and
+  a block may. Two modules of which neither imports
+  the other may declare the same code, and a module that imports both
+  accepts it. A `code` argument of `error(...)` written as a string
+  literal is an accepted code of the module it is written in
+  (`error_code.unknown`), and so is the code `assert raises` names
+  (TST-10). A code given any other way, by a constant's name, a
+  parameter, or another error's `.code`, is not checked, where it is
+  written or when the program runs: an error is made with it as with any
+  other, and a failure whose code no module accepts fails as any other
+  does. An application declares its codes as a module does (UNIT-14); a
+  test declares none (TST-1). `errors` is a contextual name (LEX-10): it
+  begins this block where it begins a top-level item and `{` follows,
+  and is an ordinary identifier everywhere else.
 
 ## Diagnostic catalog
 
@@ -304,6 +340,8 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | name | `name.unknown` | Name that nothing in scope binds: no local, parameter, generic parameter, declaration, import, or prelude declaration (UNIT-10); name |
 | name | `warning.unknown` | String of `@suppress_warning` that is no code of the warning catalog (ERR-10); the string |
 | name | `test.duplicate_name` | Two tests of a module share a name (TST-2); later name |
+| name | `error_code.unknown` | A `code` of `error(...)` written as a string literal that is no accepted code of the module it is written in (ERR-4, ERR-16); the literal |
+| name | `error_code.duplicate` | A second `errors` block of a module; or, in a block, a code written twice, a code that is an execution code of the catalogue (a row of its table headed "Execution code"; a code that only its table of source rejections or its table headed "Warning code" lists is not one), or a code that a module the block's module imports, directly or through their imports, declares (ERR-16); the later block, the later of the two codes, and else the code in the block |
 | module | `test.export` | Exported declaration in a test context (TST-1); `export` |
 | operator | `test.implementation` | Operator candidate in a test context (TST-1); operator name |
 | operator | `impl.unknown_operator` | Operator candidate names no operator (GEN-4); operator name |
@@ -380,7 +418,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | type | `generic.argument_constant` | Call gives a generic value parameter of its callee no compile-time constant (GEN-8); argument |
 | constraint | `requirement.operand` | Argument of a named operator requirement that is a value or a set, where it is given types (GEN-16); the argument |
 | constraint | `requires.cycle` | Proposed: a test of a requirement that comes to a candidate whose `requires` it is already testing with the same types (GEN-16), with a negation on the way, or where a requirement tested on the way holds with that candidate left out and does not hold with it counted (GEN-10, GEN-16); the call or the requirement that began the whole test |
-| constraint | `requires.unmet` | Call of a function, or application of a struct, whose `requires` does not hold with its generic arguments (GEN-3, GEN-16); the call or the application |
+| constraint | `requires.unmet` | Call of a function, or application of a struct, whose `requires` does not hold with its generic arguments (GEN-3, GEN-16), or, in a generic body, whose `requires` the body's stated requirements do not make known to hold (GEN-7, D3); the call or the application |
 | type | `struct.parent` | Parent is not an abstract struct (TYPE-3); parent |
 | type | `struct.duplicate_parent` | Struct lists one parent twice (TYPE-3); later parent |
 | type | `struct.inheritance_cycle` | Structs inherit from one another (TYPE-6); a parent of the first struct of the cycle |
@@ -393,7 +431,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | type | `enum.duplicate_value` | Two members of an enum share a number (TYPE-7); later member |
 | type | `enum.overflow` | Unnumbered member follows the largest `i64` (TYPE-7); member |
 | type | `enum.duplicate_member` | Two members of an enum share a name (TYPE-7); later name |
-| type | `type.mismatch` | Value's type is not the type its place expects, nor a `T?` the place reads (ERR-12) or a result whose form it takes (ERR-5, ERR-15): an annotation, a `var`, a result, an operand, an element, an argument (EXPR-5); `null` written where the type has no `?` (TYPE-14); a `return` that does not fit its function (FN-7), a value among them where a `ref` result takes an endpoint (FN-16); a list of another length than the size expected (TYPE-10); value |
+| type | `type.mismatch` | Value's type is not the type its place expects, nor a `T?` the place reads (ERR-12) or a result whose form it takes (ERR-5, ERR-15): an annotation, a `var`, a result, an operand, an element, an argument (EXPR-5); `null` written where the type has no `?` (TYPE-14), but as the default of a `signal` input, which is admitted (TYPE-12, UNIT-8), and as the argument of an optional `signal` input, which is omission (UNIT-8); a `return` that does not fit its function (FN-7), a value among them where a `ref` result takes an endpoint (FN-16); a list of another length than the size expected (TYPE-10); in the trace given to a parameter or a pack entry of `signal`, a cell that is not `true` or `_`, and the trace itself where it is not written out (TST-5); value |
 | type | `null.context_type` | `null` where nothing gives it a type (TYPE-14); the literal |
 | type | `sequence.context_type` | Sequence whose entries give no type, where none is expected (EXPR-9); the sequence |
 | type | `dict.duplicate_key` | Two keys of a dictionary written as pairs are the same constant (EXPR-9); the later key |
@@ -412,7 +450,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | name | `argument.duplicate` | Parameter or field given twice (EXPR-2); later name |
 | type | `argument.missing` | Parameter or field that may not be left out is given nothing (EXPR-2, TYPE-5); callee name |
 | type | `argument.constant` | In a hook or a value function, a `const` parameter given what is no constant expression (FN-1); argument |
-| type | `argument.place` | `var` parameter given what is no place: a literal, what a call gives, or any other expression that nothing assigns (FN-15); argument |
+| type | `argument.place` | `var` parameter given what is no place: a literal, what a call gives, or any other expression that nothing assigns, an index or a member read of one among them, `make_track()[0]` (FN-15). An index or a member read whose root is one EXPR-3 admits, a `var` or a `state`, and that reads nothing GEN-20's table has read-only, is a place, whichever candidate reads it: there, one of a type that declares the read and not the write is `operator.no_candidate` (GEN-20). One whose root is read-only, `row[0]` of a `let`, or that reads what the table has read-only, a delta's property, is `binding.immutable`; argument |
 | function-kind | `parameter.var` | `var` parameter of a temporal function, or of a temporal candidate, other than the one parameter its operator marks in a graph that is a candidate of `setitem_` or `setattr_`, and is no native one a program declares (GEN-21), or one whose type is a capability's (FN-15); `var` |
 | function-kind | `parameter.configuration` | Configuration parameter that is `ref`, `var`, a pack, or one that takes a function (FN-18); the mark, the pack, or the function type |
 | function-kind | `ref.position` | `ref` on a parameter or the result of what is no node, a value function, a graph or an operator, or on a `signal` parameter (FN-16, TYPE-12), or on a parameter or a result whose type is a `rolling_window` (FN-16); `ref` |
@@ -424,7 +462,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | type | `struct.abstract` | Abstract struct constructed (TYPE-3); name |
 | type | `call.not_callable` | Call of a native type's name, which no call constructs (NATIVE-6); name |
 | name | `member.unknown` | Struct has no field, or enum no member, of the name, or of the constant number or name an enum is constructed from (EXPR-7, TYPE-7); name or constant |
-| operator | `operator.no_candidate` | Call of an operator, by symbol or by name, that no candidate admits (GEN-5), or, in a generic body, that its requirements make no candidate known to take (GEN-7); operator |
+| operator | `operator.no_candidate` | Call of an operator, by symbol or by name, or an operator given where a function type is expected (FN-17), that no candidate admits (GEN-5), or, in a generic body, that its requirements make no candidate known to take (GEN-7, D2); the operator's symbol or name, where it is called or given |
 | operator | `operator.ambiguous` | Call of an operator that two most-specific candidates admit equally (GEN-5), or that one candidate admits by more than one choice of which results to take the value of, none taking fewer than the others (ERR-15); operator |
 | type | `default.order` | Parameter that may not be omitted follows one that may (UNIT-8); the later parameter |
 | type | `list.index` | Proposed: a constant index outside a `list<V, N>`, or outside the payload of an `atomic<list<V, N>>`, read or assigned, whatever option the call gives (EXPR-3, EXPR-7, GEN-21); index |
@@ -432,7 +470,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | type | `rolling_window.size_kind` | Wrong/mixed size kind; offending size, the minimum when the two differ in kind |
 | type | `rolling_window.size_bounds` | Invalid bounds; offending size/minimum |
 | type | `yield.time_type` | Wrong time type; yield time operand |
-| type | `test.raises_code` | Not a literal catalogued execution code; argument |
+| type | `test.raises_code` | The argument of `assert raises` is not one string literal, or is a literal that is no accepted code of the test's module (TST-10, ERR-16); argument |
 | type | `eval.target` | Eval's call is of no function of a module: a call of an operator among them (TST-5); or of a function that declares a `var` parameter (FN-15); the call |
 | type | `eval.no_result` | The value of an eval of an outputless target is bound or compared (TST-8); the eval |
 | type | `trace.placeholder` | `_` in a timed trace, or outside a trace of a test (EXPR-8, TST-7); the `_` |
@@ -461,13 +499,13 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | `value.missing_key` | Strict ordinary dictionary lookup has no member; also the code of the failure that `get` of an absent key gives, of a dictionary (ERR-6) or of the global store (TIME-12, core's CAP-6) |
 | `key.unstable` | An `any` that holds an `f64`, or a value of a type that holds one, is given to a set or as a dictionary's key (TYPE-1) |
 | `value.null` | A `T?` that holds null is read where a T is expected, a connection's by the node that reads it among them (ERR-12) |
-| `value.index_out_of_range` | An index outside a list, at or past its size or, counted from the end, before its first position, where a read or an assignment evaluates it (EXPR-3, EXPR-7). In a graph, of a structural list that grows, only a write before its first position: a write past its end extends it and a read outside it is not valid; a write into an atomic list is of its ordinary payload, and fails outside it (GEN-21). No write under the option of `setitem_` that makes such a write nothing has this code (GEN-20) |
+| `value.index_out_of_range` | An index outside a list, at or past its size or, counted from the end, before its first position, where a read or an assignment evaluates it (EXPR-3, EXPR-7). In a graph, of a structural list that grows, only a write before its first position: a write past its end extends it and a read outside it is not valid; a write into an atomic list is of its ordinary payload, and fails outside it (GEN-21). No write under the option of `setitem_` that makes such a write nothing has this code (GEN-20). Each write that TYPE-16 fails for a position of a list's delta, where the delta is published: a position made as the program runs that is below zero or outside a fixed list, and, where the compiler rejects none (`delta.index_bounds`), an `updated` position, constant or not, at or past the size a `size_modified` of the same delta gives |
 | `value.unset_read` | Executed operation requires an unset ordinary payload, a collection's child that is not valid, or a struct, a tuple or a fixed list read whole that is not all valid, read where that is checked when it runs among them (TIME-1, ERR-14), an unsized list read whole with a position that holds no value, where its element type has no value for that (TIME-1), a window's value read before it is `all_valid` (TYPE-11), or a `delta_value` read whose place is no `result` where its endpoint has no delta in the cycle (ERR-14) |
 | `enum.no_member` | An enum is constructed, where it is evaluated, from an `i64` or a `str` that is no member's number or name (TYPE-7) |
 | `switch.unmatched` | A `switch` with no `default` is given a selector that matches none of its labels, in composition as elsewhere (CTRL-6) |
 | `store.key_type` | A `put` or a `get` of a key of the global store of another type than an earlier use of the key, where the two uses are not in one program (TIME-12, core's CAP-6) |
 | `store.reserved_key` | Proposed: a key of the global store that is the run's own, `"run.output"`, where the program's text does not fix the key and it takes that value as the graph is built, or in a call the run decides (TIME-12, core's CAP-6) |
-| `numeric.division_by_zero` | A checked division's Err is raised, given where its `f64` is expected (ERR-5, ERR-15); see the [core numeric contract](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md) |
+| `numeric.division_by_zero` | A division's divisor is zero under the `fail` policy of its `zero` option, or a checked division's Err is raised, given where its value is expected (ERR-5, ERR-15); see the [core numeric contract](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md) (NUM-3) |
 | `numeric.out_of_range` | A result is outside its type's range: an `i64`, a `duration`, an instant or a count of a `tenor`; or a `str` is repeated a count below zero; see the core [numeric](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md) and [scalar operator](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md) contracts |
 | `numeric.invalid_tolerance` | A tolerance of `==` or `!=`, `abs` or `rel`, is negative or not finite; see the [core numeric contract](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md) |
 | `tenor.mixed_units` | A sum or a difference of a `tenor` of business days and one of months and days; see the core [scalar operator contract](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md) |
@@ -495,8 +533,8 @@ what an `any` holds. Proposed: `store.reserved_key` is a third, a source
 rejection where the program's text fixes the key, and an execution
 failure where it does not: as the graph is built, where the key is fixed
 then, and as the call is evaluated, where the run decides it (TIME-12).
-Unlisted failures still fail;
-they cannot satisfy a coded expectation. Delta equality/bounds checks require
+A failure whose code no module accepts (ERR-16) still fails;
+no `raises` names it. Delta equality/bounds checks require
 prior typing/formation; provider-backed key checks use the required run context.
 The numeric code applies to a raised Err, not to IEEE division or an Err
 kept as data. Other arithmetic codes are defined only when separately agreed.
@@ -597,13 +635,15 @@ constant index that nothing admits (`payload.unguarded`). Conformance planned.
 | `parts[i]` where `result<T, error>` is expected | A collection's child read when it runs (ERR-14) | `ok` of its value; `err` coded `value.unset_read` for a child that is not valid | None |
 | `delta_value(x)` where `result<delta<T>, error>` is expected | An endpoint (ERR-14) | `ok` of the delta; `err` coded `value.unset_read` where the endpoint has no delta in the cycle | None |
 | `removed_value(x)` | A window, where `result<V, error>` is expected (ERR-14) | `ok` of the value that left; `err` coded `value.unset_read` where none left | `payload.unguarded` elsewhere |
-| `error(message: text, code: code)` | A `str`, and a `str?` | An `error` | `type.mismatch` |
+| `error(message: text, code: code)` | A `str`, and a `str?` | An `error` | `type.mismatch`; `error_code.unknown` for a `code` written as a string literal that is no accepted code of its module (ERR-4, ERR-16) |
 | `capture(callable, args...)` | A temporal call | `.value` and `.error` connections | `capture.phase`, `capture.output_field` |
 
 Accepted illustration, complete module:
 
 ```hgl
 module examples.results
+
+errors { "price.negative" }
 
 const fn checked(value: i64) -> result<i64, error> {
     if value < 0 {
@@ -763,10 +803,71 @@ Deliberate rejections: `capture(required, value)` in a `const fn` or in a
 and `.value` of the capture of a callable that declares no result.
 Conformance planned.
 
+## Error-code registry
+
+Accepted illustration, two complete modules (ERR-16, ERR-4, TST-10):
+
+```hgl
+module examples.orders
+
+errors {
+    /** The quantity is not a whole number of lots. */
+    "order.lot",
+    /** The order is refused for a reason given elsewhere. */
+    "order.refused",
+}
+
+export const fn whole_lots(quantity: i64) -> result<i64, error> {
+    if quantity % 100 != 0 {
+        return err(error(message: "quantity must be whole lots", code: "order.lot"))
+    }
+    return ok(quantity // 100)
+}
+
+const fn refused(cause: error) -> error => error(message: "order refused", code: cause.code)
+
+export fn lots(quantity: i64) -> i64 => whole_lots(quantity)
+
+test a_refused_order_stops_the_run {
+    assert raises("order.lot") { eval lots(quantity: [250]) }
+}
+```
+
+```hgl
+module examples.desk
+
+use examples.orders::{lots}
+
+fn sized(quantity: i64) -> i64 => lots(quantity) * 2
+
+test refused_through_orders {
+    assert raises("order.lot") { eval sized(quantity: [250]) }
+}
+```
+
+| Source | Observation |
+| --- | --- |
+| `assert raises("order.lot")` in either module | Accepted: `examples.orders` declares the code, and `examples.desk` imports that module. Each test passes: 250 is no whole number of lots |
+| `assert raises("order.lott")` in either module | Rejects (`test.raises_code`): no module declares it |
+| `error(message: "bad lot", code: "order.lott")` in either module | Rejects where it is written (`error_code.unknown`) |
+| `error(message: "bad lot", code: "order.lot")` in `examples.desk` | Accepted: a module makes an error with a code of a module it imports |
+| `code: cause.code` in `refused` | Accepted and not checked, whatever code `cause` holds |
+| `error(message: "null read", code: "value.null")` in either module | Accepted: the catalogue's execution codes are accepted in every module |
+| `errors { "order.lot" }` in `examples.desk` | Rejects (`error_code.duplicate`): a module it imports declares the code |
+| A second block, `errors { "order.late" }`, in `examples.orders`, in this file or in a part | Rejects (`error_code.duplicate`), at the later block |
+| `"order.lot"` twice in the block, or `"value.null"` in it | Rejects (`error_code.duplicate`): `value.null` is an execution code of the catalogue |
+| `"type.mismatch"` or `"statement.no_effect"` in the block | Accepted: the catalogue lists the one as a source rejection only and the other as a warning only, so neither is an execution code, and each is then a code of `examples.orders` |
+| `errors { }` | Rejects as syntax (`syntax.expected_token`): a block holds a code |
+| `let errors = quantity % 100` in `whole_lots` | Accepted: `errors` is a name there |
+
+The rejections are source rejections, made where the program is compiled;
+nothing of the registry is read when a program runs. Conformance planned.
+
 ## Checked-division propagation
 
-Accepted temporal declaration fragments, with an admitted f64 input
-publication; `error` is a member of the `zero` option's enum:
+Accepted temporal declaration fragments, with an admitted publication of
+each input, a zero for `step`; `error` is a member of the `zero` option's
+enum:
 
 ```hgl
 fn checked_data(value: f64) -> result<f64, error> {
@@ -776,14 +877,20 @@ fn checked_data(value: f64) -> result<f64, error> {
 fn propagated(value: f64) -> f64 {
     when { return value /{zero: .error} 0.0 }
 }
+
+fn failed(count: i64, step: i64) -> i64 {
+    when { return count // step }
+}
 ```
 
 `checked_data` publishes an ordinary Err carrying `numeric.division_by_zero`;
 it does not fail the node and cannot satisfy an escaping-error assertion.
 In `propagated` the same division is given where an `f64` is expected and
 takes that form (ERR-15): the error is raised, and the node fails under
-ERR-5, with no successful output publication. This is the catalogued
-execution code's condition. Core owns the
+ERR-5, with no successful output publication. `failed` gives no result
+anywhere: `//` of two `i64` defaults to the `fail` policy (core's NUM-12),
+under which a zero divisor fails the node with the same code (NUM-3). These
+are the catalogued execution code's two conditions. Core owns the
 [numeric observations](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md);
 executable conformance is planned.
 
