@@ -210,7 +210,12 @@ chapter.
   A delta that names no change, `delta<set<i64>>()`,
   `delta<dict<str, i64>>()` or `delta<list<i64>>()`, ticks only where it
   changes validity. For a never-published or wholly invalidated `list<V>`,
-  dictionary or set, it publishes a valid empty value. A growing list whose
+  dictionary or set, it publishes a valid empty value. A delta that
+  removes the last valid position of a list, sized or not, invalidates
+  the list and is no tick: it satisfies no `modified` of it (TIME-3), so
+  an input is still not modified without being valid (TIME-4): after
+  `[10, 20]`, `delta<list<i64>>(removed: [0, 1])` runs no
+  `when modified(xs)`, and `valid(xs)` is false from then. A growing list whose
   last valid position loses its value keeps its size. While it still has
   positions, a delta that names no change leaves it invalid and wakes no
   subscriber. Writing `size_modified: 0` or publishing `[]` whole then
