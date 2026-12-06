@@ -50,8 +50,8 @@ first uses it.
 | Named operator requirement | A term of a `requires` that names an operator and types, with a result, `kind_of(U) -> i64`, or without: one most-specific value candidate of the operator takes those types. The types and the result are taken as written, with no `T?` and no `result` read. An argument may state `var` or `const`, `iadd_(var T, T)`, and the candidate then marks it so | GEN-16 |
 | Pass | One turn of a loop that is unrolled where the program is compiled, a statement or a loop form: its body, or its expression, is taken once for each key, field, element or number the loop is over | CTRL-7, CTRL-12, CTRL-15, CTRL-16, EXPR-17, FN-19 |
 | Expansion | `...Ts` written among type arguments, `Pair<...Ts>`: it stands for as many arguments as the pack holds | GEN-10 |
-| Configuration parameter | A parameter a declaration writes in braces between its name and its parameters, `rounded{places: i64 = 2}(value: f64)`. A call gives it by name, in braces after the callee | FN-18 |
-| Parameter pack | A parameter that captures the arguments the fixed parameters leave, `values: ...i64`. A cardinality says how many it takes, `...i64{1}` | FN-8, GEN-10 |
+| Configuration parameter | A parameter a declaration writes in braces between its name and its parameters, `rounded{places: i64 = 2}(value: f64)`. A call gives it only by name and only in braces, after the callee, `rounded{places: 3}(x)`, or after a symbol; it may leave out one that has a default | FN-18, EXPR-10 |
+| Parameter pack | A parameter that captures the arguments the fixed parameters leave. A positional pack captures those given by position, all of one type, `values: ...i64`, or each of its own, `items: ...Ts`. A named pack captures those given by name, `named: ...{Fields}`, or those a call of a function parameter takes, `args: ...{As for f}`. A pack follows the fixed parameters and has no default and no `const`. A cardinality bounds how many it takes: `{n}` exactly n, `{n:*}` n or more, `{n:m}` from n to m. With none it takes any number, none included | FN-8, GEN-10 |
 
 ## Grammar
 
@@ -1214,25 +1214,25 @@ expression; group a constant expression that uses them as operand data.
 
   1. An operator declares the parameters every candidate takes.
   2. A candidate that does not match its operator rejects where it is
-     declared, in the four ways of the first table.
-  3. A candidate may add to what its operator declares, and a call is
-     matched against each candidate as it is written: the sub-rules of
-     the second table.
+     declared, in the five ways of the first table.
+  3. The second table names the sub-rules for what a candidate may add
+     and how a call is matched against it.
 
   | A candidate must | Rejects where it is declared | Detail |
   | --- | --- | --- |
-  | Declare a [pack](#terms) where its operator declares one, and each [configuration parameter](#terms) of its operator | The code GEN-22 gives. `impl.configuration` | GEN-6a |
-  | Take each parameter as the type its operator gives it, and be for types its operator's `requires` admits | The code GEN-23 gives. `impl.requires` | GEN-6b |
-  | State each `const` and `var` its operator states | The code GEN-23 gives | GEN-6c |
+  | Declare a [pack](#terms) where its operator declares one, and each [configuration parameter](#terms) of its operator | Proposed code, GEN-22. `impl.configuration` | GEN-6a |
+  | Take each parameter as the type its operator gives it, and be for types its operator's `requires` admits | Proposed code, GEN-23. `impl.requires` | GEN-6b |
+  | State each `const` and `var` its operator states | Proposed code, GEN-23 | GEN-6c |
   | Give the result its operator's declaration gives for its parameters | `impl.result` | GEN-6d |
+  | Declare an option as the kind the operator's other candidates declare it | `impl.option_kind` | GEN-6e |
 
   | Of a candidate | Detail |
   | --- | --- |
-  | Options of its own, and the values of one that it is for | GEN-6e |
+  | Its options, their two kinds, and the values it is for | GEN-6e |
   | How a call is matched against it | GEN-6f |
   | Its defaults | GEN-6g |
-  | Two that tie for some call (`operator.candidates_tie`) | GEN-6h |
-  | A value and a temporal one with the same parameter types | GEN-6i, GEN-6j |
+  | Two that tie for some call, a warning (`operator.candidates_tie`) | GEN-6h |
+  | A [value candidate](#terms) and a [temporal candidate](#terms) of one operator, and when a value one is [lifted](#terms) | GEN-6i, GEN-6j |
 
   GEN-6a. **Packs and configuration.** A candidate has the shape of its
   operator: a pack where the operator has a pack, and every
@@ -1240,7 +1240,7 @@ expression; group a constant expression that uses them as operand data.
 
   1. Where the operator declares a pack, a candidate declares a pack
      there too: one that declares a fixed parameter in a pack's place
-     rejects where it is declared, with the code GEN-22 gives.
+     rejects where it is declared. GEN-22 proposes the diagnostic code.
   2. A candidate for one argument alone writes the pack with that
      cardinality, `values: ...i64{1}`.
   3. The operator's configuration parameters (FN-18) are among those
@@ -1291,8 +1291,8 @@ expression; group a constant expression that uses them as operand data.
   1. A candidate takes each parameter the operator declares as the type
      the operator gives it, the operator's generic parameters bound to
      what the candidate is for: one that writes another type there does
-     not match its operator and rejects where it is declared, with the
-     code GEN-23 gives.
+     not match its operator and rejects where it is declared. GEN-23
+     proposes the diagnostic code.
   2. `any` is a type of its own (TYPE-8) and no generic parameter, and a
      candidate does not narrow it.
   3. An operator whose candidates take a parameter as different types
@@ -1355,9 +1355,10 @@ expression; group a constant expression that uses them as operand data.
   1. `const` and `var` are modifiers, and no part of the type that is
      matched: one the operator states a candidate states too, and one it
      does not state a candidate may state. A candidate that leaves one
-     out rejects where it is declared, with the code GEN-23 gives.
-  2. So a function the operator declares `fn(...)` a
-     [value candidate](#terms) may take as `const fn(...)`, and a
+     out rejects where it is declared. GEN-23 proposes the diagnostic
+     code.
+  2. So a function the operator declares `fn(...)` a value candidate
+     may take as `const fn(...)`, and a
      parameter it declares plain a candidate may take as `const`, or a
      value candidate as `var` (FN-15).
   3. A value candidate may mark a parameter `var` (FN-15), and so may
@@ -1365,7 +1366,8 @@ expression; group a constant expression that uses them as operand data.
   4. The mark ranks no candidate for a call, though a value candidate
      that marks one is none for a call with a [connection](#terms)
      argument, and a temporal one none for a place that holds an
-     ordinary value (GEN-5); a requirement may ask for it (GEN-16).
+     ordinary value (GEN-5); a [requirement](#terms) may ask for it
+     (GEN-16).
   5. A native candidate may take a parameter its operator declares `var`
      of a type L as a `var` `endpoint<L>`, under the operator's name for
      it: the output of that type (FN-15). L is then the payload's type,
@@ -1411,9 +1413,11 @@ expression; group a constant expression that uses them as operand data.
   `impl const fn wiped(value: str)` leaves out the `var`.
 
   GEN-6d. **The result.** A candidate gives the result its operator
-  declares for the types the candidate is for. It may write no result
-  only where the operator's result admits none, and may give a plain T
-  where the operator declares a `T?` or a `result<T, error>`.
+  declares for the types the candidate is for, and none where the
+  operator declares none. Three things it may do beside: write no result
+  where the operator's, or a function type's, is a type parameter that
+  admits none; give a plain T for a declared `T?` or `result<T, error>`;
+  and give any result to a type parameter its inputs do not decide.
 
   1. A candidate whose result is not the type its operator's declaration
      gives for the candidate's parameters, one that gives a result where
@@ -1485,9 +1489,10 @@ expression; group a constant expression that uses them as operand data.
   `visit(record, count)` gives none (condition 2).
 
   GEN-6e. **Options.** A candidate may declare options its operator does
-  not. One that selects among candidates is a generic value parameter,
-  and each candidate says in its `requires` which of its values it is
-  for.
+  not. An option is one kind in every candidate that declares it: a
+  generic value parameter, which can select among candidates, or a
+  parameter, which does not. A candidate says in its `requires` which
+  values of a selecting option it is for.
 
   1. An option that selects among candidates is a generic value
      parameter, `<const zero: Zero = .ieee>` (GEN-13): its value is
@@ -1496,7 +1501,10 @@ expression; group a constant expression that uses them as operand data.
   3. Across the candidates of one operator an option's name is one kind:
      a generic value parameter in every candidate that declares it, or a
      parameter in every one, so that what `{zero: .error}` names is
-     known before a candidate is selected.
+     known before a candidate is selected. A candidate that declares as
+     a parameter an option another candidate of its operator declares as
+     a generic value parameter rejects where it is declared
+     (`impl.option_kind`).
   4. A candidate states in `requires` the values of a generic value
      parameter it is for, by comparing it with constants:
      `requires zero == .error`, `requires zero in {.ieee, .nan}`. One of
@@ -1506,11 +1514,8 @@ expression; group a constant expression that uses them as operand data.
      parameter's value at the call, a default included.
   6. Candidates for different values may differ in result type
      (EXPR-12).
-  7. Scalar specialization may accept a constant where the contract
-     admits temporal lifting; it cannot require temporal data for a
-     declared const argument.
 
-  Accepted illustration, complete module:
+  Accepted illustration and deliberate rejection, complete module:
 
   ```hgl
   module examples.candidate_options
@@ -1530,6 +1535,13 @@ expression; group a constant expression that uses them as operand data.
   impl const fn sorted<const stable: bool = false>(values: list<i64>) -> str requires stable => "stable"
   impl const fn sorted<const stable: bool = false>(values: list<i64>) -> str requires !stable => "fast"
 
+  operator weighed<L, R, O>(lhs: L, rhs: R) -> O
+
+  # expect-error(operator, "impl.option_kind")
+  impl const fn weighed(lhs: f64, rhs: f64, exact: bool = false) -> f64 => lhs * rhs
+
+  impl const fn weighed<const exact: bool = false>(lhs: i64, rhs: i64) -> i64 => lhs * rhs
+
   test options {
       assert ratio(1.0, 2.0) == 0.5
       assert ratio(1.0, 2.0, zero: .nan) == 0.5
@@ -1544,7 +1556,9 @@ expression; group a constant expression that uses them as operand data.
   `ratio(1.0, 2.0)` takes the default `.ieee`, which the first candidate
   is for (condition 5). `zero: .error` selects the second, which gives a
   `result<f64, error>` (condition 6). `stable` is a `bool` named alone
-  (condition 4).
+  (condition 4). `exact` is a parameter in the first candidate of
+  `weighed` and a generic value parameter in the second: the first
+  rejects (condition 3).
 
   GEN-6f. **A call against each candidate's own signature.** Candidates
   of one operator may differ in their options and defaults, so a call is
@@ -1596,7 +1610,8 @@ expression; group a constant expression that uses them as operand data.
 
   GEN-6g. **Defaults.** A candidate may give any of its inputs a
   default. For a parameter its operator declares, it takes the
-  operator's default where it writes none of its own.
+  operator's default where it writes none of its own and its own
+  parameter admits that default.
 
   1. A candidate may give any of its inputs a default.
   2. Of a parameter the operator declares, a default the candidate
@@ -1640,13 +1655,14 @@ expression; group a constant expression that uses them as operand data.
   for the `i64` of the second candidate of `choose`, so it has none, and
   `choose(1)` selects the first (condition 4; GEN-6f, condition 4).
 
-  GEN-6h. **Candidates that tie.** The candidates of one operator are
-  meant to stay resolvable together. Two that some call would match
-  equally are reported where they are declared, before any call is
-  written.
+  GEN-6h. **Candidates that tie.** Two candidates that some call would
+  match equally, with no other candidate the more specific for it, are
+  warned of where they are declared, before any call is written. The
+  call itself rejects.
 
-  1. Once defaults fill what a call omits, no call matches two
-     candidates equally.
+  1. The candidates of an operator are meant to stay resolvable
+     together: once defaults fill what a call omits, no call matches two
+     of them equally.
   2. Two that some call would match equally, with no other candidate the
      more specific for it, are a warning, reported at each of the two
      (`operator.candidates_tie`), and the call that does match them
@@ -1682,21 +1698,25 @@ expression; group a constant expression that uses them as operand data.
   `add(lhs: f64 = 1.0, rhs: f64 = 2.0)`, each warns, and `add()` is such
   a call.
 
-  GEN-6i. **A value and a [temporal candidate](#terms) alike.** A value candidate
-  and a temporal candidate may take the same parameter types.
-  They do not tie: GEN-5 selects between them by where the call is
-  written and by what it is given.
+  GEN-6i. **Value and temporal candidates.** An operator may have
+  candidates of both kinds. Two with the same parameter types do not
+  tie: GEN-5 selects between them by where the call is written and by
+  what it is given. A value candidate that alone admits temporal
+  arguments is lifted, and a temporal candidate of `setitem_` or
+  `setattr_` takes no place that holds an ordinary value.
 
   1. A value candidate and a temporal candidate with the same parameter
      types stay resolvable: GEN-5 selects between them, by A1 where the
      call's setting takes value candidates alone and by R8 elsewhere.
   2. Where the arguments are temporal and the value candidate alone
-     admits the call, it is [lifted](#terms) (FN-6), but for one that
-     marks a parameter `var`, which takes no connection there (GEN-5,
-     A2).
+     admits the call, it is lifted (FN-6), but for one that marks a
+     parameter `var`, which takes no connection there (GEN-5, A2).
   3. Nor does a temporal candidate of `setitem_` or `setattr_` take a
      place that holds an ordinary value, whatever its other arguments
      are (GEN-5, A2; GEN-21).
+  4. Scalar specialization may accept a constant where the contract
+     admits temporal lifting; it cannot require temporal data for a
+     declared const argument.
 
   Accepted illustration, complete module:
 
@@ -3575,14 +3595,14 @@ expression; group a constant expression that uses them as operand data.
   a native temporal candidate that is not core's (`parameter.var`).
 - **GEN-22.** Proposed: the rejection of a candidate that declares a
   fixed parameter where its operator declares a pack (GEN-6a,
-  condition 1) has the code `impl.pack`, in the category `operator`. It
-  is reported at that parameter, and names it.
+  condition 1) has the code `impl.pack`, in the category `operator`.
+  Its primary location is the candidate parameter's name.
 - **GEN-23.** Proposed: two rejections of a candidate share the code
   `impl.parameter`, in the category `operator`: of one that writes for a
   parameter a type that is not the one its operator gives it (GEN-6b,
   condition 1), and of one that leaves out a `const` or a `var` its
-  operator states (GEN-6c, condition 1). Each is reported at that
-  parameter, and names it.
+  operator states (GEN-6c, condition 1). The primary location of each
+  is the candidate parameter's name.
 
 A symbol is the call of a core identity, and a chain of `&&` or of `||`
 one call: EXPR-19 and EXPR-20 say which. GEN-19 to GEN-21 say which
