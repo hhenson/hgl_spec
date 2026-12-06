@@ -603,10 +603,12 @@ expression; group a constant expression that uses them as operand data.
   two.
 
   GEN-5g. **A list before a set or a dictionary (R2).** Brackets written
-  in a call, `[8, 13]`, are an inline sequence literal (EXPR-9), which a
-  list parameter takes, and a set or a dictionary parameter too. Where
-  the candidates supply both, the list reading is preferred, and the
-  call warns.
+  in a call are an inline sequence literal (EXPR-9). A list parameter
+  takes one, and so does a set parameter for values, `[8, 13]`, and a
+  dictionary parameter for pairs, `["a": 1]`. Where the candidates
+  supply more than one reading, a list reading is preferred. Where that
+  selects one candidate the call warns, and where the readings cross it
+  is ambiguous.
 
   1. When candidates supply more than one of a list, a set and a
      dictionary context for an inline sequence literal, compare the

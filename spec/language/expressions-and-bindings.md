@@ -222,9 +222,10 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   that nothing has resolved, `values: C`, expects no collection: brackets
   given to it are a list. Pairs make a list or a dictionary and no set:
   `let s: set<tuple<str, i64>> = ["a": 1]` rejects (`type.mismatch`).
-  Where operator candidates supply a list context and a set or a
-  dictionary context, the list is taken, as the default here, and the
-  call warns (GEN-5, R2).
+  Where operator candidates supply more than one of these contexts,
+  GEN-5's R2 decides: a list reading ranks before a set or a dictionary
+  reading, as the default here. R2 says where the call then selects one
+  candidate and warns, and where its readings cross and it is ambiguous.
   With no expected type, value entries make a list of the one type they
   have: `[1, 2.5]` is a `list<f64>`, its integer literal an `f64` (EXPR-5),
   and `[1, null]` a `list<i64?>`. Entries of two types reject, and so do
