@@ -851,8 +851,8 @@ expression; group a constant expression that uses them as operand data.
   call of it with a function that has not the law rejects at that call. One
   that states none and gives its parameter on to such a call rejects
   where it is declared. A call of an operator rejects with
-  `operator.no_candidate` (GEN-7, D2), also where what it
-  calls has a candidate for the law holding and one for it not holding:
+  `operator.no_candidate` (GEN-7, D2), also where the operator
+  has a candidate for the law holding and one for it not holding:
   between them they take every function and neither takes every one.
   A call of a function whose own `requires` states the law rejects with
   `requires.unmet` (GEN-7, D3). A function that takes either declares the law as its own
