@@ -182,8 +182,27 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   `f()` supplies zero arguments. A value function returning `()` produces one tuple value.
   Harness
   `_` and timed cells exist only in test traces; outside them a sequence is
-  ordinary data and a placeholder is not a value. Tuple syntax does not
-  construct graph connections from separate temporal endpoints.
+  ordinary data and a placeholder is not a value. In composition a
+  tuple written with an entry that is a connection is a connection of
+  its tuple, by the rule of a struct's constructor so given (TYPE-5):
+  each position is what its entry gives, a connection or the constant an
+  ordinary value is (FN-3), no node is made, and where an `atomic` of
+  the tuple is expected it rejects (`type.mismatch`, EXPR-5). With
+  `bid` and `ask` connections of `f64`, `(bid, ask)` is a connection of
+  `tuple<f64, f64>`, and `(bid, ask)[1]` is `ask` (EXPR-7). Its type is
+  the tuple of the types its entries carry. Where its place expects a
+  `tuple<...>`, each entry is taken as its position's type, as a field
+  takes what it is given and with the form taken where a field's is
+  (TYPE-5, EXPR-5): in `let t: tuple<f64?, f64> = (bid, ask)` the first
+  position is `bid` as an `f64?`, and its delta is a `delta<f64?>`
+  (TYPE-16). An entry that is a connection of `signal` or of `signal?`
+  rejects: a signal is part of no other type (TYPE-12). Where the entry
+  would be its position's type it rejects with `signal.position`, in an
+  instance of a generic declaration that binds the entry's type to one
+  too (GEN-7, I11). Where the place expects another type of that
+  position, it rejects as a value of another type does
+  (`type.mismatch`). A tuple with no entry that is a connection is an
+  ordinary value there, as anywhere.
 - **EXPR-9.** Brackets always delimit a sequence. Entries are either all values
   or all colon-separated pairs; mixing these forms is a source error. `[a]`
   has one value entry; `[a: b]` has one pair entry, not a standalone pair value.
@@ -222,6 +241,17 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   too, as what a slip of the hand writes: `[1, 2, 1]`. Proposed: with the
   code `set.duplicate_member`. Where the compiler does not see that two
   are one, the set holds the member once.
+  In composition a list written out with an entry that is a connection,
+  `[bid, ask]`, is a connection of `list<T, N>`, N the number of its
+  entries, by the rule of a struct's constructor so given (TYPE-5), as
+  the list a loop makes is (EXPR-17): each entry is the connection
+  given, an entry that is an ordinary value being the constant it is
+  wherever a connection is expected (FN-3), and no node is made. T is
+  the one type the entries carry, or the element type its place
+  expects, which each entry is then taken as, as a tuple's entry is
+  taken as its position's (EXPR-8). An entry that is a connection of
+  `signal` or of `signal?` rejects as a tuple's does: `[tick, tick]`
+  (`signal.position`).
 - **EXPR-10.** A symbol operator may carry named configuration immediately
   after its token: `a /{zero: .ieee} b`. The brace is the next token; spaces
   may stand between. Bind these arguments to the same core identity as the
