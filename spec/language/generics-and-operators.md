@@ -548,10 +548,11 @@ expression; group a constant expression that uses them as operand data.
   each parameter that is no pack and, for its pack, as many as the pack
   admits; one whose only parameter is a pack that admits none may be named
   bare.
-  A type pack is given among type arguments, which are the types of a
-  `tuple` and the generic arguments of a struct or of a call, as an
-  expansion: `...` before the pack's name, `Pair<...Ts>`, as a pack of
-  values is given to a call (FN-19). An expansion stands for as many
+  A type pack is given among type arguments as an expansion: `...` before
+  the pack's name, `Pair<...Ts>`, as a pack of values is given to a call
+  (FN-19). Type arguments are the types of a `tuple` and the generic
+  arguments of a struct, of a call, and of a function or an operator given
+  with them and no call (FN-17). An expansion stands for as many
   arguments as its pack holds, the pack's types in their order, among
   whatever other arguments the list writes: for a `Ts` of `i64` and `str`,
   `Pair<...Ts>` is `Pair<i64, str>` and `tuple<bool, ...Ts>` is
@@ -567,25 +568,58 @@ expression; group a constant expression that uses them as operand data.
   `tuple<...Ts>` is `tuple<>`. Passing `()` to a parameter of that type
   binds `Ts` to the empty pack. The angle brackets are required even for
   the empty tuple type.
+  Proposed: the generic arguments of a call, or of a function or an
+  operator given with them, that write an expansion write the callee's
+  type pack whole (GEN-8), whatever number of types they leave it, none
+  included: with `const fn f<...Ts>(items: ...Ts) -> i64`, `f<...Us>(1)`
+  in an instance whose `Us` holds none makes `Ts` the empty pack, which
+  takes no argument, and does not leave `Ts` to its arguments.
   Proposed: what follows the `...` is a pattern, as `endpoint<As>` is in
   a parameter's `...endpoint<As>` (FN-8): a type that names one type pack
   of the declaration, once or more, where a type is written in it, and
   the expansion is the pattern once for each type the pack holds, that
   type where the name is. Proposed: `tuple<...list<Ts>>` is
-  `tuple<list<i64>, list<str>>` for that `Ts`, and a parameter of that
-  type binds `Ts` from the element types of the lists in the tuple it is
-  given. Proposed: a pack that an expansion
-  written inside the pattern names is that expansion's and none of the
-  pattern's, so `...tuple<...Ts>` names none, and a second pack's name in
-  a pattern stands as it does outside an expansion and rejects as there:
-  `tuple<...Pair<As, Bs>>` at `Bs` (`pack.unexpanded`).
+  `tuple<list<i64>, list<str>>` for that `Ts`. Proposed: a pack that an
+  expansion written inside the pattern names is that expansion's and
+  none of the pattern's, so `...tuple<...Ts>` names none. Proposed: the
+  pattern's pack is the first it names, in the order the pattern is
+  written, whatever order the packs are declared in, and the name of
+  another pack after it in the pattern stands as it does outside an
+  expansion and rejects as there: `tuple<...Pair<As, Bs>>` at `Bs`
+  (`pack.unexpanded`), in a declaration of `<...Bs, ...As>` too.
   Proposed: an expansion among type arguments whose pattern names no type
-  pack of the declaration, `tuple<...i64>`, rejects (`pack.undeclared`),
-  at its `...`. Proposed: an expansion among type arguments gives the
+  pack of the declaration, `tuple<...i64>` or `tuple<...tuple<...Ts>>`,
+  rejects (`pack.undeclared`), at its `...`.
+  Proposed: a type that writes an expansion is matched part for part as
+  any other is (GEN-2), with the type a place expects of a result, with
+  the value a field is given in a construction, and with an argument,
+  and the match binds an unresolved pack through its expansion. The other
+  arguments of the expansion's list, an expansion of a resolved pack
+  counted as the types it holds, are matched from the front and from the
+  back, and the pack is the types between them, in their order, each
+  matched with the pattern where the expansion has one:
+  `tuple<bool, ...Ts>` matched with `tuple<bool, i64, str>` binds `Ts` to
+  `i64` and `str`, and `tuple<...list<Ts>>` matched with
+  `tuple<list<i64>, list<str>>` binds it to the same. Proposed: two
+  expansions of unresolved packs in one list fix no split and bind
+  neither, `tuple<...As, ...Bs>`, and a call that nothing else resolves
+  them for rejects (`generic.unresolved`, GEN-8).
+  Proposed: an expansion among type arguments gives the
   pack's types in the pack's order and none of its keys (GEN-17), so of a
   pack that holds its entries under names, a named pack's (FN-8) or a
   function's parameters, it is the types alone: for `kwargs: ...{Ks}`
   given `size: 2, side: "bid"`, `tuple<...Ks>` is `tuple<i64, str>`.
+  Proposed: binding a pack through an expansion decides its types, and so
+  their number, in order, and no key. A named pack, `...{Ks}` (FN-8), or
+  a function type, `fn(...{Ps})` (GEN-17), of the declaration gives the
+  pack its keys, whether it is matched before the expansion or after it
+  (GEN-2). Matched after, it is checked against the types the expansion
+  decided, as against a pack the call writes (GEN-8): a named pack given
+  an entry more or fewer rejects (`pack.cardinality`), one given an entry
+  of another type rejects (`type.mismatch`), and a function whose
+  parameters are not of those types, in that order, does not fit the
+  function type (FN-17). An entry that neither gives a name keeps its
+  position as its key (GEN-17).
   Proposed: the form in braces, `...{Ks}`, which gives each entry under
   its name where names are taken, in a named pack and in a function type
   (FN-8, GEN-17), is no type argument, since none is given by name:
@@ -1921,8 +1955,12 @@ const fn pairs<...Ts{2}>(value: tuple<...Ts>) -> bool {
 }
 
 test expansion {
-    let same: tuple<i64, str> = echo((1, "a"))
-    let cells: Row<i64, str> = row((1, "a"))
+    let same = echo((1, "a"))
+    let same_typed: tuple<i64, str> = same
+    let none = echo(())
+    let none_typed: tuple<> = none
+    let cells = row((1, "a"))
+    let cells_typed: Row<i64, str> = cells
     let tagged = Tagged<i64, bool>(cells: ("n", 1, true))
     assert same[1] == "a"
     assert cells.cells[0] == 1
@@ -1931,8 +1969,10 @@ test expansion {
 }
 ```
 
-`echo((1, "a"))` binds `Ts` to `i64` and `str`, and gives a
-`tuple<i64, str>`. In that instance of `row`, `Row<...Ts>` is
+Each `let` with no annotation gives its call no place to resolve `Ts`
+from (GEN-2), so the argument binds it. `echo((1, "a"))` binds `Ts` to
+`i64` and `str`, and gives a `tuple<i64, str>`; `echo(())` binds it to
+the empty pack. In that instance of `row`, `Row<...Ts>` is
 `Row<i64, str>`. `Tagged<i64, bool>` has a field of
 `tuple<str, i64, bool>`. In `pairs`, `Pair<...Ts>` gives `Pair` the two
 types its pack holds. Deliberate rejections where the program is compiled
@@ -1955,28 +1995,50 @@ const fn sample<R, ...Ps>(f: const fn(...{Ps}) -> R, given: tuple<...Ps>) -> boo
 const fn sized<...Ks>(kwargs: ...{Ks}) -> bool
     requires tuple<...Ks> == tuple<i64, str> => true
 
+const fn after_flag<...Ts>(value: tuple<bool, ...Ts>) -> bool
+    requires tuple<...Ts> == tuple<i64, str> => value[0]
+
+const fn defaulted<...Ks>(defaults: tuple<...Ks>, kwargs: ...{Ks}) -> bool => true
+
+const fn split<...As, ...Bs>(value: tuple<...As, ...Bs>) -> bool => true
+
 const fn scaled(scale: f64, count: i64) -> f64 => scale
 
 test patterns {
     let ints = [1, 2]
     let names = ["a"]
-    let both: tuple<list<i64>, list<str>> = columns((ints, names))
+    let both = columns((ints, names))
+    let both_typed: tuple<list<i64>, list<str>> = both
     assert sample(scaled, (2.0, 3))
     assert sized(size: 2, side: "bid")
+    assert after_flag((true, 1, "a"))
+    assert defaulted((0, ""), size: 2, side: "bid")
 }
 ```
 
-`columns((ints, names))` binds `Ts` to `i64` and `str` from the lists'
-element types. `Ps` is the parameters of `scaled`, `scale: f64` and
+`columns((ints, names))`, with no place to resolve `Ts` from, binds it
+to `i64` and `str` from the lists' element types. `Ps` is the parameters
+of `scaled`, `scale: f64` and
 `count: i64`, and `tuple<...Ps>` is `tuple<f64, i64>`, their types
 without their names. `Ks` is `size: i64` and `side: str`, and
-`tuple<...Ks>` is `tuple<i64, str>`. Deliberate rejections where the
+`tuple<...Ks>` is `tuple<i64, str>`. `after_flag` binds `Ts` to the
+types its `bool` leaves, `i64` and `str`. In `defaulted`, the tuple
+decides the types of `Ks`, `i64` and `str`, and the named arguments give
+them the keys `size` and `side`. Deliberate rejections where the
 program is compiled: `sample(scaled, (2.0, "a"))`, a `str` where
 `count`'s `i64` stands (`type.mismatch`);
 `sized(side: "bid", size: 2)`, whose pack is in the
-order given and makes `tuple<str, i64>` (`requires.unmet`);
-`value: tuple<...i64>`, a pattern that names no pack, at its `...`
-(`pack.undeclared`); `value: tuple<...Pair<As, Bs>>` in a declaration of
+order given and makes `tuple<str, i64>`, and `after_flag((true, 1))`,
+whose pack is `i64` alone (`requires.unmet`);
+`defaulted((0, ""), size: 2)`, one entry fewer than the tuple decided
+(`pack.cardinality`), and `defaulted((0, ""), size: 2, side: 3)`, an
+`i64` where it decided a `str` (`type.mismatch`);
+`split((1, "a"))`, whose two expansions fix no split
+(`generic.unresolved`);
+`value: tuple<...i64>`, a pattern that names no pack, and
+`value: tuple<...tuple<...Ts>>`, whose pack is the inner expansion's,
+each at its first `...` (`pack.undeclared`);
+`value: tuple<...Pair<As, Bs>>` in a declaration of
 `<...As, ...Bs>`, with the `Pair` above, a second pack in the pattern, at
 `Bs` (`pack.unexpanded`); and `held: tuple<...{Ks}>`, the form in braces
 among type arguments, at `{` (`syntax.expected_token`). Conformance
