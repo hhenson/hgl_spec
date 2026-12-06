@@ -19,3 +19,9 @@ library that owns them. Read this repository independently of any implementation
 Status: initial language baseline across thirteen chapters. Authoring conventions
 and chapter order are agreed. Chapters preserve agreed rules and explicitly label
 proposed extensions. Executable conformance remains planned in core.
+
+## Validation
+
+Run `python3 -B scripts/check_rule_heads.py` to require the `- **ID.**` rule-head
+form of WRITE-3 in `spec/`. The check fails on a bold rule ID written any other
+way; `python3 -B scripts/test_check_rule_heads.py` covers the rejected forms.
