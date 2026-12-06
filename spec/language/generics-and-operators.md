@@ -696,12 +696,12 @@ expression; group a constant expression that uses them as operand data.
 
   1. R3. A candidate that takes each integer literal as the `i64` it is
      outranks one that takes a literal as an `f64`.
-  2. A literal is taken as an `f64` where its place expects one
-     (EXPR-5): by an `f64` parameter; by one that GEN-5d widens an `f64`
-     to, an `f64?` among them; and as an entry of a tuple or a
-     collection written out whose parameter gives it an `f64`, `[1, 2]`
-     for a `list<f64>`. Elsewhere it is the `i64` it is: taken so by an
-     `i64` parameter, or widened as GEN-5d has it, to an `i64?` or an
+  2. A literal's place is the parameter it is given to, or its entry,
+     at any depth, in a tuple or a collection written out. The literal
+     is taken as an `f64` where that place expects an `f64`, or a type
+     that GEN-5d widens an `f64` and no `i64` to, an `f64?` among them
+     (EXPR-5). Elsewhere it is the `i64` it is, and fits as any `i64`
+     does (GEN-5d): as the type it is, or widened, to an `i64?` or an
      `any` among them. R5 compares a widening, and R3 does not.
   3. Whether a literal is taken as an `f64` is settled by the
      candidates' result and parameter types, by A1 to A5 and not by A6:
