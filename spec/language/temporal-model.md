@@ -3,9 +3,9 @@
 Status: agreed publication, handler, state/cache, and capability baseline.
 TIME-11, the alarm, is agreed. TIME-12, the run-wide keyed store, is
 agreed, but for what begins "Proposed:" in it: that sentence and those
-after it in its paragraph are proposed. Collection validity with
-`all_valid` (TIME-9), and the read of a collection's child and of a
-collection whole (TIME-1) are agreed. The sentence of TIME-9 that begins
+after it in its paragraph are proposed. The validity of a type with
+children, with `all_valid` (TIME-9), and the read of its child and of it
+whole (TIME-1) are agreed. The sentence of TIME-9 that begins
 "Proposed:" is proposed.
 
 ## Grammar
@@ -44,7 +44,7 @@ chapter.
   where the value is valid, is none (TIME-7). A
   payload read requires
   admission/readability; metadata may observe an invalid endpoint.
-  A child of a collection (TIME-9), an element, a field or an entry, is an
+  A child of a type with children (TIME-9), an element, a field or an entry, is an
   endpoint whether or not it is valid: `parts[1]` is given to `valid` and
   passed on as a connection while it is invalid. In a hook, a read of a
   child's value, or of its `delta_value`, requires that child's admission:
@@ -210,7 +210,21 @@ chapter.
   A delta that names no change, `delta<set<i64>>()`,
   `delta<dict<str, i64>>()` or `delta<list<i64>>()`, ticks only where it
   changes validity. For a never-published or wholly invalidated `list<V>`,
-  dictionary or set, it publishes a valid empty value. A growing list whose
+  dictionary or set, it publishes a valid empty value. What a delta
+  does to a valid list follows from what it leaves. One that leaves the
+  list, sized or not, with a position and with none that is valid
+  invalidates it and is no tick: it satisfies no `modified` of it
+  (TIME-3), so an input is still not modified without being valid
+  (TIME-4). After `[10, 20]`, `delta<list<i64>>(removed: [0, 1])` runs no
+  `when modified(xs)`, and `valid(xs)` is false from then; so it is where
+  a reduction of the size drops the last valid position and leaves a
+  position, `size_modified: 1` on a list of two whose second position
+  alone is valid. One that gives a position a value leaves the list
+  valid, and ticks. So does one that reduces a `list<V>` that has a
+  position to none, `delta<list<i64>>(removed: [0, 1], size_modified: 0)`
+  after `[10, 20]` or `size_modified: 0` after `[10]`: it publishes a
+  valid empty list. One that names no change on a valid empty list
+  leaves it as it is, and is no tick, as below. A growing list whose
   last valid position loses its value keeps its size. While it still has
   positions, a delta that names no change leaves it invalid and wakes no
   subscriber. Writing `size_modified: 0` or publishing `[]` whole then
@@ -303,9 +317,11 @@ chapter.
   `removed_value`, `last_modified`, `invalidate`, `is_active`, `activate`,
   and `passivate`. `removed_value` takes a window (TYPE-11), and nothing
   else.
-  A collection is a type whose temporal form has children valid on their
-  own (TYPE-9): a list, a tuple, a struct and a dictionary. `valid` of a
-  collection is true where any element, field or entry is valid: work is
+  A type with children is one whose temporal form has children valid on
+  their own (TYPE-9): a list, a tuple, a struct and a dictionary. A set
+  has none: it is a collection, as a list and a dictionary are (TIME-7,
+  TYPE-6), and no type with children. `valid` of a
+  type with children is true where any element, field or entry is valid: work is
   possible on a partly populated value. It admits no child's read, and
   `all_valid` admits the read of the whole and of every child, but for a
   child read whole as a struct, a tuple or a fixed list, which needs its
@@ -317,13 +333,13 @@ chapter.
   deep, an optional child aside: one whose type is `T?`, or a field that
   TYPE-4 makes optional, is not asked. For a list of lists, each contained
   list is present and has a valid element or is a published empty list.
-  It is true of a valid empty collection. `all_valid` of a collection that
+  It is true of a valid one that has no child. `all_valid` of one that
   is not valid is false. Read as the child under `all_valid`,
   `order.note`, an optional child that is not valid is null, as it is in
   the whole value. A window is valid and all valid as TYPE-11
   has it.
-  `all_valid` takes only a collection or a window; another endpoint is
-  rejected (`endpoint.argument`). A hook gives a fixed endpoint parameter
+  `all_valid` takes only a type with children or a window; another
+  endpoint, a set's among them, is rejected (`endpoint.argument`). A hook gives a fixed endpoint parameter
   or an entry of a native endpoint pack (FN-8) a temporal input of its
   node, a child of one (`parts[1]`, `quote.bid` or `parts[i]`), or `out`.
   Proposed: or a child of `out`, `out.bid`, so that `valid(out.bid)`
@@ -349,7 +365,9 @@ chapter.
   evaluation, whether or not a temporal input has ticked. It stays true for
   the rest of the evaluation after `un_schedule` or `reset` in it. In a node
   that injects `alarm` it holds where the node is evaluated and no temporal input
-  has ticked. A node that injects neither rejects it (`inject.no_scheduler`),
+  has woken it, by a tick or by an active input's transition to invalid
+  (TIME-3, TIME-11). A node that injects neither
+  rejects it (`inject.no_scheduler`),
   and so do `start` and `stop` (`scheduled.lifecycle`).
   `modified` and `valid` are selectors in a `when` header (TIME-3): there
   they are forms of the language, which set subscription and admission.
@@ -457,7 +475,7 @@ guard (TIME-5); `stop { last = value }` is an unguarded read
 none has a value (`input.lifecycle`).
 Conformance planned.
 
-Accepted illustration, complete module, collection validity (TIME-9):
+Accepted illustration, complete module, the validity of types with children (TIME-9):
 
 ```hgl
 module examples.collection_validity
@@ -632,8 +650,9 @@ handler, whose header is `scheduled()` alone and requires no input to be
 valid, and publish 0.0.
 
 With `inject alarm` in place of `inject scheduler`, `scheduled()` is false
-at 1s, where `price` has ticked: nothing is published, and no further wake is
-asked for. Deliberate rejections: `when scheduled()` in a node that injects
+at 1s, where `price`, which wakes the node, has ticked: nothing is
+published, and no further wake is asked for. Deliberate rejections:
+`when scheduled()` in a node that injects
 neither (`inject.no_scheduler`), and `scheduled()` in `start` or `stop`
 (`scheduled.lifecycle`). Conformance planned.
 
@@ -703,7 +722,10 @@ still does. Once a second it publishes the value `a` holds, whether or not
 `a` has ticked, and nothing while `a` is invalid. In its body `modified([])`
 is a bool, and true at every wake, one where `a` has ticked included: its
 header selects it. In the body of a handler whose header is `scheduled()`,
-it is false at a wake where `a` has ticked. `null_sink`
+it is false at a wake where `a` has ticked. With `inject alarm` in
+place of `inject scheduler`, `sampled` publishes the same: `a` is passive,
+so a wake that lands with its tick is the alarm's, and runs the handler,
+which asks for the next (TIME-11). `null_sink`
 takes its input and does nothing with it: no input wakes it and it has no
 scheduler, so it is dormant, which is what it is for, and it acknowledges
 the warning. Without the annotation it is warned of (`node.no_activation`)
@@ -759,11 +781,17 @@ taken (`type.mismatch`); and `return low + 1.0` in `pick`, a read of a
   for a wake, and that wake is neither queried, moved, nor cancelled. It
   keeps the earliest wake asked for and is best effort. Any node injects
   it, with temporal inputs or with none, in place of `scheduler`. An alarm
-  keeps no record of a wake, so its wake is told from the inputs (TIME-9):
-  an evaluation in which a temporal input has ticked runs the handlers
-  that tick wakes, and one in which none has ticked is the alarm's, and
-  runs the handlers a wake does (TIME-3). A wake that lands with an
-  input's tick is not told from the tick. In a node with no temporal
+  keeps no record of a wake, so its wake is told from the inputs that wake
+  the node (TIME-9): an evaluation that one of them has woken, by a tick
+  or by an active input's transition to invalid (TIME-3), runs the
+  handlers that wake runs, and one that none of them has woken is the
+  alarm's, and runs the handlers a wake does (TIME-3). A passive input,
+  one that no handler of the node subscribes to or that the node has
+  passivated (TIME-3), wakes nothing, and its tick is not counted: a wake
+  that lands with it alone is the alarm's, and an evaluation an active
+  input's invalidation wakes is that input's, a passive input ticking
+  then or not. A wake that lands with an input's wake of the node is not
+  told from it. In a node with no temporal
   input every handler subscribes to none, so a `when` with no selector
   handles the wake as `when scheduled()` does. The
   [generator form](control-flow-and-sources.md) owns its own wake

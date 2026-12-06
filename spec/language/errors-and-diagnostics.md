@@ -96,21 +96,18 @@ argument. A result's failure is raised by the place the result is given
   `error`. No success output is written; completed effects stand.
   Returning Err as result data does not fail the node.
 - **ERR-6.** Brackets on an ordinary or atomic dictionary are a strict
-  point-in-time read: absence fails (`value.missing_key`). `get(dictionary,
-  key)` is the read that can fail and says so (ERR-15): its place takes the
-  result, whose failure has that code, or the value, raising it, or a null
-  for an absent key; a `let` that writes no type holds the result. No
-  other function is the strict read. Where V is nullable the result tells
-  a held null from an absent key. `get(dictionary, key, fallback)` gives a
-  V: the fallback has exact V type and is evaluated even for a present
-  key. Only a `null` written as the fallback is no fallback, and that call
-  is the plain read; any other fallback is a V, a null it evaluates to
-  where V is nullable included. A present zero/false/empty value is not absent.
+  point-in-time read: absence fails (`value.missing_key`). Core's
+  `get(dictionary, key)` is the read that can fail and says so (ERR-15):
+  its place takes the result, whose failure has that code, or the value,
+  raising it, or a null for an absent key; a `let` that writes no type
+  holds the result. No other function is the strict read. Core's
+  [indexing contract](https://github.com/hhenson/hgl_core/blob/main/spec/indexing-and-members.md)
+  gives what `get` reads of a dictionary, and its fallback form (IDX-4).
   An inferred immutable local that holds that result, used where a V is
   expected with no test, gives its value or raises its error (ERR-15).
   Explicit nullable annotations follow TYPE-14; this lookup contract adds no
   null-return suppression.
-- **ERR-14.** A collection's child, `parts[i]`, is an endpoint (TIME-1),
+- **ERR-14.** A child of a type with children (TIME-9), `parts[i]`, is an endpoint (TIME-1),
   and an endpoint becomes a value only where a value is required of it:
   as an operand, as an argument a parameter takes as a value, in a
   `return` of a value, in a binding that writes a type, or in a hook's
@@ -145,12 +142,19 @@ argument. A result's failure is raised by the place the result is given
   it gives `ok` of the delta, or `err` coded `value.unset_read` where the
   endpoint has no delta in the cycle; where it expects `delta<T>?` it
   gives the delta, or null where there is none; elsewhere it gives the
-  delta, and the read fails with that code where there is none. An endpoint that has
-  not ticked in the cycle has none. Of those that tick, only a window of a
-  duration has a tick with no delta, one in which a value only leaves it
-  (TYPE-11): for every other endpoint the `result` form is `ok` where it
-  is modified, so generic code may read the delta of a T it does not know
-  in that form.
+  delta, and the read fails with that code where there is none. A
+  `signal` has no delta in any cycle, modified or not, and a read of one
+  rejects (`delta.unsupported_shape`, TYPE-16): what follows is of the
+  endpoints that have one. Such an endpoint that has
+  not ticked in the cycle has none, but an input that counts as modified
+  as its branch starts, whose delta is the value it holds, and a window
+  that counts so has none (CTRL-2). Of them only a window is modified in
+  a cycle and has no delta in it: one of a duration in a tick in which a
+  value only leaves it (TYPE-11), and one of a duration or of a tick
+  count as its branch starts. For every other of them the `result`
+  form is `ok` where it is modified, so generic code may read the delta
+  of a T it does not know in that form. A parent's delta has no entry
+  for a child that is a window with no delta (CTRL-2).
   `removed_value` of a window is read only where its place expects
   `result<V, error>`, V the window's value type: it gives `ok` of the
   value that left the window in the cycle, or that `err` where none left
@@ -328,7 +332,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | type | `run.entry` | A run statement's call is of no entry (RUN-1); the call |
 | phase | `run.configuration` | A configuration on an application's run statement (RUN-6); the brace |
 | name | `name.duplicate` | Binding takes a name that is not free to it (UNIT-5, UNIT-12, TST-2, NATIVE-2); later name |
-| name | `name.used_before_declaration` | Local used before the statement that declares it (UNIT-6); use |
+| name | `name.used_before_declaration` | Local used before the statement that declares it, where without that local the name would be unknown (UNIT-6, UNIT-10); use |
 | name | `constant.cycle` | Constant whose value depends on itself (UNIT-13); name |
 | name | `default.cycle` | Default whose evaluation needs that default again: a field's default that constructs its own struct leaving that field out, or a parameter's default that calls its own function leaving that parameter out, directly or through a function it calls (UNIT-8); the default |
 | name | `name.reserved` | Proposed: a function named `scheduled` (UNIT-10, TIME-9), or a declaration introducing a type named `Type`, including a type parameter (TYPE-18); the declared name |
@@ -384,7 +388,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | phase | `input.lifecycle` | A temporal input read, or given to an endpoint operation, in `start`, or given to `activate` or `passivate` in `stop` (TIME-5); the use |
 | phase | `payload.unguarded` | Payload read under manual admission, in a `when` or in `stop`, that no guard dominates (TIME-4, TIME-5); or a read of a child at a constant index or a field that nothing admits, or of a struct, a tuple or a fixed list whole that its `all_valid` does not admit (TIME-1); or a read of the delta of a window of a duration whose place is neither a `result` nor a `delta<T>?`, or of `removed_value` of any window whose place is not a `result` (TYPE-11); read |
 | phase | `ref.read` | The value or the `delta_value` of a `ref` parameter, of a child of one, or of `out` of a `ref` result, read (FN-16), or the `removed_value` of a window that is a child of one; the read |
-| phase | `endpoint.argument` | Fixed endpoint parameter or borrowed pack entry given what is no temporal input of its function, no child of one, and neither `out` nor a place in it (TIME-9, FN-15), or `all_valid` given neither a collection (a list, tuple, struct or dictionary) nor a window (TIME-9); argument |
+| phase | `endpoint.argument` | Fixed endpoint parameter or borrowed pack entry given what is no temporal input of its function, no child of one, and neither `out` nor a place in it (TIME-9, FN-15), or `all_valid` given neither a type with children (a list, tuple, struct or dictionary) nor a window (TIME-9); argument |
 | type | `schedule.duration_bounds` | A wake asked for with a `duration` that is not more than zero, other than a zero in `start`, whose value the compiler sees (TIME-8); the duration |
 | phase | `scheduled.lifecycle` | `scheduled()` in `start` or `stop` (TIME-9); the selector |
 | phase | `connection.as_constant` | Temporal connection where composition requires a constant (FN-3), given to a function that declares a `var` parameter, which is not lifted (FN-15), a temporal candidate of `setitem_` or `setattr_` aside, which an assignment into a connection alone selects among: one that no temporal candidate takes is `operator.no_candidate` and not this code (GEN-5, GEN-21); given to a value function's configuration parameter (EXPR-14), or given to a call on the store a graph injects (FN-9); expression |
@@ -403,7 +407,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | type | `switch.label_constant` | Proposed: a `switch` label that is no compile-time constant (CTRL-12, UNIT-13); the label |
 | type | `type.not_a_type` | Name in a type position is no type: a function, operator, local, generic value parameter, a type pack where one type is needed (UNIT-10, GEN-2, GEN-13), or the `strip_null` of a `requires` written elsewhere (GEN-3); name |
 | type | `type.not_ordinary` | `rolling_window`, `atomic` or `signal` where an ordinary value type is required, or under a `?` that is not on the whole type of an input or a field (TYPE-12, TYPE-14, FN-1); offending type |
-| type | `signal.position` | `signal` other than as the whole type of a function's temporal parameter (TYPE-12); `signal` |
+| type | `signal.position` | `signal` other than as the whole type of a function's temporal parameter (TYPE-12), or a connection of `signal` or of `signal?` given as an entry of a tuple or of a list written out where no other type is expected of that entry, or to a field whose type is a type parameter or the nullable of one that this connection decides (GEN-2), in an instance of a generic declaration too (EXPR-8, EXPR-9, TYPE-5; GEN-7, I11). A field whose parameter the constructor's written arguments, the type expected or another field decides has that type, and a signal given to it is `type.mismatch`; `signal`, or what is given |
 | type | `endpoint.position` | Endpoint type outside a native value function's fixed endpoint parameter or endpoint pack (TYPE-12, FN-8); `endpoint` |
 | type | `nullable.key` | Set element or dictionary key has a `?` (TYPE-14); the nullable type |
 | type | `key.unstable` | Set element or dictionary key is an `f64`, or a type that holds one (TYPE-1); the type |
@@ -477,7 +481,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | type | `trace.style` | Dense and timed traces in one eval, its expectation included (TST-7); the later trace |
 | type | `trace.key_order` | Constant keys of a timed trace that do not strictly increase (TST-7); the later key |
 | type | `trace.escape` | A trace stored in a field, returned, or given as a temporal argument outside an eval (TST-3); the use |
-| type | `lookup.default_type` | Non-null fallback is not exact V; fallback |
+| type | `lookup.default_type` | Non-null fallback of `get` is not exact V (core's IDX-4); fallback |
 | type | `result.context_type` | Missing complete outcome context; constructor |
 | type | `result.required_variant` | Unguarded tag payload; property |
 | type | `result.propagation_type` | A result given where its T is expected whose E may not be raised there: in a function that gives a `result<U, E>`, another E; elsewhere, an E that is not `error` (ERR-5); the result |
@@ -500,7 +504,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | `key.unstable` | An `any` that holds an `f64`, or a value of a type that holds one, is given to a set or as a dictionary's key (TYPE-1) |
 | `value.null` | A `T?` that holds null is read where a T is expected, a connection's by the node that reads it among them (ERR-12) |
 | `value.index_out_of_range` | An index outside a list, at or past its size or, counted from the end, before its first position, where a read or an assignment evaluates it (EXPR-3, EXPR-7). In a graph, of a structural list that grows, only a write before its first position: a write past its end extends it and a read outside it is not valid; a write into an atomic list is of its ordinary payload, and fails outside it (GEN-21). No write under the option of `setitem_` that makes such a write nothing has this code (GEN-20). Each write that TYPE-16 fails for a position of a list's delta, where the delta is published: a position made as the program runs that is below zero or outside a fixed list, and, where the compiler rejects none (`delta.index_bounds`), an `updated` position, constant or not, at or past the size a `size_modified` of the same delta gives |
-| `value.unset_read` | Executed operation requires an unset ordinary payload, a collection's child that is not valid, or a struct, a tuple or a fixed list read whole that is not all valid, read where that is checked when it runs among them (TIME-1, ERR-14), an unsized list read whole with a position that holds no value, where its element type has no value for that (TIME-1), a window's value read before it is `all_valid` (TYPE-11), or a `delta_value` read whose place is no `result` where its endpoint has no delta in the cycle (ERR-14) |
+| `value.unset_read` | Executed operation requires an unset ordinary payload, a child of a type with children that is not valid, or a struct, a tuple or a fixed list read whole that is not all valid, read where that is checked when it runs among them (TIME-1, ERR-14), an unsized list read whole with a position that holds no value, where its element type has no value for that (TIME-1), a window's value read before it is `all_valid` (TYPE-11), or a `delta_value` read whose place is no `result` where its endpoint has no delta in the cycle (ERR-14) |
 | `enum.no_member` | An enum is constructed, where it is evaluated, from an `i64` or a `str` that is no member's number or name (TYPE-7) |
 | `switch.unmatched` | A `switch` with no `default` is given a selector that matches none of its labels, in composition as elsewhere (CTRL-6) |
 | `store.key_type` | A `put` or a `get` of a key of the global store of another type than an earlier use of the key, where the two uses are not in one program (TIME-12, core's CAP-6) |
@@ -559,6 +563,7 @@ warning_annotation = "@", "suppress_warning", "(", STRING_LITERAL, ")" ;
 | Warning code | Condition |
 | --- | --- |
 | `name.hides_function` | A local, a parameter, or an iteration binding of a function type that takes the name of a function or an operator, which it hides in its scope (UNIT-12); the binding |
+| `name.hides_declaration` | A local, declared by `let`, `var`, `state`, `cache` or `inject`, that takes the name of a module declaration, one of the test scope among them, of a `use` of its file, or of the prelude, which it hides in its scope, where `name.hides_function` is not its warning (UNIT-12); the binding |
 | `node.no_activation` | The dormant-node warning: `modified([])` in a node that injects neither `scheduler` nor `alarm`, or whose `start` does not use the one it injects (TIME-3); the selector |
 | `operator.candidates_tie` | Two candidates of an operator that some call would match equally, with no other candidate the more specific for it (GEN-6); each of the two candidates |
 | `operator.sequence_reading` | An operator call selects one candidate after comparing list and set readings (GEN-5, EXPR-9); each literal taken as a list where an admitted combination took a set |
@@ -581,24 +586,6 @@ const fn price_or_zero(book: dict<str, i64>, key: str) -> i64 {
 Returned before that test, `price` gives the value, or raises its error,
 coded `value.missing_key`, for such a key. A strict lookup, `book[key]`,
 fails with that code too. Conformance planned.
-
-Accepted fragments, the fallback of `get` (ERR-6), with `book` a
-`dict<str, i64>`, `notes` a `dict<str, i64?>`, and `other` an `i64?`:
-
-```hgl
-let a: i64 = get(book, key, 0)
-let b = get(book, key, null)
-let c = get(notes, key, other)
-```
-
-`a` is the book's value for the key, or 0 for a key it has not: the
-fallback gives an `i64`, and nothing fails. In `b` the `null` is written,
-so it is no fallback and the call is the plain read: `b` holds a
-`result<i64, error>`, as `get(book, key)` gives. In `c` the fallback is an
-expression of exactly the dictionary's value type, `i64?`, so `c` is an
-`i64?` and no result: for a key `notes` has not it is what `other`
-evaluates to, a null included. Deliberate rejection: `get(book, key,
-"none")`, a fallback that is not exactly V (`lookup.default_type`).
 
 Accepted illustration, complete module, a child read when it runs (ERR-14):
 
@@ -632,7 +619,7 @@ constant index that nothing admits (`payload.unguarded`). Conformance planned.
 | `outcome` where `result<T, error>` or `result<T, error>?` is expected, or bound by a `let` that writes no type | A `result<T, error>`: what a call gives whose function, or whose operator's selected candidate, gives one, or what a binding holds (ERR-15) | The result itself | None |
 | `outcome` where T is expected, an operand among them | The same, or in a function that gives a `result<U, E>` a `result<T, E>` (ERR-5) | The T; a failure is raised: it leaves a function that gives a result as its failure, fails the node in a `when` and the source in its body, fails the phase of a lifecycle hook, of a graph's building, and of a test's or an application's statements, and is an execution failure in any other value function | `result.propagation_type` |
 | `outcome` where `T?` is expected, compared with `null` among them where T is not nullable | The same | The T, or null for a failure | None |
-| `parts[i]` where `result<T, error>` is expected | A collection's child read when it runs (ERR-14) | `ok` of its value; `err` coded `value.unset_read` for a child that is not valid | None |
+| `parts[i]` where `result<T, error>` is expected | A child of a type with children read when it runs (ERR-14) | `ok` of its value; `err` coded `value.unset_read` for a child that is not valid | None |
 | `delta_value(x)` where `result<delta<T>, error>` is expected | An endpoint (ERR-14) | `ok` of the delta; `err` coded `value.unset_read` where the endpoint has no delta in the cycle | None |
 | `removed_value(x)` | A window, where `result<V, error>` is expected (ERR-14) | `ok` of the value that left; `err` coded `value.unset_read` where none left | `payload.unguarded` elsewhere |
 | `error(message: text, code: code)` | A `str`, and a `str?` | An `error` | `type.mismatch`; `error_code.unknown` for a `code` written as a string literal that is no accepted code of its module (ERR-4, ERR-16) |

@@ -116,7 +116,13 @@ admits one as a member name.
   an earlier local or iteration binding of an enclosing block; a parameter of
   an enclosing function; a generic parameter of an enclosing declaration
   (GEN-1); a module declaration; a selective import; or the prelude. A name
-  that none of these binds rejects (`name.unknown`). Direct
+  that none of these binds rejects (`name.unknown`). A local binds from
+  the end of its declaration on (UNIT-6): a use that stands before it, its
+  own initializer included, resolves as if the local were not declared.
+  It reads whatever then binds the name, and fails as that use would: a
+  bare import alias is `alias.unqualified` (UNIT-2). Only where nothing
+  then binds the name, so that it would be `name.unknown`, does the use
+  reject as one before the declaration (`name.used_before_declaration`). Direct
   capability receivers select their capability operation; reserved activation
   forms are not shadowable identifiers. A function named for one,
   `scheduled` (TIME-9), rejects where it is declared. Proposed: so does
@@ -135,12 +141,21 @@ admits one as a member name.
   around the `switch`. A local or iteration binding, parameter, or generic
   parameter takes no name bound there by an enclosing block, function, or
   declaration: that is a duplicate definition (`name.duplicate`). It may
-  take the name of a module declaration, of a `use` in its file, or of the
+  take the name of a module declaration, one of the test scope among them
+  (TST-1), of a `use` in its file, or of the
   prelude: within its scope the name is that binding (UNIT-10), which hides
-  the other, and everywhere else the name is what it was. Where the binding
+  the other, and everywhere else the name is what it was. A local that
+  so hides a name, whichever statement declares it, `let`, `var`, `state`,
+  `cache` or `inject`, is a warning (`name.hides_declaration`),
+  whichever of the three it hides: a use of the name that stands before
+  it, in its own initializer or in a statement or an initializer above
+  it, reads the other (UNIT-10). A parameter, an iteration binding and a
+  generic parameter bind for the whole of their body, so no use stands
+  before one, and they are not warned of. Where the binding
   is of a function type (FN-17) and the name it takes is a function's or an
   operator's, a call of the name in its scope calls the binding, and the
-  binding is a warning (`name.hides_function`). It takes none of the names
+  binding is a warning (`name.hides_function`), the one warning it then
+  has. It takes none of the names
   of the language's forms: `scheduled`, `modified`, and `valid` (TIME-9),
   and the contextual names of ERR-13. `state`, `cache`,
   and `inject` bind locals; an `each` constraint binds a generic parameter
@@ -231,8 +246,11 @@ modules may import (UNIT-13). The default calls the module's `seed`
 neither enclosing the other, may each bind the same local name. A parameter
 or a local named `scale`, `delta_value`, or for a declaration its file
 imports is that binding within its scope, where it hides the other
-(UNIT-12); one of a function type named `seed` hides the module's function
-with a warning (`name.hides_function`).
+(UNIT-12). An `i64` local named `scale`, whichever statement declares
+it, is warned of (`name.hides_declaration`), and an `i64` parameter named
+`scale` has no warning. A local or a parameter of a function type named
+`seed` hides the module's function with the one warning
+`name.hides_function`.
 Deliberate source rejections: a default of `base` in place of `seed()` reads
 a formal argument (UNIT-7);
 `fn latest(price: f64 = null) -> f64`, `value: any = null`, and
@@ -247,6 +265,33 @@ for a declaration its file imports, or a parameter or a local named
 `scheduled`, takes a name that is not free to it (UNIT-12); and
 `const twice: i64 = twice + 1`, a constant
 whose value depends on itself (`constant.cycle`). Conformance is planned.
+
+Accepted illustration, a fragment of that module, a name used before a
+later local takes it (UNIT-10, UNIT-12):
+
+```hgl
+const fn rescaled() -> i64 {
+    let before = scale
+    let scale = scale + 1
+    return before + scale
+}
+```
+
+`before` reads the module's constant, 2: the local `scale` is not in scope
+there, nor in its own initializer, which reads the constant too. From the
+next statement on `scale` is the local, 3, and `rescaled()` is 5. The
+`let scale` is warned of (`name.hides_declaration`), as a `var scale` in
+its place is, and as one named `delta_value`, a prelude name, is. So is
+`state scale: i64 = scale + 1` in a node of that module: its initializer
+reads the constant, as that of a `state before: i64 = scale` above it
+does, and the node's hooks read the state. Under `use lib as dep`,
+`let first = dep::marker()` before a `let dep = 5` reads the alias, and
+a bare `dep` there is `alias.unqualified`, as it is with no such local.
+`@suppress_warning("name.hides_declaration")` before `rescaled`
+acknowledges it (ERR-10). Deliberate rejection: in a module that declares
+no `scale`, `let before = scale` is a use before the declaration
+(`name.used_before_declaration`), and so is `let scale = scale + 1`.
+Conformance is planned.
 
 ## Core boundary
 

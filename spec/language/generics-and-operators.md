@@ -555,7 +555,7 @@ expression; group a constant expression that uses them as operand data.
   all that holds whatever generic arguments it is given: the entries D1
   to D4. Each instance, the declaration with the generic arguments a
   call gives (GEN-13), is judged for what those arguments decide, and
-  for that alone: the entries I1 to I10. Both lists are closed for a
+  for that alone: the entries I1 to I11. Both lists are closed for a
   body. What is no body is judged by its own rule and is no entry here:
   a signature and the kind of each parameter (GEN-1, GEN-13), a default
   (UNIT-7, UNIT-8), a generic struct's or operator's declaration, and a
@@ -590,8 +590,9 @@ expression; group a constant expression that uses them as operand data.
   | I8 | As I5 judges an index, so every other rule that rejects for the value of a constant is judged here, where the constant is a generic value parameter or is worked out from one (UNIT-13). That head decides which rules they are; such as a `switch` label that duplicates another (CTRL-6), a size that is no size (TYPE-10, TYPE-11), a number or a name that is no member of its enum (TYPE-7), a key or a member written twice in a dictionary or a set (EXPR-9), a duration or a key that TIME-8 bounds, and a constant expression that fails where a constant is required (ERR-9). The `requires` of what the body calls or applies is not among them: D3 judges it, the value of a constant included | The code the rule gives |
   | I9 | The delta of a type that names a type parameter: a `delta` type the body writes of one, `delta<T>` or `delta<Box<T>>`, and the delta that `delta_value` of an endpoint of such a type gives, its type written in the body or not (ERR-14). It stays as written where it is declared and is the delta of the instance's type here (TYPE-16). A type that has none rejects: a `signal` and, proposed, a `Type` or a type that holds one (TYPE-18). And a read of the delta of what the instance makes a window of a duration rejects where its place is neither a `result` nor a `delta<T>?` (TYPE-11): a place of `result<delta<T>, error>` or of `delta<T>?` is one that every instance that has a delta admits (ERR-14) | `delta.unsupported_shape`; for the window's read, `payload.unguarded` |
   | I10 | An application of a generic struct in which an argument names a type pack among the declaration's generic parameters (GEN-10), `Pair<Ts>`, wherever the body writes it: in an annotation, a construction or a generic argument. The pack stands for as many arguments as it holds in the instance, and the struct takes that number or does not, as in the same application written with the instance's types: a `struct Pair<A, B>` takes a pack of two, and `Pair<Ts>` rejects in the instance whose pack holds one | `generic.argument_count` |
+  | I11 | A type parameter that the instance binds to `signal`, with `?` or without: the body is judged as the same body written with `signal` is, wherever a `signal` is no part of another type (TYPE-12, TYPE-14). A connection of that type as an entry of a tuple or of a list written out (EXPR-8, EXPR-9), or given to a field whose type is a type parameter or the nullable of one that this connection decides (TYPE-5, GEN-2). A field whose parameter the constructor's written arguments, the type expected or another field decides has that type where the body is declared, and D1 judges what it is given; and a type the body writes with the parameter that is none for a `signal`, `tuple<T, f64>`, `Box<T>` or a local's `T` | `signal.position` |
 
-  An instance in which an entry of I1 to I6 or I8 to I10 does not hold
+  An instance in which an entry of I1 to I6 or I8 to I11 does not hold
   rejects at the call that makes the instance, with the code its entry
   gives, and the report names the instance and what in the body does
   not hold: the call in the body, where the entry judges one, and else
@@ -1044,7 +1045,7 @@ expression; group a constant expression that uses them as operand data.
   | Atomic projection of a connection (EXPR-7) | The lifted call of the value candidate (FN-6) |
   | A child of a structural connection by a key or an index that is itself a connection (GEN-21, TIME-10) | The temporal candidate, the key its input, or the value candidate lifted (FN-6) where the type declares no temporal one |
   | Structural projection of a connection, in composition (EXPR-7) | The temporal candidate, or the value candidate lifted (FN-6) where the type declares no temporal one; core's selects the child connection and creates no node, but for an index of a list that grows which GEN-21 has followed as a connection is |
-  | In a hook, a collection's child, `parts[i]` or `quote.bid`, a `ref` parameter's child among them (ERR-14, TIME-9, FN-16) | No call: it is an endpoint, and ERR-14 says how its payload is read |
+  | In a hook, a child of a type with children, `parts[i]` or `quote.bid`, a `ref` parameter's child among them (ERR-14, TIME-9, FN-16) | No call: it is an endpoint, and ERR-14 says how its payload is read |
   | A property of a capability (TIME-8), of a native type (NATIVE-6) or of a `delta<T>` (TYPE-16); `.value` and `.error` of a result (ERR-3) or of a capture (ERR-7) | No call: each is the language's own form, and takes no candidate |
 
   Accepted illustration, a fragment; the parameter names are those core's
@@ -1595,6 +1596,7 @@ declarations of one row stand together.
 | I8 | `pick`, below | `pick` is accepted where declared, and so is `pick<2>(v)`. `pick<1>(v)` rejects at that call (`switch.duplicate_label`), the report naming the instance `pick<1>` and the label `K` |
 | I9 | `watch`, below, with `count` a connection of `i64`, `prices` one of `rolling_window<f64, 3s, 2s>` and `tick` a `signal` | `watch` is accepted where declared, and so are `watch(count)` and `watch(prices)`. `watch(tick)` rejects at that call (`delta.unsupported_shape`), the report naming the instance and the `delta<T>`. With `let d: delta<T> = delta_value(x)` in its place, `watch` is still accepted where declared and `watch(count)` with it, and `watch(prices)` rejects at that call (`payload.unguarded`) |
 | I10 | `struct Pair<A, B> { fields: tuple<A, B> }` and `check`, below | `check` is accepted where declared: a pack of two fits `Pair`. `check((1, 2))` is accepted. `check((1,))` rejects at that call (`generic.argument_count`), the report naming the instance and `Pair<Ts>`. With `...Ts{3:*}`, `check` rejects where it is declared (`generic.argument_count`): no length it admits fits |
+| I11 | `second_of`, below, with `bid` a connection of `f64` and `tick` a `signal` | `second_of` is accepted where declared, and so is `second_of(bid, bid)`. `second_of(tick, bid)` rejects at that call (`signal.position`), the report naming the instance and the entry `x`: `tuple<signal, f64>` is no type (EXPR-8) |
 
 ```hgl
 const fn pick<const K: i64>(v: i64) -> str {
@@ -1616,6 +1618,8 @@ const fn check<...Ts>(xs: tuple<Ts>) -> bool {
     let p: Pair<Ts>? = null
     return true
 }
+
+fn second_of<T>(x: T, bid: f64) -> f64 => (x, bid)[1]
 ```
 
 Conformance planned.
