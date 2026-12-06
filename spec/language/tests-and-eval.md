@@ -129,6 +129,20 @@ is written, the run's (RUN-6).
   two spellings produce the same publication: for a nullable scalar a cell
   written as a value is that value, and one written `null` a published
   null, as `return null` is.
+  A parameter of type `signal`, and each entry of a pack of `signal`,
+  whether the type is written or a generic argument binds it (GEN-2), has
+  no value (TYPE-12) and no delta (TYPE-16) for a cell to be. It takes a
+  trace of ticks, written out where it is given: each cell is the literal
+  `true`, a tick of the signal in that cycle, or `_`, as in
+  `[true, _, true]` and `[0s: true, 2s: true]`, and `[]` never ticks. The
+  eval's entry (TST-8) replays those ticks as publications of a `bool`
+  and connects the signal to them, which reads nothing of them (TYPE-12).
+  Any other cell rejects, `null`, a constant that is `true`, and `false`
+  among them, which as a publication would tick (TST-9), and so does a
+  trace that is bound and not written out (`type.mismatch`): a function
+  wraps the target to give the signal such a connection. An optional
+  signal takes the same trace, or is left out, or is written `null`,
+  which is omission (UNIT-8) and no trace.
   `_` is no publication. A cell that is a delta naming no change is a
   tick only where it makes the value valid, as such a `return` is
   (TIME-7): given to a valid input it wakes no reader, and where the
@@ -315,12 +329,74 @@ a trace (`trace.placeholder`); `eval pass_through_i64(value: [7, 9]) ==
 [0s: 7]`, a dense input with a timed expectation (`trace.style`);
 `[2s: 7, 1s: 9]` (`trace.key_order`); `Kept(values: seen)`, a trace
 stored in a field (`trace.escape`); `ticks([7, 9])`, a list of `i64`
-where a list of tuples is taken (`type.mismatch`); and `@timeout(5s)` before
+where a list of tuples is taken (`type.mismatch`); for the `on_tick` of
+the module below, `eval on_tick(tick: [true, false])`,
+`eval on_tick(tick: [1])`, `eval on_tick(tick: [YES])` with
+`const YES: bool = true`, and `eval on_tick(tick: beats)` with
+`let beats = eval from_beat(beat: [true])`, each a cell that is not
+`true` or a trace not written out, given to a signal (`type.mismatch`,
+TST-5), and `eval on_tick(tick: null)`, a `null` for a signal that is
+not optional (`type.mismatch`, TYPE-14); and
+`@timeout(5s)` before
 a `test` that is no integration test, and `@timeout(5)`, whose argument is no
 duration (`syntax.expected_token`); a declaration in a named test
 after one of its statements (`syntax.expected_token`); and a helper of a
 named test called `ticks`, a name that test already sees
 (`name.duplicate`).
+
+Accepted illustration, complete module, a signal's trace (TST-5):
+
+```hgl
+module examples.signal_trace
+
+fn on_tick(tick: signal) -> bool {
+    when modified(tick) {
+        return true
+    }
+}
+
+fn gated(tick: signal, x: i64) -> i64 {
+    when modified(tick) {
+        return x
+    }
+}
+
+fn any_tick(ticks: ...signal) -> bool {
+    when {
+        return true
+    }
+}
+
+fn on_opt(tick: signal = null) -> bool {
+    when modified(tick) {
+        return true
+    }
+}
+
+fn from_beat(beat: bool) -> bool => on_tick(beat)
+
+test a_signal_input {
+    assert eval on_tick(tick: [true, _, true]) == [true, _, true]
+    assert eval on_tick(tick: [0s: true, 2s: true]) == [0s: true, 2s: true]
+    assert eval on_tick(tick: []) == []
+    assert eval on_tick(tick: [_, _]) == []
+    assert eval gated(tick: [_, true, true], x: [1, 2, _]) == [_, 2, 2]
+    assert eval any_tick([true], [true, true]) == [true, true]
+    assert eval on_opt(tick: [true]) == [true]
+    assert eval on_opt() == []
+    assert eval on_opt(tick: null) == []
+    assert eval from_beat(beat: [true, _, false]) == [true, _, true]
+}
+```
+
+Each `true` ticks the signal in its cycle and nothing is read of it: in
+`gated`'s third cycle only the signal ticks, and the 2 that `x` holds is
+published again. A trace with no `true` never ticks, written `[]` or
+`[_, _]` (TST-6). Each entry of the pack takes a trace of its own. The
+optional signal takes one, and left out or written `null` it is never
+valid (UNIT-8). A `false` ticks a signal only through a connection, as
+`from_beat` gives it one: written in the signal's own trace it rejects.
+Conformance source is planned, not supplied by this example.
 
 Deliberate rejection, complete module, value code in a test (TST-3):
 
