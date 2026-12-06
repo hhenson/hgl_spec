@@ -131,14 +131,16 @@ ERR-15), and no operator raises one.
   it gives `ok` of the delta, or `err` coded `value.unset_read` where the
   endpoint has no delta in the cycle; where it expects `delta<T>?` it
   gives the delta, or null where there is none; elsewhere it gives the
-  delta, and the read fails with that code where there is none. An endpoint that has
+  delta, and the read fails with that code where there is none. A
+  `signal` has no delta in any cycle, modified or not, and a read of one
+  rejects (`delta.unsupported_shape`, TYPE-16): what follows is of the
+  endpoints that have one. Such an endpoint that has
   not ticked in the cycle has none, but an input that counts as modified
   as its branch starts, whose delta is the value it holds, and a window
-  that counts so has none (CTRL-2). Only a window is modified in a cycle
-  and has no delta in it: one of a duration in a tick in which a value
-  only leaves it (TYPE-11), and one of a duration or of a tick count as
-  its branch starts. For every other endpoint that has a delta, which a
-  `signal` has not (`delta.unsupported_shape`, TYPE-16), the `result`
+  that counts so has none (CTRL-2). Of them only a window is modified in
+  a cycle and has no delta in it: one of a duration in a tick in which a
+  value only leaves it (TYPE-11), and one of a duration or of a tick
+  count as its branch starts. For every other of them the `result`
   form is `ok` where it is modified, so generic code may read the delta
   of a T it does not know in that form. A parent's delta has no entry
   for a child that is a window with no delta (CTRL-2).

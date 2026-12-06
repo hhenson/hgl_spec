@@ -420,8 +420,10 @@ is all valid, reads all it holds. An input of
 `dict<str, rolling_window<i64, 3>>` whose windows hold values counts as
 modified as its branch starts, and its delta there is
 `delta<dict<str, rolling_window<i64, 3>>>()`, one with no entry: no
-window has a delta to put there, and a read of an entry's value reads
-all that window holds. An input `tick: signal` runs a
+window has a delta to put there, whether it holds one value or three.
+A read of an entry's value reads all that window holds where the entry
+is `all_valid`, and fails as any read of a window before that does
+(`value.unset_read`, TYPE-11). An input `tick: signal` runs a
 `when modified(tick)` there and has no delta to read (TYPE-16).
 Conformance planned.
 
