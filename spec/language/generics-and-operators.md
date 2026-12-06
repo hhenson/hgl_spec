@@ -6,8 +6,10 @@ GEN-17, a function's parameters read as a named pack, is agreed, and so
 are the `any` of GEN-10, its binding through the alternatives of a
 membership included, GEN-3's `strip_null`, and the law predicates of
 GEN-18. Each sentence
-of GEN-3, GEN-10 and GEN-16 that begins "Proposed:" is proposed.
+of GEN-3 and GEN-10 that begins "Proposed:" is proposed.
 GEN-22 and GEN-23, the codes of three rejections of GEN-6, are proposed.
+GEN-24, the code of a rejection of GEN-16, and GEN-25, where a modifier
+stands in a requirement, are proposed.
 GEN-19, which
 reads are calls of `getitem_` and `getattr_`, is agreed. GEN-20, what an
 assignment into a place binds, is agreed, but for the parameter names
@@ -47,6 +49,7 @@ first uses it.
 | Generic argument | What a generic parameter is in a call or an application: written after the name, `count<i64>(3)`; given by name, as an option is, `div_(a, b, zero: .error)`; resolved from the place and the arguments; bound by a `requires`; or the default of a value parameter the call leaves out | GEN-2, GEN-3, GEN-8 |
 | Instance | A generic declaration with the generic arguments a call gives it: `less(1, 2)` makes the instance of `less` whose `T` is `i64` | GEN-7, GEN-13 |
 | Membership | A term of a `requires` written with `in`: what stands on its left is one of what its right lists or names. The right lists types, `T in {i64, f64}`, or values, `M in {.fast, .slow}`, or names a category, `T in struct`. The left is a parameter, the type of a value parameter, `type(N)`, or another type or constant the `requires` may write | GEN-3, GEN-10, GEN-13 |
+| Constraint predicate | A term of a `requires` written as a call that tests what is known where the program is compiled, as `associative(f)` tests a law of the function given | GEN-16, GEN-18 |
 | Named operator requirement | A term of a `requires` that names an operator and types, with a result, `kind_of(U) -> i64`, or without: one most-specific value candidate of the operator takes those types. The types and the result are taken as written, with no `T?` and no `result` read. An argument may state `var` or `const`, `iadd_(var T, T)`, and the candidate then marks it so | GEN-16 |
 | Pass | One turn of a loop that is unrolled where the program is compiled, a statement or a loop form: its body, or its expression, is taken once for each key, field, element or number the loop is over | CTRL-7, CTRL-12, CTRL-15, CTRL-16, EXPR-17, FN-19 |
 | Expansion | `...Ts` written among type arguments, `Pair<...Ts>`: it stands for as many arguments as the pack holds | GEN-10 |
@@ -2927,63 +2930,409 @@ expression; group a constant expression that uses them as operand data.
 - **GEN-15.** Constraint negation binds before conjunction, which binds before
   disjunction: `A || B && C` means `A || (B && C)`, for Boolean constraints
   A, B, and C. Evaluate binding equalities under GEN-3's restrictions.
-- **GEN-16.** Constraint calls share one syntactic form. Resolve their meaning
-  from the referenced declaration or intrinsic: a constraint predicate tests
-  compile-time data; a named operator requirement tests callability with the
-  supplied types. A result arrow constrains that operator's result type and
-  is not admitted on a predicate call. This grants no arbitrary function calls.
-  What a named operator requirement is given are types: an argument that
-  is a value, `leaf(7)`, or a set, `leaf({i64, str})`, rejects where the
-  requirement is written (`requirement.operand`).
-  A requirement names a value operation, whatever declares it: it is tested
-  against the operator's value candidates, and holds where one most-specific
-  value candidate takes the types supplied (GEN-5). So what a graph requires
-  is what a node or a value function it calls may require. The types are
-  taken as supplied. A requirement gives no value to read: a candidate that
-  takes a T answers no requirement of a `T?` (ERR-12) or of a
-  `result<T, error>` (ERR-15), and one that takes either whole does. An
-  argument is widened as at a call (GEN-5). A result arrow is taken as
-  written too. A requirement has no place for a result to take its form
-  at: a candidate that gives a `result<R, error>` or an `R?` answers no
-  requirement of `-> R`, though it meets a call that asks an R (GEN-5),
-  and one that gives a `result<R, error>` answers none of `-> R?`. One
-  that gives R answers a requirement of `-> R?` (TYPE-14). Testing a
-  requirement tests the `requires` of the candidates it is tested
-  against, and so may come to a repeat: a candidate whose `requires`
-  it is already testing, for a call or for a requirement, with the same
-  types. A candidate left out before its conditions are checked is no
-  repeat, as one is that does not give the result asked for (GEN-5).
-  Where it comes to one with a negation on the way, a `!` that any
-  requirement stands under from that candidate's `requires` to the
-  repeat, however many there are, the program rejects, at the call or the requirement that
-  began the whole test, not at one tested on the way. Proposed: with
-  the code `requires.cycle`. Two requirements that each negate the
-  other have no one answer: which held would turn on which was tested
-  first. GEN-10 says what a repeat through `field_types` with no
-  negation on the way gives. Any other repeat with no negation on the
-  way does not hold: the candidate is left out there, so a candidate
-  does not answer its own requirement, and a call that then has no
-  candidate rejects (`operator.no_candidate`). The report of a call or
-  a requirement that rejects for a candidate so left out names that
-  candidate and the requirement that came back to it. Where a
-  requirement tested on the way to such a repeat holds with it left
-  out and does not hold with it counted, the program rejects as GEN-10
-  says of a repeat through `field_types`. An argument of
-  a requirement may state a modifier, `var` or `const`, before its type:
-  the requirement then holds only where the candidate selected marks that
-  parameter so. One that states none holds whatever the candidate marks.
-  `requires iadd_(var T, T)` holds where the candidate for two T takes
-  its first as a place, and `requires !bump(var T)` where no candidate
-  for a T does. A body is still checked against the candidate its
-  instance selects (GEN-7, I2): where that one marks a parameter `var`, the
-  argument given is a place (FN-15). A requirement of `setitem_` or
-  `setattr_` so says nothing of a temporal candidate: an assignment into
-  a connection in a generic graph is admitted under it where it is
-  declared (GEN-7, D2), and each instance rejects where its type has no temporal
-  candidate (GEN-7, I1; GEN-21, `operator.no_candidate`). Proposed: a modifier stands before a
-  type argument of an operator requirement and nowhere else: before an
-  argument of a constraint predicate, `associative(var f)`, or before
-  what is no type, a category or a set, it rejects.
+- **GEN-16.** A `requires` may hold a term written as a call,
+  `label(T) -> str`. This rule says what such a term means: a predicate
+  on what is known where the program is compiled, or a
+  [named operator requirement](#terms), which asks that an
+  [operator](#terms) can be called with the types given, so that the
+  body may call it.
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.operator_requirement
+
+  struct Point { x: f64 }
+
+  operator label<T>(value: T) -> str
+
+  impl const fn label(value: i64) -> str => "whole"
+
+  const fn text<T>(x: T) -> str requires label(T) -> str => label(x)
+
+  test holds {
+      assert text(7) == "whole"
+  }
+
+  test does_not_hold {
+      # expect-error(constraint, "requires.unmet")
+      assert text(Point(x: 1.0)) == "point"
+  }
+  ```
+
+  `text` requires `label` of its `T`, and its body calls it under that
+  requirement. `label` has a [candidate](#terms) for an `i64`, so
+  `text(7)` is accepted. It has none for a `Point`: the requirement does
+  not hold, and `text(Point(x: 1.0))` rejects at that call.
+
+  1. A term written as a call is a [constraint predicate](#terms) or a
+     named operator requirement (GEN-16a).
+  2. A named operator requirement holds where one most-specific value
+     candidate of the operator takes the types it gives, taken as they
+     are written (GEN-16b, GEN-16c).
+  3. A test of a requirement may come back to a candidate it is already
+     testing. GEN-16d to GEN-16f say what that gives.
+  4. A type in a requirement may carry a modifier (GEN-16g).
+
+  | Of a requirement | Rejects | Detail |
+  | --- | --- | --- |
+  | Its form, and what it is given: types | `requirement.operand`, where it is written | GEN-16a |
+  | What it is tested against: [value candidates](#terms) | | GEN-16b |
+  | Its types and its result, taken as written | | GEN-16c |
+  | A test that comes back to a candidate it is testing | `operator.no_candidate`, for a call left with no candidate | GEN-16d |
+  | The same with a negation on the way | Proposed code, GEN-24 | GEN-16e |
+  | The same where the answer turns on the candidate left out | As GEN-10 has it | GEN-16f |
+  | A modifier, `var` or `const`, before a type | | GEN-16g |
+
+  GEN-16a. **A predicate or a requirement.** Two things are written as
+  a call in a `requires`, and what is named says which: a predicate,
+  which tests what is known where the program is compiled, or an
+  operator, which makes the term a requirement.
+
+  1. Constraint calls share one syntactic form. Resolve their meaning
+     from the referenced declaration or intrinsic: a constraint
+     predicate tests compile-time data; a named operator requirement
+     tests callability with the supplied types.
+  2. A result arrow constrains that operator's result type and is not
+     admitted on a predicate call.
+  3. This grants no arbitrary function calls.
+  4. What a named operator requirement is given are types: an argument
+     that is a value, `leaf(7)`, or a set, `leaf({i64, str})`, rejects
+     where the requirement is written (`requirement.operand`).
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.requirement_forms
+
+  operator total<T>(l: T, r: T) -> T properties<i64> { associative }
+
+  impl const fn total(l: i64, r: i64) -> i64 => l + r
+
+  operator less<T>(l: T, r: T) -> T
+
+  impl const fn less(l: i64, r: i64) -> i64 => l - r
+
+  const fn fold3<T>(f: const fn(T, T) -> T, a: T, b: T, c: T) -> T requires associative(f) => f(f(a, b), c)
+
+  const fn sum3<T>(a: T, b: T, c: T) -> T requires total(T, T) -> T => total(total(a, b), c)
+
+  test forms {
+      assert fold3(total, 1, 2, 3) == 6
+      assert sum3(1, 2, 3) == 6
+  }
+
+  test no_law {
+      # expect-error(constraint, "requires.unmet")
+      assert fold3(less, 1, 2, 3) == 0
+  }
+  ```
+
+  `associative(f)` is a predicate (GEN-18): it holds of `total`, whose
+  properties declare the law for an `i64`, and not of `less`.
+  `total(T, T) -> T` names an operator, and is a requirement. Deliberate
+  rejection, bounded fragment: `requires total(T, 7)`, whose second
+  argument is a value, rejects where it is written
+  (`requirement.operand`).
+
+  GEN-16b. **Tested against value candidates.** A requirement asks for
+  an operation on values, so only the operator's
+  value candidates can answer it, whatever kind of function
+  writes the requirement.
+
+  1. A requirement names a value operation, whatever declares it: it is
+     tested against the operator's value candidates, and holds where one
+     most-specific value candidate takes the types supplied (GEN-5).
+  2. So what a graph requires is what a node or a value function it
+     calls may require.
+  3. A requirement of `setitem_` or `setattr_` so says nothing of a
+     [temporal candidate](#terms): an assignment into a
+     [connection](#terms) in a generic graph is admitted under it where
+     it is declared (GEN-7, D2), and each [instance](#terms) rejects
+     where its type has no temporal candidate (GEN-7, I1; GEN-21,
+     `operator.no_candidate`).
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.requirement_value_candidates
+
+  operator tick<V>(value: V) -> V
+
+  impl fn tick(value: i64) -> i64 {
+      when { return value }
+  }
+
+  impl const fn tick(value: f64) -> f64 => value
+
+  operator pass<T>(a: T) -> T
+
+  impl fn pass<T>(a: T) -> T requires tick(T) -> T => tick(a)
+
+  fn reals(x: f64) -> f64 => pass(x)
+
+  fn wholes(n: i64) -> i64 {
+      # expect-error(operator, "operator.no_candidate")
+      return pass(n)
+  }
+
+  test value_candidate {
+      assert eval reals(x: [1.5]) == [1.5]
+  }
+  ```
+
+  For an `f64`, `tick` has a value candidate: the requirement of `pass`
+  holds, and `pass(x)` is accepted. For an `i64` it has a temporal
+  candidate alone, which a call in [composition](#terms) may select and a
+  requirement is not tested against: the requirement does not hold, no
+  candidate of `pass` [admits](#terms) `pass(n)`, and it rejects.
+
+  GEN-16c. **Types and result as written.** A call can
+  [read](#terms) a `T?` or a `result`, and its place can give a result
+  its form. A requirement has no value and no place, so its types and
+  its result are matched as they are written.
+
+  1. The types are taken as supplied. A requirement gives no value to
+     read: a candidate that takes a T answers no requirement of a `T?`
+     (ERR-12) or of a `result<T, error>` (ERR-15), and one that takes
+     either [whole](#terms) does.
+  2. An argument is [widened](#terms) as at a call (GEN-5).
+  3. A result arrow is taken as written too. A requirement has no place
+     for a result to take its form at: a candidate that gives a
+     `result<R, error>` or an `R?` answers no requirement of `-> R`,
+     though it meets a call that asks an R (GEN-5), and one that gives a
+     `result<R, error>` answers none of `-> R?`.
+  4. One that gives R answers a requirement of `-> R?` (TYPE-14).
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.requirement_as_written
+
+  struct OnlyInt { v: i64 }
+
+  operator label<T>(value: T) -> str
+
+  impl const fn label(value: OnlyInt) -> str => "only"
+
+  const fn text<T>(x: T) -> str requires label(T) -> str => label(x)
+
+  const fn plain(x: OnlyInt) -> str => text(x)
+
+  const fn maybe(x: OnlyInt?) -> str {
+      # expect-error(constraint, "requires.unmet")
+      return text(x)
+  }
+
+  operator parse<R, T>(value: T) -> R
+
+  impl const fn parse(value: str) -> result<i64, error> => ok(7)
+
+  const fn number<T>(x: T) -> i64 requires parse(T) -> i64 => parse<i64>(x)
+
+  const fn outcome<T>(x: T) -> result<i64, error>
+      requires parse(T) -> result<i64, error> => parse(x)
+
+  const fn direct(x: str) -> i64 => parse<i64>(x)
+
+  const fn generic(x: str) -> i64 {
+      # expect-error(constraint, "requires.unmet")
+      return number(x)
+  }
+
+  operator half<R, T>(value: T) -> R
+
+  impl const fn half(value: i64) -> i64 => value // 2
+
+  const fn halved<T>(x: T) -> i64? requires half(T) -> i64? => half(x)
+
+  test as_written {
+      assert plain(OnlyInt(v: 1)) == "only"
+      assert direct("7") == 7
+      assert is_ok(outcome("7"))
+      assert halved(4) == 2
+  }
+  ```
+
+  `label` has a candidate for an `OnlyInt` alone, so `text` of an
+  `OnlyInt?` rejects: the requirement reads no nullable (condition 1).
+  `direct` calls `parse` at a place, which reads the result. `number`
+  requires `-> i64`, which a candidate that gives a `result<i64, error>`
+  does not answer, so `number(x)` rejects; `outcome` requires the result
+  itself, and is accepted (condition 3). The candidate of `half` gives
+  an `i64`, and answers `-> i64?` (condition 4).
+
+  GEN-16d. **A requirement that comes back to itself.** A candidate's
+  own `requires` may hold a requirement, so testing one can lead round
+  to a candidate already under test. That candidate is then left out: no
+  candidate answers its own requirement.
+
+  1. Testing a requirement tests the `requires` of the candidates it is
+     tested against, and so may come to a repeat: a candidate whose
+     `requires` it is already testing, for a call or for a requirement,
+     with the same types.
+  2. A candidate left out before its [conditions](#terms) are checked is
+     no repeat, as one is that does not give the result asked for
+     (GEN-5).
+  3. A repeat with no negation on the way, other than one through
+     `field_types` (GEN-16f), does not hold: the candidate is left out
+     there, so a candidate does not answer its own requirement, and a
+     call that then has no candidate rejects (`operator.no_candidate`).
+  4. The report of a call or a requirement that rejects for a candidate
+     so left out names that candidate and the requirement that came back
+     to it.
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.requirement_repeat
+
+  struct P {
+      x: i64
+  }
+
+  operator same<T>(l: T, r: T) -> bool
+  operator differ<T>(l: T, r: T) -> bool
+
+  impl const fn same<T>(l: T, r: T) -> bool requires differ(T, T) -> bool => !differ(l, r)
+  impl const fn differ<T>(l: T, r: T) -> bool requires same(T, T) -> bool => !same(l, r)
+  impl const fn same(l: i64, r: i64) -> bool => l == r
+
+  operator pick<T>(value: T) -> str
+
+  impl const fn pick<T>(value: T) -> str requires same(T, T) -> bool => "same"
+  impl const fn pick<T>(value: T) -> str requires !same(T, T) => "none"
+
+  const fn has_same<T>(value: T) -> bool requires same(T, T) -> bool => true
+
+  operator tag<T, R>(value: T) -> R
+
+  impl const fn tag(value: i64) -> str requires !(tag(i64) -> bool) => "ok"
+
+  const fn demo() -> str => tag(1)
+
+  test repeat {
+      assert differ(1, 2)
+      assert pick(1) == "same"
+      assert pick(P(x: 1)) == "none"
+      assert demo() == "ok"
+  }
+
+  test own_requirement {
+      # expect-error(operator, "operator.no_candidate")
+      assert same(P(x: 1), P(x: 1))
+  }
+
+  test left_out {
+      # expect-error(constraint, "requires.unmet")
+      assert has_same(P(x: 1))
+  }
+  ```
+
+  `same` is declared for an `i64`, so `differ(1, 2)` follows from it,
+  and `pick(1)` is `"same"`. For `P` neither is declared: `same(P, P)`
+  asks `differ(P, P)`, whose candidate asks `same(P, P)`, the candidate
+  being tested, which is left out. Neither holds (condition 3), so
+  `same(P(x: 1), P(x: 1))` and `has_same(P(x: 1))` reject, and
+  `pick(P(x: 1))` is `"none"`. In `demo` the call asks a `str` of `tag`.
+  Its requirement asks a `bool`, which the candidate does not give: it
+  is left out there, and is no repeat (condition 2).
+
+  GEN-16e. **A repeat under a negation.** Where a `!` stands between a
+  candidate's `requires` and the repeat, leaving the candidate out would
+  make the answer turn on where the test began. The program rejects.
+
+  1. Where a test comes to a repeat with a negation on the way, a `!`
+     that any requirement stands under from that candidate's `requires`
+     to the repeat, however many there are, the program rejects, at the
+     call or the requirement that began the whole test, not at one
+     tested on the way. GEN-24 proposes the diagnostic code.
+  2. Two requirements that each negate the other have no one answer:
+     which held would turn on which was tested first.
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.requirement_negation
+
+  operator first<T>(value: T) -> str
+  operator second<T>(value: T) -> str
+
+  impl const fn first<T>(value: T) -> str requires !second(T) => "first"
+  impl const fn second<T>(value: T) -> str requires !first(T) => "second"
+  ```
+
+  The declarations reject nothing: a `requires` is tested where a call
+  or a requirement asks. Deliberate rejections, bounded fragment, each
+  at the call written (GEN-24, proposed: `requires.cycle`): `first(1)`,
+  whose candidate asks `!second(i64)`, whose candidate asks
+  `!first(i64)`, the candidate the call is testing; and `second(1)`, the
+  same from the other side. Were the repeat to hold, `!first(i64)` would
+  be false, `second` would take no `i64`, and `first(1)` would be
+  admitted, where a test begun at `second(1)` would admit that and not
+  `first(1)`. In GEN-16d's `pick`, the `!` stands before the candidate
+  of `same`, not between its `requires` and the repeat, so nothing
+  rejects.
+
+  GEN-16f. **Where the answer turns on the candidate left out.** Leaving
+  the repeating candidate out is safe only where a requirement tested on
+  the way gives the same answer with it counted. Where it does not, the
+  program rejects.
+
+  1. What a repeat through `field_types` with no negation on the way
+     gives, GEN-10 says.
+  2. Of any other repeat with no negation on the way: where a
+     requirement tested on the way to it holds with the candidate left
+     out and does not hold with it counted, the program rejects as
+     GEN-10 says of a repeat through `field_types`.
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.requirement_counted
+
+  struct R {
+      x: i64
+  }
+
+  operator a<A, B>(x: A, y: B) -> str
+  operator b<A, B>(x: A, y: B) -> str
+
+  impl const fn a<B>(x: R, y: B) -> str => "a1"
+  impl const fn a<A>(x: A, y: R) -> str requires b(i64, i64) -> str => "a2"
+
+  impl const fn b<B>(x: i64, y: B) -> str => "b1"
+  impl const fn b<A>(x: A, y: i64) -> str requires a(R, R) -> str => "b2"
+
+  test one_candidate {
+      assert a(R(x: 1), 2) == "a1"
+      assert b(1, "x") == "b1"
+  }
+  ```
+
+  Each call of the test fits one candidate, and tests no requirement.
+  Deliberate rejections, bounded fragment, each at the call written
+  (proposed code `requires.cycle`, as GEN-10 has it):
+  `a(R(x: 1), R(x: 2))`, where `a2` asks `b(i64, i64)`, `b2` asks
+  `a(R, R)` and comes back to `a2`. Left out, `a1` alone takes
+  `a(R, R)` and it holds; counted, `a2` ties with `a1` and it does not.
+  `b(1, 2)` rejects the same way from the other side.
+
+  GEN-16g. **A modifier before a type.** A requirement may ask that the
+  candidate takes an argument as a place, `var`, or as a constant,
+  `const`. With no modifier it asks nothing of the mark.
+
+  1. An argument of a requirement may state a modifier, `var` or
+     `const`, before its type: the requirement then holds only where the
+     candidate selected marks that parameter so. One that states none
+     holds whatever the candidate marks.
+  2. `requires iadd_(var T, T)` holds where the candidate for two T
+     takes its first as a place, and `requires !bump(var T)` where no
+     candidate for a T does.
+  3. A body is still checked against the candidate its instance selects
+     (GEN-7, I2): where that one marks a parameter `var`, the argument
+     given is a place (FN-15).
+  4. Where a modifier may stand is proposed by GEN-25.
 
   Accepted declaration fragments:
 
@@ -2998,98 +3347,11 @@ expression; group a constant expression that uses them as operand data.
   }
   ```
 
-  Deliberate source rejection: `impl const fn bump(value: f64, by: f64)`,
+  `twice` requires a candidate of `bump` that takes its first argument
+  as a place, and gives it `total`, its own `var` parameter. Deliberate
+  rejection, bounded fragment: `impl const fn bump(value: f64, by: f64)`,
   which leaves out the `var` its operator states (GEN-6; GEN-23,
   proposed: `impl.parameter`).
-
-  Accepted declaration fragments, two requirements that each negate the
-  other:
-
-  ```hgl
-  operator first<T>(value: T) -> str
-  operator second<T>(value: T) -> str
-  impl const fn first<T>(value: T) -> str requires !second(T) => "first"
-  impl const fn second<T>(value: T) -> str requires !first(T) => "second"
-  ```
-
-  The declarations reject nothing: a `requires` is tested where a call
-  or a requirement asks. Deliberate source rejections, each at the call
-  written (proposed code `requires.cycle`): `first(1)`, whose candidate
-  asks `!second(i64)`, whose candidate asks `!first(i64)`, the candidate the
-  call is testing; and `second(1)`, the same from the other side. Were the
-  repeat to hold, `!first(i64)` would be false, `second` would take no
-  `i64`, and `first(1)` would be admitted, where a test begun at
-  `second(1)` would admit that and not `first(1)`. Conformance planned.
-
-  Accepted illustration, two requirements each written from the other:
-
-  ```hgl
-  struct P {
-      x: i64
-  }
-
-  operator same<T>(l: T, r: T) -> bool
-  operator differ<T>(l: T, r: T) -> bool
-  impl const fn same<T>(l: T, r: T) -> bool requires differ(T, T) -> bool => !differ(l, r)
-  impl const fn differ<T>(l: T, r: T) -> bool requires same(T, T) -> bool => !same(l, r)
-  impl const fn same(l: i64, r: i64) -> bool => l == r
-
-  operator pick<T>(value: T) -> str
-  impl const fn pick<T>(value: T) -> str requires same(T, T) -> bool => "same"
-  impl const fn pick<T>(value: T) -> str requires !same(T, T) => "none"
-
-  const fn has_same<T>(value: T) -> bool requires same(T, T) -> bool => true
-  ```
-
-  `same` is declared for an `i64`, so `differ(1, 2)` follows from it and
-  is true, and `pick(1)` is `"same"`. For `P` neither is declared:
-  `same(P, P)` asks `differ(P, P)`, whose candidate asks `same(P, P)`,
-  the candidate being tested, which is left out: neither holds.
-  `pick(P(x: 1))` is `"none"`: the `!` of `pick` stands before the
-  candidate of `same`, not between its `requires` and the repeat, so
-  nothing rejects. Deliberate source rejections, each at the call
-  written: `same(P(x: 1), P(x: 1))` (`operator.no_candidate`) and
-  `has_same(P(x: 1))` (`requires.unmet`). Each report names the
-  candidate of `same` and the requirement that came back to it.
-  Conformance planned.
-
-  Deliberate source rejections, both calls, each at the call written
-  (proposed code `requires.cycle`):
-
-  ```hgl
-  struct R {
-      x: i64
-  }
-
-  operator a<A, B>(x: A, y: B) -> str
-  operator b<A, B>(x: A, y: B) -> str
-
-  impl const fn a<B>(x: R, y: B) -> str => "a1"
-  impl const fn a<A>(x: A, y: R) -> str requires b(i64, i64) -> str => "a2"
-
-  impl const fn b<B>(x: i64, y: B) -> str => "b1"
-  impl const fn b<A>(x: A, y: i64) -> str requires a(R, R) -> str => "b2"
-  ```
-
-  `a(R(x: 1), R(x: 2))`: `a2` asks `b(i64, i64)`, where `b2` asks
-  `a(R, R)` and comes back to `a2`. Left out, `a1` alone takes `a(R, R)`
-  and it holds; counted, `a2` ties with `a1` and it does not. `b(1, 2)`
-  rejects the same way from the other side. Conformance planned.
-
-  Accepted illustration, a fragment, no repeat where the result asked
-  for differs:
-
-  ```hgl
-  operator tag<T, R>(value: T) -> R
-  impl const fn tag(value: i64) -> str requires !(tag(i64) -> bool) => "ok"
-  const fn demo() -> str => tag(1)
-  ```
-
-  `demo()` is `"ok"`. The call asks a `str` of `tag`, and tests the
-  candidate. Its requirement asks a `bool`, which the candidate does
-  not give: it is left out there, its `requires` is not tested again,
-  no candidate takes the requirement, and the negation holds.
-  Conformance planned.
 - **GEN-17.** In a function type (FN-17) a named pack stands for
   the parameters the fixed ones leave: `f: fn(...{Ps}) -> R` binds `Ps` to
   the parameters of the function given, each under its own name with its
@@ -3603,6 +3865,15 @@ expression; group a constant expression that uses them as operand data.
   condition 1), and of one that leaves out a `const` or a `var` its
   operator states (GEN-6c, condition 1). The primary location of each
   is the candidate parameter's name.
+- **GEN-24.** Proposed: the rejection of a test of a requirement that
+  comes to a repeat with a negation on the way (GEN-16e, condition 1)
+  has the code `requires.cycle`, in the category `constraint`. Its
+  primary location is the call or the requirement that began the whole
+  test.
+- **GEN-25.** Proposed: a modifier stands before a type argument of an
+  operator requirement (GEN-16g) and nowhere else: before an argument of
+  a constraint predicate, `associative(var f)`, or before what is no
+  type, a category or a set, it rejects.
 
 A symbol is the call of a core identity, and a chain of `&&` or of `||`
 one call: EXPR-19 and EXPR-20 say which. GEN-19 to GEN-21 say which
