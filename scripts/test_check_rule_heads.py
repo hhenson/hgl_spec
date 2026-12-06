@@ -167,6 +167,13 @@ class CheckRuleHeadsTest(unittest.TestCase):
         self.assertEqual(code, 1, output)
         self.assertIn("ONE-1", output)
 
+    def test_indented_numbered_item_does_not_split_code(self):
+        code, output = self.check_text(
+            "- Write `this example:\n"
+            "  2. **ONE-1. Old title.**` in prose.\n"
+        )
+        self.assertEqual(code, 0, output)
+
     def test_legacy_title_ending_in_inline_code_fails(self):
         code, output = self.check_text("- **ONE-1. Read `id`** Scope.\n")
         self.assertEqual(code, 1, output)
@@ -211,6 +218,19 @@ class CheckRuleHeadsTest(unittest.TestCase):
             "    example\n"
             "\n"
             "- **ONE-1. Read identities.** Scope.\n"
+        )
+        self.assertEqual(code, 1, output)
+        self.assertIn("ONE-1", output)
+
+    def test_tab_indented_fence_content_stays_in_the_fence(self):
+        code, output = self.check_text(
+            "- Example\n"
+            "\n"
+            "  ~~~md\n"
+            "\tinside\n"
+            "  ~~~\n"
+            "\n"
+            "- **ONE-1. Old title.** Scope.\n"
         )
         self.assertEqual(code, 1, output)
         self.assertIn("ONE-1", output)

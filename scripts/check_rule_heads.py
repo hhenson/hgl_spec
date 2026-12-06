@@ -230,13 +230,39 @@ def scan_paragraph(paragraph):
         position = closer.end()
 
 
-def fence_at(line, indent, list_content):
+def leading_indent(line):
+    """The leading spaces and tabs of a line: (character count, columns).
+
+    A tab advances to the next multiple of four, as CommonMark measures it.
+    """
+    characters = 0
+    column = 0
+    for character in line:
+        if character == " ":
+            column += 1
+        elif character == "\t":
+            column += 4 - column % 4
+        else:
+            break
+        characters += 1
+    return characters, column
+
+
+def column_width(text, start):
+    """The width in columns of whitespace `text` that begins at column `start`."""
+    column = start
+    for character in text:
+        column += 4 - column % 4 if character == "\t" else 1
+    return column - start
+
+
+def fence_at(line, characters, indent, list_content):
     """The fence opening on `line`, or None.
 
-    A fence may be indented at most three spaces relative to its container:
+    A fence may be indented at most three columns relative to its container:
     the top level, or the content column of the list item it is in.
     """
-    match = FENCE_RUN.match(line[indent:])
+    match = FENCE_RUN.match(line[characters:])
     if match is None:
         return None
     run, info = match.group(1), match.group(2)
@@ -256,18 +282,16 @@ def fence_at(line, indent, list_content):
 def is_fence_close(line, fence):
     """Whether `line` closes the open fence in its container."""
     character, length, low, high = fence
+    characters, indent = leading_indent(line)
+    if not low <= indent <= high:
+        return False
     return (
         re.fullmatch(
-            rf" {{{low},{high}}}{re.escape(character)}{{{length},}}[ \t]*",
-            line,
+            rf"{re.escape(character)}{{{length},}}[ \t]*",
+            line[characters:],
         )
         is not None
     )
-
-
-def indent_of(line):
-    """The number of leading spaces of a line."""
-    return len(line) - len(line.lstrip(" "))
 
 
 def list_item_can_interrupt(item):
@@ -296,7 +320,8 @@ def violations(text):
                 fence = None
                 index += 1
                 continue
-            if line.strip() and indent_of(line) < fence[2]:
+            characters, indent = leading_indent(line)
+            if line.strip() and indent < fence[2]:
                 # The containing block ended, so the fence ends with it.
                 # Process the dedented line again at the outer level.
                 fence = None
@@ -311,21 +336,22 @@ def violations(text):
             blank_seen = True
             index += 1
             continue
-        indent = indent_of(line)
+        characters, indent = leading_indent(line)
         item = LIST_ITEM.match(line)
         if item and not (
             paragraph
-            and list_content is None
+            and (list_content is None or indent >= list_content)
             and not list_item_can_interrupt(item)
         ):
             if paragraph:
                 yield from scan_paragraph(paragraph)
                 paragraph = []
-            marker_start = len(item.group("indent"))
-            marker_length = len(item.group("marker"))
-            spaces = len(item.group("space"))
-            content_column = marker_start + marker_length
-            content_column += spaces if 1 <= spaces <= 4 else 1
+            marker_start = column_width(item.group("indent"), 0)
+            marker_end = marker_start + len(item.group("marker"))
+            space_width = column_width(item.group("space"), marker_end)
+            content_column = marker_end + (
+                space_width if 1 <= space_width <= 4 else 1
+            )
             list_content = content_column
             blank_seen = False
             paragraph.append((number, line))
@@ -341,7 +367,7 @@ def violations(text):
             yield from scan_paragraph([(number, line)])
             index += 1
             continue
-        opening_fence = fence_at(line, indent, list_content)
+        opening_fence = fence_at(line, characters, indent, list_content)
         if opening_fence is not None:
             if paragraph:
                 yield from scan_paragraph(paragraph)
