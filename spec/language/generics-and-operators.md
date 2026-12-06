@@ -41,7 +41,7 @@ first uses it.
 | Read | Of a `T?` given where a T is expected, or a `result<T, error>` given where a T or a `T?` is: its value is taken. A null fails the read; a failure is raised or, as a `T?`, is null | ERR-12, ERR-15 |
 | Whole | Of a `T?` or a `result<T, error>` operand: given as it is, and not read | ERR-12, ERR-15 |
 | Integer literal | `1`: an `i64`, or an `f64` where its place expects one | EXPR-5 |
-| Inline sequence literal | Brackets written where the value is used, `[8, 13]`: a list, or a set where the place expects one | EXPR-9 |
+| Inline sequence literal | Brackets written where the value is used, `[8, 13]`: a list, or a set or a dictionary where the place expects one | EXPR-9 |
 
 ## Grammar
 
@@ -275,7 +275,7 @@ expression; group a constant expression that uses them as operand data.
   | Step | A candidate outranks another where | Detail |
   | --- | --- | --- |
   | R1 | It takes the T of fewer `result` operands (ERR-15) | GEN-5f |
-  | R2 | It reads an inline sequence as a list where the other reads a set | GEN-5g |
+  | R2 | It reads an inline sequence as a list where the other reads a set or a dictionary | GEN-5g |
   | R3 | It takes every integer literal as an `i64` where the other widens one | GEN-5h, GEN-5i, GEN-5j |
   | R4 | It takes every `T?` operand whole where the other reads the T of one (ERR-12) | GEN-5k |
   | R5 | It takes an argument as the type it is where the other widens it | GEN-5l, GEN-5m |
@@ -596,30 +596,38 @@ expression; group a constant expression that uses them as operand data.
   the third alone and outranks the first, which takes the T of the first
   two.
 
-  GEN-5g. **A list before a set (R2).** Brackets written in a call,
-  `[8, 13]`, are an [inline sequence literal](#terms) (EXPR-9), which a
-  list parameter and a set parameter both take. Where the candidates
-  supply both, the list reading is preferred, and the call warns.
+  GEN-5g. **A list before a set or a dictionary (R2).** Brackets written
+  in a call, `[8, 13]`, are an [inline sequence literal](#terms)
+  (EXPR-9), which a list parameter takes, and a set or a dictionary
+  parameter too. Where the candidates supply both, the list reading is
+  preferred, and the call warns.
 
-  1. When candidates supply both list and set contexts for an inline
-     sequence literal, compare the otherwise admitted combinations of
-     readings across all such literals together. The combinations
-     compared are those of the candidates that A1 to A6 admit and R1
-     left, each taking the call's integer literals as its own parameters
-     do.
+  1. When candidates supply a list context and a set or a dictionary
+     context for an inline sequence literal, compare the otherwise
+     admitted combinations of readings across all such literals
+     together. The combinations compared are those of the candidates
+     that A1 to A6 admit and R1 left, each taking the call's integer
+     literals as its own parameters do.
   2. One combination outranks another if it takes a list where the other
-     takes a set at one or more literals and takes no set where the
-     other takes a list. Discard outranked combinations.
+     takes a set or a dictionary at one or more literals and takes
+     neither where the other takes a list. Discard outranked
+     combinations.
   3. If different combinations remain, the call is ambiguous
      (`operator.ambiguous`).
   4. Within the sole remaining combination, R3 to R8 apply.
   5. If exactly one candidate wins, warn at each literal it takes as a
-     list for which another admitted combination took a set
-     (`operator.sequence_reading`). Each warning identifies the list
-     reading and shows an explicitly typed binding for the alternative
-     set.
-  6. A set supplied by its expected type or by a typed binding needs no
-     choice.
+     list for which another admitted combination took a set or a
+     dictionary (`operator.sequence_reading`). Each warning identifies
+     the list reading and shows an explicitly typed binding for the
+     alternative.
+  6. A set or a dictionary supplied by its expected type or by a typed
+     binding needs no choice.
+  7. Values are read as a list or a set, pairs as a list of pairs or a
+     dictionary and never as a set of pairs, and empty brackets as any
+     of the three (EXPR-9). Nothing orders a set and a dictionary.
+  8. A parameter supplies its context whether or not its element types
+     are bound (EXPR-9): a generic candidate is compared and warned of
+     as any other.
 
   Accepted illustration and deliberate rejection, complete module:
 
@@ -636,10 +644,17 @@ expression; group a constant expression that uses them as operand data.
   impl const fn cross<T>(a: list<T>, b: set<i64>) -> str => "list, set"
   impl const fn cross(a: set<i64>, b: list<i64>) -> str => "set, list"
 
+  operator keyed<T>(items: T) -> str
+
+  impl const fn keyed(items: list<tuple<str, i64>>) -> str => "list"
+  impl const fn keyed(items: dict<str, i64>) -> str => "dictionary"
+
   test no_choice {
       assert choose([8, 13, 21]) == "set"
       let members: set<i64> = [8, 13]
       assert choose(members) == "set"
+      let book: dict<str, i64> = ["a": 1]
+      assert keyed(book) == "dictionary"
   }
 
   test crossed_readings {
@@ -649,13 +664,14 @@ expression; group a constant expression that uses them as operand data.
   ```
 
   `choose([8, 13, 21])` fits no `list<i64, 2>` and selects the set, as
-  `choose(members)` does by condition 6; neither warns.
+  `choose(members)` does by condition 6, and `keyed(book)` the
+  dictionary; none warns.
   `cross([1], [2])` is ambiguous in either declaration order: each
   combination takes a list where the other takes a set, though R6 would
   rank the second candidate above the generic first.
 
-  Accepted illustration, bounded fragment of that module: calls that
-  select a list and warn.
+  Accepted illustration and deliberate rejection, bounded fragment of
+  that module: calls that select a list and warn, and one that crosses.
 
   ```hgl
   operator lists<A, B>(a: A, b: B) -> str
@@ -669,17 +685,39 @@ expression; group a constant expression that uses them as operand data.
   impl const fn mixed(a: set<i64>, b: i64) -> str => "set, i64"
   impl const fn mixed(a: list<i64>, b: f64) -> str => "list, f64"
 
+  operator size<C>(items: C) -> str
+
+  impl const fn size<T>(items: list<T>) -> str => "list"
+  impl const fn size<T>(items: set<T>) -> str => "set"
+  impl const fn size<K, V>(items: dict<K, V>) -> str => "dictionary"
+
+  operator split<A, B>(a: A, b: B) -> str
+
+  impl const fn split(a: list<i64>, b: dict<str, i64>) -> str => "list, dictionary"
+  impl const fn split(a: set<i64>, b: list<tuple<str, i64>>) -> str => "set, list"
+
   test list_readings {
       assert choose([8, 13]) == "list"
       assert lists([1], [2]) == "list, list"
       assert mixed([8, 13], 1) == "list, f64"
+      assert keyed(["a": 1]) == "list"
+      assert size([8, 13]) == "list"
+      assert size(["a": 1]) == "list"
+  }
+
+  test crossed_with_pairs {
+      # expect-error(operator, "operator.ambiguous")
+      assert split([1, 2], ["a": 1]) == "list, dictionary"
   }
   ```
 
   `choose([8, 13])` selects the list and warns. The third candidate of
   `lists` outranks the two that cross, and the call warns at both
   literals. `mixed([8, 13], 1)` selects the second candidate, with `1`
-  an `f64`, and warns (condition 4).
+  an `f64`, and warns (condition 4). `keyed(["a": 1])` selects the list
+  of one pair and warns that a dictionary fits. Each call of `size`
+  selects the list and warns (condition 8). `split([1, 2], ["a": 1])`
+  is ambiguous: each candidate takes a list where the other does not.
 
   GEN-5h. **Integer literals (R3, R7).** The integer literals of a call
   stay the `i64` they are where a candidate takes every one of them so,
@@ -736,8 +774,9 @@ expression; group a constant expression that uses them as operand data.
   1. A candidate that A6 alone excludes is still compared at R3, but
      only where it stands with the candidates R1 and R2 left: it takes
      the T of no more `result` operands than they do (R1), and it reads
-     each inline sequence literal of the call, as a list or as a set, as
-     they do (R2), whether R2 compared any combinations or not.
+     each inline sequence literal of the call, as a list, a set or a
+     dictionary, as they do (R2), whether R2 compared any combinations
+     or not.
   2. Where such a candidate takes every integer literal as an `i64` it
      outranks each candidate that widens one, and where the conditions
      then select none the call has no candidate

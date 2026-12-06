@@ -208,7 +208,18 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   an ordinary value and remains restricted by EXPR-8 and the trace profile.
   Both `let xs: list<i64> = [8, 13]` and `let ys: set<i64> = [8, 13]`
   use the same sequence syntax. The annotation selects the collection type.
-  GEN-5 specifies the order when operator candidates supply both contexts.
+  So does the type of a parameter or a field, whether or not its element
+  types are bound: given to `values: set<T>`, `[8, 13]` is a set, and
+  given to `values: dict<K, V>`, `["a": 1]` is a dictionary. The entries
+  say what `T`, `K` and `V` are, as a list's do (GEN-2), and entries that
+  give no type say nothing of them: `[]` there rejects as it does with no
+  expected type. A parameter whose type is a type variable that nothing
+  has resolved, `values: C`, expects no collection: brackets given to it
+  are a list. Pairs make a list or a dictionary and no set:
+  `let s: set<tuple<str, i64>> = ["a": 1]` rejects (`type.mismatch`).
+  Where operator candidates supply a list context and a set or a
+  dictionary context, the list is taken, as the default here, and the
+  call warns (GEN-5, R2).
   With no expected type, value entries make a list of the one type they
   have: `[1, 2.5]` is a `list<f64>`, its integer literal an `f64` (EXPR-5),
   and `[1, null]` a `list<i64?>`. Entries of two types reject, and so do
