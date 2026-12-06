@@ -377,10 +377,12 @@ CTRL-13). So
 `eval counted_while(open: [false, true, false, true], value: [10, _, _, _])`
 is `[_, 1, _, 1]`. Conformance planned.
 
-Accepted illustration, a fragment, the delta of an input as its branch
-starts (CTRL-2):
+Accepted illustration, complete module, the delta of an input as its
+branch starts (CTRL-2):
 
 ```hgl
+module examples.branch_delta
+
 fn changes(values: list<i64>) -> list<i64> {
     when modified(values) { return delta_value(values) }
 }
