@@ -699,7 +699,8 @@ expression; group a constant expression that uses them as operand data.
   (GEN-3), and nowhere else. It is given one argument, positional and
   written as a name: given none, several, a named argument, or one that
   is no name, it rejects (`field_types.form`), as `field_types()`,
-  `field_types(S, U)`, `field_types(s: S)` and `field_types(3)` do.
+  `field_types(S, U)`, `field_types(s: S)`, `field_types(3)` and
+  `field_types((S))` do: a name in parentheses is not written as a name.
   That code is of the argument's form alone. The name stands in a type
   position and rejects there as any name does, at the name: one that
   nothing binds with `name.unknown` (UNIT-10), `field_types(Missing)`,
