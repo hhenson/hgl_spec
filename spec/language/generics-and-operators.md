@@ -1054,7 +1054,10 @@ expression; group a constant expression that uses them as operand data.
      both: a parameter the call omits and a pack the call leaves empty
      included, a pack with its element types and cardinality.
   4. An option only one of them declares (GEN-6) is no parameter of the
-     operator and does not make them differ.
+     operator and does not make them differ where the call does not
+     give it. A call that gives it admits only the candidates that
+     declare it (A3; GEN-6): this step compares only candidates that
+     bound every option the call gives.
   5. Nor does the kind of a function a parameter takes, `const fn(...)`
      in a value candidate where the operator and a temporal candidate
      have `fn(...)`, which is a modifier and no part of the type
@@ -1071,21 +1074,38 @@ expression; group a constant expression that uses them as operand data.
   impl const fn joined(a: i64, b: i64) -> str => "value"
   impl fn joined(a: i64, b: i64) -> str => "graph"
 
+  operator marked<T>(a: T) -> str
+
+  impl const fn marked{upper: bool = false}(a: i64) -> str => "value"
+  impl fn marked(a: i64) -> str => "graph"
+
   fn wired(count: i64) -> str => joined(count, 1)
 
   fn scalar() -> str => joined(1, 2)
+
+  fn plain_mark(count: i64) -> str => marked(count)
+
+  fn upper_mark(count: i64) -> str => marked{upper: true}(count)
 
   test direct {
       assert joined(1, 2) == "value"
       assert eval wired(count: [1]) == ["graph"]
       assert eval scalar() == ["value"]
   }
+
+  test option {
+      assert eval plain_mark(count: [1]) == ["graph"]
+      assert eval upper_mark(count: [1]) == ["value"]
+  }
   ```
 
   `joined(count, 1)` has a temporal argument and selects the temporal
-  candidate. `joined(1, 2)` selects the value candidate: in `scalar` it
-  is an all-scalar call (condition 1), and in the test it is value code
-  (condition 2).
+  candidate. `joined(1, 2)` selects the value candidate, as an
+  all-scalar call in `scalar` (condition 1) and as value code in the
+  test (condition 2). `marked(count)` gives no option: the candidates
+  are of the same parameter types, and the temporal one is selected.
+  `marked{upper: true}(count)` gives an option the value candidate alone
+  declares: A3 admits it alone, and it is lifted (condition 4).
 - **GEN-6.** An operator declares the parameters every candidate takes.
   Where the operator declares a pack, a candidate declares a pack there
   too: one that declares a fixed parameter in a pack's place rejects where
