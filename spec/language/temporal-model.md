@@ -220,7 +220,12 @@ chapter.
   marks nothing `modified`, wakes no subscriber, and a trace records
   nothing for it (TST-5). A struct, a tuple and a `list<V, N>` are valid where a
   child is (TIME-9), and such a delta of one, `delta<Quote>()`, sets no
-  child: it changes no validity, and is never a tick. A delta whose every
+  child: it changes no validity, and is never a tick. One that has no
+  child, `tuple<>`, a struct with no field or a `list<V, 0>`, is as an
+  empty collection is: its value given whole, or its delta, makes it valid
+  and ticks where it is not valid, and is no tick where it is.
+  `delta<tuple<>>` is `tuple<>` (TYPE-16): `()` is the value and its delta
+  alike. A delta whose every
   entry is ignored, the removal of a key, a member or a position that is
   not held (TYPE-16), names no change too, and ticks only where it makes
   the value valid: `delta<set<i64>>(removed: [9])` on a valid set that
@@ -307,7 +312,8 @@ chapter.
   child read whole as a struct, a tuple or a fixed list, which needs its
   own `all_valid` (TIME-1).
   A published empty list or dictionary, or one that a delta naming no
-  change makes valid (TIME-7), has no element and is valid.
+  change makes valid (TIME-7), has no element and is valid. So is a
+  published struct, tuple or `list<V, N>` that has no child.
   `all_valid` is true where every one is, by its own `valid`, one level
   deep, an optional child aside: one whose type is `T?`, or a field that
   TYPE-4 makes optional, is not asked. For a list of lists, each contained
