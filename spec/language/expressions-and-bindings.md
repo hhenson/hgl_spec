@@ -606,11 +606,14 @@ delta_argument = member_name, ":", expression ;
 ```
 
 Proposed: sparse fields use the shared sequence-of-pairs syntax, including
-empty brackets. A key or an index is any expression of its type: a
-constant one is checked where it is compiled, and one made as the program
-runs where its delta is published (TYPE-16).
-Entries retain exact originating shape. Names, key/index types, duplicate
-entries, and fixed bounds are checked before publication admission. Omitted
+empty brackets. A key, a member or a position is any expression of its
+type. Entries retain exact originating shape. Names and key, member and
+position types are checked where the constructor is compiled. So are
+duplicate entries, overlaps and a list's positions, for the entries the
+sequence gives as compile-time constants (TYPE-16). Of an entry made as
+the program runs, a list's position alone is checked, where its delta is
+published (TYPE-16). A key or a member has no check there: one given
+twice is held as EXPR-9 says, and an overlap is as TYPE-16 says. Omitted
 children are sparse omissions, not ordinary unset required fields. Construction
 and payload evaluation follow written order and retain independent values.
 

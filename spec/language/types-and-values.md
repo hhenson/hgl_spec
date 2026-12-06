@@ -389,9 +389,10 @@ GEN-3 what a `strip_null_type` is.
   it extends the list as well, and the positions between hold no value and
   are not valid (TIME-9, TIME-1): `updated: [3: 5]` on `[1, 2]` gives four
   positions, the third not valid. A position is constant where the
-  delta's constructor writes it as a constant expression (UNIT-13),
-  `updated: [0: 5]`, and is made as the program runs where it writes any
-  other, `updated: [slot: reading]`. A `list<V, N>` keeps its
+  sequence written for the property in the delta's constructor gives it
+  as a compile-time constant (GEN-8, UNIT-13), whose value the compiler
+  sees, `updated: [0: 5]`. Any other is made as the program runs,
+  `updated: [slot: reading]`. A `list<V, N>` keeps its
   bounds: a constant entry past them rejects (`delta.index_bounds`), and
   one in a delta made as the program runs fails the write that publishes
   it, as an index outside a list does (EXPR-3). Proposed: that write, and
