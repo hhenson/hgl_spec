@@ -4806,33 +4806,23 @@ expression; group a constant expression that uses them as operand data.
   GEN-5).
 
   GEN-12b. **A repeated variable.** A candidate that writes one
-  variable in two components asks that both be of one type. That
-  constraint makes it more specific than a candidate that leaves them
-  independent, whichever component comes first.
+  variable in two components asks that both be of one type. Beside a
+  candidate that is the same but for writing independent variables
+  there, it is the more specific.
 
   1. A repeated variable counts once: its first occurrence binds it,
      and each later one must fit that binding (GEN-12, condition 4).
-  2. The components that share a variable are constrained together.
-     That constraint is one thing more at which the candidate is more
-     specific than one that leaves a variable independent among those
-     components.
-  3. It is weighed as any component is (GEN-12a): against a candidate
-     that is more specific at another component, neither outranks.
+  2. Where two admitted candidates differ only in that one repeats a
+     variable where the other writes independent ones, and no other
+     rank step parts them, the candidate that repeats it is the more
+     specific, and is selected.
 
-  Accepted illustration and deliberate rejections, bounded fragment,
-  each row a second candidate beside `rel<T>(a: T, b: T)` of one
-  operator:
-
-  | The other candidate | `rel(1, 2)` |
-  | --- | --- |
-  | `rel<A, B>(a: A, b: B)` | Selects `rel<T>`: the shared `T` |
-  | `rel<U>(a: i64, b: U)` | Ambiguous: `i64` at `a` against the shared `T` |
-  | `rel<U>(a: U, b: i64)` | Ambiguous, as its mirror is: `i64` at `b` against the shared `T` |
-  | `rel(a: i64, b: i64)` | Selects this one: concrete at both, and nothing left independent |
-
-  `rel(1, "x")` selects `rel<A, B>`, which alone takes it: `"x"` does
-  not fit the `T` that `1` bound. The ambiguous calls reject with
-  `operator.ambiguous` (GEN-5).
+  Accepted illustration, bounded fragment, with candidates
+  `rel<T>(a: T, b: T)` and `rel<A, B>(a: A, b: B)` of one operator:
+  `rel(1, 2)` selects the first. Once `a` binds `T`, `b` has to fit
+  that binding, so that candidate is more specific than the one with
+  independent variables. `rel(1, "x")` selects the second: the first is
+  not admitted, `"x"` not fitting the `T` that `1` bound.
 - **GEN-13.** A generic parameter denotes a type, type pack, or compile-time
   ordinary value, never a temporal connection or current payload; a type
   parameter bound to none (GEN-1) denotes no result. Infer its
