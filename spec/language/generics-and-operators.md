@@ -4535,15 +4535,78 @@ expression; group a constant expression that uses them as operand data.
   `requires S == Row || each T in field_types(S) { leaf(T) -> str }`
   rejects where it is declared: the `each` need not hold, and makes
   nothing known (condition 2).
-- **GEN-11.** No type holds a reference (TYPE-12), so argument inference
-  removes none: a generic binds from the type of the connection it is
-  given, at a `ref` parameter as at any other (FN-16). `ref low: T` given a
-  connection of `f64` binds T to `f64`, and so does `value: T` given a
-  `ref` result of `f64`, whose target that input observes (TIME-10). A
-  requested output binds a whole output variable as requested, or, where
-  it is nullable, as GEN-2 says. A structural projection is a call of
-  `getattr_` or `getitem_` (GEN-19, GEN-21), and binds the generics of
-  the candidate it selects as any call does (GEN-2).
+- **GEN-11.** A [generic parameter](#terms) is bound from the type of
+  what a call is given, and from the type asked of its result (GEN-2).
+  A `ref` mark changes nothing in that: it is a mode, and no part of a
+  type. Nor does a read by an index or a member: it is a call.
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.generic_references
+
+  struct Quote { bid: f64 }
+
+  fn pick<T>(flag: bool, ref low: T, ref high: T) -> ref T {
+      when modified(flag) {
+          if flag { return high }
+          return low
+      }
+  }
+
+  fn follow<T>(value: T) -> T {
+      when { return value }
+  }
+
+  fn picked(flag: bool, bid: f64, ask: f64) -> f64 => follow(pick(flag, bid, ask))
+
+  fn first_of<T>(items: list<T, 3>) -> T => items[0]
+
+  fn best(quote: Quote) -> f64 => follow(quote.bid)
+
+  const fn head<T>(values: list<T>) -> T => values[0]
+
+  fn mixed(flag: bool, bid: f64, count: i64) -> f64 {
+      # expect-error(type, "type.mismatch")
+      return follow(pick(flag, bid, count))
+  }
+
+  test generic_references {
+      assert eval picked(flag: [true], bid: [1.0], ask: [2.0]) == [2.0]
+      assert eval first_of(items: [[1.0, 2.0, 3.0]]) == [1.0]
+      assert eval best(quote: [Quote(bid: 3.0)]) == [3.0]
+      let real: f64 = head([1, 2])
+      assert real == 1.0
+      let whole = head([1, 2])
+      assert whole == 1
+      let held: i64? = head([1, 2])
+      assert held == 1
+  }
+  ```
+
+  `pick` binds `T` as `f64` from `bid`, a [connection](#terms) of `f64`
+  given to `ref low: T`; `follow` binds its `T` as `f64` from the `ref`
+  result of `pick`. In `mixed`, `count` is an `i64` and does not fit
+  that `T` (GEN-2). `real` asks an `f64` of `head`, whose result is `T`
+  alone: `T` is `f64`, and the literals are taken as `f64`. Nothing is
+  asked for `whole`, so the arguments decide: an `i64`. The nullable
+  place of `held` leaves it to the arguments too (GEN-2). `items[0]` is
+  a call of `getitem_` and `quote.bid` of `getattr_`, each binding its
+  [candidate](#terms)'s generics.
+
+  1. No type holds a reference (TYPE-12), so argument inference removes
+     none.
+  2. A generic binds from the type of the connection it is given, at a
+     `ref` parameter as at any other (FN-16). An argument that does not
+     fit what is so bound rejects as GEN-2 has it (`type.mismatch`).
+  3. `ref low: T` given a connection of `f64` binds T to `f64`, and so
+     does `value: T` given a `ref` result of `f64`, whose target that
+     input observes (TIME-10).
+  4. A [requested output](#terms) binds a whole output variable as
+     requested, or, where it is nullable, as GEN-2 says.
+  5. A structural projection is a call of `getattr_` or `getitem_`
+     (GEN-19, GEN-21), and binds the generics of the candidate it
+     selects as any call does (GEN-2).
 - **GEN-12.** Compare structural specificity (GEN-5, R6) component by component; a `ref`
   mark adds no priority (FN-16), and a repeated variable counts once. A prior
   binding constrains every later occurrence in declared parameter order.
