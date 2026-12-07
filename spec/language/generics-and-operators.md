@@ -424,7 +424,9 @@ expression; group a constant expression that uses them as operand data.
      from constructor fields and expected type.
   2. Partial applications and `_` struct arguments are not admitted: an
      application that gives another number of arguments rejects
-     (`generic.argument_count`, GEN-10).
+     (`generic.argument_count`, GEN-10). The number is checked before
+     a default is taken: one that writes some arguments rejects though
+     the parameter it leaves out has a default, a parent as any other.
   3. A type position, a parent included, has nothing to infer from and
      supplies them: `value: Box` rejects where `Box(value: 7)` infers
      (`generic.argument_count`).
@@ -468,6 +470,19 @@ expression; group a constant expression that uses them as operand data.
       value: Box
   }
 
+  abstract struct Sized<T, const size: i64 = 3> {
+      values: list<T, size>
+  }
+
+  # expect-error(type, "generic.argument_count")
+  struct Short : Sized<i64> {
+      name: str
+  }
+
+  struct Whole : Sized<i64, 3> {
+      name: str
+  }
+
   const fn total(window: Window) -> f64 => window.values[0] + window.values[2]
 
   const fn partial() -> f64 {
@@ -505,11 +520,11 @@ expression; group a constant expression that uses them as operand data.
   ```
 
   `Box(value: 7)` is a `Box<i64>`, from its field, and for `real` a
-  `Box<f64>`, the type expected: in `expected`, `"a"` does not fit.
-  `written` writes `f64` and makes a `Box<f64>`, which its place does
-  not take. `Pair`'s first field decides `T`: as `f64`, which `2` is
+  `Box<f64>`, the type expected, which `"a"` does not fit. `written`
+  makes a `Box<f64>`, which its place does not take. `Pair`'s first field decides `T`: as `f64`, which `2` is
   taken as, and in `mixed` as `i64`. The `window` of `total` is a
-  `Window<3>`.
+  `Window<3>`. `Short` writes one of `Sized`'s two arguments, so the
+  default of `size` is not taken.
 
   GEN-2b. **A call's generic arguments.** A call looks for each generic
   parameter of its callee in three places, in a fixed order. The first
