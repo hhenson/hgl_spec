@@ -4823,31 +4823,240 @@ expression; group a constant expression that uses them as operand data.
   that binding, so that candidate is more specific than the one with
   independent variables. `rel(1, "x")` selects the second: the first is
   not admitted, `"x"` not fitting the `T` that `1` bound.
-- **GEN-13.** A generic parameter denotes a type, type pack, or compile-time
-  ordinary value, never a temporal connection or current payload; a type
-  parameter bound to none (GEN-1) denotes no result. Infer its
-  kind from signature positions and constraints: the type of a parameter, a
-  result, or a field, or a part of one, makes it a type; a size or a default
-  makes it a value; as an argument of a generic type it is what that type's
-  parameter is. An explicit `const N: V` declares a value parameter of
-  ordinary type V. `type(N) in {i64, f64}` constrains the ordinary type of a
-  value parameter N; `T in {i64, f64}` instead constrains a type parameter T.
-  `type(N)` is the type of N, a `Type` (TYPE-18), fixed where the program
-  is compiled: it reads no runtime payload. Reject conflicting kinds, and a struct's
-  parameter whose kind no field or constraint determines. A function whose
-  signature determines no kind for a parameter is accepted: a call supplies
-  the parameter, and one that does not rejects. Constraining N's type does
-  not resolve N's value. Generic arguments that are the same, each type
-  canonical and each value one constant (UNIT-13), make one type, or one
-  instance of a generic function; arguments that differ make another. For
-  `struct Scaled<const k: f64>`, `Scaled<1>` and `Scaled<1.0>` are one
-  type, and `Scaled<-0.0>` is not `Scaled<0.0>`. A call makes the
-  instance its generic arguments name, and that instance the ones its body
-  calls for, at any depth. Where the instances of one declaration never
-  end when the program is compiled, the program rejects, whatever a run of
-  it would do: an implementation has a bound on the instances of one
-  declaration, and rejects the program where they pass it, with the code
-  `generic.instance_limit`, at the call that makes the first of them.
+- **GEN-13.** A [generic parameter](#terms) stands for something fixed
+  where the program is compiled: a type, a type pack, or a value. This
+  rule says how its kind is told, what its value's type is, when two
+  sets of [generic arguments](#terms) make the same thing, and how many
+  [instances](#terms) one call may make.
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.generic_kinds
+
+  struct Box<T> { value: T }
+
+  struct Scaled<const k: f64> { value: f64 }
+
+  const fn width<T, N>(items: list<T, N>) -> i64 => N
+
+  const fn inner<const N: i64>() -> i64 => N
+
+  const fn outer<const N: i64>() -> i64 => inner<N + 1>()
+
+  test generic_kinds {
+      let three: list<i64, 3> = [1, 2, 3]
+      assert width(three) == 3
+      assert Box(value: 7).value == 7
+      let one: Scaled<1> = Scaled<1.0>(value: 2.0)
+      assert one.value == 2.0
+      assert outer<1>() == 2
+  }
+  ```
+
+  In `width`, `T` is a type and `N` a value, a list's size: each is
+  told by where it stands. `Scaled<1>` and `Scaled<1.0>` are one type,
+  so `one` takes the value constructed. `outer<1>()` makes the instance
+  `outer<1>`, and that one makes `inner<2>`.
+
+  1. A generic parameter denotes a type, type pack, or compile-time
+     ordinary value, never a temporal [connection](#terms) or current
+     payload.
+  2. A type parameter bound to none (GEN-1) denotes no result.
+  3. The table names the sub-rules.
+
+  | Case | Rejects with | Sub-rule |
+  | --- | --- | --- |
+  | The kind of a parameter: a type or a value | `generic.kind_conflict`, `generic.kind_unresolved`, `generic.unresolved` | GEN-13a |
+  | The type of a value parameter | `requires.unmet`, `generic.unresolved` | GEN-13b |
+  | The same generic arguments, one type or one instance | `type.mismatch` | GEN-13c |
+  | The instances a call makes | `generic.instance_limit` | GEN-13d |
+
+  GEN-13a. **The kind of a parameter.** A parameter written with no
+  `const` is a type or a value by how its declaration uses it. One
+  that is used both ways, or by a struct in neither, rejects.
+
+  1. Infer its kind from signature positions and constraints: the type
+     of a parameter, a result, or a field, or a part of one, makes it a
+     type; a size or a default makes it a value; as an argument of a
+     generic type it is what that type's parameter is.
+  2. An explicit `const N: V` declares a value parameter of ordinary
+     type V.
+  3. Reject conflicting kinds (`generic.kind_conflict`), and a struct's
+     parameter whose kind no field or constraint determines
+     (`generic.kind_unresolved`).
+  4. A function whose signature determines no kind for a parameter is
+     accepted: a call supplies the parameter, and one that does not
+     rejects (`generic.unresolved`).
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.generic_kind_inference
+
+  struct Box<T> { value: T }
+
+  struct Wrap<T> { inner: Box<T> }
+
+  struct Sized<N> { values: list<f64, N> }
+
+  # expect-error(type, "generic.kind_conflict")
+  struct Mixed<X> { values: list<X, X> }
+
+  # expect-error(type, "generic.kind_unresolved")
+  struct Unused<X> { value: i64 }
+
+  const fn typed<const N: f64>() -> f64 => N
+
+  const fn free<X>() -> i64 => 1
+
+  const fn unsupplied() -> i64 {
+      # expect-error(type, "generic.unresolved")
+      return free()
+  }
+
+  test kind_inference {
+      assert Wrap(inner: Box(value: 7)).inner.value == 7
+      let three: list<f64, 3> = [1.0, 2.0, 3.0]
+      assert Sized(values: three).values[2] == 3.0
+      assert typed<1>() == 1.0
+      assert free<i64>() == 1
+  }
+  ```
+
+  The `T` of `Wrap` is a type: it is the argument of `Box`, whose
+  parameter is one. The `N` of `Sized` is a size, a value. `X` is the
+  element and the size of one list in `Mixed`, and stands nowhere in
+  `Unused`. `free` uses `X` nowhere and is accepted: `free<i64>()`
+  supplies it, and `free()` does not. Bounded fragment: in
+  `const fn defaulted<X>(value: i64 = X) -> i64`, `X` is a default, and
+  so a value.
+
+  GEN-13b. **The type of a value parameter.** A value parameter has a
+  type as well as a value. A `requires` may ask something of that type,
+  which says nothing of the value.
+
+  1. `type(N) in {i64, f64}` constrains the ordinary type of a value
+     parameter N; `T in {i64, f64}` instead constrains a type parameter
+     T. A call that does not meet it rejects as GEN-3 has it
+     (`requires.unmet`).
+  2. `type(N)` is the type of N, a `Type` (TYPE-18), fixed where the
+     program is compiled: it reads no runtime payload.
+  3. Constraining N's type does not resolve N's value: a call that
+     gives it none leaves it unresolved (`generic.unresolved`, GEN-2).
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.generic_value_type
+
+  const fn configuration<N>() -> bool requires type(N) in {i64, f64} => true
+
+  const fn text() -> bool {
+      # expect-error(constraint, "requires.unmet")
+      return configuration<"a">()
+  }
+
+  const fn unvalued() -> bool {
+      # expect-error(type, "generic.unresolved")
+      return configuration()
+  }
+
+  test value_type {
+      assert configuration<1>()
+      assert configuration<1.5>()
+  }
+  ```
+
+  `N` is a value: `type(N)` is asked of it, and a call writes it. `1`
+  is an `i64` and `1.5` an `f64`; `"a"` is a `str`, which the
+  `requires` does not list (GEN-3). `configuration()` gives `N` no
+  value, and the `requires` supplies none.
+
+  GEN-13c. **The same arguments, the same thing.** A generic type or
+  function written twice with the same arguments is one type, or one
+  instance. Constants are the same as UNIT-13 has them, however they
+  are written.
+
+  1. Generic arguments that are the same, each type canonical and each
+     value one constant (UNIT-13), make one type, or one instance of a
+     generic function; arguments that differ make another.
+  2. For `struct Scaled<const k: f64>`, `Scaled<1>` and `Scaled<1.0>`
+     are one type, and `Scaled<-0.0>` is not `Scaled<0.0>`: one given
+     where the other is expected is a value of another type
+     (`type.mismatch`, EXPR-5).
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.generic_identity
+
+  struct Scaled<const k: f64> { value: f64 }
+
+  const fn reciprocal<const k: f64>() -> f64 => 1.0 / k
+
+  const fn signed() -> f64 {
+      # expect-error(type, "type.mismatch")
+      let zero: Scaled<0.0> = Scaled<-0.0>(value: 1.0)
+      return zero.value
+  }
+
+  test identity {
+      let one: Scaled<1> = Scaled<1.0>(value: 2.0)
+      assert one.value == 2.0
+      assert reciprocal<1>() == reciprocal<1.0>()
+  }
+  ```
+
+  `1` and `1.0` are one `f64` constant, so `Scaled<1>` and
+  `Scaled<1.0>` are one type, and `reciprocal<1>` and
+  `reciprocal<1.0>` one instance. `-0.0` and `0.0` are two constants,
+  though they are equal (GEN-3): a `Scaled<-0.0>` is no `Scaled<0.0>`.
+
+  GEN-13d. **The instances a call makes.** One instance may call for
+  another. All of them are made where the program is compiled, so a
+  chain that never ends is rejected there.
+
+  1. A call makes the instance its generic arguments name, and that
+     instance the ones its body calls for, at any depth.
+  2. Where the instances of one declaration never end when the program
+     is compiled, the program rejects, whatever a run of it would do.
+  3. An implementation has a bound on the instances of one declaration,
+     and rejects the program where they pass it, with the code
+     `generic.instance_limit`, at the call that makes the first of
+     them.
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.generic_instances
+
+  const fn inner<const N: i64>() -> i64 => N
+
+  const fn middle<const N: i64>() -> i64 => inner<N + 1>()
+
+  const fn outer<const N: i64>() -> i64 => middle<N + 1>()
+
+  const fn grow<const N: i64>(x: i64) -> i64 {
+      if x <= 0 { return N }
+      return grow<N + 1>(x - 1)
+  }
+
+  const fn grown() -> i64 {
+      # expect-error(type, "generic.instance_limit")
+      return grow<0>(3)
+  }
+
+  test instances {
+      assert outer<1>() == 3
+  }
+  ```
+
+  `outer<1>()` makes `outer<1>`, which calls for `middle<2>`, which
+  calls for `inner<3>`: three instances, and the chain ends. `grow<N>`
+  calls for `grow<N + 1>` whatever `x` is, so `grow<0>(3)` makes
+  `grow<0>`, `grow<1>` and on without end, and rejects at that call,
+  though a run of it would return 3.
 - **GEN-14.** Retain `<...>` for generic arguments. In a type position, or
   directly following (LEX-27) a name resolved to a generic type, function,
   or operator in an expression, `<` opens generic arguments rather than a
