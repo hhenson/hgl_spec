@@ -2976,9 +2976,10 @@ expression; group a constant expression that uses them as operand data.
   `value`, rejects with `type.not_a_type`.
 
   GEN-10f. **`each` and `any` over a struct's fields.** The two
-  quantifiers range over a struct's fields as over a pack. They are one
-  term of the `requires` of a function, a struct or a candidate, and it
-  is the whole `requires` that decides.
+  quantifiers range over a struct's fields as over a pack. Each is one
+  term of its enclosing `requires`, a function's, a struct's, an
+  operator's or a candidate's, and it is the whole `requires` that
+  decides.
 
   1. `each T in field_types(S) { ... }` checks every field's type, and
      holds for a struct that has no field, where an `any` does not.
