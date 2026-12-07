@@ -4868,13 +4868,14 @@ expression; group a constant expression that uses them as operand data.
   | Case | Rejects with | Sub-rule |
   | --- | --- | --- |
   | The kind of a parameter: a type or a value | `generic.kind_conflict`, `generic.kind_unresolved`, `generic.unresolved` | GEN-13a |
-  | The type of a value parameter | `requires.unmet`, `generic.unresolved` | GEN-13b |
+  | The type of a value parameter | `requires.unmet`, `generic.unresolved`; of an [operator](#terms), `operator.no_candidate` | GEN-13b |
   | The same generic arguments, one type or one instance | `type.mismatch` | GEN-13c |
   | The instances a call makes | `generic.instance_limit` | GEN-13d |
 
-  GEN-13a. **The kind of a parameter.** A parameter written with no
-  `const` is a type or a value by how its declaration uses it. One
-  that is used both ways, or by a struct in neither, rejects.
+  GEN-13a. **The kind of a parameter.** A parameter written with
+  neither `const` nor `...` is a type or a value by how its declaration
+  uses it. One that is used both ways, or by a struct in neither,
+  rejects.
 
   1. Infer its kind from signature positions and constraints: the type
      of a parameter, a result, or a field, or a part of one, makes it a
@@ -4938,12 +4939,15 @@ expression; group a constant expression that uses them as operand data.
 
   1. `type(N) in {i64, f64}` constrains the ordinary type of a value
      parameter N; `T in {i64, f64}` instead constrains a type parameter
-     T. A call that does not meet it rejects as GEN-3 has it
-     (`requires.unmet`).
+     T. A function's call or a struct's application that does not meet
+     it rejects (`requires.unmet`, GEN-3). A [candidate](#terms) that
+     does not is not [admitted](#terms) (GEN-5), and an operator's call
+     left with none rejects (`operator.no_candidate`).
   2. `type(N)` is the type of N, a `Type` (TYPE-18), fixed where the
      program is compiled: it reads no runtime payload.
-  3. Constraining N's type does not resolve N's value: a call that
-     gives it none leaves it unresolved (`generic.unresolved`, GEN-2).
+  3. Constraining N's type does not resolve N's value: a call where
+     nothing else resolves N leaves it unresolved
+     (`generic.unresolved`, GEN-2).
 
   Accepted illustration and deliberate rejections, complete module:
 
@@ -4970,8 +4974,8 @@ expression; group a constant expression that uses them as operand data.
 
   `N` is a value: `type(N)` is asked of it, and a call writes it. `1`
   is an `i64` and `1.5` an `f64`; `"a"` is a `str`, which the
-  `requires` does not list (GEN-3). `configuration()` gives `N` no
-  value, and the `requires` supplies none.
+  `requires` does not list (GEN-3). `configuration()` writes no `N`,
+  nothing else resolves it, and the `requires` supplies none.
 
   GEN-13c. **The same arguments, the same thing.** A generic type or
   function written twice with the same arguments is one type, or one
@@ -5015,7 +5019,8 @@ expression; group a constant expression that uses them as operand data.
 
   GEN-13d. **The instances a call makes.** One instance may call for
   another. All of them are made where the program is compiled, so a
-  chain that never ends is rejected there.
+  call that makes instances of one declaration without end is rejected
+  there.
 
   1. A call makes the instance its generic arguments name, and that
      instance the ones its body calls for, at any depth.
@@ -5037,6 +5042,11 @@ expression; group a constant expression that uses them as operand data.
 
   const fn outer<const N: i64>() -> i64 => middle<N + 1>()
 
+  const fn turn<const N: i64>(steps: i64) -> i64 {
+      if steps <= 0 { return N }
+      return turn<(N + 1) % 4>(steps - 1)
+  }
+
   const fn grow<const N: i64>(x: i64) -> i64 {
       if x <= 0 { return N }
       return grow<N + 1>(x - 1)
@@ -5049,14 +5059,17 @@ expression; group a constant expression that uses them as operand data.
 
   test instances {
       assert outer<1>() == 3
+      assert turn<0>(6) == 2
   }
   ```
 
   `outer<1>()` makes `outer<1>`, which calls for `middle<2>`, which
-  calls for `inner<3>`: three instances, and the chain ends. `grow<N>`
-  calls for `grow<N + 1>` whatever `x` is, so `grow<0>(3)` makes
-  `grow<0>`, `grow<1>` and on without end, and rejects at that call,
-  though a run of it would return 3.
+  calls for `inner<3>`: three instances. `turn<0>` calls for `turn<1>`,
+  and so round to `turn<0>` again: four instances, each made once,
+  however long the calls go on. `grow<N>` calls for `grow<N + 1>`
+  whatever `x` is, so `grow<0>(3)` makes `grow<0>`, `grow<1>` and on
+  without end, and rejects at that call, though a run of it would
+  return 3.
 - **GEN-14.** Retain `<...>` for generic arguments. In a type position, or
   directly following (LEX-27) a name resolved to a generic type, function,
   or operator in an expression, `<` opens generic arguments rather than a
