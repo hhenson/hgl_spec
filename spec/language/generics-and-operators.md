@@ -4689,9 +4689,140 @@ expression; group a constant expression that uses them as operand data.
   is looked at, and an `i64` is no `f64`. In `open_place` the place
   `f64?` binds nothing, the arguments make `T` an `i64`, and that
   result does not fit.
-- **GEN-12.** Compare structural specificity (GEN-5, R6) component by component; a `ref`
-  mark adds no priority (FN-16), and a repeated variable counts once. A prior
-  binding constrains every later occurrence in declared parameter order.
+- **GEN-12.** Where two [candidates](#terms) take a call equally well,
+  R6 of GEN-5 prefers the one whose parameter types say more about the
+  arguments. This rule says how the two are compared, and in what order
+  a generic is bound while a call is matched.
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.specificity_compared
+
+  operator held<T>(value: T) -> str
+
+  impl fn held<T>(ref value: T) -> str {
+      when modified(value) { return "variable" }
+  }
+
+  impl fn held(value: f64) -> str {
+      when { return "f64" }
+  }
+
+  fn seen(price: f64) -> str => held(price)
+
+  fn counted(count: i64) -> str => held(count)
+
+  const fn same<T>(left: T, right: T) -> T => left
+
+  operator matched<A, B>(a: A, b: B) -> str
+
+  impl const fn matched<T>(a: T, b: T) -> str => "same"
+
+  const fn later() -> i64 {
+      # expect-error(type, "type.mismatch")
+      let text = same(right: "a", left: 1)
+      return 1
+  }
+
+  const fn unmatched() -> str {
+      # expect-error(operator, "operator.no_candidate")
+      return matched(1, "a")
+  }
+
+  test specificity_compared {
+      assert eval seen(price: [1.0]) == ["f64"]
+      assert eval counted(count: [1]) == ["variable"]
+      assert same(right: 1, left: 2.0) == 2.0
+      assert matched(1, 2) == "same"
+  }
+  ```
+
+  `held(price)` selects the candidate for `f64`, the more specific:
+  the `ref` of the other gives that one nothing. `held(count)` has the
+  other alone. In `same(right: 1, left: 2.0)`, `left` is declared first
+  and binds `T` as `f64`, whatever order the call writes. In `later` it
+  binds `T` as `i64`, and `"a"` does not fit. In `unmatched` the one
+  candidate of `matched` is not [admitted](#terms) for the same reason,
+  and none is left. Bounded fragment: `flagged(ref value: f64)` and
+  `flagged(value: f64)` of one [operator](#terms) differ by the mark
+  alone, so neither [outranks](#terms), and `flagged(price)` is
+  ambiguous (`operator.ambiguous`, GEN-5).
+
+  1. Compare structural specificity (GEN-5, R6) component by component
+     (GEN-12a).
+  2. A `ref` mark adds no priority (FN-16).
+  3. A repeated variable counts once (GEN-12b).
+  4. A prior binding constrains every later occurrence in declared
+     parameter order. A later one that does not fit it rejects a
+     function's call (`type.mismatch`). At an operator's call the
+     candidate is not admitted, and the call rejects where none is
+     admitted (`operator.no_candidate`, GEN-2).
+
+  GEN-12a. **Component by component.** Two candidates are compared one
+  component at a time. To outrank, one must be at least as specific at
+  every component, and more specific at one.
+
+  1. The components are the parameters the operator declares, one by
+     one (GEN-5e), and the parts of a parameter's type, one by one.
+  2. A candidate outranks another where it is at least as specific at
+     every component and more specific at one.
+  3. Where each is more specific at a different component, neither
+     outranks (GEN-5e).
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.specificity_components
+
+  operator paired<A, B>(a: A, b: B) -> str
+
+  impl const fn paired<A, B>(a: A, b: B) -> str => "any"
+
+  impl const fn paired<B>(a: i64, b: B) -> str => "first i64"
+
+  impl const fn paired<T, const N: i64>(a: i64, b: list<T, N>) -> str => "sized"
+
+  impl const fn paired(a: i64, b: list<i64, 2>) -> str => "exact"
+
+  test specificity_components {
+      assert paired("a", "b") == "any"
+      assert paired(1, "b") == "first i64"
+      assert paired(1, ["a", "b"]) == "sized"
+      assert paired(1, [1, 2]) == "exact"
+  }
+  ```
+
+  The components of `paired` are its parameters `a` and `b`, and in `b`
+  the parts of a list: its element, and whether it has a fixed size
+  (GEN-5n). "first i64" is more specific than "any" at `a` and as
+  specific at `b`. "sized" is as specific as that at `a` and more at
+  `b`. "exact" is as specific as "sized" at `a` and at the size, both
+  lists being of a fixed size, and more at the element: `i64` over
+  `T`. So each outranks those before it for a call all of them take.
+  Bounded fragment: candidates for `tuple<i64, B>` and for
+  `tuple<A, i64>` are each more specific at one part of a `(1, 1)`.
+  Neither outranks, and the call is ambiguous (`operator.ambiguous`,
+  GEN-5).
+
+  GEN-12b. **A repeated variable.** A candidate that writes one
+  variable in two components asks that both be of one type. Beside a
+  candidate that is the same but for writing independent variables
+  there, it is the more specific.
+
+  1. A repeated variable counts once: its first occurrence binds it,
+     and each later one must fit that binding (GEN-12, condition 4).
+  2. Where two admitted candidates differ only in that one repeats a
+     variable where the other writes independent ones, and no other
+     rank step parts them, the candidate that repeats it is the more
+     specific, and is selected.
+
+  Accepted illustration, bounded fragment, with candidates
+  `rel<T>(a: T, b: T)` and `rel<A, B>(a: A, b: B)` of one operator:
+  `rel(1, 2)` selects the first. Once `a` binds `T`, `b` has to fit
+  that binding, so that candidate is more specific than the one with
+  independent variables. `rel(1, "x")` selects the second: the first is
+  not admitted, `"x"` not fitting the `T` that `1` bound.
 - **GEN-13.** A generic parameter denotes a type, type pack, or compile-time
   ordinary value, never a temporal connection or current payload; a type
   parameter bound to none (GEN-1) denotes no result. Infer its
