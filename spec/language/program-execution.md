@@ -17,8 +17,10 @@ run_target = ( IDENTIFIER | qualified_name ), [ generic_arguments ],
 [expressions](expressions-and-bindings.md), and `generic_arguments` in
 [generics](generics-and-operators.md). The target is a call of a function
 (RUN-1, TST-5), and the configuration, where one is written, the run's
-(RUN-6). As an expression, `run_expression` is read in an integration
-test's block and nowhere else (TST-17).
+(RUN-6). A run statement stands among the own statements of a test or of
+an application and in no function body (RUN-3); as an expression,
+`run_expression` is written among an integration test's own statements and
+nowhere else (TST-17).
 
 ## Rules
 
@@ -27,9 +29,11 @@ test's block and nowhere else (TST-17).
   statement is `run call` or `eval call`, where the call is of an entry,
   written as any call is and giving the entry's const arguments. The
   statement gives no configuration: the run's is supplied to it (RUN-6).
-  The entry's result, if any, is the run's output: for a result type T a
-  `list<tuple<datetime, delta<T>>>`, one tuple for each publication, in
-  time order (TST-16).
+  The publications of the entry's result, if any, are the run's output.
+  Core's
+  [execution contract](https://github.com/hhenson/hgl_core/blob/main/spec/execution.md)
+  gives its type and what it holds (CRUN-8); in a test it is a trace
+  (TST-16).
 - **RUN-2.** Resolve and type-check the entry's arguments, the
   configuration, required interfaces, and selected native providers before
   starting the graph. What starts an application supplies its run's
@@ -37,18 +41,29 @@ test's block and nowhere else (TST-17).
   constant checked against the type it replaces: what the application
   writes is the default. It does not change the word of the run statement.
   Missing/unknown configuration and incompatible providers fail admission.
-- **RUN-3.** The word of a run statement is its mode. `eval` evaluates the
-  call in simulation: logical evaluation time, each cycle without waiting,
-  until no scheduled work remains or the configuration's end. `run` runs it
-  in real time: it follows the host clock and admits outside events, from
-  the present or the configuration's start, until the configuration's end
-  or until its host stops it. Start is inclusive, end exclusive. `eval` is
-  written in a test and in an application; `run` in an application and in
-  an integration test (TST-17). Core's
-  execution contract gives the earliest start, the smallest step between two
-  cycles, what a start or an end left out means, and how a configuration
-  gives its end, as an instant or as a length from its start; a source file
-  does not read the host clock to choose its own semantics.
+- **RUN-3.** The word of a run statement is its mode: `eval` evaluates the
+  call in simulation, and `run` runs it in real time, where it admits
+  outside events and its host may stop it before the configuration's end.
+  A run
+  statement is written only among the own statements of a test or of an
+  application: `eval` in either, `run` in an application and in an
+  integration test (TST-17). No function body writes one, a helper a test
+  declares included (TST-1): where a trace is consumed or discarded does
+  not move where the eval that makes it is written, and a helper takes a
+  trace an eval of the test made, a run's output beside it in an
+  integration test (TST-16, TST-17), and creates none of its own.
+  Written outside the own statements of a test or of an application, in a
+  module, in an application before a declaration of it (UNIT-14), in a
+  declaration expression such as a const initializer or a parameter or
+  field default, or in a function body, a run statement rejects
+  (`run.position`). Core's
+  [execution contract](https://github.com/hhenson/hgl_core/blob/main/spec/execution.md)
+  says what a run in each mode does: its bounds, what a start or an end
+  left out means, and how a configuration gives its end, as an instant or
+  as a length from its start (CRUN-2); the earliest start and the smallest
+  step between two cycles (CRUN-3); and when a cycle runs, in simulation
+  (CRUN-4) and in real time (CRUN-5). A source file does not read the host
+  clock to choose its own semantics.
 - **RUN-4.** Each run has independent runtime-owned state, captures,
   capabilities, store, and lifecycle. Start and stop follow the required
   graph order; construction/start/evaluation/stop failures preserve their
@@ -124,7 +139,8 @@ run heartbeat()
 `backtest` evaluates the entry in simulation, and its output is the run's:
 from the earliest start for three seconds, where what starts it gives no
 bound of its own. `live` runs the same entry in real time, from the
-present until its host stops it where it is given no bound. What starts
+present until its host stops it where it is given no bound (core's
+CRUN-2). What starts
 either may give `every` another value (RUN-2), and gives the run its
 configuration (RUN-6). The timing of a `yield` remains
 proposed. Each yield captures its payload before waiting, so its datetime
@@ -182,7 +198,8 @@ application's run statement (`run.configuration`); `inject clock{step: 1s}`
 in `heartbeat` (`inject.configuration`); `inject run_config` there
 (`inject.position`); an application with no run
 statement, or a second one (`application.run_count`); a run statement in a
-module, or one that a declaration follows (`run.position`); `export fn` in an application
+module, or one that a declaration follows, or one in a function body, a
+helper a test declares included (`run.position`); `export fn` in an application
 (`application.export`); `use examples.entry.live::{heartbeat}`, an
 import of an application (`application.import`); and a second file headed
 `application examples.entry.live`, or one headed `module

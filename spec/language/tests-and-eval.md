@@ -5,7 +5,10 @@ what a `const fn` is given for a trace, TST-16, and integration tests,
 TST-17, are agreed, and so are which modules' tests are a run's cases
 and that a case an integration test owns goes with its test (TST-14).
 The scope of a candidate a test declares (TST-1) is agreed. The error
-expectation contracts retain their status below.
+expectation contracts retain their status below, but for the line an
+annotation applies to where a declaration's documentation comment
+follows it (TST-12), and for the codes `assert raises` takes (TST-10),
+which are agreed.
 
 ## Grammar
 
@@ -51,7 +54,8 @@ is written, the run's (RUN-6).
   selected by the ordinary rules (GEN-5), in a call a test writes and in
   a call inside a function or an operator a test calls; the module as
   released, an application's run, and another module do not have it.
-  None is exported or native, and a test imports nothing. Unnamed contexts
+  None is exported or native, and a test imports nothing. A test declares
+  no error code: the `errors` block is its module's (ERR-16). Unnamed contexts
   contribute private fn/const-fn helpers, unexported struct/enum types, and
   named tests to one module-wide test scope across all parts, independent of
   order. They create no helper namespace. Nested contexts, imports, operator
@@ -74,7 +78,11 @@ is written, the run's (RUN-6).
   yield, or return; an integration test injects `run_config`, and no other
   capability (TST-17). The helper functions it begins with (TST-1) are
   declared as any function is, and a node among them has what a node
-  has. An example that runs in a documentation comment is a named test
+  has. An `eval` of the test, and in an integration test a `run` beside it
+  (TST-17), stands among the test's own statements and in no helper's
+  body (RUN-3): a helper takes a trace such a statement made (TST-16)
+  and writes no eval or run of its own.
+  An example that runs in a documentation comment is a named test
   as well (SDOC-9).
   Eval traces are test-local values. An eval of a target that has a result
   is a trace of that result's type, and source writes no type for it. A
@@ -83,8 +91,9 @@ is written, the run's (RUN-6).
   It is not a temporal argument outside an eval, is stored in no field, and
   no function returns one.
 - **TST-4.** Assert requires a wiring-time bool. Harness comparison is intrinsic:
-  compare presence, exact present data, and shape/length; overload candidates
-  cannot change it. A mismatch identifies the first differing cycle/time and
+  compare presence, exact present data, and shape/length, a dense trace's
+  length after its trailing placeholders are dropped (TST-6); overload
+  candidates cannot change it. A mismatch identifies the first differing cycle/time and
   expected/observed data. Approximate float comparison is not implicit.
 
 ## Dense trace extent
@@ -93,7 +102,8 @@ is written, the run's (RUN-6).
   steps, which core gives as a microsecond each. All input traces share that
   indexing.
   Input `_` adds no scheduled event. Leading and intervening placeholders
-  locate later publications. Trailing placeholders have no effect. An input
+  locate later publications. Trailing placeholders have no effect, in an
+  input and in an expectation alike: `[1, _, _]` is `[1]`. An input
   with only placeholders supplies an empty replay, just like `[]`. A dense
   result spans run start through its last recorded publication, with `_`
   in gaps. A recording with zero publications yields `[]`.
@@ -121,6 +131,20 @@ is written, the run's (RUN-6).
   two spellings produce the same publication: for a nullable scalar a cell
   written as a value is that value, and one written `null` a published
   null, as `return null` is.
+  A parameter of type `signal`, and each entry of a pack of `signal`,
+  whether the type is written or a generic argument binds it (GEN-2), has
+  no value (TYPE-12) and no delta (TYPE-16) for a cell to be. It takes a
+  trace of ticks, written out where it is given: each cell is the literal
+  `true`, a tick of the signal in that cycle, or `_`, as in
+  `[true, _, true]` and `[0s: true, 2s: true]`, and `[]` never ticks. The
+  eval's entry (TST-8) replays those ticks as publications of a `bool`
+  and connects the signal to them, which reads nothing of them (TYPE-12).
+  Any other cell rejects, `null`, a constant that is `true`, and `false`
+  among them, which as a publication would tick (TST-9), and so does a
+  trace that is bound and not written out (`type.mismatch`): a function
+  wraps the target to give the signal such a connection. An optional
+  signal takes the same trace, or is left out, or is written `null`,
+  which is omission (UNIT-8) and no trace.
   `_` is no publication. A cell that is a delta naming no change is a
   tick only where it makes the value valid, as such a `return` is
   (TIME-7): given to a valid input it wakes no reader, and where the
@@ -262,6 +286,7 @@ test with_a_helper {
         when { return value * 2 }
     }
     assert eval twice(value: [1, _, 3]) == [2, _, 6]
+    assert eval twice(value: [1]) == [2, _, _]
 }
 
 test with_a_type {
@@ -293,7 +318,10 @@ given a length: `bounded` evaluates four seconds of it in simulation, and
 `beats_live` runs it for a second of the host clock, when it is asked for
 (TST-17), and has failed if it is still running after five.
 `with_a_helper` declares the node it evaluates, `twice`, which no other
-test names (TST-1). `with_a_type` declares a struct, an operator and a
+test names (TST-1). Its second assertion holds: the result is `[2]`, and
+the expectation's trailing placeholders are dropped before the two are
+compared (TST-4, TST-6); `[_, 2]` there is a mismatch at the first cycle.
+`with_a_type` declares a struct, an operator and a
 candidate of it for that struct, which its own call selects and nothing
 outside the test sees. Conformance source is planned, not supplied by
 this example.
@@ -307,12 +335,130 @@ a trace (`trace.placeholder`); `eval pass_through_i64(value: [7, 9]) ==
 [0s: 7]`, a dense input with a timed expectation (`trace.style`);
 `[2s: 7, 1s: 9]` (`trace.key_order`); `Kept(values: seen)`, a trace
 stored in a field (`trace.escape`); `ticks([7, 9])`, a list of `i64`
-where a list of tuples is taken (`type.mismatch`); and `@timeout(5s)` before
+where a list of tuples is taken (`type.mismatch`); for the `on_tick` of
+the module below, `eval on_tick(tick: [true, false])`,
+`eval on_tick(tick: [1])`, `eval on_tick(tick: [YES])` with
+`const YES: bool = true`, and `eval on_tick(tick: beats)` with
+`let beats = eval from_beat(beat: [true])`, each a cell that is not
+`true` or a trace not written out, given to a signal (`type.mismatch`,
+TST-5), and `eval on_tick(tick: null)`, a `null` for a signal that is
+not optional (`type.mismatch`, TYPE-14); and
+`@timeout(5s)` before
 a `test` that is no integration test, and `@timeout(5)`, whose argument is no
 duration (`syntax.expected_token`); a declaration in a named test
 after one of its statements (`syntax.expected_token`); and a helper of a
 named test called `ticks`, a name that test already sees
 (`name.duplicate`).
+
+Accepted illustration, complete module, a signal's trace (TST-5):
+
+```hgl
+module examples.signal_trace
+
+fn on_tick(tick: signal) -> bool {
+    when modified(tick) {
+        return true
+    }
+}
+
+fn gated(tick: signal, x: i64) -> i64 {
+    when modified(tick) {
+        return x
+    }
+}
+
+fn any_tick(ticks: ...signal) -> bool {
+    when {
+        return true
+    }
+}
+
+fn on_opt(tick: signal = null) -> bool {
+    when modified(tick) {
+        return true
+    }
+}
+
+fn from_beat(beat: bool) -> bool => on_tick(beat)
+
+test a_signal_input {
+    assert eval on_tick(tick: [true, _, true]) == [true, _, true]
+    assert eval on_tick(tick: [0s: true, 2s: true]) == [0s: true, 2s: true]
+    assert eval on_tick(tick: []) == []
+    assert eval on_tick(tick: [_, _]) == []
+    assert eval gated(tick: [_, true, true], x: [1, 2, _]) == [_, 2, 2]
+    assert eval any_tick([true], [true, true]) == [true, true]
+    assert eval on_opt(tick: [true]) == [true]
+    assert eval on_opt() == []
+    assert eval on_opt(tick: null) == []
+    assert eval from_beat(beat: [true, _, false]) == [true, _, true]
+}
+```
+
+Each `true` ticks the signal in its cycle and nothing is read of it: in
+`gated`'s third cycle only the signal ticks, and the 2 that `x` holds is
+published again. A trace with no `true` never ticks, written `[]` or
+`[_, _]` (TST-6). Each entry of the pack takes a trace of its own. The
+optional signal takes one, and left out or written `null` it is never
+valid (UNIT-8). A `false` ticks a signal only through a connection, as
+`from_beat` gives it one: written in the signal's own trace it rejects.
+Conformance source is planned, not supplied by this example.
+
+Accepted illustration, complete module, a tuple, a struct and a fixed
+list that have no child (TIME-7, TIME-9):
+
+```hgl
+module examples.no_child
+
+struct Empty {}
+
+fn mark(x: i64) -> tuple<> {
+    when modified(x) {
+        return ()
+    }
+}
+
+fn count_ticks(value: tuple<>) -> i64 {
+    when modified(value) {
+        return 1
+    }
+}
+
+fn count_empty(value: Empty) -> i64 {
+    when modified(value) {
+        return 1
+    }
+}
+
+fn count_none(value: list<i64, 0>) -> i64 {
+    when modified(value) {
+        return 1
+    }
+}
+
+fn left(pair: tuple<i64, tuple<>>) -> i64 {
+    when all_valid(pair) {
+        return pair[0]
+    }
+}
+
+test a_type_with_no_child {
+    assert eval mark(x: [1, 2, 3]) == [(), _, _]
+    assert eval count_ticks(value: [(), _, ()]) == [1, _, _]
+    assert eval count_empty(value: [Empty(), _, Empty()]) == [1, _, _]
+    assert eval count_none(value: [[], _, []]) == [1, _, _]
+    assert eval left(pair: [(7, ()), _, (8, ())]) == [7, _, 8]
+}
+```
+
+The first `()` makes the `tuple<>` valid and ticks. Each later one is
+given to a valid `tuple<>` and is no tick, so `mark` publishes once and
+`count_ticks` is evaluated once (TIME-7). A struct with no field and a
+`list<V, 0>` do the same. In `left` the inner `tuple<>` is valid once it
+is published, so the pair is `all_valid` (TIME-9) and `left` runs, reading
+`pair[0]` alone (TIME-1); its third cycle ticks for the 8, and the `()`
+beside it is no tick.
+Conformance source is planned, not supplied by this example.
 
 Deliberate rejection, complete module, value code in a test (TST-3):
 
@@ -337,10 +483,39 @@ never lifted. `assert twice(2) == 4` and
 option is temporal (core's OPS-9), rejects the same way. Both reject with
 `call.role`.
 
+Deliberate rejection, complete module, an eval in a function body (RUN-3):
+
+```hgl
+module examples.eval_placement
+
+fn pass(value: i64) -> i64 => value
+
+const fn outside() -> i64 {
+    let seen = eval pass(value: [7])
+    return 7
+}
+
+test outer {
+    const fn helper() -> i64 {
+        let seen = eval pass(value: [7])
+        return 7
+    }
+    assert helper() == 7
+}
+```
+
+Each `eval` stands in a function body — `outside`'s, and `helper`'s, one
+`outer` declares (TST-1) — and rejects with `run.position` where its word
+stands (RUN-3); consuming or discarding the trace does not admit it. The
+eval belongs among `outer`'s own statements, where
+`let seen = eval pass(value: [7])` is written and `helper` may take `seen`
+as an argument (TST-16).
+
 ## Execution-error expectations
 
-- **TST-10.** `assert raises("code")` requires one literal catalogued execution
-  code. Run its block once. A matching escaping error passes only after normal
+- **TST-10.** `assert raises("code")` requires one string literal that is
+  an accepted code of the test's module (ERR-16); any other argument
+  rejects (`test.raises_code`). Run its block once. A matching escaping error passes only after normal
   cleanup succeeds; then continue after the assertion. Normal completion, a
   different code, or failed cleanup fails the test. Preserve earlier effects.
   Captured errors and returned Err are ordinary data, not escaping failures.
@@ -354,10 +529,18 @@ option is temporal (core's OPS-9), rejects the same way. Both reject with
 - **TST-12.** `# expect-error(category, "code")` is a standalone annotation: a
   line comment of the form `expect_error`, alone on its line. It applies to
   the next physical source line that is not itself an annotation, so several
-  may precede one line. A line comment that begins `expect-error` after `#`
+  may precede one line. Where that line begins, after any spaces or tabs,
+  with the documentation comment of a declaration (SDOC-1), the annotation
+  applies to the line the declaration begins on: it stands before the
+  comment and never between the comment and its declaration, where it
+  would leave the comment unattached. A line comment that begins
+  `expect-error` after `#`
   and any spaces or tabs, without that form or not alone on its line, is
   invalid metadata (TST-14). The code is read as a string literal and, with
-  its category, must be a row of the diagnostic catalog. The enclosing named
+  its category, must be a row of the diagnostic catalog; with the category
+  `constraint` it may also be any accepted code of the module (ERR-16), the
+  code of a call that an `expect` rejects where it is compiled (FN-20).
+  The enclosing named
   test/declaration/import owns the whole rejection case: the one whose lines
   include the annotated line, a helper or test of an unnamed context owning
   its own lines. Reliable source boundaries are required: an item that shares
@@ -369,8 +552,9 @@ option is temporal (core's OPS-9), rejects the same way. Both reject with
 - **TST-13.** Exclude all rejection owners from executable source. Check each
   selected owner independently alongside the surviving module; no stubs or
   placeholder overloads are inserted. Every primary diagnostic must match one
-  annotation exactly by category, code, file, and next-line location; every
-  annotation must match once. A warning rejects nothing (ERR-1) and is not
+  annotation exactly by category, code, file, and the line the annotation
+  applies to (TST-12); every annotation must match once. A warning rejects
+  nothing (ERR-1) and is not
   matched. Use the primary range's first character and the EOF position's line
   for EOF errors. Notes/messages/order are not match keys. A lexical or syntax
   error belongs to the owner it is inside: within the owner's text, or
@@ -414,6 +598,20 @@ test survives { assert true }
 
 The function is checked for rejection; survives runs. The expected error is
 located at the mixed-kind minimum. No executable conformance is claimed here.
+
+Accepted illustration, declaration fragment of a module, a documented
+constant (TST-12):
+
+```hgl
+# expect-error(type, "constant.failure")
+/** A constant whose division has a zero divisor. */
+export const ZERO: i64 = 7 // 0
+```
+
+The annotation applies to the constant's line, where the failure is
+reported, and the constant owns the case. Written between the comment and the
+constant, the annotation is a comment there: the documentation comment is
+unattached (`doc.unattached`, SDOC-1).
 
 ## Core boundary
 

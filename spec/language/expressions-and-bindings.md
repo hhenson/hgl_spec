@@ -3,7 +3,9 @@
 Status: agreed expression/binding baseline. The sparse-field rules of
 structural delta construction are proposed. EXPR-16, a range, and EXPR-17,
 a list made by a loop, are agreed. EXPR-18, a compound assignment, is
-agreed, but for its sentences that begin "Proposed:".
+agreed, but for its sentences that begin "Proposed:". EXPR-19, a symbol
+as the call of its identity, and EXPR-20, the Boolean forms and their
+chains, are agreed. EXPR-21, `x in c`, is agreed.
 
 ## Grammar
 
@@ -14,9 +16,8 @@ and_expr = equality_expr, { "&&", [ operator_configuration ], equality_expr } ;
 equality_expr = comparison_expr,
                 { ( "==" | "!=" ), [ operator_configuration ], comparison_expr } ;
 comparison_expr = additive_expr,
-                  { ( "<" | "<=" | ">" | ">=" | "<=>" ),
-                    [ operator_configuration ], additive_expr }
-                | IDENTIFIER, "in", "arg_keys", "(", IDENTIFIER, ")" ;
+                  { ( "<" | "<=" | ">" | ">=" | "<=>" | "in" ),
+                    [ operator_configuration ], additive_expr } ;
 additive_expr = multiplicative_expr,
                 { ( "+" | "-" ), [ operator_configuration ], multiplicative_expr } ;
 multiplicative_expr = unary_expr,
@@ -78,7 +79,8 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
 ## Rules
 
 - **EXPR-1.** The grammar gives precedence from low `||` to high postfix forms.
-  Repeated binary forms associate left; unary forms associate right. A chained
+  Repeated binary forms associate left, but for a chain of `&&` or of `||`
+  (EXPR-20); unary forms associate right. A chained
   comparison is not implicit mathematical conjunction. Parentheses select
   grouping; every nonempty tuple literal has a comma. Newline constraints follow source-text rules.
 - **EXPR-2.** Evaluate ordinary call/constructor arguments once in written
@@ -136,7 +138,8 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   connection. Scalar/connection reassignment across categories rejects.
   Persistent runtime history uses state/cache.
 - **EXPR-5.** An expected type contextualizes literals, constructors, a
-  collection's child read where that is checked when it runs (ERR-14), and
+  child of a type with children read where that is checked when it runs
+  (ERR-14), and
   a result (ERR-5, ERR-15), but
   cannot erase structural/atomic boundaries or nominal identity. An integer
   literal is an `f64` where one is expected: `let x: f64 = 1` binds `1.0`
@@ -150,9 +153,25 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   (ERR-5); and a `T?` where a T is expected is read (ERR-12). A const
   expression
   uses the same syntax with required-constant semantic restrictions; it
-  cannot inspect temporal values.
+  cannot inspect temporal values. An argument that takes its type from
+  its place is judged once for each candidate that may take it (GEN-5),
+  and where such arguments are nested in one statement, as in
+  `wrap([wrap([wrap([1])])])` for a `wrap` with a candidate for a
+  `list<i64>` and one for a `list<f64>`, what is judged grows with each
+  level. An implementation has a bound on what it judges so for one
+  statement, and rejects a statement that passes it, with the code
+  `reading.limit`, at the statement, whatever the statements before it
+  are. Written as smaller statements, each `let` its own, it is judged.
+  A node's `state` or `cache` declaration is a statement here. The bound
+  holds too of the expressions of one declaration that no statement
+  holds: a body written as one expression after `=>`, a constant's
+  initializer, the default of a parameter or of a field. A declaration
+  whose expressions pass it rejects with the same code at its name, the
+  function's for a body or a parameter's default and the struct's for a
+  field's default: `const fn deep() -> i64 => wrap([wrap([wrap([1])])])`,
+  nested far enough, at `deep`.
 - **EXPR-6.** In value/runtime contexts, Boolean connectives short-circuit left
-  to right. The operands of `&&`, `||`, and `!` are bools.
+  to right, a link and a chain alike (EXPR-20). The operands of `&&`, `||`, and `!` are bools.
   A valid or tag guard must precede the protected payload read; a nullable
   one is read as ERR-12 says.
   Composition forms describe dependencies and select core identities; they do
@@ -181,8 +200,27 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   `f()` supplies zero arguments. A value function returning `()` produces one tuple value.
   Harness
   `_` and timed cells exist only in test traces; outside them a sequence is
-  ordinary data and a placeholder is not a value. Tuple syntax does not
-  construct graph connections from separate temporal endpoints.
+  ordinary data and a placeholder is not a value. In composition a
+  tuple written with an entry that is a connection is a connection of
+  its tuple, by the rule of a struct's constructor so given (TYPE-5):
+  each position is what its entry gives, a connection or the constant an
+  ordinary value is (FN-3), no node is made, and where an `atomic` of
+  the tuple is expected it rejects (`type.mismatch`, EXPR-5). With
+  `bid` and `ask` connections of `f64`, `(bid, ask)` is a connection of
+  `tuple<f64, f64>`, and `(bid, ask)[1]` is `ask` (EXPR-7). Its type is
+  the tuple of the types its entries carry. Where its place expects a
+  `tuple<...>`, each entry is taken as its position's type, as a field
+  takes what it is given and with the form taken where a field's is
+  (TYPE-5, EXPR-5): in `let t: tuple<f64?, f64> = (bid, ask)` the first
+  position is `bid` as an `f64?`, and its delta is a `delta<f64?>`
+  (TYPE-16). An entry that is a connection of `signal` or of `signal?`
+  rejects: a signal is part of no other type (TYPE-12). Where the entry
+  would be its position's type it rejects with `signal.position`, in an
+  instance of a generic declaration that binds the entry's type to one
+  too (GEN-7, I11). Where the place expects another type of that
+  position, it rejects as a value of another type does
+  (`type.mismatch`). A tuple with no entry that is a connection is an
+  ordinary value there, as anywhere.
 - **EXPR-9.** Brackets always delimit a sequence. Entries are either all values
   or all colon-separated pairs; mixing these forms is a source error. `[a]`
   has one value entry; `[a: b]` has one pair entry, not a standalone pair value.
@@ -208,7 +246,24 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   an ordinary value and remains restricted by EXPR-8 and the trace profile.
   Both `let xs: list<i64> = [8, 13]` and `let ys: set<i64> = [8, 13]`
   use the same sequence syntax. The annotation selects the collection type.
-  GEN-5 specifies the order when operator candidates supply both contexts.
+  So does the type of a parameter or a field, whether or not its element
+  types are bound: given to `values: set<T>`, `[8, 13]` is a set, and
+  given to `values: dict<K, V>`, `["a": 1]` is a dictionary. The entries
+  say what `T`, `K` and `V` are, as a list's do (GEN-2). Entries that
+  give no type say nothing of them. Where something else resolves them
+  (GEN-2), `[]` there is the empty set or dictionary: the other argument
+  does in `set_then([], 0)`, for
+  `const fn set_then<T>(values: set<T>, fallback: T)`. Where nothing
+  does, a function's call or a constructor rejects as with no expected
+  type (`sequence.context_type`), and an operator's candidate does not
+  fit (GEN-5, A5). A parameter or a field whose type is a type variable
+  that nothing has resolved, `values: C`, expects no collection: brackets
+  given to it are a list. Pairs make a list or a dictionary and no set:
+  `let s: set<tuple<str, i64>> = ["a": 1]` rejects (`type.mismatch`).
+  Where operator candidates supply more than one of these contexts,
+  GEN-5's R2 decides: a list reading ranks before a set or a dictionary
+  reading, as the default here. R2 says where the call then selects one
+  candidate and warns, and where its readings cross and it is ambiguous.
   With no expected type, value entries make a list of the one type they
   have: `[1, 2.5]` is a `list<f64>`, its integer literal an `f64` (EXPR-5),
   and `[1, null]` a `list<i64?>`. Entries of two types reject, and so do
@@ -221,6 +276,17 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   too, as what a slip of the hand writes: `[1, 2, 1]`. Proposed: with the
   code `set.duplicate_member`. Where the compiler does not see that two
   are one, the set holds the member once.
+  In composition a list written out with an entry that is a connection,
+  `[bid, ask]`, is a connection of `list<T, N>`, N the number of its
+  entries, by the rule of a struct's constructor so given (TYPE-5), as
+  the list a loop makes is (EXPR-17): each entry is the connection
+  given, an entry that is an ordinary value being the constant it is
+  wherever a connection is expected (FN-3), and no node is made. T is
+  the one type the entries carry, or the element type its place
+  expects, which each entry is then taken as, as a tuple's entry is
+  taken as its position's (EXPR-8). An entry that is a connection of
+  `signal` or of `signal?` rejects as a tuple's does: `[tick, tick]`
+  (`signal.position`).
 - **EXPR-10.** A symbol operator may carry named configuration immediately
   after its token: `a /{zero: .ieee} b`. The brace is the next token; spaces
   may stand between. Bind these arguments to the same core identity as the
@@ -291,13 +357,16 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   `const`, what is fixed when the graph is built (FN-18). EXPR-12 still
   requires result-type selectors to resolve during checking. Configuration
   grants no purity or phase exemption.
-- **EXPR-15.** In a graph, an assignment into a place of a `var` is copy on
-  write. A graph's `var` denotes a connection (EXPR-4), and a field of a
+- **EXPR-15.** In a graph, an assignment into a place of a `var` that
+  denotes a connection (EXPR-4) is copy on write. A field of a
   connection is no storage: `point.x = price` rebinds `point` to a new
   connection, which is `point` with its `x` from `price`. Nothing is
   changed in place: what read `point` before the assignment keeps the
   connection it had. The place, the type of its value, and a compound
-  assignment are as EXPR-3 has them.
+  assignment are as EXPR-3 has them. A graph's `var` that holds an
+  ordinary value, one fixed where the graph is built (FN-3), denotes no
+  connection: an assignment into a place of it assigns in place, as in
+  value code (GEN-20, EXPR-18).
 - **EXPR-16.** `a..<b` is a range: the `i64` values from `a` up
   to and not including `b`, in order, and none where `b` is not more than
   `a`. It is written as what a `for` iterates, in a statement and in a
@@ -325,7 +394,7 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   program runs, and a `const` parameter takes it (FN-1). What it iterates
   is what a `for` statement iterates in that phase (CTRL-12, CTRL-15).
 - **EXPR-18.** A compound assignment binds a core identity of its own, as
-  a symbol binds one (GEN-4): the place on its left is given to that
+  a symbol binds one (EXPR-19): the place on its left is given to that
   identity's first parameter, a `var` (FN-15), and the expression on its
   right to the second. The identities are `iadd_` for `+=`,
   `isub_` for `-=`, `imul_` for `*=`, `idiv_` for `/=`, `ifloordiv_` for
@@ -437,6 +506,111 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   omit `mode`; `total +={mode: .fast, scale: 2} b` and
   `out +={mode: .fast, scale: 2} reading`, as the candidate declares no
   `scale`. Conformance planned.
+- **EXPR-19.** A symbol is the call of its identity, an operator of core
+  (GEN-4), whatever binding of that name is in scope (UNIT-12). Its
+  operands are read as that call's arguments are, the type its place
+  expects is requested of the candidates (GEN-5), and its configuration
+  gives the call's named arguments (EXPR-10): operator configuration uses
+  the same identity. `n + 1` is core's `add_(n, 1)` wherever it stands.
+  The rules of the written form hold for it, among them EXPR-13 for the
+  order in which a configured symbol's operands and entries are
+  evaluated, which is not a named call's, EXPR-10 for a keyed literal in
+  parentheses as an operand, and LEX-7 for the literal under a unary
+  minus. EXPR-20 has the Boolean forms.
+
+  | Syntax | Identity |
+  | --- | --- |
+  | `+`, binary `-`, `*`, `/` | `add_`, `sub_`, `mul_`, `div_` |
+  | `//`, `%`, unary `-` | `floordiv_`, `mod_`, `neg_` |
+  | `==`, `!=`, `<`, `<=`, `>`, `>=` | `eq_`, `ne_`, `lt_`, `le_`, `gt_`, `ge_` |
+  | `<=>` | `compare_`, the core full-comparison identity (EXPR-11) |
+  | `x in c` | `in_` as EXPR-21 says |
+  | `+=`, `-=`, `*=`, `/=`, `//=`, `%=` | The compound identities of EXPR-18, each taking a `var` first |
+  | `x[k]`, `x.name` | `getitem_`, `getattr_` as GEN-19 says |
+  | `x[k] = v`, `x.name = v` | `setitem_`, `setattr_` as GEN-20 says |
+
+  The core [numeric contract](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md)
+  owns default and configured numeric behavior, including full
+  comparison. Harness comparison, null presence checks, and constraint
+  predicates have their own language rules; token shape alone does not
+  make them extensible candidate calls.
+- **EXPR-20.** Boolean forms `&&`, `||`, and `!` bind `and_`, `or_`, and
+  `not_` respectively (EXPR-19). A chain of three or more operands joined by `&&` alone,
+  with no parentheses among them, is one call of `all_` over its operands
+  in order: `ready && open && live` is `all_(ready, open, live)`. One
+  joined by `||` alone is one call of `any_`. This is the one exception
+  to EXPR-1's left association. The candidate selected for the operands'
+  types (GEN-5) takes the chain whole. `(ready && open) && live` is no
+  chain: it is `and_` twice. Written as a symbol, a link or a chain
+  short-circuits where EXPR-6 says, unlike a call by name, which
+  evaluates every argument (EXPR-2): `and_(a, b)` evaluates both. The core
+  [scalar operator contract](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md)
+  owns the default candidates of the five identities.
+- **EXPR-21.** `x in c` is whether `c` holds `x`, a `bool`. It is the
+  call `in_(x, c)` of a core identity, as a symbol is the call of its
+  own, and its candidate is selected as any call's is (GEN-5). It stands
+  at the tier of a comparison (EXPR-1): `a + 1 in members` tests
+  `a + 1`, and `!x in c` negates `x` first. Core owns its candidates for
+  the language's own collections: a list's entries, searched with `==`;
+  a set's members; a dictionary's keys; and an entry candidate whose
+  operands have types `tuple<K, V>` and `dict<K, V>`. For `d: dict<K, V>`,
+  an operand `entry: tuple<K, V>` tests an entry: `entry in d` is true
+  when `d` contains the entry's key with a value equal to the entry's
+  value by `==`. `(k, v) in d`, for `k: K` and `v: V`, and `pair in d`,
+  for `pair: tuple<K, V>`, are this form; GEN-5 decides from the operand
+  types whether a tuple is an entry or itself a key. A candidate of `in_`
+  gives the form to another type. Brackets on its right are read as any
+  argument's are (EXPR-9; GEN-5, R2): `n in [1, 2]` searches a list and
+  warns that a set fits (`operator.sequence_reading`), and
+  `name in ["a": 1]`, for a `str`, reads a dictionary, as a list of
+  pairs holds no `str`. A brace after `in` is read as one after a
+  symbol is (EXPR-10): `n in {1, 2}` is a set and `name in {"a": 1}` a
+  dictionary. A named-entry brace there is configuration, so a keyed
+  literal whose keys are names stands in parentheses,
+  `name in ({key: 1})`. In the header of an `if`, `for`, `switch`,
+  `when`, or `while` every brace of an operand stands in parentheses
+  (CTRL-9): `if n in ({1, 2}) { ... }`. `in` is the membership word
+  only where an operand precedes it on its line (LEX-10). A line break
+  ignored inside parentheses, brackets, an angle-bracketed list or a
+  list's braces (LEX-5), or continued by `\` (LEX-26), begins no line
+  for this: `(day` and then a line `in closed)` is the test. Elsewhere
+  `in` first on its line is no membership word (LEX-5). After a
+  declaration or statement that can end it is a name and begins the
+  next. After an incomplete one it is none either: a header `if day`
+  and then a line `in closed { ... }` rejects. A line may break after
+  it. It has no negated form: `!(x in c)`. The `in` of a `for` (CTRL-12,
+  CTRL-15), of a loop form (EXPR-17, FN-19), of a `requires` (GEN-3) and
+  before `arg_keys(Ps)` (GEN-17) is that rule's own and no call of
+  `in_`.
+
+  Accepted illustration, a fragment; core's contract gives the
+  candidates:
+
+  ```hgl
+  const fn closed_on(closed: set<date>, day: date) -> bool => day in closed
+  const fn known(limits: dict<str, i64>, name: str) -> bool => name in limits
+  const fn has_limit(limits: dict<str, i64>, name: str, n: i64) -> bool => (name, n) in limits
+  const fn listed(names: list<str>, name: str) -> bool => name in names
+  const fn small(n: i64) -> bool => n in {1, 2, 3}
+  const fn sized(n: i64) -> str {
+      if n in ({1, 2, 3}) { return "small" }
+      return "large"
+  }
+
+  fn open_today(day: date, closed: set<date>) -> bool => !(day in closed)
+  ```
+
+  `small(2)` is true and `small(7)` false. `n in [1, 2, 3]` there gives
+  the same and warns. `known(["a": 1], "a")` is true and
+  `known(["a": 1], "b")` false: a key is tested, and no value.
+  `has_limit(["a": 1], "a", 1)` is true, while
+  `has_limit(["a": 1], "a", 2)` and `has_limit(["a": 1], "b", 1)` are
+  false: the key and value are tested together. In
+  `open_today`, a graph, the candidate is lifted (FN-6): it is evaluated
+  when `day` or `closed` ticks. Deliberate source rejections: `n in 7`,
+  which no candidate takes (`operator.no_candidate`); and, after the
+  line `let found = day`, a line `in closed`, which begins a statement
+  (LEX-5) and is none. Conformance planned.
 
 Accepted illustration, complete module:
 
@@ -603,10 +777,14 @@ delta_argument = member_name, ":", expression ;
 ```
 
 Proposed: sparse fields use the shared sequence-of-pairs syntax, including
-empty brackets; their key/index expressions must satisfy the
-required-constant restrictions.
-Entries retain exact originating shape. Names, key/index types, duplicate
-entries, and fixed bounds are checked before publication admission. Omitted
+empty brackets. A key, a member or a position is any expression of its
+type. Entries retain exact originating shape. Names and key, member and
+position types are checked where the constructor is compiled. So are
+duplicate entries, overlaps and a list's positions, for the entries the
+sequence gives as compile-time constants (TYPE-16). Of an entry made as
+the program runs, a list's position alone is checked, where its delta is
+published (TYPE-16). A key or a member has no check there: one given
+twice is held as EXPR-9 says, and an overlap is as TYPE-16 says. Omitted
 children are sparse omissions, not ordinary unset required fields. Construction
 and payload evaluation follow written order and retain independent values.
 

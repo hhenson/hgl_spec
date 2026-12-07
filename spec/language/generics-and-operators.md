@@ -6,14 +6,56 @@ GEN-17, a function's parameters read as a named pack, is agreed, and so
 are the `any` of GEN-10, its binding through the alternatives of a
 membership included, GEN-3's `strip_null`, and the law predicates of
 GEN-18. Each sentence
-of GEN-3, GEN-5, GEN-6, GEN-10 and GEN-16 that begins "Proposed:" is proposed. GEN-19, which
+of GEN-3 that begins "Proposed:" is proposed.
+GEN-22 and GEN-23, the codes of three rejections of GEN-6, are proposed.
+GEN-24, the code of two rejections of GEN-16 and one of GEN-10, and
+GEN-25, that a modifier stands nowhere else in a constraint call, are
+proposed. GEN-28, the code of a rejection of GEN-10, and GEN-29 to
+GEN-32, of an expansion among type arguments, are proposed.
+GEN-19, which
 reads are calls of `getitem_` and `getattr_`, is agreed. GEN-20, what an
-assignment into a place binds, is agreed, but for the parameter names
-of `setitem_` and `setattr_` in its illustration and the name, kind and
-values of its list option, which are proposed. GEN-21, the same
-identities in composition, is agreed, but for those names and values
-where its illustration uses them and each sentence of it that begins
-"Proposed:".
+assignment into a place binds, is agreed. GEN-26, the name, kind and
+values of its list option, and GEN-27, the parameter names of
+`setitem_` and `setattr_` in an illustration of GEN-20 or GEN-21, are
+proposed. GEN-21, the same identities in composition, is agreed, but
+for each sentence of it that begins "Proposed:".
+
+## Terms
+
+Each term means what the rule named beside it defines. An entry is a
+short reading of that rule and adds none. A rule links a term where it
+first uses it.
+
+| Term | Reading | Rule |
+| --- | --- | --- |
+| Operator | A name that declares the parameters and the result its candidates share. It has no body: a call of it selects a candidate | GEN-4, GEN-6 |
+| Candidate | An `impl fn` or an `impl const fn`: one implementation of an operator, for the parameter types it writes | GEN-4 |
+| Value candidate | An `impl const fn`. It computes with ordinary values, as a value function, a `const fn`, does | GEN-4, FN-1 |
+| Temporal candidate | An `impl fn`: a graph or a node, as a temporal `fn` is | GEN-4, FN-2 |
+| Composition | The body of a graph, and the call an `eval` or a `run` takes: a test's target call, and the entry call of an application's run statement. A call there wires connections, and reads no current value of one | FN-2, FN-3, TST-3, UNIT-14 |
+| Connection | In composition, a temporal parameter, or the result of a temporal or lifted call | FN-3 |
+| Value code | A test's statements outside the call an `eval` or a `run` takes, and an application's statements, the arguments of its run statement's call among them but not that call itself, which is composition | TST-3, UNIT-14 |
+| Lifted | Of a value function or a value candidate called in composition with a temporal argument: it becomes a node, and its temporal arguments the node's inputs | FN-6 |
+| Admit | A candidate admits a call where it passes A1 to A6 | GEN-5 |
+| Outrank | At a rank step, R1 to R8, the candidate the step prefers outranks the other, which is discarded | GEN-5 |
+| Requested output | The result type a call asks for, where it asks for one: what the generic arguments it writes say of the result, `parsed<i64>("a")`, then what its place expects of it. For an operator given as a function, the function type's result | GEN-2, GEN-8, FN-17 |
+| Option | What a call gives by name beyond the operator's parameters: a generic value parameter, which can select among candidates, or a parameter a candidate declares of its own, in its braces or in its parentheses. The call writes it in braces after the callee or after a symbol, `opt{fast: true}(1)`, `a /{zero: .ieee} b`, or, but for one declared in braces, as a named argument, `ratio(a, b, zero: .error)` | GEN-6, GEN-8, FN-18, EXPR-10, EXPR-14 |
+| Condition | A `requires` clause, or a term of one: an operator's, a candidate's, a function's or a struct's | GEN-3 |
+| Widened | Of an argument taken as a wider type than its own: a T as `T?`, a delta as the delta of the nullable, a struct as one it inherits from, any value as `any` | TYPE-14, TYPE-16, TYPE-3, TYPE-8 |
+| Read | Of a `T?` given where a T is expected, or a `result<T, error>` given where a T or a `T?` is: its value is taken. A null fails the read; a failure is raised or, as a `T?`, is null | ERR-12, ERR-15 |
+| Whole | Of a `T?` or a `result<T, error>` operand: given as it is, and not read | ERR-12, ERR-15 |
+| Integer literal | `1`: an `i64`, or an `f64` where its place expects one. Taking it as an `f64` is no widening: that word is for the four widenings above | EXPR-5 |
+| Inline sequence literal | Brackets written where the value is used, `[8, 13]`: a list, or a set or a dictionary where the place expects one | EXPR-9 |
+| Generic parameter | A name a declaration writes in `<...>`: a type parameter; a value parameter, `const N: i64`, which is a constant; or a type pack, `...Ts` | GEN-1, GEN-13 |
+| Generic argument | What a generic parameter is in a call or an application: written after the name, `count<i64>(3)`; given by name, as an option is, `div_(a, b, zero: .error)`; resolved from the place and the arguments; bound by a `requires`; or the default of a value parameter the call leaves out | GEN-2, GEN-3, GEN-8 |
+| Instance | A generic declaration with the generic arguments a call gives it: `less(1, 2)` makes the instance of `less` whose `T` is `i64` | GEN-7, GEN-13 |
+| Membership | A term of a `requires` written with `in`: what stands on its left is one of what its right lists or names. The right lists types, `T in {i64, f64}`, or values, `M in {.fast, .slow}`, or names a category, `T in struct`. The left is a parameter, the type of a value parameter, `type(N)`, or another type or constant the `requires` may write | GEN-3, GEN-10, GEN-13 |
+| Constraint predicate | A term of a `requires` written as a call that tests what is known where the program is compiled, as `associative(f)` tests a law of the function given. One may also be the default of a generic value parameter of type `bool`, `<const associative: bool = associative(f)>` | GEN-16, GEN-18 |
+| Named operator requirement | A term of a `requires` that names an operator and types, with a result, `kind_of(U) -> i64`, or without: one most-specific value candidate of the operator takes those types. The types and the result are taken as written, with no `T?` and no `result` read. An argument may state `var` or `const`, `iadd_(var T, T)`, and the candidate then marks it so | GEN-16 |
+| Pass | One turn of a loop that is unrolled where the program is compiled, a statement or a loop form: its body, or its expression, is taken once for each key, field, element or number the loop is over | CTRL-7, CTRL-12, CTRL-15, CTRL-16, EXPR-17, FN-19 |
+| Expansion | `...Ts` written among type arguments, `Pair<...Ts>`: it stands for as many arguments as the pack holds | GEN-10 |
+| Configuration parameter | A parameter a declaration writes in braces between its name and its parameters, `rounded{places: i64 = 2}(value: f64)`. A call gives it only by name and only in braces, after the callee, `rounded{places: 3}(x)`, or after a symbol; it may leave out one that has a default | FN-18, EXPR-10 |
+| Parameter pack | A parameter that captures the arguments the fixed parameters leave. A positional pack captures those given by position, all of one type, `values: ...i64`, or each of its own, `items: ...Ts`. A named pack captures those given by name, `named: ...{Fields}`, or those a call of a function parameter takes, `args: ...{As for f}`. A pack follows the fixed parameters and has no default and no `const`. A cardinality bounds how many it takes: `{n}` exactly n, `{n:*}` n or more, `{n:m}` from n to m. With none it takes any number, none included | FN-8, GEN-10 |
 
 ## Grammar
 
@@ -23,7 +65,8 @@ generic_parameter = IDENTIFIER | "...", IDENTIFIER, [ cardinality ]
                   | "const", IDENTIFIER, ":", value_type, [ "=", const_expression ] ;
 cardinality = "{", INTEGER_LITERAL, [ ":", ( INTEGER_LITERAL | "*" ) ], "}" ;
 generic_arguments = "<", generic_argument, { ",", generic_argument }, [ "," ], ">" ;
-generic_argument = type | const_expression ;
+generic_argument = type | const_expression | type_expansion ;
+type_expansion = "...", type ;
 requires_clause = "requires", constraint_expression ;
 constraint_expression = constraint_or ;
 constraint_or = constraint_and, { "||", constraint_and } ;
@@ -73,7 +116,7 @@ expression; group a constant expression that uses them as operand data.
   that gives none binds such a parameter to none (FN-17); the declaration
   then gives no result where its result is that parameter, and its call
   is a statement: `fn through<R>(f: fn(i64) -> R, a: i64) -> R`, given a
-  function that gives none, gives none. GEN-7 checks that instance's body.
+  function that gives none, gives none. That instance's body is judged as GEN-7's I4 says.
 - **GEN-2.** Resolve every needed generic from actual inputs, requested output,
   or solvable equality. A generic struct application supplies all arguments or
   infers them from constructor fields and expected type. A type position, a
@@ -107,9 +150,10 @@ expression; group a constant expression that uses them as operand data.
   a function's, a candidate's, a struct's, or an operator's, which it takes
   where a call or an application neither gives it nor resolves it (GEN-8).
   Defaults are taken together and last of all: each parameter that what is
-  written, the place, the arguments and the equalities of `requires` (GEN-3)
+  written, the place, the arguments and what `requires` binds, by an
+  equality or a positive `any` (GEN-3, GEN-10),
   leave unresolved takes its default, one that names an earlier generic
-  parameter being of what that parameter takes, and an equality may then bind
+  parameter being of what that parameter takes, and `requires` may then bind
   another parameter from them, so the order parameters are declared in never
   changes whether a call is admitted or what it resolves.
   A type parameter and a pack have none.
@@ -126,13 +170,14 @@ expression; group a constant expression that uses them as operand data.
   `requires T in enum` for every enum type and no other. The two struct
   categories are disjoint; a requirement for a struct of either kind
   writes `T in struct || T in abstract struct`. A membership of a type parameter in a set
-  of types, `requires T in {i64, f64}`, authorizes in the body (GEN-7) an
+  of types, `requires T in {i64, f64}`, authorizes in the body (GEN-7, D2) an
   operation that each listed type has a candidate for, `a < b` there, and
-  each instance selects its own candidate (GEN-5). An operation that a
-  listed type lacks rejects at the declaration. A membership of a
+  a conversion or a function-type match that every listed type admits
+  (GEN-7, D4); each instance selects its own candidate (GEN-5; GEN-7, I1). One that a
+  listed type does not admit rejects at the declaration (GEN-7, D2, D4). A membership of a
   generic value parameter, `requires M in {.fast, .slow}`, authorizes in
   the body a call that gives M as an option (GEN-6) where each listed value
-  has a candidate that admits it, and each instance selects its own. A
+  has a candidate that admits it (GEN-7, D2), and each instance selects its own (GEN-7, I1). A
   positive conjunctive equality
   may bind one unresolved generic from known data, and so may a positive
   conjunctive `any` (GEN-10); under negation/disjunction
@@ -177,7 +222,10 @@ expression; group a constant expression that uses them as operand data.
   is `!(a == b)`, and binds nothing.
 - **GEN-4.** An operator has nominal identity `(module, name)`, or
   `(module, test, name)` where a named test declares it (TST-1), and owns public
-  names/order, roles, defaults, generic relationships, and requirements. An
+  names/order, roles, generic relationships, and requirements, and the
+  defaults it declares: those of its own generic value parameters (GEN-8),
+  and those of its parameters, which a candidate that writes none may
+  take (GEN-6). An
   `impl fn` is a temporal candidate of the operator it names and an
   `impl const fn` a value candidate. Each binds that operator through local
   declaration, selective import, or the prelude. An operator is neither
@@ -186,276 +234,2396 @@ expression; group a constant expression that uses them as operand data.
   private unless exported (UNIT-3): one that is not is called, and given
   candidates, in its own module alone, and a candidate of an exported
   operator may stand in any module that imports it.
-- **GEN-5.** Match candidates against the requested output before inputs, then
-  check their conditions. A candidate that gives `result<T, error>` meets a
-  requested T or `T?` as one that gives T does, and its call takes the form
-  the place expects (ERR-15): the place does not choose between them.
-  A candidate that gives `T?` meets a requested T the same way, and its
-  result is read there (ERR-12). Where the operator declares
-  `result<T, error>` and the candidate guarantees its T (GEN-6), the
-  candidate meets a request for the complete result: the call gives a
-  success containing the candidate's value.
-  When candidates supply both list and set contexts for an inline sequence
-  literal (EXPR-9), compare the otherwise admitted combinations of readings
-  across all such literals together. One combination outranks another if
-  it takes a list where the other takes a set at one or more literals and
-  takes no set where the other takes a list. Discard outranked combinations.
-  If different combinations remain, the call is ambiguous. Within the sole
-  remaining combination, apply the usual specificity and ambiguity rules.
-  If exactly one candidate wins, warn at each literal it takes as a list
-  for which another admitted combination took a set
-  (`operator.sequence_reading`). Each warning identifies the list reading
-  and shows an explicitly typed binding for the alternative set.
-  A set supplied by its expected type or by a typed binding needs no choice.
+- **GEN-5.** A call of an [operator](#terms) selects exactly one of its
+  [candidates](#terms). The steps below drop each candidate the call
+  cannot use and rank the rest; the call selects the one that is left
+  when every step has been applied. A candidate that A6 alone drops
+  still takes part in one rank step (GEN-5i).
 
-  For example, given candidates taking `list<i64, 2>` and `set<i64>`,
-  `choose([8, 13])` selects the list and `choose([8, 13, 21])` selects
-  the set. Given candidates taking `(list<i64>, set<i64>)` and
-  `(set<i64>, list<i64>)`, `choose([1], [2])` is ambiguous in either
-  declaration order. An admitted candidate taking `(list<i64>, list<i64>)`
-  outranks both and the call warns at both literals.
-  Select exactly one most-specific admitted candidate.
-  Concrete types outrank variables; structurally constrained variables outrank
-  unconstrained ones. Given a list of a fixed size, a sized list pattern,
-  `list<T, N>`, outranks an unsized one, `list<T>`, which admits it too
-  (TYPE-10). A fixed-length tuple pattern outranks a tuple pattern with a pack
-  that admits the same tuple (GEN-10). No match rejects; tied most-specific
-  candidates are ambiguous. Library membership and registration order grant
-  no priority.
-  A call in a value function or a runtime body selects among the value
-  candidates. A call in a test's or an application's value code (TST-3,
-  UNIT-14) selects among all of them, a value candidate outranking a
-  temporal one of the same parameter types, and a temporal candidate it
-  selects rejects. A call in composition selects among all of them; a value
-  candidate it selects for temporal arguments is lifted (FN-6). There, a
-  temporal candidate outranks a value candidate of the same parameter
-  types where the call has a temporal argument, and an all-scalar call
-  (FN-6) selects the value candidate: a direct match outranks a lifted
-  one, as for the two definitions of a pair (FN-4). Two candidates are of
-  the same parameter types where, bound for the call, each parameter the
-  operator declares has the same type in both: a parameter the call omits
-  and a pack the call leaves empty included, a pack with its element
-  types and cardinality. An option only one of them declares (GEN-6) is
-  no parameter of the operator and does not make them differ. A value
-  candidate
-  that marks a parameter `var` is not lifted (FN-15): where any
-  argument of the call is a connection it is no candidate,
-  before any is ranked, and the call selects among the others. A
-  temporal candidate that marks one, of `setitem_` or `setattr_`
-  (GEN-21), is none where the place given it holds an ordinary value,
-  in composition and in value code alike. Where
-  that leaves none, an assignment into a connection, or one with no
-  connection argument, rejects with `operator.no_candidate` (GEN-21),
-  and any other call as FN-15 has it (`connection.as_constant`).
-  An exact match is the best match: a candidate that takes an argument
-  as the type it is outranks one for which the argument is widened, to a
-  `T?` (TYPE-14), to a struct its type inherits from or to `any`
-  (TYPE-8). `pick(v)` for an
-  `i64` selects `pick(value: i64)` where there is one, and
-  `pick(value: i64?)` where there is not.
-  The exact match is compared first, before the specificity of the
-  candidates' types. A candidate outranks another where it widens no
-  argument the other takes as the type it is, and takes one so that the
-  other widens, whatever in either is concrete: with `pick<T>(value: T)`
-  and `pick(value: i64?)`, `pick(v)` for an `i64` selects the first.
-  Where two candidates widen the same arguments, their types decide, and
-  where each widens one the other does not, the call is ambiguous.
-  So it is with an anonymous function that writes no result (FN-17): where
-  its body gives a value, a candidate whose function type has a result
-  outranks one whose function type has none, which would drop that value.
-  With `visit<R>(f: fn(i64) -> R, a: i64) -> R` and
-  `visit(f: fn(i64), a: i64)`, `visit(fn(x) => x + 1, count)` selects the
-  first, and R is `i64`; `visit(fn(x) => record(x), count)`, for a `record`
-  that gives none, selects the second (GEN-6). This too is compared
-  first: with `visit<T, R>(f: fn(T) -> R, a: T) -> R` in the first's
-  place, `visit(fn(x) => x + 1, count)` still selects it, though the
-  second is concrete.
-  Proposed: so it is with the types a candidate gives a function that
-  takes them from the call (FN-17), an anonymous function that writes no
-  parameter types, a generic function or an operator given bare: a
-  candidate whose function type gives it a type as the other arguments
-  give it, `R`, outranks one that gives it widened, `R?`. With
-  `each<R>(f: fn(R), items: list<R>)` and
-  `each<R>(f: fn(R?), items: list<R>)`, `each(fn(x) => record(x), items)`
-  selects the first, and `each(fn(x: i64?) => record(x), items)`, over a
-  `list<i64>`, the second.
-  A candidate that takes each integer literal as the `i64` it is outranks
-  one for which a literal is widened to an `f64` (EXPR-5): `doubled(1)`
-  selects `doubled(value: i64)` where there is one, and
-  `doubled(value: f64)` where there is not. Whether a literal is widened
-  is settled by the candidates' result and parameter types, before their
-  conditions: where a candidate that gives the requested output takes
-  every integer literal as an `i64`, none is widened, and the conditions
-  select among the candidates that do. An option so does not change what
-  a literal is. Among candidates that tie and differ only in which integer
-  literals they take as an `f64`, the one that takes every one of them as
-  an `f64` is selected.
-- **GEN-6.** An operator declares the parameters every candidate takes.
-  Where the operator declares a pack, a candidate declares a pack there
-  too: one that declares a fixed parameter in a pack's place rejects where
-  it is declared. Proposed: with the code `impl.pack`. A candidate for one
-  argument alone writes the pack with that cardinality,
-  `values: ...i64{1}`.
-  A candidate's shape honors them and the operator's generic relationships,
-  and it may declare further options of its own, each with a default or
-  without. A candidate takes each parameter the operator declares as the
-  type the operator gives it, the operator's generic parameters bound to
-  what the candidate is for: one that writes another type there does not
-  match its operator and rejects where it is declared. Proposed: with the
-  code `impl.parameter`. `any` is a type of its own (TYPE-8) and no generic
-  parameter, and a candidate does not narrow it: with
-  `operator pick<R>(value: any) -> R`, `impl fn pick(value: i64) -> i64`
-  rejects, though an `i64` is a value an `any` holds. An operator whose
-  candidates take a parameter as different types declares a generic
-  parameter for it, `operator pick<T, R>(value: T) -> R`, which a
-  candidate may bind to `any`, `impl fn pick(value: any) -> i64`. Two
-  differences are no other type: a parameter the operator declares
-  nullable a candidate may take as required, as
-  `choose(value: i64, zero: i64)` below does, and a parameter it declares
-  as another type a candidate may take as `any`: with
-  `operator pick(value: i64) -> i64`, `impl fn pick(value: any) -> i64`
-  is its candidate.
-  `const` and `var` are modifiers, and no part of the type that is
-  matched: one the operator states a candidate states too, and one it
-  does not state a candidate may state. So a function the operator
-  declares `fn(...)` a value candidate may take as `const fn(...)`, as
-  below, and a parameter it declares plain a candidate may take as
-  `const`, or a value candidate as `var` (FN-15). With
-  `operator at(value: i64, const n: i64) -> i64`,
-  `impl fn at(value: i64, n: i64) -> i64` rejects where it is declared.
-  Proposed: with the code `impl.parameter`.
-  A candidate whose result is not the type its operator's
-  declaration gives for the candidate's parameters, one that gives a
-  result where the declaration gives none among them, rejects where it
-  is declared (`impl.result`): with `operator fixed<T>(value: T) -> T`,
-  `impl const fn fixed(value: i64) -> f64` does. So does a candidate for
-  types its operator's `requires` does not admit (`impl.requires`): one
-  for a `str` where the operator `requires T in {i64, f64}`. Where the
-  operator's result, or the result of a function type it declares, is a
-  type parameter that admits none (GEN-1), a candidate may write none
-  there: with `operator visit<R>(f: fn(i64) -> R, a: i64) -> R`,
-  `impl fn visit(f: fn(i64), a: i64)` is a candidate, and the call that
-  selects it gives no result. When the operator and the candidate's
-  inputs determine a result T, a candidate giving `T?` or
-  `result<T, error>` in its place rejects with `impl.result`.
-  A candidate giving T may implement a declared `T?` or
-  `result<T, error>`. A result type parameter independent
-  of the inputs can instead bind to the candidate's whole result.
-  GEN-5, ERR-12 and ERR-15 govern the result at the call. An
-  option that selects among candidates is a generic value
-  parameter, `<const zero: Zero = .ieee>` (GEN-13): its value is known when
-  the call is checked, which is what lets it select. An option that does
-  not select is a parameter. Across the candidates of one operator an
-  option's name is one kind: a generic value parameter in every candidate
-  that declares it, or a parameter in every one, so that what
-  `{zero: .error}` names is known before a candidate is selected. Scalar
-  specialization may accept a constant where the contract admits temporal
-  lifting; it cannot require temporal data for a declared const argument.
-  A call is matched against each candidate's own signature. One that names
-  an option admits only the candidates that declare it, but for a
-  compound assignment into `out`, whose options are those of the
-  payload's candidate (EXPR-18). An option the call
-  omits takes its candidate's default, and a candidate whose option has
-  none is admitted only when the call gives it. The same holds of a
-  parameter the call leaves out: a candidate for which it has no default
-  is not admitted, and the call selects among the others. The operator
-  owns the defaults of the parameters it declares: with
-  `operator choose<T>(value: T, zero: T? = null)` and the candidates
-  `choose<T>(value: T, zero: T? = null)` and `choose(value: i64, zero: i64)`,
-  `null` is no default for an `i64`, and `choose(1)` selects the first.
-  A candidate states in `requires`
-  the values of a generic value parameter it is for, by comparing it with
-  constants: `requires zero == .error`, `requires zero in {.ieee, .nan}`.
-  One of type `bool` is also named alone, as a term of the `requires`
-  that holds where it is true: `requires associative && !ordered`. A
-  call admits the candidate only where that holds for the parameter's value
-  at the call, a default included. Candidates for different values may
-  differ in result type (EXPR-12). A candidate may give any of its inputs a
-  default. A value candidate may mark a parameter `var` (FN-15), and so
-  may the operator's declaration: every candidate then marks it. The mark
-  ranks no candidate for a call, though a value candidate that marks
-  one is none for a call with a connection argument, and a temporal one
-  none for a place that holds an ordinary value (GEN-5); a requirement may
-  ask for it (GEN-16). A native candidate may take a parameter
-  its operator declares `var` of a type L as a `var` `endpoint<L>`, under
-  the operator's name for it: the output of that type (FN-15). L is then
-  the payload's type, and no generic parameter is bound to an endpoint. The candidates of an operator are meant to stay resolvable
-  together: once defaults fill what a call omits, no call matches two of
-  them equally. Two that some call would match equally, with no other
-  candidate the more specific for it, are a warning, reported at each of
-  the two (`operator.candidates_tie`), and the call that does match them
-  equally rejects (`operator.ambiguous`, GEN-5). With candidates
-  `add(lhs = 1, rhs = 1)` and `add(lhs = 1.0, rhs = 2.0)`, `add()` is
-  such a call; with `amb<B>(a: i64, b: B)` and `amb<A>(a: A, b: i64)`, a
-  call given two `i64` is. A candidate that takes exactly what ties,
-  `amb(a: i64, b: i64)`, is the more specific and ends it. Neither of
-  two that tie is ever taken for its place in the source (GEN-5). A
-  value candidate and a temporal candidate with the same parameter types
-  stay resolvable: a call in composition that has a temporal argument
-  selects the temporal one (GEN-5), and an all-scalar call (FN-6) in
-  composition, as a call in a value function, a runtime body or value
-  code, the value one. So do a value candidate and a temporal candidate
-  alike but for a parameter that takes a function (FN-17), `const fn(...)`
-  in the value one and `fn(...)` in the temporal one: the function given
-  decides. A
-  temporal function is taken by the `fn(...)` alone (FN-17), so it selects
-  the temporal candidate, which in value code then rejects (`call.role`);
-  in a value function or a runtime body, which select among the value
-  candidates, no candidate admits the call (`operator.no_candidate`).
-  Where both take the function given, a value function, which the
-  `fn(...)` lifts (FN-17), or an anonymous function, which takes the kind
-  of either, the call's arguments decide: with temporal arguments the
-  temporal candidate is selected, and where every argument is ordinary,
-  in value code and in an all-scalar call (FN-6) written in composition,
-  the value one. Where the arguments are temporal and the value candidate
-  alone admits the call, it is lifted (FN-6), but for one that marks a
-  parameter `var`, which takes no connection there (GEN-5). Nor does a
-  temporal candidate of `setitem_` or `setattr_` take a place that holds
-  an ordinary value, whatever its other arguments are (GEN-5, GEN-21).
-- **GEN-7.** A generic body is checked under its stated requirements; choosing
-  a specialization does not authorize unrelated operations or reify a type/size
-  parameter as an ordinary numeric runtime value. A value parameter, a
-  list's size among them (GEN-13), is read in the body as the constant it
-  is: in `fn f<T, N>(items: list<T, N>)`, `N` may be a range's bound,
-  `0..<N`, or an index. It is judged once, where it
-  is declared, by what its `requires` states, and never again for the
-  generic arguments a call of it gives. A call of an operator in it is
-  admitted where those requirements make a candidate known to take it, and
-  the declaration rejects where they do not (`operator.no_candidate`). They
-  make one known where a candidate takes every generic argument they
-  admit, where a named operator requirement states the call (GEN-16), and,
-  under a membership, where each listed type has one (GEN-3). Each instance
-  then selects its own candidate (GEN-5). What that candidate asks of
-  the call is checked in the instance, as it is for the same call
-  written with the instance's types: a `var` parameter is given a place
-  (FN-15), a `const` parameter a constant, and the candidate is one the
-  call's setting admits, a value candidate in a node's hook or a value
-  function and, where a graph is built, a temporal candidate before a
-  value candidate that would be lifted, no value candidate that marks
-  a parameter `var` where an argument is a connection, no temporal one
-  that marks it for a place that holds an ordinary value, and the value candidate for an
-  all-scalar call (GEN-5). In the instance the call is of the type its
-  selected candidate gives, and what the body does with it is checked
-  there, as for the same body written with the instance's types. The
-  body of an instance that gives no result (GEN-1) is checked as that of
-  a function that declares no result (FN-7): in the instance of
-  `through` that a function giving none makes, a body `=> f(a)` is a
-  statement, and `{ return f(a) }` rejects (`type.mismatch`). A
-  constant index of a `list<T, N>` is checked in the instance too, where
-  N and the index are known (EXPR-7): `fn head<T, N>(xs: list<T, N>) -> T => xs[0]`
-  rejects for a `list<i64, 0>`. An
-  instance in which one of these does not hold rejects at the call that makes
-  the instance, with the code the call or the body written out would
-  have, and the report names the instance and the call in the body.
-  Where one instance makes another, that call is the one written outside
-  every generic body, and the report names each instance on the way.
-  A loop unrolled over
-  the keys of a pack among the declaration's generic parameters (GEN-17)
-  has its passes only where the pack is known, in an instance. What a
-  pass composes is checked there, the branch a constant `if` selects
-  (CTRL-16) and the pack given to a call (FN-19) with it, and one that
-  does not check rejects the call that made the instance. An operator
-  called in a pass is still one the requirements make known.
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.candidate_selection
+
+  operator pick<T>(value: T) -> str
+
+  impl const fn pick(value: i64) -> str => "i64"
+  impl const fn pick(value: i64?) -> str => "i64?"
+  impl const fn pick(value: str) -> str => "str"
+
+  test selected {
+      assert pick(1) == "i64"
+      assert pick("a") == "str"
+  }
+
+  test none_admits {
+      # expect-error(operator, "operator.no_candidate")
+      assert pick(true) == "bool"
+  }
+  ```
+
+  For `pick(1)`, A5 drops the `str` candidate, and R5 ranks the `i64`
+  candidate above the `i64?` one, which would [widen](#terms) the
+  argument. For `pick(true)` A5 drops all three, and the call rejects
+  where it is compiled.
+
+  The steps apply in their order:
+
+  1. A1 to A6 say which candidates the call [admits](#terms), each
+     judged on its own. A candidate that fails one is none for the call,
+     and takes no part in a later step, but as GEN-5i says of one that
+     A6 alone excludes.
+  2. R1 to R8 rank those admitted. Each is applied to the candidates the
+     steps before it left, and discards each one that another
+     [outranks](#terms) (GEN-5e).
+  3. Exactly one candidate is selected. Where the steps leave none the
+     call rejects (`operator.no_candidate`), but where A2 gives it
+     another code (GEN-5b). Where they leave more than one it is
+     ambiguous (`operator.ambiguous`).
+  4. Library membership and registration order grant no priority. No
+     other rule orders candidates: each cites a step here.
+
+  | Step | A candidate is admitted where | Detail |
+  | --- | --- | --- |
+  | A1 | The candidate is one the call's setting takes | GEN-5a |
+  | A2 | It is no [value candidate](#terms) that marks a parameter `var`, where an argument is a [connection](#terms), and no temporal one that marks it for a place that holds an ordinary value | GEN-5b |
+  | A3 | The call's arguments, [options](#terms) and omissions bind its parameters | GEN-6; FN-17 for a parameter of function type |
+  | A4 | It gives the [requested output](#terms) | GEN-5c |
+  | A5 | Each argument fits its parameter | GEN-5d |
+  | A6 | Its [conditions](#terms) hold: the operator's `requires` and the candidate's own | GEN-3, GEN-6, GEN-16 |
+
+  | Step | A candidate outranks another where | Detail |
+  | --- | --- | --- |
+  | R1 | It takes the T of fewer `result` operands (ERR-15) | GEN-5f |
+  | R2 | It reads an [inline sequence](#terms) as a list where the other reads a set or a dictionary | GEN-5g |
+  | R3 | It takes every [integer literal](#terms) as an `i64` where the other takes one as an `f64` | GEN-5h, GEN-5i, GEN-5j |
+  | R4 | It takes every `T?` operand [whole](#terms) where the other [reads](#terms) the T of one (ERR-12) | GEN-5k |
+  | R5 | It takes an argument as the type it is where the other widens it | GEN-5l, GEN-5m |
+  | R6 | Its parameter types are structurally more specific (GEN-12) | GEN-5n |
+  | R7 | It takes every integer literal as an `f64` where the others differ only in that | GEN-5h |
+  | R8 | It matches the call directly where the other is [lifted](#terms), or the reverse in [value code](#terms) | GEN-5o |
+
+  GEN-5a. **The call's setting (A1).** Where a call is written decides
+  whether it selects among the value candidates alone or
+  among the [temporal candidates](#terms) too.
+
+  | The call is written in | It selects among | And |
+  | --- | --- | --- |
+  | A value function or a runtime body | The value candidates | |
+  | A test's or an application's value code (TST-3, UNIT-14) | All of them | A temporal candidate it selects rejects |
+  | [Composition](#terms) | All of them | A value candidate it selects for temporal arguments is lifted (FN-6) |
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.selection_setting
+
+  operator doubled<T>(value: T) -> T
+
+  impl const fn doubled(value: i64) -> i64 => value * 2
+  impl fn doubled(value: f64) -> f64 => value * 2.0
+
+  const fn twice(n: i64) -> i64 => doubled(n)
+
+  fn wired_count(count: i64) -> i64 => doubled(count)
+
+  fn wired_price(price: f64) -> f64 => doubled(price)
+
+  test value_and_composition {
+      assert twice(21) == 42
+      assert eval wired_count(count: [1, 2]) == [2, 4]
+      assert eval wired_price(price: [1.5]) == [3.0]
+  }
+
+  const fn half_twice(x: f64) -> f64 {
+      # expect-error(operator, "operator.no_candidate")
+      return doubled(x)
+  }
+
+  test temporal_in_value_code {
+      # expect-error(function-kind, "call.role")
+      assert doubled(1.5) == 3.0
+  }
+  ```
+
+  `twice` is a value function, so `doubled(n)` selects among the value
+  candidates, and `doubled(x)` in `half_twice` finds none for an `f64`.
+  In composition, `doubled(count)` selects the value candidate and lifts
+  it, and `doubled(price)` selects the temporal one. In the test's value
+  code `doubled(1.5)` selects the temporal candidate, and rejects.
+
+  GEN-5b. **`var` marks (A2).** A candidate that marks a parameter `var`
+  assigns the place it is given (FN-15). This step drops such a
+  candidate in the two cases below, and in no other.
+
+  1. A value candidate that marks a parameter `var` is not lifted
+     (FN-15): where any argument of the call is a connection
+     it is no candidate, and the call selects among the others.
+  2. A temporal candidate that marks one, of `setitem_` or `setattr_`
+     (GEN-21), is none where the place given it holds an ordinary value,
+     in composition and in value code alike.
+  3. Where that leaves none, an assignment into a connection, or one
+     with no connection argument, rejects with `operator.no_candidate`
+     (GEN-21), and any other call as FN-15 has it
+     (`connection.as_constant`).
+  4. The mark excludes no candidate otherwise. One given what is no
+     place or what is read-only, a literal or a `let`, is admitted and
+     ranked as any other, and the call rejects where it is the one
+     selected (FN-15; `argument.place`, `binding.immutable`).
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.selection_var_mark
+
+  operator bump<T>(value: T) -> i64
+
+  impl const fn bump(var value: i64) -> i64 {
+      value += 1
+      return 1
+  }
+  impl const fn bump<T>(value: T) -> i64 => 2
+
+  test place {
+      var n = 5
+      bump(n)
+      assert n == 6
+  }
+
+  test literal_is_no_place {
+      # expect-error(type, "argument.place")
+      assert bump(5) == 1
+  }
+
+  test let_is_read_only {
+      let n = 5
+      # expect-error(name, "binding.immutable")
+      assert bump(n) == 1
+  }
+  ```
+
+  `bump(n)` selects the first candidate, the concrete one (R6), and
+  assigns `n`. `bump(5)` and `bump(n)` for a `let` select it too, by
+  condition 4, and reject: neither falls back to the second candidate.
+  Bounded fragment, in composition: with
+  `fn through(count: i64) -> i64 => bump(count)` in that module, `count`
+  is a connection, condition 1 drops the first candidate, and
+  `eval through(count: [5])` gives `[2]`.
+
+  GEN-5c. **The requested output (A4).** Where a call asks for a type
+  of its result, a candidate is admitted only where its result meets
+  it. The call asks by the generic arguments it writes (GEN-8), then by
+  what its place expects (GEN-2); an operator given as a function is
+  asked for the function type's result (FN-17).
+
+  1. Candidates are matched against the requested output before their
+     inputs.
+  2. A candidate that gives `result<T, error>` meets a requested T or
+     `T?` as one that gives T does, and its call takes the form the
+     place expects (ERR-15): the place does not choose between them.
+  3. A candidate that gives `T?` meets a requested T the same way, and
+     its result is read there (ERR-12).
+  4. Where the operator declares `result<T, error>` and the candidate
+     guarantees its T (GEN-6), the candidate meets a request for the
+     complete result: the call gives a success containing the
+     candidate's value.
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.selection_output
+
+  operator parsed<T>(text: str) -> T
+
+  impl const fn parsed(text: str) -> i64 => 7
+  impl const fn parsed(text: str) -> str => text
+
+  operator checked(value: i64) -> result<i64, error>
+
+  impl const fn checked(value: i64) -> result<i64, error> {
+      if value < 0 { return err(error(message: "negative")) }
+      return ok(value)
+  }
+
+  operator half(value: i64) -> i64?
+
+  impl const fn half(value: i64) -> i64? => if value % 2 == 0 { value // 2 } else { null }
+
+  operator scaled(value: i64) -> result<i64, error>
+
+  impl const fn scaled(value: i64) -> i64 => value * 2
+
+  test output {
+      let n: i64 = parsed("a")
+      let s: str = parsed("a")
+      let written = parsed<i64>("a")
+      assert n == 7
+      assert s == "a"
+      assert written == 7
+      let v: i64 = checked(3)
+      let m: i64? = checked(-3)
+      let r: result<i64, error> = checked(-3)
+      assert v == 3
+      assert m == null
+      assert is_err(r)
+      let h: i64 = half(4)
+      assert h == 2
+      let whole: result<i64, error> = scaled(2)
+      assert is_ok(whole)
+  }
+
+  test no_output {
+      # expect-error(operator, "operator.no_candidate")
+      let b: bool = parsed("a")
+  }
+  ```
+
+  The place of `n` asks an `i64` and that of `s` a `str`, and each
+  admits one candidate of `parsed` (condition 1); a `bool` admits none.
+  `parsed<i64>("a")` asks an `i64` by what it writes, where its place
+  expects no type.
+  The one candidate of `checked` meets an `i64`, an `i64?` and the
+  result itself (condition 2). `half(4)` meets an `i64`, and is read
+  (condition 3). `scaled` gives an `i64` and meets a request for the
+  result (condition 4).
+
+  GEN-5d. **How an argument fits (A5).** An argument fits its parameter
+  as the rule that owns its form says; this step adds no form. The forms
+  a later step names are these.
+
+  | An argument fits | By |
+  | --- | --- |
+  | As the type it is. A list of a fixed size fits a sized list pattern, `list<T, N>`, and an unsized one, `list<T>`, alike | TYPE-10 |
+  | Widened: to a `T?`; a delta's, to the delta of the nullable; to a struct its type inherits from; to `any`. These four are the widenings R5 compares | TYPE-14, TYPE-16, TYPE-3, TYPE-8 |
+  | Read: a `T?` as its T; a `result<T, error>` as its T or its `T?`; a read that is checked when it runs, in the form the parameter expects | ERR-12, ERR-15, ERR-14 |
+  | From its parameter's type: a literal, a constructor, an enum member written `.member`, or a tuple or a collection written out, which the expected type contextualizes. An integer literal so fits an `f64` (R3) | EXPR-5, EXPR-8, EXPR-9, TYPE-5, TYPE-7 |
+  | In composition, a connection given to a value candidate, as lifting passes it: its value, an `atomic<S>` as its S, a window as the list it reads as | FN-6, FN-11, FN-12, TYPE-9, TYPE-11 |
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.selection_fits
+
+  abstract struct Shape {
+      name: str
+  }
+
+  struct Round : Shape {
+      radius: f64
+  }
+
+  operator label<T>(value: T) -> str
+
+  impl const fn label(value: i64?) -> str => "nullable"
+  impl const fn label(value: Shape) -> str => "shape"
+  impl const fn label(value: f64) -> str => "f64"
+  impl const fn label<T, const N: i64>(value: list<T, N>) -> str => "sized list"
+
+  test fits {
+      let n: i64 = 3
+      assert label(n) == "nullable"
+      assert label(Round(name: "r", radius: 1.0)) == "shape"
+      assert label(1.5) == "f64"
+      assert label([1, 2]) == "sized list"
+  }
+
+  test no_fit {
+      # expect-error(operator, "operator.no_candidate")
+      assert label("a") == "str"
+  }
+  ```
+
+  An `i64` fits `i64?` and a `Round` fits `Shape`, each widened. `1.5`
+  fits as the `f64` it is, and `[1, 2]`, written out, from its
+  parameter's type. A `str` fits no parameter here.
+
+  GEN-5e. **How a rank step compares.** R5 and R6 compare two candidates
+  one argument or one parameter at a time, and every other rank step
+  compares the call whole.
+
+  1. R5 compares one by one the arguments the call gives. R6 compares
+     one by one the parameters the operator declares, one the call
+     leaves to its default and a pack it gives nothing included
+     (GEN-12).
+  2. There one candidate outranks another where it is better at one of
+     them and worse at none.
+  3. Where each is better at one, neither outranks. At R6 both go on.
+     At R5 the call is ambiguous there (`operator.ambiguous`), whatever
+     a later step would make of them: R6 to R8 are not applied.
+  4. A candidate that outranks both ends it.
+  5. Where two candidates that R5 leaves widen the same arguments, R6
+     decides between them.
+  6. Every other rank step compares the call whole, as it says. Where R2
+     leaves more than one combination, the call is ambiguous there in
+     the same way (GEN-5g).
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.selection_crossed
+
+  operator both<A, B>(a: A, b: B) -> str
+
+  impl const fn both<T>(a: T, b: any) -> str => "first"
+  impl const fn both(a: any, b: i64) -> str => "second"
+
+  operator settled<A, B>(a: A, b: B) -> str
+
+  impl const fn settled<T>(a: T, b: any) -> str => "first"
+  impl const fn settled(a: any, b: i64) -> str => "second"
+  impl const fn settled(a: i64, b: i64) -> str => "third"
+
+  test third_outranks_both {
+      let n: i64 = 1
+      assert settled(n, n) == "third"
+  }
+
+  test crossed {
+      let n: i64 = 1
+      # expect-error(operator, "operator.ambiguous")
+      assert both(n, n) == "second"
+  }
+  ```
+
+  In `both(n, n)` the first candidate widens `b` and the second widens
+  `a`: each is better at one argument, and the call is ambiguous at R5,
+  though R6 would rank the second, the concrete one, above the first.
+  The third candidate of `settled` widens neither and outranks both.
+
+  GEN-5f. **Fewer `result` reads (R1).** A candidate that reads fewer
+  `result` operands is preferred: an operand it takes whole is not
+  read.
+
+  1. Between two candidates that both admit the call, the one that takes
+     the T of fewer `result` operands outranks the other (ERR-15).
+  2. An operand whose read is checked when it runs takes its form as a
+     `result` does (ERR-14), and is counted as one.
+  3. The count is of the whole call.
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.selection_result_reads
+
+  operator sum3<A, B, C>(a: A, b: B, c: C) -> str
+
+  impl const fn sum3(a: i64, b: i64, c: result<i64, error>) -> str => "reads two"
+  impl const fn sum3(a: result<i64, error>, b: result<i64, error>, c: i64) -> str => "reads one"
+
+  const fn checked(value: i64) -> result<i64, error> => ok(value)
+
+  test fewer_reads {
+      let r: result<i64, error> = checked(1)
+      assert sum3(r, r, r) == "reads one"
+  }
+  ```
+
+  Given three `result<i64, error>`, the second candidate takes the T of
+  the third alone and outranks the first, which takes the T of the first
+  two.
+
+  GEN-5g. **A list before a set or a dictionary (R2).** Brackets written
+  in a call are an inline sequence literal (EXPR-9). A list parameter
+  takes one, and so does a set parameter for values, `[8, 13]`, and a
+  dictionary parameter for pairs, `["a": 1]`. Where the candidates
+  supply more than one reading, a list reading is preferred. Where that
+  selects one candidate the call warns, and where the readings cross it
+  is ambiguous.
+
+  1. When candidates supply more than one of a list, a set and a
+     dictionary context for an inline sequence literal, compare the
+     otherwise admitted combinations of readings across all such
+     literals together. The combinations compared are those of the candidates
+     that A1 to A6 admit and R1 left, each taking the call's integer
+     literals as its own parameters do.
+  2. One combination outranks another if it takes a list where the other
+     takes a set or a dictionary at one or more literals and takes
+     neither where the other takes a list. Discard outranked
+     combinations.
+  3. If different combinations remain, the call is ambiguous
+     (`operator.ambiguous`).
+  4. Within the sole remaining combination, R3 to R8 apply.
+  5. If exactly one candidate wins, warn at each literal it takes as a
+     list for which another admitted combination took a set or a
+     dictionary (`operator.sequence_reading`). Each warning identifies
+     the list reading and shows an explicitly typed binding for the
+     alternative.
+  6. A set or a dictionary supplied by its expected type or by a typed
+     binding needs no choice.
+  7. Values are read as a list or a set, pairs as a list of pairs or a
+     dictionary and never as a set of pairs, and empty brackets as any
+     of the three (EXPR-9). Nothing orders a set and a dictionary.
+  8. A parameter supplies its context whether or not its element types
+     are bound (EXPR-9): a generic candidate is compared and warned of
+     as any other.
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.selection_sequence_reading
+
+  operator choose<T>(items: T) -> str
+
+  impl const fn choose(items: list<i64, 2>) -> str => "list"
+  impl const fn choose(items: set<i64>) -> str => "set"
+
+  operator cross<A, B>(a: A, b: B) -> str
+
+  impl const fn cross<T>(a: list<T>, b: set<i64>) -> str => "list, set"
+  impl const fn cross(a: set<i64>, b: list<i64>) -> str => "set, list"
+
+  operator keyed<T>(items: T) -> str
+
+  impl const fn keyed(items: list<tuple<str, i64>>) -> str => "list"
+  impl const fn keyed(items: dict<str, i64>) -> str => "dictionary"
+
+  test no_choice {
+      assert choose([8, 13, 21]) == "set"
+      let members: set<i64> = [8, 13]
+      assert choose(members) == "set"
+      let book: dict<str, i64> = ["a": 1]
+      assert keyed(book) == "dictionary"
+  }
+
+  test crossed_readings {
+      # expect-error(operator, "operator.ambiguous")
+      assert cross([1], [2]) == "list, set"
+  }
+  ```
+
+  `choose([8, 13, 21])` fits no `list<i64, 2>` and selects the set, as
+  `choose(members)` does by condition 6, and `keyed(book)` the
+  dictionary; none warns.
+  `cross([1], [2])` is ambiguous in either declaration order: each
+  combination takes a list where the other takes a set, though R6 would
+  rank the second candidate above the generic first.
+
+  Accepted illustration and deliberate rejection, bounded fragment of
+  that module: calls that select a list and warn, and one that crosses.
+
+  ```hgl
+  operator lists<A, B>(a: A, b: B) -> str
+
+  impl const fn lists(a: list<i64>, b: set<i64>) -> str => "list, set"
+  impl const fn lists(a: set<i64>, b: list<i64>) -> str => "set, list"
+  impl const fn lists(a: list<i64>, b: list<i64>) -> str => "list, list"
+
+  operator mixed<A, B>(a: A, b: B) -> str
+
+  impl const fn mixed(a: set<i64>, b: i64) -> str => "set, i64"
+  impl const fn mixed(a: list<i64>, b: f64) -> str => "list, f64"
+
+  operator size<C>(items: C) -> str
+
+  impl const fn size<T>(items: list<T>) -> str => "list"
+  impl const fn size<T>(items: set<T>) -> str => "set"
+  impl const fn size<K, V>(items: dict<K, V>) -> str => "dictionary"
+
+  operator split<A, B>(a: A, b: B) -> str
+
+  impl const fn split(a: list<i64>, b: dict<str, i64>) -> str => "list, dictionary"
+  impl const fn split(a: set<i64>, b: list<tuple<str, i64>>) -> str => "set, list"
+
+  operator empty<A, C>(a: A, items: C) -> str
+
+  impl const fn empty(a: i64, items: set<i64>) -> str => "set"
+  impl const fn empty(a: f64, items: dict<str, i64>) -> str => "dictionary"
+
+  test list_readings {
+      assert choose([8, 13]) == "list"
+      assert lists([1], [2]) == "list, list"
+      assert mixed([8, 13], 1) == "list, f64"
+      assert keyed(["a": 1]) == "list"
+      assert size([8, 13]) == "list"
+      assert size(["a": 1]) == "list"
+  }
+
+  test crossed_with_pairs {
+      # expect-error(operator, "operator.ambiguous")
+      assert split([1, 2], ["a": 1]) == "list, dictionary"
+  }
+
+  test set_or_dictionary {
+      # expect-error(operator, "operator.ambiguous")
+      assert empty(1, []) == "set"
+  }
+  ```
+
+  `choose([8, 13])` selects the list and warns. The third candidate of
+  `lists` outranks the two that cross, and the call warns at both
+  literals. `mixed([8, 13], 1)` selects the second candidate, with `1`
+  an `f64`, and warns (condition 4). `keyed(["a": 1])` selects the list
+  of one pair and warns that a dictionary fits. Each call of `size`
+  selects the list and warns (condition 8). `split([1, 2], ["a": 1])`
+  is ambiguous: each candidate takes a list where the other does not.
+  So is `empty(1, [])`, with no list among its readings (condition 7),
+  though R3 would rank the first candidate.
+
+  GEN-5h. **Integer literals (R3, R7).** The integer literals of a call
+  stay the `i64` they are where a candidate takes every one of them so,
+  and one is taken as an `f64` (EXPR-5) only where no candidate does.
+
+  1. R3. A candidate that takes each integer literal as the `i64` it is
+     outranks one that takes a literal as an `f64`.
+  2. A literal's place is the parameter it is given to, or its entry,
+     at any depth, in a tuple or a collection written out. The literal
+     is taken as an `f64` where that place expects an `f64`, or a type
+     that GEN-5d widens an `f64` and no `i64` to, an `f64?` among them
+     (EXPR-5). Elsewhere it is the `i64` it is, and fits as any `i64`
+     does (GEN-5d): as the type it is, or widened, to an `i64?` or an
+     `any` among them. R5 compares a widening, and R3 does not.
+  3. Whether a literal is taken as an `f64` is settled by the
+     candidates' result and parameter types, by A1 to A5 and not by A6:
+     where a candidate that gives the requested output takes every
+     integer literal as an `i64`, none is taken as an `f64`, and the
+     conditions select among the candidates that take every one as an
+     `i64`. GEN-5i and GEN-5j say what follows.
+  4. R7. Among candidates that tie and differ only in which integer
+     literals they take as an `f64`, the one that takes every one of
+     them as an `f64` is selected.
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.selection_integer_literals
+
+  operator doubled<T>(value: T) -> str
+
+  impl const fn doubled(value: i64) -> str => "i64"
+  impl const fn doubled(value: f64) -> str => "f64"
+
+  operator halved<T>(value: T) -> str
+
+  impl const fn halved(value: f64) -> str => "f64"
+
+  operator kept<T>(value: T) -> str
+
+  impl const fn kept(value: i64?) -> str => "i64?"
+  impl const fn kept(value: f64) -> str => "f64"
+
+  operator added<A, B>(a: A, b: B) -> str
+
+  impl const fn added(a: i64, b: f64) -> str => "i64, f64"
+  impl const fn added(a: f64, b: i64) -> str => "f64, i64"
+  impl const fn added(a: f64, b: f64) -> str => "f64, f64"
+
+  test literals {
+      assert doubled(1) == "i64"
+      assert halved(1) == "f64"
+      assert kept(1) == "i64?"
+      assert added(1, 2) == "f64, f64"
+  }
+  ```
+
+  `doubled(1)` selects `doubled(value: i64)`, and `halved(1)`, where
+  there is none, `halved(value: f64)`. `kept(1)` selects
+  `kept(value: i64?)`, which takes `1` as an `i64` and outranks the
+  `f64` one (condition 2). No candidate of `added` takes
+  both literals as an `i64`, so R3 discards none, and R7 selects the one
+  that takes both as an `f64`.
+
+  GEN-5i. **A candidate its conditions alone exclude (R3).** A candidate
+  that fails A6 and no other step is never selected, but it still
+  settles at R3 whether an integer literal is taken as an `f64`. An
+  option so does not change what a literal is.
+
+  1. A candidate that A6 alone excludes is still compared at R3, but
+     only where it stands with the candidates R1 and R2 left: it takes
+     the T of no more `result` operands than they do (R1), and it reads
+     each inline sequence literal of the call, as a list, a set or a
+     dictionary, as they do (R2), whether R2 compared any combinations
+     or not.
+  2. Where such a candidate takes every integer literal as an `i64` it
+     outranks each candidate that takes one as an `f64`, and no other
+     (GEN-5h, condition 2). Where the conditions then select none the
+     call has no candidate (`operator.no_candidate`).
+  3. It outranks nothing at any other step.
+  4. A condition that fails does not bring back what R1 or R2 discards.
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.selection_option_condition
+
+  operator opt<T>(v: T) -> str
+
+  impl const fn opt<const fast: bool = false>(v: i64) -> str requires fast == true => "i64"
+  impl const fn opt(v: f64) -> str => "f64"
+
+  operator cap<T>(v: T) -> str
+
+  impl const fn cap<const strict: bool = false>(v: i64) -> str requires strict == true => "i64"
+  impl const fn cap(v: i64?) -> str => "i64?"
+
+  test option_given {
+      assert opt{fast: true}(1) == "i64"
+  }
+
+  test nullable_is_no_f64 {
+      assert cap(1) == "i64?"
+  }
+
+  test option_left_out {
+      # expect-error(operator, "operator.no_candidate")
+      assert opt(1) == "f64"
+  }
+  ```
+
+  In `opt(1)` the first candidate fails its condition alone. It takes
+  `1` as an `i64`, so it outranks the second, which takes it as an
+  `f64`, and the call has no candidate (condition 2). In `cap(1)` the
+  first candidate fails its condition alone too, but the second takes
+  `1` as an `i64`, widened to an `i64?`: R3 discards nothing, and the
+  call selects the second. Bounded fragment for condition 4, with `res`
+  a `result<i64, error>`:
+
+  ```hgl
+  operator k<R, N>(r: R, n: N) -> i64
+
+  impl const fn k<const mode: i64 = 0>(r: i64, n: i64) -> i64 requires mode == 1 => n
+  impl const fn k<const mode: i64 = 0>(r: result<i64, error>, n: f64) -> i64 => 0
+  ```
+
+  `k{mode: 1}(res, 1)` selects the second at R1, which takes `res`
+  whole. `k(res, 1)` selects it too, with `1` an `f64`: the first, which
+  A6 excludes there, takes the T of one `result` operand more and is not
+  compared.
+
+  GEN-5j. **Which conditions count with the types (R3).** A condition
+  on a type is not left to A6 at R3: it is counted with the candidate's
+  types, so a candidate it excludes does not take the literal at all.
+  GEN-5i is for the other conditions.
+
+  | A condition | At R3 |
+  | --- | --- |
+  | On a type: a relation between types (`T == U`, `T != U`, `T is S`), a membership or a named operator requirement (GEN-3, GEN-16) | Is counted with the types: a candidate whose condition on a type forbids the `i64` does not take the literal as one, and is not compared |
+  | On an option (GEN-6), or quantified over a pack or over a struct's fields (GEN-10) | Is not counted with them: GEN-5i applies |
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.selection_type_condition
+
+  operator dbl<T>(v: T) -> T
+
+  impl const fn dbl<T>(v: T) -> T requires T in {str} => v
+  impl const fn dbl(v: f64) -> f64 => v * 2.0
+
+  test type_condition {
+      assert dbl(1) == 2.0
+      assert dbl("a") == "a"
+  }
+  ```
+
+  The first candidate's membership forbids an `i64`, so it is not
+  compared at R3, and `dbl(1)` selects the second: `1` is an `f64`.
+  Compare `opt(1)` in GEN-5i, where the condition is on an option.
+
+  GEN-5k. **A `T?` taken whole (R4).** A candidate that takes every
+  nullable operand of the call as it is is preferred to one that reads
+  any of them; a read fails on a null (ERR-12). Between two that each
+  read one, this step prefers neither.
+
+  1. A candidate that takes every `T?` operand whole, as the
+     type it is or widened, outranks one that reads the T of one.
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.selection_nullable_whole
+
+  operator same<A, B>(a: A, b: B) -> str
+
+  impl const fn same<T>(a: T, b: T) -> str => "whole"
+  impl const fn same(a: i64, b: i64) -> str => "read"
+
+  const fn maybe(value: i64) -> i64? => value
+
+  test whole {
+      let x: i64? = maybe(1)
+      let y: i64? = null
+      assert same(x, y) == "whole"
+      assert same(1, 2) == "read"
+  }
+  ```
+
+  `same(x, y)` for two `i64?` selects the first candidate, with T an
+  `i64?`, and reads neither, though the second is concrete (R6).
+
+  GEN-5l. **An exact match (R5).** An exact match is the best match: a
+  candidate that takes an argument as its own type is preferred to one
+  that widens it.
+
+  1. A candidate that takes an argument as the type it is outranks one
+     for which the argument is widened, by one of the four widenings of
+     GEN-5d.
+  2. A tuple or a collection written out in the call (EXPR-8, EXPR-9) is
+     compared so too, whatever type it has with none expected: a
+     candidate whose parameter takes it with no widening outranks one
+     whose parameter takes it only by one.
+  3. Nothing else is a widening here: not a sized list an unsized
+     pattern takes (R6), an integer literal taken as an `f64` (R3, R7),
+     or an operand that is read (R1, R4).
+  4. This stands before R6, whatever in either candidate is concrete.
+  5. GEN-5e says how the arguments are compared, and when the call is
+     ambiguous here.
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.selection_exact_match
+
+  operator plain<T>(value: T) -> str
+
+  impl const fn plain(value: i64) -> str => "as it is"
+  impl const fn plain(value: i64?) -> str => "widened"
+
+  operator wide<T>(value: T) -> str
+
+  impl const fn wide(value: i64?) -> str => "widened"
+
+  operator pick<T>(value: T) -> str
+
+  impl const fn pick<T>(value: T) -> str => "as it is"
+  impl const fn pick(value: i64?) -> str => "widened"
+
+  operator held<T>(value: T) -> str
+
+  impl const fn held<T>(value: list<T>) -> str => "list"
+  impl const fn held<T>(value: delta<atomic<T?>>) -> str => "delta"
+
+  test exact {
+      let v: i64 = 1
+      assert plain(v) == "as it is"
+      assert wide(v) == "widened"
+      assert pick(v) == "as it is"
+      assert held([1, 2]) == "list"
+  }
+  ```
+
+  For an `i64`, `plain(v)` selects `plain(value: i64)`, and `wide(v)`,
+  where no candidate takes an `i64` as it is, `wide(value: i64?)`.
+  `pick(v)` selects the generic candidate, which takes it as an `i64`,
+  though the other is concrete (condition 4). `held([1, 2])` selects the
+  first candidate, which takes the brackets with no widening
+  (condition 2).
+
+  GEN-5m. **A function given as an argument (R5).** A function the call
+  gives is compared at R5 as one of the arguments, by the result and the
+  parameter types each candidate's function type gives it.
+
+  1. An anonymous function that writes no result (FN-17): where its
+     body gives a value, a candidate whose function type has a result
+     outranks one whose function type has none, which would drop that
+     value.
+  2. A function that takes its parameter types from the call (FN-17),
+     an anonymous function that writes none, a generic function or an
+     operator given bare: a candidate whose function type gives it a
+     type as the other arguments give it, `R`, outranks one that gives
+     it widened, `R?`.
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.selection_function_arguments
+
+  fn record(value: i64) {
+  }
+
+  const fn note(value: i64) {
+  }
+
+  operator visit<R>(f: fn(i64) -> R, a: i64) -> R
+
+  impl fn visit<R>(f: fn(i64) -> R, a: i64) -> R => f(a)
+  impl fn visit(f: fn(i64), a: i64) {
+      f(a)
+  }
+
+  operator each<T, R>(f: fn(T), items: list<R>) -> str
+
+  impl const fn each<R>(f: const fn(R), items: list<R>) -> str => "as given"
+  impl const fn each<R>(f: const fn(R?), items: list<R>) -> str => "widened"
+
+  fn counted(count: i64) -> i64 => visit(fn(x) => x + 1, count)
+
+  fn recorded(count: i64) {
+      visit(fn(x) => record(x), count)
+  }
+
+  test function_arguments {
+      assert eval counted(count: [1, 2]) == [2, 3]
+      let items: list<i64> = [1, 2]
+      assert each(fn(x) => note(x), items) == "as given"
+      assert each(fn(x: i64?) => note(x), items) == "widened"
+  }
+  ```
+
+  `visit(fn(x) => x + 1, count)` selects the first candidate, and R is
+  `i64`. `visit(fn(x) => record(x), count)`, for a `record` that gives
+  none, selects the second (GEN-6). With
+  `visit<T, R>(f: fn(T) -> R, a: T) -> R` in the first's place,
+  `visit(fn(x) => x + 1, count)` still selects it, though the second is
+  concrete. Over a `list<i64>`, `each(fn(x) => note(x), items)` selects
+  the first candidate of `each`, whose function type gives `x` the `i64`
+  the list gives, and `each(fn(x: i64?) => note(x), items)` the second
+  (condition 2).
+
+  GEN-5n. **Structural specificity (R6).** Among candidates that take
+  the arguments equally well, the one whose parameter types say more
+  about them is preferred. GEN-12 says how two types are compared.
+
+  1. Concrete types outrank variables.
+  2. Structurally constrained variables outrank unconstrained ones.
+  3. Given a list of a fixed size, a sized list pattern, `list<T, N>`,
+     outranks an unsized one, `list<T>` (TYPE-10).
+  4. A fixed-length tuple pattern outranks a tuple pattern with a pack
+     that admits the same tuple (GEN-10).
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.selection_specificity
+
+  operator sized<T>(value: T) -> str
+
+  impl const fn sized<T>(value: T) -> str => "variable"
+  impl const fn sized<T>(value: list<T>) -> str => "list"
+  impl const fn sized<T, const N: i64>(value: list<T, N>) -> str => "sized list"
+  impl const fn sized(value: list<i64, 2>) -> str => "two i64"
+  impl const fn sized<...Ts>(value: tuple<Ts>) -> str => "tuple"
+  impl const fn sized<A, B>(value: tuple<A, B>) -> str => "pair"
+
+  test specific {
+      assert sized("a") == "variable"
+      assert sized([1, 2]) == "two i64"
+      assert sized(["a", "b", "c"]) == "sized list"
+      assert sized((1, "a")) == "pair"
+      assert sized((1, "a", true)) == "tuple"
+  }
+  ```
+
+  `[1, 2]` selects the concrete candidate (condition 1), and a list of
+  three `str` the sized pattern, over the unsized one (condition 3) and
+  the bare variable (condition 2). A pair selects the fixed-length
+  pattern (condition 4). Deliberate rejection, bounded fragment: with
+  candidates `amb<B>(a: i64, b: B)` and `amb<A>(a: A, b: i64)` of one
+  operator, each is more specific at one parameter of `amb(1, 1)`.
+  Neither outranks, both go on (GEN-5e), no later step parts them, and
+  the call is ambiguous (`operator.ambiguous`).
+
+  GEN-5o. **Direct or lifted (R8).** Where a value candidate and a
+  temporal candidate take the same parameter types, the call selects the
+  one it matches directly, before one it matches only by lifting, as for
+  the two definitions of a pair (FN-4).
+
+  1. In composition a temporal candidate outranks a value candidate
+     where the call has a temporal argument, and an all-scalar call
+     (FN-6) selects the value candidate.
+  2. In a test's or an application's value code a value candidate
+     outranks a temporal one.
+  3. Two candidates are of the same parameter types where, bound for the
+     call, each parameter the operator declares has the same type in
+     both: a parameter the call omits and a pack the call leaves empty
+     included, a pack with its element types and cardinality.
+  4. An option only one of them declares (GEN-6) is no parameter of the
+     operator and does not make them differ where the call does not
+     give it. A call that gives it admits only the candidates that
+     declare it (A3; GEN-6): this step compares only candidates that
+     bound every option the call gives.
+  5. Nor does the kind of a function a parameter takes, `const fn(...)`
+     in a value candidate where the operator and a temporal candidate
+     have `fn(...)`, which is a modifier and no part of the type
+     (GEN-6): where both take the function given, this step selects
+     between them.
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.selection_direct_or_lifted
+
+  operator joined<T>(a: T, b: T) -> str
+
+  impl const fn joined(a: i64, b: i64) -> str => "value"
+  impl fn joined(a: i64, b: i64) -> str => "graph"
+
+  operator marked<T>(a: T) -> str
+
+  impl const fn marked{upper: bool = false}(a: i64) -> str => "value"
+  impl fn marked(a: i64) -> str => "graph"
+
+  fn wired(count: i64) -> str => joined(count, 1)
+
+  fn scalar() -> str => joined(1, 2)
+
+  fn plain_mark(count: i64) -> str => marked(count)
+
+  fn upper_mark(count: i64) -> str => marked{upper: true}(count)
+
+  test direct {
+      assert joined(1, 2) == "value"
+      assert eval wired(count: [1]) == ["graph"]
+      assert eval scalar() == ["value"]
+  }
+
+  test option {
+      assert eval plain_mark(count: [1]) == ["graph"]
+      assert eval upper_mark(count: [1]) == ["value"]
+  }
+  ```
+
+  `joined(count, 1)` has a temporal argument and selects the temporal
+  candidate. `joined(1, 2)` selects the value candidate, as an
+  all-scalar call in `scalar` (condition 1) and as value code in the
+  test (condition 2). `marked(count)` gives no option: the candidates
+  are of the same parameter types, and the temporal one is selected.
+  `marked{upper: true}(count)` gives an option the value candidate alone
+  declares: A3 admits it alone, and it is lifted (condition 4).
+- **GEN-6.** An [operator](#terms) is a contract: it declares the
+  parameters and the result that every [candidate](#terms) takes and
+  gives. This rule says how closely a candidate must match its operator,
+  what it may add of its own, and how a call is matched against each
+  candidate.
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.operator_contract
+
+  operator area<T>(shape: T, scale: f64 = 1.0) -> f64
+
+  impl const fn area(shape: f64, scale: f64 = 1.0) -> f64 => shape * shape * scale
+  impl const fn area(shape: tuple<f64, f64>, scale: f64 = 1.0, exact: bool = false) -> f64 => shape[0] * shape[1] * scale
+
+  # expect-error(operator, "impl.result")
+  impl const fn area(shape: i64, scale: f64 = 1.0) -> i64 => shape
+
+  test contract {
+      assert area(2.0) == 4.0
+      assert area((2.0, 3.0), 2.0) == 12.0
+      assert area((2.0, 3.0), exact: true) == 6.0
+  }
+
+  test option_of_one {
+      # expect-error(operator, "operator.no_candidate")
+      assert area(2.0, exact: true) == 4.0
+  }
+  ```
+
+  The first two candidates take `shape` as the types they are for and
+  give the `f64` the operator declares. The third gives an `i64`, and
+  rejects where it is declared. `exact` is an [option](#terms) of the
+  second candidate alone, so a call that gives it [admits](#terms) that
+  candidate only: `area(2.0, exact: true)` has none.
+
+  1. An operator declares the parameters every candidate takes.
+  2. A candidate that does not match its operator rejects where it is
+     declared, in the five ways of the first table.
+  3. The second table names the sub-rules for what a candidate may add
+     and how a call is matched against it.
+
+  | A candidate must | Rejects where it is declared | Detail |
+  | --- | --- | --- |
+  | Declare a [pack](#terms) where its operator declares one, and each [configuration parameter](#terms) of its operator | Proposed code, GEN-22. `impl.configuration` | GEN-6a |
+  | Take each parameter as the type its operator gives it, and be for types its operator's `requires` admits | Proposed code, GEN-23. `impl.requires` | GEN-6b |
+  | State each `const` and `var` its operator states | Proposed code, GEN-23 | GEN-6c |
+  | Give the result its operator's declaration gives for its parameters | `impl.result` | GEN-6d |
+  | Not declare as a parameter an option that another candidate of its operator declares as a generic value parameter | `impl.option_kind` | GEN-6e |
+
+  | Of a candidate | Detail |
+  | --- | --- |
+  | Its options, their two kinds, and the values it is for | GEN-6e |
+  | How a call is matched against it | GEN-6f |
+  | Its defaults | GEN-6g |
+  | Two that tie for some call, a warning (`operator.candidates_tie`) | GEN-6h |
+  | A [value candidate](#terms) and a [temporal candidate](#terms) of one operator, and when a value one is [lifted](#terms) | GEN-6i, GEN-6j |
+
+  GEN-6a. **Packs and configuration.** A candidate has the shape of its
+  operator: a pack where the operator has a pack, and every
+  configuration parameter the operator declares.
+
+  1. Where the operator declares a pack, a candidate declares a pack
+     there too: one that declares a fixed parameter in a pack's place
+     rejects where it is declared. GEN-22 proposes the diagnostic code.
+  2. A candidate for one argument alone writes the pack with that
+     cardinality, `values: ...i64{1}`.
+  3. The operator's configuration parameters (FN-18) are among those
+     every candidate takes: a candidate that does not declare one of
+     them in its own configuration rejects where it is declared
+     (`impl.configuration`).
+  4. A candidate's shape honors them and the operator's generic
+     relationships, and it may declare further options of its own, each
+     with a default or without.
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.candidate_shape
+
+  operator joined(sep: str, values: ...i64) -> str
+
+  impl const fn joined(sep: str, values: ...i64) -> str => sep
+
+  operator single(values: ...i64) -> i64
+
+  impl const fn single(values: ...i64{1}) -> i64 => values[0]
+
+  operator rounded{places: i64 = 2}(value: f64) -> f64
+
+  impl const fn rounded{places: i64 = 2}(value: f64) -> f64 => value
+
+  test shape {
+      assert joined("-", 1, 2) == "-"
+      assert single(7) == 7
+      assert rounded{places: 3}(1.5) == 1.5
+  }
+  ```
+
+  The candidate of `single` is for one argument, and writes its pack so
+  (condition 2). Deliberate rejections, bounded fragment, each where it
+  is declared: `impl const fn rounded(value: f64) -> f64`, which leaves
+  out `places` (`impl.configuration`); and
+  `impl const fn joined(sep: str, values: i64) -> str`, a fixed
+  parameter where the operator declares a pack (GEN-22, proposed:
+  `impl.pack`).
+
+  GEN-6b. **Parameter types.** A candidate takes each parameter of its
+  operator as the type the operator gives it. Where candidates are to
+  differ in a parameter's type, the operator declares a
+  [generic parameter](#terms) for it.
+
+  1. A candidate takes each parameter the operator declares as the type
+     the operator gives it, the operator's generic parameters bound to
+     what the candidate is for: one that writes another type there does
+     not match its operator and rejects where it is declared. GEN-23
+     proposes the diagnostic code.
+  2. `any` is a type of its own (TYPE-8) and no generic parameter, and a
+     candidate does not narrow it.
+  3. An operator whose candidates take a parameter as different types
+     declares a generic parameter for it, which a candidate may bind to
+     `any`.
+  4. Two differences are no other type: a parameter the operator
+     declares nullable a candidate may take as required, and a
+     parameter it declares as another type a candidate may take as
+     `any`.
+  5. A candidate for types its operator's `requires` does not admit
+     rejects where it is declared (`impl.requires`).
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.candidate_parameter_type
+
+  operator pick<T, R>(value: T) -> R
+
+  impl const fn pick(value: any) -> i64 => 1
+  impl const fn pick(value: str) -> str => value
+
+  operator fixed(value: i64) -> i64
+
+  impl const fn fixed(value: any) -> i64 => 2
+
+  operator choose<T>(value: T, zero: T? = null) -> T
+
+  impl const fn choose<T>(value: T, zero: T? = null) -> T => value
+  impl const fn choose(value: i64, zero: i64) -> i64 => zero
+
+  operator bounded<T>(value: T) -> T requires T in {i64, f64}
+
+  impl const fn bounded(value: i64) -> i64 => value
+
+  # expect-error(operator, "impl.requires")
+  impl const fn bounded(value: str) -> str => value
+
+  test types {
+      assert pick("a") == "a"
+      assert choose(1, 5) == 5
+      assert bounded(3) == 3
+  }
+  ```
+
+  `pick` declares `T` for its parameter, so one candidate binds it to
+  `any` and one to `str` (condition 3). `fixed` declares an `i64`, which
+  its candidate takes as `any`, and the second candidate of `choose`
+  takes the nullable `zero` as required (condition 4). A candidate of
+  `bounded` for a `str` rejects where it is declared. Deliberate
+  rejection, bounded fragment: with `operator held<R>(value: any) -> R`,
+  `impl fn held(value: i64) -> i64` rejects where it is declared, though
+  an `i64` is a value an `any` holds (GEN-23, proposed:
+  `impl.parameter`).
+
+  GEN-6c. **`const` and `var`.** The two modifiers are no part of a
+  parameter's type. A candidate keeps each one its operator states, and
+  may state one its operator does not.
+
+  1. `const` and `var` are modifiers, and no part of the type that is
+     matched: one the operator states a candidate states too, and one it
+     does not state a candidate may state. A candidate that leaves one
+     out rejects where it is declared. GEN-23 proposes the diagnostic
+     code.
+  2. So a function the operator declares `fn(...)` a value candidate
+     may take as `const fn(...)`, and a
+     parameter it declares plain a candidate may take as `const`, or a
+     value candidate as `var` (FN-15).
+  3. A value candidate may mark a parameter `var` (FN-15), and so may
+     the operator's declaration: every candidate then marks it.
+  4. The mark ranks no candidate for a call, though a value candidate
+     that marks one is none for a call with a [connection](#terms)
+     argument, and a temporal one none for a place that holds an
+     ordinary value (GEN-5); a [requirement](#terms) may ask for it
+     (GEN-16).
+  5. A native candidate may take a parameter its operator declares `var`
+     of a type L as a `var` `endpoint<L>`, under the operator's name for
+     it: the output of that type (FN-15). L is then the payload's type,
+     and no generic parameter is bound to an endpoint.
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.candidate_modifiers
+
+  operator at(value: i64, const n: i64) -> i64
+
+  impl const fn at(value: i64, const n: i64) -> i64 => value + n
+
+  operator bump<T>(value: T) -> i64
+
+  impl const fn bump(var value: i64) -> i64 {
+      value += 1
+      return 1
+  }
+
+  operator applied<V>(f: fn(V) -> V, x: V) -> V
+
+  impl const fn applied(f: const fn(i64) -> i64, x: i64) -> i64 => f(x)
+
+  const fn inc(x: i64) -> i64 => x + 1
+
+  test modifiers {
+      assert at(1, 2) == 3
+      var n = 5
+      bump(n)
+      assert n == 6
+      assert applied(inc, 1) == 2
+  }
+  ```
+
+  The candidate of `at` keeps the `const` of `n`. That of `bump` marks
+  `var` a parameter its operator declares plain, and that of `applied`
+  takes as `const fn(...)` a function its operator declares `fn(...)`
+  (condition 2). Deliberate rejections, bounded fragment (GEN-23,
+  proposed: `impl.parameter`): `impl fn at(value: i64, n: i64) -> i64`
+  leaves out the `const`; and with `operator wiped<T>(var value: T)`,
+  `impl const fn wiped(value: str)` leaves out the `var`.
+
+  GEN-6d. **The result.** A candidate gives the result its operator
+  declares for the types the candidate is for, and none where the
+  operator declares none. Three things it may do beside: write no result
+  where the operator's, or a function type's, is a type parameter that
+  admits none; give a plain T for a declared `T?` or `result<T, error>`;
+  and give any result to a type parameter its inputs do not decide.
+
+  1. A candidate whose result is not the type its operator's declaration
+     gives for the candidate's parameters, one that gives a result where
+     the declaration gives none among them, rejects where it is declared
+     (`impl.result`).
+  2. Where the operator's result, or the result of a function type it
+     declares, is a type parameter that admits none (GEN-1), a candidate
+     may write none there, and the call that selects it gives no result.
+  3. When the operator and the candidate's inputs determine a result T,
+     a candidate giving `T?` or `result<T, error>` in its place rejects
+     with `impl.result`.
+  4. A candidate giving T may implement a declared `T?` or
+     `result<T, error>`.
+  5. A result type parameter independent of the inputs can instead bind
+     to the candidate's whole result.
+  6. The result at the call is governed by GEN-5, ERR-12 and ERR-15.
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.candidate_result
+
+  operator fixed<T>(value: T) -> T
+
+  impl const fn fixed(value: i64) -> i64 => value
+
+  # expect-error(operator, "impl.result")
+  impl const fn fixed(value: f64) -> i64 => 1
+
+  # expect-error(operator, "impl.result")
+  impl const fn fixed(value: str) -> str? => value
+
+  operator parsed(text: str) -> result<i64, error>
+
+  impl const fn parsed(text: str) -> i64 => 7
+
+  operator made<T, R>(value: T) -> R
+
+  impl const fn made(value: i64) -> result<i64, error> => ok(value)
+
+  fn record(value: i64) {
+  }
+
+  operator visit<R>(f: fn(i64) -> R, a: i64) -> R
+
+  impl fn visit(f: fn(i64), a: i64) {
+      f(a)
+  }
+
+  fn recorded(count: i64) {
+      visit(record, count)
+  }
+
+  test results {
+      assert fixed(3) == 3
+      let p: i64 = parsed("a")
+      assert p == 7
+      let m: result<i64, error> = made(1)
+      assert is_ok(m)
+  }
+  ```
+
+  For an `f64`, `fixed` gives an `f64`, so a candidate that gives an
+  `i64` rejects, and so does one that gives a `str?` for a `str`
+  (condition 3). The candidate of `parsed` gives an `i64` where the
+  operator declares a `result<i64, error>` (condition 4). `R` of `made`
+  is independent of its input, and binds to the whole result
+  (condition 5). The candidate of `visit` writes no result, and
+  `visit(record, count)` gives none (condition 2).
+
+  GEN-6e. **Options.** A candidate may declare options its operator does
+  not. An option is one kind in every candidate that declares it: a
+  generic value parameter, which can select among candidates, or a
+  parameter, which does not. A candidate says in its `requires` which
+  values of a selecting option it is for.
+
+  1. An option that selects among candidates is a generic value
+     parameter, `<const zero: Zero = .ieee>` (GEN-13): its value is
+     known when the call is checked, which is what lets it select.
+  2. An option that does not select is a parameter.
+  3. Across the candidates of one operator an option's name is one kind:
+     a generic value parameter in every candidate that declares it, or a
+     parameter in every one, so that what `{zero: .error}` names is
+     known before a candidate is selected. A candidate that declares as
+     a parameter an option another candidate of its operator declares as
+     a generic value parameter rejects where it is declared
+     (`impl.option_kind`).
+  4. A candidate states in `requires` the values of a generic value
+     parameter it is for, by comparing it with constants:
+     `requires zero == .error`, `requires zero in {.ieee, .nan}`. One of
+     type `bool` is also named alone, as a term of the `requires` that
+     holds where it is true: `requires associative && !ordered`.
+  5. A call admits the candidate only where that holds for the
+     parameter's value at the call, a default included.
+  6. Candidates for different values may differ in result type
+     (EXPR-12).
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.candidate_options
+
+  enum Zero { ieee, nan, error }
+
+  operator ratio<L, R, O>(lhs: L, rhs: R) -> O
+
+  impl const fn ratio<const zero: Zero = .ieee>(lhs: f64, rhs: f64) -> f64
+      requires zero in {.ieee, .nan} => lhs / rhs
+
+  impl const fn ratio<const zero: Zero>(lhs: f64, rhs: f64) -> result<f64, error>
+      requires zero == .error => ok(lhs / rhs)
+
+  operator sorted<T>(values: list<T>) -> str
+
+  impl const fn sorted<const stable: bool = false>(values: list<i64>) -> str requires stable => "stable"
+  impl const fn sorted<const stable: bool = false>(values: list<i64>) -> str requires !stable => "fast"
+
+  operator weighed<L, R, O>(lhs: L, rhs: R) -> O
+
+  # expect-error(operator, "impl.option_kind")
+  impl const fn weighed(lhs: f64, rhs: f64, exact: bool = false) -> f64 => lhs * rhs
+
+  impl const fn weighed<const exact: bool = false>(lhs: i64, rhs: i64) -> i64 => lhs * rhs
+
+  test options {
+      assert ratio(1.0, 2.0) == 0.5
+      assert ratio(1.0, 2.0, zero: .nan) == 0.5
+      let r: result<f64, error> = ratio(1.0, 2.0, zero: .error)
+      assert is_ok(r)
+      let xs: list<i64> = [2, 1]
+      assert sorted(xs) == "fast"
+      assert sorted(xs, stable: true) == "stable"
+  }
+  ```
+
+  `ratio(1.0, 2.0)` takes the default `.ieee`, which the first candidate
+  is for (condition 5). `zero: .error` selects the second, which gives a
+  `result<f64, error>` (condition 6). `stable` is a `bool` named alone
+  (condition 4). `exact` is a parameter in the first candidate of
+  `weighed` and a generic value parameter in the second: the first
+  rejects (condition 3).
+
+  GEN-6f. **A call against each candidate's own signature.** Candidates
+  of one operator may differ in their options and defaults, so a call is
+  matched against each candidate as that candidate is written.
+
+  1. A call is matched against each candidate's own signature.
+  2. One that names an option admits only the candidates that declare
+     it, but for a compound assignment into `out`, whose options are
+     those of the payload's candidate (EXPR-18).
+  3. An option the call omits takes its candidate's default, and a
+     candidate whose option has none is admitted only when the call
+     gives it.
+  4. The same holds of a parameter the call leaves out: a candidate for
+     which it has no default is not admitted, and the call selects among
+     the others.
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.candidate_signature
+
+  operator scaled<L, R, O>(lhs: L, rhs: R) -> O
+
+  impl const fn scaled(lhs: f64, rhs: f64, exact: bool = false) -> f64 => lhs * rhs
+  impl const fn scaled(lhs: str, rhs: i64) -> str => lhs
+
+  operator padded<T>(value: T) -> str
+
+  impl const fn padded(value: i64, width: i64) -> str => "wide"
+  impl const fn padded(value: i64) -> str => "plain"
+
+  test signatures {
+      assert scaled(2.0, 3.0) == 6.0
+      assert scaled(2.0, 3.0, exact: true) == 6.0
+      assert padded(1) == "plain"
+      assert padded(1, width: 4) == "wide"
+  }
+
+  test option_not_declared {
+      # expect-error(operator, "operator.no_candidate")
+      assert scaled("a", 3, exact: true) == "a"
+  }
+  ```
+
+  `exact` is declared by the first candidate of `scaled` alone: the call
+  for a `str` that names it admits no candidate (condition 2). `width`
+  has no default, so `padded(1)` does not admit the first candidate of
+  `padded`, and selects the second (condition 3).
+
+  GEN-6g. **Defaults.** A candidate may give any of its inputs a
+  default. For a parameter its operator declares, it takes the
+  operator's default where it writes none of its own and its own
+  parameter admits that default.
+
+  1. A candidate may give any of its inputs a default.
+  2. Of a parameter the operator declares, a default the candidate
+     writes is the candidate's.
+  3. A candidate that writes none takes the operator's, where its own
+     parameter admits that default (UNIT-8): one it marks `var` admits
+     none (FN-15), and an `i64` no `null` (TYPE-14).
+  4. Where it takes none from the operator it has only the `null` that a
+     parameter written `T?` has of itself (UNIT-8).
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.candidate_defaults
+
+  operator scale(value: f64, by: f64 = 2.0) -> f64
+
+  impl const fn scale(value: f64, by: f64 = 3.0) -> f64 => value * by
+
+  operator grow(value: f64, by: f64 = 2.0) -> f64
+
+  impl const fn grow(value: f64, by: f64) -> f64 => value * by
+
+  operator choose<T>(value: T, zero: T? = null) -> T
+
+  impl const fn choose<T>(value: T, zero: T? = null) -> T => value
+  impl const fn choose(value: i64, zero: i64) -> i64 => zero
+
+  test own_default {
+      assert scale(1.0) == 3.0
+      assert choose(1) == 1
+  }
+
+  test operator_default {
+      assert grow(1.0) == 2.0
+  }
+  ```
+
+  `scale(1.0)` is given 3.0, the candidate's default (condition 2), and
+  `grow(1.0)` 2.0, the operator's (condition 3). `null` is no default
+  for the `i64` of the second candidate of `choose`, so it has none, and
+  `choose(1)` selects the first (condition 4; GEN-6f, condition 4).
+
+  GEN-6h. **Candidates that tie.** Two candidates that some call would
+  match equally, with no other candidate the more specific for it, are
+  warned of where they are declared, before any call is written. The
+  call itself rejects.
+
+  1. The candidates of an operator are meant to stay resolvable
+     together: once defaults fill what a call omits, no call matches two
+     of them equally.
+  2. Two that some call would match equally, with no other candidate the
+     more specific for it, are a warning, reported at each of the two
+     (`operator.candidates_tie`), and the call that does match them
+     equally rejects (`operator.ambiguous`, GEN-5).
+  3. A candidate that takes exactly what ties is the more specific and
+     ends it.
+  4. Neither of two that tie is ever taken for its place in the source
+     (GEN-5).
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.candidates_resolvable
+
+  operator amb<A, B>(a: A, b: B) -> i64
+
+  impl const fn amb<B>(a: i64, b: B) -> i64 => 1
+  impl const fn amb<A>(a: A, b: i64) -> i64 => 2
+  impl const fn amb(a: i64, b: i64) -> i64 => 3
+
+  test resolvable {
+      assert amb(1, "a") == 1
+      assert amb("a", 1) == 2
+      assert amb(1, 1) == 3
+  }
+  ```
+
+  The third candidate takes exactly what the first two tie on, two
+  `i64`, and no candidate warns (condition 3). Deliberate rejections,
+  bounded fragment: without the third candidate each of the first two
+  warns, and `amb(1, 1)` rejects (`operator.ambiguous`). With candidates
+  `add(lhs: i64 = 1, rhs: i64 = 1)` and
+  `add(lhs: f64 = 1.0, rhs: f64 = 2.0)`, each warns, and `add()` is such
+  a call.
+
+  GEN-6i. **Value and temporal candidates.** An operator may have
+  candidates of both kinds. Two with the same parameter types do not
+  tie: GEN-5 selects between them by where the call is written and by
+  what it is given. A value candidate that alone admits temporal
+  arguments is lifted, and a temporal candidate of `setitem_` or
+  `setattr_` takes no place that holds an ordinary value.
+
+  1. A value candidate and a temporal candidate with the same parameter
+     types stay resolvable: GEN-5 selects between them, by A1 where the
+     call's setting takes value candidates alone and by R8 elsewhere.
+  2. Where the arguments are temporal and the value candidate alone
+     admits the call, it is lifted (FN-6), but for one that marks a
+     parameter `var`, which takes no connection there (GEN-5, A2).
+  3. Nor does a temporal candidate of `setitem_` or `setattr_` take a
+     place that holds an ordinary value, whatever its other arguments
+     are (GEN-5, A2; GEN-21).
+  4. Scalar specialization may accept a constant where the contract
+     admits temporal lifting; it cannot require temporal data for a
+     declared const argument.
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.candidate_roles
+
+  operator doubled<T>(value: T) -> T
+
+  impl const fn doubled(value: i64) -> i64 => value * 2
+  impl fn doubled(value: i64) -> i64 => value * 3
+
+  operator tripled<T>(value: T) -> T
+
+  impl const fn tripled(value: i64) -> i64 => value * 3
+
+  fn wired(count: i64) -> i64 => doubled(count)
+
+  fn lifted(count: i64) -> i64 => tripled(count)
+
+  test roles {
+      assert doubled(2) == 4
+      assert eval wired(count: [2]) == [6]
+      assert eval lifted(count: [2]) == [6]
+  }
+  ```
+
+  `doubled(2)` in the test selects the value candidate, and
+  `doubled(count)` in `wired` the temporal one (condition 1).
+  `tripled(count)` has the value candidate alone, and lifts it
+  (condition 2).
+
+  GEN-6j. **Alike but for the kind of a function.** A value candidate
+  may take as `const fn(...)` the function its operator declares
+  `fn(...)` (GEN-6c). Beside a temporal candidate that takes it as
+  `fn(...)`, the function the call gives decides which admit it.
+
+  1. A value candidate and a temporal candidate alike but for a
+     parameter that takes a function (FN-17), `const fn(...)` in the
+     value one and `fn(...)` in the temporal one, are of the same
+     parameter types (GEN-5, R8), and stay resolvable.
+  2. A temporal function is taken by the `fn(...)` alone (FN-17), so the
+     temporal candidate alone admits it (GEN-5, A3): [value code](#terms) selects
+     it and then rejects (`call.role`), and in a value function or a
+     runtime body, which select among the value candidates (GEN-5, A1),
+     no candidate admits the call (`operator.no_candidate`).
+  3. Where both take the function given, a value function, which the
+     `fn(...)` lifts (FN-17), or an anonymous function, which takes the
+     kind of either, R8 selects as between any two of the same parameter
+     types.
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.candidate_function_kind
+
+  operator applied<V>(f: fn(V) -> V, x: V) -> V
+
+  impl const fn applied(f: const fn(i64) -> i64, x: i64) -> i64 => f(x)
+  impl fn applied(f: fn(i64) -> i64, x: i64) -> i64 => f(x) + 100
+
+  const fn inc(x: i64) -> i64 => x + 1
+
+  fn step(x: i64) -> i64 => x + 2
+
+  fn stepped(count: i64) -> i64 => applied(step, count)
+
+  const fn in_value(n: i64) -> i64 => applied(inc, n)
+
+  test kinds {
+      assert eval stepped(count: [1]) == [103]
+      assert in_value(1) == 2
+  }
+
+  test temporal_function_in_value_code {
+      # expect-error(function-kind, "call.role")
+      assert applied(step, 1) == 3
+  }
+  ```
+
+  `step` is temporal, so the temporal candidate alone admits it:
+  `applied(step, count)` selects it, and `applied(step, 1)` in the test
+  selects it and rejects (condition 2). Bounded fragment of that module:
+  `applied(step, n)` in a value function has no candidate
+  (`operator.no_candidate`). Both candidates take `inc`, so R8 selects
+  (condition 3): `applied(inc, 1)` in a test the value candidate, and
+  `applied(inc, count)` in [composition](#terms) the temporal one, which
+  lifts `inc`.
+- **GEN-7.** The body of a generic declaration is checked in two places:
+  once where it is declared, for what holds whatever
+  [generic arguments](#terms) it is given, and once in each
+  [instance](#terms), for what that instance's generic arguments decide.
+  This rule says which check is made in which place; none is made in
+  both.
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.generic_body
+
+  const fn less<T>(a: T, b: T) -> bool requires T in {i64, f64} => a < b
+
+  # expect-error(type, "type.mismatch")
+  const fn keep<T>(a: T) -> i64 => a
+
+  operator shown<T, R>(value: T) -> R
+
+  impl const fn shown<T>(value: T) -> str => "value"
+  impl const fn shown(value: i64) -> i64 => value
+
+  const fn label<T>(value: T) -> str {
+      let text = shown(value)
+      return text
+  }
+
+  test instances {
+      assert less(1, 2)
+      assert less(1.5, 2.0)
+      assert label(true) == "value"
+  }
+
+  test one_instance_rejects {
+      # expect-error(type, "type.mismatch")
+      assert label(7) == "value"
+  }
+  ```
+
+  `keep` rejects where it is declared, with no call: a `T` is no `i64`,
+  though a call might give one (D1). `less` is accepted there, since `<`
+  has a [candidate](#terms) for each listed type (D2). `label` is
+  accepted too. In the instance `label(7)` makes, `shown(value)` selects
+  the second candidate and `text` is an `i64`, which `return text` does
+  not fit: that instance rejects, at the call that makes it (I3).
+
+  The two places:
+
+  1. Where it is declared, the body is judged by what the declaration's
+     `requires` states, for all that holds whatever generic arguments it
+     is given: the entries D1 to D4.
+  2. Each instance, the declaration with the generic arguments a call
+     gives (GEN-13), is judged for what those arguments decide, and for
+     that alone: the entries I1 to I11.
+  3. Both lists are closed for a body: each thing judged of it is judged
+     in one of the two places.
+  4. What is no body is judged by its own rule and is no entry here: a
+     signature and the kind of each parameter (GEN-1, GEN-13), a default
+     (UNIT-7, UNIT-8), a generic struct's or [operator](#terms)'s
+     declaration, and a candidate against its operator (GEN-6).
+  5. What D rejects is rejected where the declaration is written,
+     whatever its calls give: no call excuses it, and it needs none to
+     be reported.
+  6. What D admits is judged again for the generic arguments a call
+     gives only as an entry of I says. GEN-7p says where an instance
+     rejects.
+  7. Choosing a specialization does not authorize unrelated operations
+     or reify a type/size parameter as an ordinary numeric runtime
+     value.
+
+  Where it is declared:
+
+  | Entry | What is judged | Rejects with | Detail |
+  | --- | --- | --- | --- |
+  | D1 | The body under every rule of the language, each [generic parameter](#terms) standing for what the `requires` says of it | The code the rule gives | GEN-7a |
+  | D2 | A use of an operator whose candidate a call of the declaration decides (GEN-5) | `operator.no_candidate` | GEN-7b |
+  | D3 | A call of a function, or an application of a struct, that has a `requires` of its own | `requires.unmet` | GEN-7c |
+  | D4 | A conversion or a function-type match under a [membership](#terms): every listed type admits it (GEN-3) | `type.mismatch` | GEN-7d |
+
+  In each instance:
+
+  | Entry | What is judged | Rejects with | Detail |
+  | --- | --- | --- | --- |
+  | I1 | The candidate of each use of an operator that D2 admitted, and the conversion or the function of D4 (GEN-5) | The code the use written out would have | GEN-7e |
+  | I2 | What the selected candidate asks of the call (FN-15, FN-20) | The code the call written out would have | GEN-7f |
+  | I3 | The type the selected candidate gives, and each use the body makes of it | The code the body written out would have | GEN-7g |
+  | I4 | A body that gives no result, a type parameter being bound to none (GEN-1) | `type.mismatch` | GEN-7h |
+  | I5 | A constant index of a fixed-size list, where a generic value parameter decides the size or the index (GEN-21) | The code GEN-21 gives: proposed there, `list.index` | GEN-7i |
+  | I6 | What a generic argument unrolls or selects (CTRL-15, CTRL-16) | The code the [pass](#terms), the branch or the call written out would have | GEN-7j |
+  | I7 | The instances a call makes, within the implementation's bound (GEN-13) | `generic.instance_limit` | GEN-7k |
+  | I8 | Every other rule that rejects for the value of a constant, where a generic argument decides it (UNIT-13) | The code the rule gives | GEN-7l |
+  | I9 | The delta of a type that names a type parameter (TYPE-16) | `delta.unsupported_shape`; for the window's read, `payload.unguarded` | GEN-7m |
+  | I10 | An application of a generic struct in which an argument is an [expansion](#terms) of a type pack (GEN-10) | `generic.argument_count` | GEN-7n |
+  | I11 | A type parameter that the instance binds to `signal`, with `?` or without (TYPE-12, TYPE-14) | `signal.position` | GEN-7o |
+
+  GEN-7a. **The body where it is declared (D1).** Where it is declared a
+  body is checked as any body is, with each generic parameter an
+  unknown: a type of which only the `requires` is known, or a constant
+  whose value is not known.
+
+  1. The body is judged under every rule of the language, a type
+     parameter standing for a type of which the `requires` says all that
+     is known, and a value parameter, a list's size among them (GEN-13),
+     read as the constant it is, of a value not known: in
+     `fn f<T, N>(items: list<T, N>)`, `N` may be a range's bound,
+     `0..<N`, or an index.
+  2. No rule rejects here for the value such a constant has, D2 and D3
+     aside: I5 and I8 judge that.
+  3. A generic struct applied to an expansion of a type pack is admitted
+     here where, for some number of types the pack's cardinality admits,
+     the whole list of arguments, those written beside the expansion
+     with the pack's types, is one the struct takes (GEN-10): I10 judges
+     the list an instance has.
+  4. What names no generic parameter is judged as in a declaration that
+     has none: a loop unrolled over what names none has its passes here,
+     and a constant `if` in a pass, where its condition names none,
+     composes the branch it selects (CTRL-16).
+  5. Any other `if` checks both its branches, whatever its condition,
+     but where I6 selects one.
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.generic_declared
+
+  const fn total<N>(items: list<i64, N>) -> i64 {
+      var sum = 0
+      for i in 0..<N { sum += items[i] }
+      return sum
+  }
+
+  # expect-error(type, "type.mismatch")
+  const fn keep<T>(a: T) -> i64 => a
+
+  const fn either<T>(a: T, flag: bool) -> i64 {
+      if flag { return 1 }
+      # expect-error(type, "type.mismatch")
+      return a
+  }
+
+  test declared {
+      let xs: list<i64, 3> = [1, 2, 3]
+      assert total(xs) == 6
+  }
+  ```
+
+  `total` reads `N` as a range's bound, its value not known
+  (condition 1). `keep` rejects where it is declared. So does `either`:
+  both branches of its `if` are checked, whatever `flag` is
+  (condition 5).
+
+  GEN-7b. **An operator the body uses (D2).** Where a call of the
+  declaration decides which candidate a use of an operator selects, the
+  body may make that use only where a candidate is known to take it.
+
+  1. D2 judges a use of an operator whose candidate a call of the
+     declaration decides (GEN-5). The uses:
+
+     - A call of the operator, by name or by symbol, that names a
+       generic parameter in the type of an argument, in an
+       [option](#terms) or a generic argument it gives (GEN-6, GEN-8),
+       or in the output it requests
+     - An operator given where a function type is expected (FN-17),
+       where that type or a generic argument written with the operator
+       names one
+     - A call given a function the body's own parameter holds, where a
+       candidate requires a law of it (GEN-18)
+
+  2. The use is admitted where the requirements make a candidate known
+     to take it, in one of four ways.
+
+     - A candidate takes every generic argument, and every function,
+       they admit
+     - A [named operator requirement](#terms) states the call (GEN-16)
+     - Under a membership of a type parameter each listed type has one,
+       and under a membership of a value parameter given as an option
+       each listed value has one that [admits](#terms) it (GEN-3, GEN-6)
+     - In a loop over the fields of a struct, an `each` holds of the
+       field's type (GEN-10)
+
+  3. An operator called in a pass of I6 is still one the requirements
+     make known.
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.generic_operator_use
+
+  const fn less<T>(a: T, b: T) -> bool requires T in {i64, f64} => a < b
+
+  operator kind_of<V>(value: V) -> i64
+
+  impl const fn kind_of(value: i64) -> i64 => 1
+  impl const fn kind_of<T>(value: T) -> i64 requires !(T == i64) => 2
+
+  const fn wrap<U>(value: U) -> i64 requires kind_of(U) -> i64 => kind_of(value)
+
+  # expect-error(operator, "operator.no_candidate")
+  const fn bare_less<T>(a: T, b: T) -> bool => a < b
+
+  # expect-error(operator, "operator.no_candidate")
+  const fn bare_wrap<U>(value: U) -> i64 => kind_of(value)
+
+  test known_candidate {
+      assert less(1, 2)
+      assert wrap(7) == 1
+      assert wrap(true) == 2
+  }
+  ```
+
+  `<` has a candidate for two `i64` and one for two `f64`, so `less`
+  compares under its membership. The requirement of `wrap` states its
+  call. `bare_less` rejects where it is declared, as no candidate of `<`
+  takes every `T`; so does `bare_wrap`, as the two candidates of
+  `kind_of` between them take every `U` and neither takes every one.
+
+  GEN-7c. **A `requires` of what the body calls (D3).** Where the body
+  calls a function, or applies a struct, that has a `requires` of its
+  own, the caller states enough to satisfy the callee.
+
+  1. D3 judges a call of a function, or an application of a struct, that
+     has a `requires` of its own: the body's stated requirements make
+     that `requires` known to hold for what the call gives, a type, the
+     type of a value parameter (GEN-13), the value of one or a constant
+     worked out from it, and a law of a function the body's own
+     parameter holds (GEN-18) alike.
+  2. They make it known where it holds for everything they admit: under
+     a membership, for each listed type or value.
+  3. A [condition](#terms) on what names no generic parameter and no
+     such function holds or does not, as in a declaration that has none.
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.generic_requires_of_callee
+
+  const fn bounded<T>(a: T) -> T requires T in {i64, f64} => a
+
+  const fn relay<U>(a: U) -> U requires U in {i64, f64} => bounded(a)
+
+  const fn narrow<U>(a: U) -> U requires U == i64 => bounded(a)
+
+  # expect-error(constraint, "requires.unmet")
+  const fn bare_relay<U>(a: U) -> U => bounded(a)
+
+  const fn one_only<const X: f64>(v: f64) -> f64 requires X == 1.0 => v
+
+  const fn outer<const Y: f64>(v: f64) -> f64 requires Y == 1.0 => one_only<Y>(v)
+
+  # expect-error(constraint, "requires.unmet")
+  const fn bare_outer<const Y: f64>(v: f64) -> f64 => one_only<Y>(v)
+
+  test stated {
+      assert relay(1) == 1
+      assert narrow(2) == 2
+      assert outer<1.0>(2.5) == 2.5
+  }
+  ```
+
+  `relay` and `narrow` state enough for `bounded`, and `outer` for
+  `one_only`. `bare_relay` rejects where it is declared, though each
+  call may give an `i64`, and `bare_outer` though each may give 1.0.
+
+  GEN-7d. **A conversion a membership authorizes (D4).** Under a
+  membership the body may convert, or match a function type, as every
+  listed type allows, and not otherwise.
+
+  1. D4 judges a conversion or a function-type match under a membership:
+     every listed type admits it (GEN-3).
+  2. It is judged at any place that expects a type (an annotation, a
+     `var`, a result, an operand, an element, an argument; EXPR-5) and
+     at a parameter of function type (FN-17).
+
+  Deliberate rejections, complete module:
+
+  ```hgl
+  module examples.generic_membership_conversion
+
+  abstract struct Base<A> { value: A }
+
+  struct Child<T>: Base<T> { label: str }
+
+  # expect-error(type, "type.mismatch")
+  const fn bare_parent<T>(x: Child<T>) -> Base<i64> => x
+
+  # expect-error(type, "type.mismatch")
+  const fn str_parent<T>(x: Child<T>) -> Base<i64> requires T in {str} => x
+
+  struct Stamp<A> { a: A }
+
+  const fn stamp_of(s: Stamp<i64>) -> i64 => s.a
+
+  const fn apply_stamp<U>(s: Stamp<U>, f: const fn(Stamp<U>) -> i64) -> i64 => f(s)
+
+  # expect-error(type, "type.mismatch")
+  const fn bare_go<T>(s: Stamp<T>) -> i64 => apply_stamp(s, stamp_of)
+  ```
+
+  Nothing makes a `Child<T>` a `Base<i64>` for an unresolved `T`, and a
+  `Child<str>` is none. Nothing makes `stamp_of` a
+  `const fn(Stamp<T>) -> i64` either. Accepted illustration, bounded
+  fragment of that module:
+
+  ```hgl
+  const fn parent<T>(x: Child<T>) -> Base<i64> requires T in {i64} => x
+
+  const fn go<T>(s: Stamp<T>) -> i64 requires T in {i64} => apply_stamp(s, stamp_of)
+  ```
+
+  Under `requires T in {i64}` the one listed type admits each: a
+  `Child<i64>` is a `Base<i64>` (TYPE-3), and `stamp_of` takes a
+  `Stamp<i64>`.
+
+  GEN-7e. **Each instance selects its own candidate (I1).** D2 and D4
+  judge a use once, for every instance. Each instance then selects its
+  own candidate, conversion or function, as the same use written with
+  the instance's types and values does, and rejects where that use
+  would.
+
+  1. I1 judges the candidate of each use of an operator that D2
+     admitted, and the conversion or the function of D4: each instance
+     selects its own (GEN-5), as the same use written with the
+     instance's types and values does, with the output a call requests.
+  2. It is one the call's setting admits: a
+     [value candidate](#terms) in a node's hook or a value function and,
+     where a graph is built, a [temporal candidate](#terms) before a
+     value candidate that would be [lifted](#terms), no value candidate
+     that marks a parameter `var` where an argument is a
+     [connection](#terms), no temporal one that marks it for a place
+     that holds an ordinary value, and the value candidate for an
+     all-scalar call.
+  3. An assignment into a connection whose type has no temporal
+     candidate rejects here (GEN-16, GEN-21).
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.generic_instance_candidate
+
+  operator kind_of<V>(value: V) -> i64
+
+  impl const fn kind_of(value: i64) -> i64 => 1
+  impl const fn kind_of<T>(value: T) -> i64 requires !(T == i64) => 2
+
+  const fn wrap<U>(value: U) -> i64 requires kind_of(U) -> i64 => kind_of(value)
+
+  test own_candidate {
+      assert wrap(7) == 1
+      assert wrap(true) == 2
+  }
+  ```
+
+  The instance `wrap(7)` makes selects the first candidate of `kind_of`,
+  and the one `wrap(true)` makes the second. Deliberate rejection,
+  bounded fragment: with `operator amb<A, B>(a: A, b: B) -> i64`,
+  candidates for `(i64, B)`, for `(A, i64)` and for `(A, B)`, and
+  `const fn pair<T>(a: T, b: T) -> i64 => amb(a, b)`, `pair` is accepted
+  where declared, as the third candidate takes every `T`, and
+  `pair("a", "b")` selects it. `pair(1, 1)` rejects at that call
+  (`operator.ambiguous`), as `amb(1, 1)` does (GEN-6).
+
+  GEN-7f. **What the selected candidate asks (I2).** What the candidate
+  an instance selects marks `var` or `const`, or expects, is checked in
+  that instance: D2 does not check it.
+
+  1. I2 judges what the selected candidate asks of the call: a `var`
+     parameter is given a place (FN-15), a `const` parameter a constant,
+     and no `expect` of it is false of the constants the call gives
+     (FN-20).
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.generic_instance_asks
+
+  operator bump<T>(value: T) -> i64
+
+  impl const fn bump<T>(value: T) -> i64 => 2
+  impl const fn bump(var value: i64) -> i64 {
+      value += 1
+      return 1
+  }
+
+  const fn through<T>(value: T) -> i64 => bump(value)
+
+  test admitted {
+      assert through("a") == 2
+  }
+
+  test place_asked {
+      # expect-error(name, "binding.immutable")
+      assert through(3) == 1
+  }
+  ```
+
+  The first candidate admits the body of `through`, and `through("a")`
+  selects it. `through(3)` selects the second, whose `var` parameter the
+  immutable `value` cannot be given: that instance rejects, as
+  `bump(value)` written with an `i64` parameter would.
+
+  GEN-7g. **The type the selected candidate gives (I3).** Candidates of
+  one operator may give different types, so what a call in the body is,
+  and whether the body may use it so, is settled in each instance.
+
+  1. I3 judges the type the selected candidate gives: the call is of
+     that type in the instance, and each use the body makes of it is
+     judged there, as for the same body written with the instance's
+     types.
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.generic_instance_result
+
+  operator fetch<T, R>(value: T) -> R
+
+  impl const fn fetch<T>(value: T) -> i64 => 5
+  impl const fn fetch(value: i64) -> str => "other"
+
+  const fn inferred<T>(value: T) -> i64 {
+      let answer = fetch(value)
+      return answer
+  }
+
+  const fn asked<T>(value: T) -> i64 {
+      let answer: i64 = fetch(value)
+      return answer
+  }
+
+  operator items_of<T, C>(value: T) -> C
+
+  impl const fn items_of<T>(value: T) -> list<i64, 2> => [1, 2]
+  impl const fn items_of(value: i64) -> list<i64, 3> => [value, value + 1, value + 2]
+
+  const fn first_of<T>(value: T) -> i64 => items_of(value)[0]
+
+  test own_result {
+      assert inferred("s") == 5
+      assert asked(3) == 5
+      assert first_of(5) == 5
+      assert first_of("s") == 1
+  }
+
+  test result_does_not_fit {
+      # expect-error(type, "type.mismatch")
+      assert inferred(3) == 5
+  }
+  ```
+
+  In the instance `inferred(3)` makes, `fetch(value)` selects the second
+  candidate, `answer` is a `str`, and `return answer` does not fit.
+  `asked(3)` is 5: its `let` requests an `i64`, which the second
+  candidate does not give. Each instance of `first_of` indexes the list
+  its own candidate gives.
+
+  GEN-7h. **A body that gives no result (I4).** A type parameter that is
+  the result may be bound to none (GEN-1). The body is then that of a
+  function with no result.
+
+  1. I4 judges a body that gives no result, a type parameter being bound
+     to none: it is judged as that of a function that declares no result
+     (FN-7).
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.generic_no_result
+
+  fn record(value: i64) {
+  }
+
+  fn plus_one(value: i64) -> i64 => value + 1
+
+  fn through<R>(f: fn(i64) -> R, a: i64) -> R => f(a)
+
+  fn returned<R>(f: fn(i64) -> R, a: i64) -> R { return f(a) }
+
+  fn counted(count: i64) -> i64 => through(plus_one, count)
+
+  fn recorded(count: i64) {
+      through(record, count)
+  }
+
+  fn rejected(count: i64) {
+      # expect-error(type, "type.mismatch")
+      returned(record, count)
+  }
+
+  test gives_result {
+      assert eval counted(count: [1, 2]) == [2, 3]
+  }
+  ```
+
+  `record` gives none, so R is none in the instance
+  `through(record, count)` makes: its body `=> f(a)` is a statement. In
+  the instance of `returned`, `{ return f(a) }` returns a value where
+  the function declares no result, and rejects.
+
+  GEN-7i. **A constant index (I5).** An index and a list's size may each
+  be a constant that a generic argument decides. Whether the index is
+  within the size is known only where both are, in the instance.
+
+  1. I5 judges a constant index of a `list<V, N>` or of an
+     `atomic<list<V, N>>` (EXPR-7, GEN-21), where the size or the index
+     is a generic value parameter or is worked out from one, so that the
+     two are known together only here.
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.generic_constant_index
+
+  const fn head<T, N>(xs: list<T, N>) -> T => xs[0]
+
+  test index {
+      let xs: list<i64, 2> = [7, 8]
+      assert head(xs) == 7
+  }
+  ```
+
+  `head` is accepted where declared (GEN-7a, condition 2). Deliberate
+  rejection, bounded fragment: `head(none)` for a `none` that is a
+  `list<i64, 0>` rejects at that call (GEN-21; proposed code
+  `list.index`).
+
+  GEN-7j. **What a generic argument unrolls or selects (I6).** A loop
+  over what a generic argument decides has its passes only in an
+  instance, and what each composes is checked there. So is the branch of
+  a constant `if` in such a pass, or on `key in arg_keys(Ps)`, and a
+  pack given to a call.
+
+  1. A loop unrolled, as a statement or as a loop form (EXPR-17, FN-19),
+     has its passes only where what it is over is known, and what each
+     pass composes is judged here. It is over one of these.
+
+     - The keys of a pack among the declaration's generic parameters
+       (GEN-17)
+     - The fields of a struct that a type parameter stands for (GEN-10)
+     - A range or a fixed-size list whose bound or size names a generic
+       value parameter (EXPR-16)
+
+  2. The branch a constant `if` selects where a generic argument decides
+     it: in a pass, by a condition that names a generic value parameter
+     or the name of such a loop, and by `key in arg_keys(Ps)` for such a
+     pack, in a pass or outside one.
+  3. The pack given to a call (FN-19).
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.generic_unrolled
+
+  fn tagged<R, ...Ps, ...As, const key: str = "key">(
+      f: fn(...{Ps}) -> R,
+      args: ...{As for f without key},
+  ) -> R {
+      let given = {for arg in arg_keys(Ps):
+          if arg == key { "fixed" } else if arg in arg_keys(As) { args[arg] }}
+      return f(...given)
+  }
+
+  fn labelled(key: str, price: f64) -> str => key
+
+  fn numbered(key: i64, price: f64) -> f64 => price
+
+  fn two(price: f64) -> str => tagged(labelled, price)
+
+  fn three(price: f64) -> f64 {
+      # expect-error(type, "type.mismatch")
+      return tagged(numbered, price)
+  }
+
+  test passes {
+      assert eval two(price: [1.5]) == ["fixed"]
+  }
+  ```
+
+  The loop of `tagged` is over the keys of `Ps`, which each instance
+  knows (condition 1). In the instance `tagged(labelled, price)` makes,
+  the pass for `key` gives `"fixed"` and the pass for `price` the
+  argument. In the instance for `numbered` the pass for `key` gives a
+  `str`, and `f(...given)` gives it to a parameter that is an `i64`:
+  that instance rejects (condition 3).
+
+  GEN-7k. **The instances a call makes (I7).** One instance may call
+  for another. A call that would make instances without end rejects.
+
+  1. I7 judges the instances a call makes: the one its generic arguments
+     name, and those that instance's body calls for, at any depth,
+     within the implementation's bound (GEN-13).
+  2. Where I7 does not hold, the program rejects as GEN-13 says.
+
+  Deliberate rejection, complete module:
+
+  ```hgl
+  module examples.generic_instance_limit
+
+  const fn climb<const N: i64>(x: i64) -> i64 {
+      if x <= 0 { return N }
+      return climb<N + 1>(x - 1)
+  }
+
+  # expect-error(type, "generic.instance_limit")
+  const fn climbed() -> i64 => climb<0>(3)
+  ```
+
+  `climb<N>` calls for `climb<N + 1>` whatever `x` is, so `climb<0>(3)`
+  makes `climb<0>`, `climb<1>` and on without end where the program is
+  compiled, and rejects at that call, though a run of it would return 3.
+
+  GEN-7l. **The value of a constant (I8).** A rule that rejects a
+  constant for its value, a duplicate label or a size that is no size,
+  is applied where the value is known: in the instance, for a constant a
+  generic argument decides, D2 and D3 aside.
+
+  1. As I5 judges an index, so every other rule that rejects for the
+     value of a constant is judged here, where the constant is a generic
+     value parameter or is worked out from one (UNIT-13). That head
+     decides which rules they are.
+  2. Such as: a `switch` label that duplicates another (CTRL-6), a size
+     that is no size (TYPE-10, TYPE-11), a number or a name that is no
+     member of its enum (TYPE-7), a key or a member written twice in a
+     dictionary or a set (EXPR-9), a duration or a key that TIME-8
+     bounds, and a constant expression that fails where a constant is
+     required (ERR-9).
+  3. The rejection of a call by an `expect` of the function it calls is
+     among them (FN-20), and for it a `Type` that names a type
+     parameter, `type(x)` of an `x: T`, is such a constant too
+     (TYPE-18).
+  4. The `requires` of what the body calls or applies is not among them:
+     D3 judges it, the value of a constant included.
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.generic_constant_value
+
+  const fn pick<const K: i64>(v: i64) -> str {
+      switch v {
+          case 1: return "one"
+          case K: return "other"
+      }
+      return "none"
+  }
+
+  test distinct_label {
+      assert pick<2>(2) == "other"
+      assert pick<2>(1) == "one"
+  }
+  ```
+
+  `pick` is accepted where declared, and so is `pick<2>(v)`. Deliberate
+  rejection, bounded fragment: `pick<1>(v)` rejects at that call
+  (`switch.duplicate_label`), the report naming the instance `pick<1>`
+  and the label `K`.
+
+  GEN-7m. **The delta of a type parameter (I9).** A `delta<T>` is
+  whatever the delta of the instance's type is, so whether that type has
+  one, and how it is read, is checked in the instance.
+
+  1. I9 judges the delta of a type that names a type parameter: a
+     `delta` type the body writes of one, `delta<T>` or `delta<Box<T>>`,
+     and the delta that `delta_value` of an endpoint of such a type
+     gives, its type written in the body or not (ERR-14).
+  2. It stays as written where it is declared and is the delta of the
+     instance's type here (TYPE-16).
+  3. A type that has none rejects: a `signal` and, proposed, a `Type` or
+     a type that holds one (TYPE-18).
+  4. A read of the delta of what the instance makes a window of a
+     duration rejects where its place is neither a `result` nor a
+     `delta<T>?` (TYPE-11): a place of `result<delta<T>, error>` or of
+     `delta<T>?` is one that every instance that has a delta admits
+     (ERR-14).
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.generic_delta
+
+  fn watch<T>(x: T) -> bool {
+      when modified(x) {
+          let d: result<delta<T>, error> = delta_value(x)
+          return true
+      }
+  }
+
+  fn counted(count: i64) -> bool => watch(count)
+
+  test delta_of_instance {
+      assert eval counted(count: [1, 2]) == [true, true]
+  }
+  ```
+
+  `watch` is accepted where declared, and so is `watch(count)`.
+  Deliberate rejections, bounded fragment, with `tick` a `signal` and
+  `prices` a connection of `rolling_window<f64, 3s, 2s>`: `watch(tick)`
+  rejects at that call (`delta.unsupported_shape`), the report naming
+  the instance and the `delta<T>`. `watch(prices)` is accepted; with
+  `let d: delta<T> = delta_value(x)` in the body's place it rejects at
+  that call (`payload.unguarded`), and `watch(count)` is still accepted.
+
+  GEN-7n. **A pack expansion given to a struct (I10).** `Pair<...Ts>`
+  gives a struct as many arguments as the pack holds, a number only an
+  instance knows.
+
+  1. I10 judges an application of a generic struct in which an argument
+     is an expansion of a type pack among the declaration's generic
+     parameters (GEN-10), `Pair<...Ts>`, wherever the body writes it: in
+     an annotation, a construction or a generic argument.
+  2. The expansion stands for as many arguments as its pack holds in the
+     instance, and the struct takes the whole list, the arguments
+     written beside the expansion with those, or does not, as in the
+     same application written with the instance's types.
+
+  Accepted illustration and deliberate rejections, bounded fragment:
+
+  ```hgl
+  struct Pair<A, B> { fields: tuple<A, B> }
+
+  const fn check<...Ts>(xs: tuple<...Ts>) -> bool {
+      let p: Pair<...Ts>? = null
+      return true
+  }
+
+  const fn flagged<...Ts>(xs: tuple<...Ts>) -> bool {
+      let p: Pair<bool, ...Ts>? = null
+      return true
+  }
+  ```
+
+  `Pair` takes `Pair<...Ts>` for a pack of two and `Pair<bool, ...Ts>`
+  for a pack of one. `check((1, 2))` and `flagged((1,))` are accepted.
+  `check((1,))` and `flagged((1, 2))` each reject at that call
+  (`generic.argument_count`), the report naming the instance and the
+  application. With `...Ts{3:*}`, `check` rejects where it is declared:
+  no length it admits fits (GEN-7a, condition 3).
+
+  GEN-7o. **A type parameter bound to `signal` (I11).** A `signal` is no
+  part of another type. Where an instance binds a type parameter to one,
+  the body is checked as if it were written with `signal`.
+
+  1. I11 judges a type parameter that the instance binds to `signal`,
+     with `?` or without: the body is judged as the same body written
+     with `signal` is, wherever a `signal` is no part of another type
+     (TYPE-12, TYPE-14).
+  2. That is: a connection of that type as an entry of a tuple or of a
+     list written out (EXPR-8, EXPR-9), or given to a field whose type
+     is a type parameter or the nullable of one that this connection
+     decides (TYPE-5, GEN-2); and a type the body writes with the
+     parameter that is none for a `signal`, `tuple<T, f64>`, `Box<T>` or
+     a local's `T`.
+  3. A field whose parameter the constructor's written arguments, the
+     type expected or another field decides has that type where the body
+     is declared, and D1 judges what it is given.
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.generic_signal
+
+  fn second_of<T>(x: T, bid: f64) -> f64 => (x, bid)[1]
+
+  fn priced(bid: f64) -> f64 => second_of(bid, bid)
+  ```
+
+  `second_of` is accepted where declared, and so is
+  `second_of(bid, bid)`. Deliberate rejection, bounded fragment: with
+  `tick` a `signal`, `second_of(tick, bid)` rejects at that call
+  (`signal.position`), the report naming the instance and the entry `x`:
+  `tuple<signal, f64>` is no type (EXPR-8).
+
+  GEN-7p. **Where an instance rejects.** A body's fault in one instance
+  is reported at the call, written outside every generic body, that led
+  to that instance, since the declaration itself is sound.
+
+  1. An instance in which an entry of I1 to I6 or I8 to I11 does not
+     hold rejects at the call that makes the instance, with the code its
+     entry gives.
+  2. The report names the instance and what in the body does not hold:
+     the call in the body, where the entry judges one, and else the
+     statement, the expression or the type.
+  3. Where one instance makes another, the call rejected is the one
+     written outside every generic body, and the report names each
+     instance on the way.
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.generic_instance_report
+
+  operator shown<T, R>(value: T) -> R
+
+  impl const fn shown<T>(value: T) -> str => "value"
+  impl const fn shown(value: i64) -> i64 => value
+
+  const fn label<T>(value: T) -> str {
+      let text = shown(value)
+      return text
+  }
+
+  const fn relabel<T>(value: T) -> str => label(value)
+
+  test through_two {
+      assert relabel(true) == "value"
+  }
+
+  test rejects_outside {
+      # expect-error(type, "type.mismatch")
+      assert relabel(7) == "value"
+  }
+  ```
+
+  `relabel(7)` makes the instance `relabel<i64>`, which makes
+  `label<i64>`, in which `return text` does not fit. The call rejected
+  is `relabel(7)`, written in the test, and the report names both
+  instances and `shown(value)`, the call in the body.
 - **GEN-8.** `instantiate` requests candidates, not calls or exports. `_` there
   retains a generic parameter. A call may supply its generic arguments as a
   generic constructor does, `count<i64>(3)`. It may supply the first of them
@@ -482,16 +2650,22 @@ expression; group a constant expression that uses them as operand data.
   literal, an enum member however it is written (TYPE-7), `Zero.nan` or
   `.nan`, a constant (UNIT-13), a generic value parameter in scope, or a
   constant expression of those. Any other rejects. A generic value parameter the call does not
-  give takes its default, when it has one. An operator's takes part in
-  the output requested, in GEN-2's order: what the call writes, then what
-  its place expects, then its arguments, and the default where none of
-  them says. For
+  give takes its default, when it has one, last of all and only where
+  resolution under GEN-2 and GEN-3 leaves it unresolved, whatever the
+  callee is, a function as an operator. An operator's, so resolved, takes
+  part in the output requested.
+  For
   `operator window<T, const size: i64 = 3>(value: T) -> list<T, size>`,
   `let xs = window<f64>(x)` requests a `list<f64, 3>`, and
-  `let ys: list<f64, 5> = window<f64>(x)` a `list<f64, 5>`.
+  `let ys: list<f64, 5> = window<f64>(x)` a `list<f64, 5>`; a
+  `const fn window` declared so gives the same two types.
 - **GEN-9.** Property clauses apply to explicit concrete domains. Missing
   metadata gives no algebraic guarantee. Recorded laws are contracts, not
   proofs authorizing reassociation across overflow or floating-point effects.
+  A domain that names a generic parameter is not concrete, and rejects
+  where it is declared (`property.domain`), as
+  `properties<T> { associative }` does on
+  `operator joined<T>(lhs: T, rhs: T) -> T`.
   A clause gives its properties to each domain it names:
   `properties<i64, f64> { associative }` declares the law for `i64` and
   for `f64`. The identity it gives is a value of each of those types, and
@@ -500,90 +2674,513 @@ expression; group a constant expression that uses them as operand data.
   where it is declared, and so do a domain that one clause names twice
   and a property that one clause gives twice, each with the code
   `property.duplicate`, at the later of the two.
-- **GEN-10.** Pack views preserve positional order or supplied named keys.
-  `each T in types(Ts)` checks every selected type; an empty conjunction is true.
-  `any T in types(Ts)` holds where its body holds for at least one, and
-  over none it does not hold. Where an `any` stands as a positive conjunct
-  and its body is an equality that names an unresolved generic, the first
-  element, in the pack's order, for which the equality can hold binds that
-  generic (GEN-3), and what follows is checked against the binding:
-  `any arg in arg_keys(As) { As[arg] == dict<K, Ps[arg]> }` holds where at
-  least one argument is a dictionary of its parameter's type, and K is the
-  key type of the first such. Where the body is a membership of a type in
-  a set of types that each name the unresolved generic, the first
-  element, in the pack's or the view's order, for which an alternative
-  can hold binds it, the alternatives of that element taken in the order
-  written, and what follows is checked against the binding:
+- **GEN-10.** A `requires` can ask something of every type in a pack, or
+  of every field of a struct, without knowing how many there are. This
+  rule gives the two quantifiers that do so, `each` and `any`, the views
+  they range over, how many arguments a [pack](#terms) takes, and how a
+  type pack is written among type arguments.
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.pack_views
+
+  const fn count_all<...Ts>(items: ...Ts) -> i64 requires each T in types(Ts) { T in {i64, f64} } => 1
+
+  const fn has_text<...Ts>(items: ...Ts) -> i64 requires any T in types(Ts) { T == str } => 2
+
+  test views {
+      assert count_all(1, 2.0) == 1
+      assert count_all() == 1
+      assert has_text(1, "a") == 2
+  }
+
+  test each_fails {
+      # expect-error(constraint, "requires.unmet")
+      assert count_all(1, "a") == 1
+  }
+
+  test any_over_none {
+      # expect-error(constraint, "requires.unmet")
+      assert has_text() == 2
+  }
+  ```
+
+  `count_all` asks that every type of `Ts` is an `i64` or an `f64`: it
+  holds for none, and not for a `str`. `has_text` asks that at least one
+  is a `str`: over none it does not hold.
+
+  1. Pack views preserve positional order or supplied named keys.
+  2. `schemas(pack)` is a runtime-only borrowed schema view, not a
+     storable value/result or general reflection facility.
+  3. A quantifier that does not hold may make its `requires` not hold.
+     A call of a function, or an application of a struct, whose
+     `requires` does not hold rejects (`requires.unmet`, GEN-3). A
+     [candidate](#terms) whose `requires` does not hold is not
+     [admitted](#terms) (GEN-5, A6), and a call of its
+     [operator](#terms) left with no candidate rejects
+     (`operator.no_candidate`).
+
+  | Of a pack or a view | Rejects | Detail |
+  | --- | --- | --- |
+  | `each` and `any` over a view | | GEN-10a |
+  | An `any` that binds a generic | | GEN-10b |
+  | How many arguments a pack takes | `pack.cardinality`; for a struct, `generic.argument_count` | GEN-10c |
+  | A type pack among type arguments, as an [expansion](#terms) | `generic.argument_count`, `type.not_a_type`. Proposed code, GEN-28 | GEN-10d |
+  | The view `field_types(S)` and how it is written | `field_types.form`, `name.unknown`, `type.not_a_type` | GEN-10e |
+  | `each` and `any` over a struct's fields | | GEN-10f |
+  | A requirement that repeats through `field_types` | Proposed code, GEN-24, where a requirement on the way holds only with the repeat left out | GEN-10g |
+  | What an `each` over fields makes known in a body | | GEN-10h |
+
+  GEN-29 to GEN-32 are proposed, and say more of an expansion: among
+  the [generic arguments](#terms) of a call, with a pattern, matched to
+  bind a pack, and of a pack that has keys.
+
+  GEN-10a. **`each` and `any`.** `each` holds where its body holds for
+  every element of a view, and `any` where it holds for at least one.
+  Over no element at all, `each` holds and `any` does not.
+
+  1. `each T in types(Ts)` checks every selected type; an empty
+     conjunction is true.
+  2. `any T in types(Ts)` holds where its body holds for at least one,
+     and over none it does not hold.
+  3. After `any`, a name and `in` make the quantifier; `any` is
+     otherwise the scalar type of that name.
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.pack_quantifiers
+
+  const fn all_whole<...Ts>(items: ...Ts) -> bool requires each T in types(Ts) { T == i64 } => true
+
+  const fn some_whole<...Ts>(items: ...Ts) -> bool requires any T in types(Ts) { T == i64 } => true
+
+  const fn held(value: any) -> bool => true
+
+  test quantifiers {
+      assert all_whole(1, 2)
+      assert all_whole()
+      assert some_whole("a", 2)
+  }
+  ```
+
+  `all_whole()` holds: an `each` over none is true. `some_whole()` would
+  not: an `any` over none does not hold. In `held`, `any` is followed by
+  no name and `in`, and is the type (condition 3).
+
+  GEN-10b. **An `any` that binds a generic.** An `any` that stands as a
+  positive conjunct of its `requires`, under no `!` and no `||`, can do
+  more than test: where its body would fix a
+  [generic parameter](#terms) that nothing has resolved yet, the first
+  element that fits decides it.
+
+  1. Where an `any` stands as a positive conjunct and its body is an
+     equality that names an unresolved generic, the first element, in
+     the pack's or the view's order, for which the equality can hold
+     binds that generic (GEN-3), and what follows is checked against the
+     binding.
+  2. Where the body of such an `any` is a [membership](#terms) of a type
+     in a set of types that each name the unresolved generic, the first element, in
+     the pack's or the view's order, for which an alternative can hold
+     binds it, the alternatives of that element taken in the order
+     written, and what follows is checked against the binding.
+  3. An alternative binds the one unresolved generic only where every
+     other part of it is resolved, T of a `strip_null(T)` it names
+     included, and the unresolved generic stands inside no `strip_null`
+     (GEN-3).
+  4. Where the generic is resolved already, by what the call writes, its
+     place, or an argument before (GEN-2), the `any` tests with it and
+     binds nothing.
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.pack_any_binds
+
+  const fn first_key<K, ...Ts>(items: ...Ts) -> K
+      requires any T in types(Ts) { T == list<K> } => items[0][0]
+
+  test binds {
+      let names: list<str> = ["a"]
+      let sizes: list<i64> = [7]
+      assert first_key(names, sizes) == "a"
+  }
+  ```
+
+  `K` is resolved by nothing else, so the first type of `Ts` that is a
+  `list<K>` binds it: a `list<str>`, and K is `str` (condition 1).
+  Bounded fragments, with `As` the arguments and `Ps` the parameters of
+  a function given (GEN-17):
+  `any arg in arg_keys(As) { As[arg] == dict<K, Ps[arg]> }` holds where
+  at least one argument is a dictionary of its parameter's type, and K
+  is the key type of the first such.
   `any arg in arg_keys(As) { As[arg] in {dict<K, Ps[arg]>, dict<K, strip_null(Ps[arg])>} }`
   holds where at least one argument is a dictionary of its parameter's
   type, or of that type without its outer `?` (GEN-3), K being the key
-  type of the first alternative that can hold. An alternative binds the
-  one unresolved generic only where every other part of it is resolved,
-  T of a `strip_null(T)` it names included, and the unresolved generic
-  stands inside no `strip_null` (GEN-3). Where the generic is resolved already, by
-  what the call writes, its place, or an argument before (GEN-2), the
-  `any` tests with it and binds nothing. After `any`, a name and `in`
-  make the quantifier; `any` is otherwise the scalar type of that name.
-  A cardinality follows the pack it bounds, on a pack parameter or a generic
-  pack parameter: `{n}`, `{n:*}`, and `{n:m}` mean exact, minimum, and
-  inclusive bounded arity, with m at least n. A call that gives a pack a
-  number of arguments its cardinality does not admit rejects
-  (`pack.cardinality`). A pack without one admits any
-  number of arguments, none included. A generic struct takes an argument for
-  each parameter that is no pack and, for its pack, as many as the pack
-  admits; one whose only parameter is a pack that admits none may be named
-  bare. An argument that names a type pack stands for as many as that pack
-  holds; where that is a range, the application rejects only when no length
-  in it fits. A type pack is given to `tuple` too: `tuple<Ts>` is the
-  tuple of the pack's types, in their order, and a parameter of that
-  type binds `Ts` from the tuple it is given. When `Ts` is empty,
-  `tuple<Ts>` is `tuple<>`. Passing `()` to a parameter of that type
-  binds `Ts` to the empty pack. The angle brackets are required even for
-  the empty tuple type.
-  `field_types(S)`, of a struct type `S`, is a view of its fields' types,
-  read where the program is compiled: the declared type of each field,
-  one for each, a field `S` has from a parent included, in the order a
-  loop over the struct takes them (CTRL-15). Each is the type TYPE-4
-  gives the field with the arguments `S` has: for `struct Box<T> { value: T }`,
-  the view of a `Box<i64?>` is `i64?`. It is the type declared, whatever
-  the field holds: a field of an abstract struct gives that struct. The
-  view is written after the `in` of an `each` or an `any` in a `requires`
-  (GEN-3), and nowhere else. `each T in field_types(S) { ... }` checks
-  every field's type, and holds for a struct that has no field, where an
-  `any` does not. It is tested wherever its `requires` is, as one term
-  of it, and reads no body. The whole `requires` decides (GEN-15): a
-  candidate whose `requires` does not hold is no candidate of the call
-  (GEN-5), nor of a named operator requirement that asks only whether
-  one exists (GEN-16), and a field that does not meet the `each` removes
-  the candidate only where the whole then does not hold.
-  `S == Raw || each T in field_types(S) { leaf(T) -> str }` admits a
-  `Raw` whatever its fields are. Over a type that is no
-  struct neither quantifier holds, and `S in struct` holds for concrete
-  structs alone (GEN-3), so `S in struct && each T in
-  field_types(S) { ... }` holds neither for an `i64` nor for an
-  abstract `S`, even with no fields, and rejects nothing.
-  Where testing a named operator requirement comes, through
-  this view and with no negation on the way, to the same requirement of
-  the same types, it holds there, so a struct that holds itself (TYPE-6)
-  meets a requirement that its other fields meet. Where a requirement
-  tested on the way to that repeat holds with the repeat left out and
-  does not hold with it counted, as where the repeat admits a second
-  candidate as specific as the one that took the types (GEN-5), the
-  program rejects as under a negation (GEN-16), at the call or the
-  requirement that began the whole test. Proposed: with the code
-  `requires.cycle`. Where the
-  whole `requires` cannot hold unless the `each` does, as where the
-  `each` is a positive conjunct of it, a loop in the body over a value
-  of `S` (CTRL-15) is judged where it is declared with a field of a type
-  the `each` holds of, so its body makes an operation known for the
-  field as a requirement of `T` does for a `T` (GEN-7), and each
-  instance has the loop's passes for the fields of `S`: for an abstract
-  `S`, only those `S` declares or inherits, not a concrete child's further
-  fields (CTRL-15). Under
-  any other `requires` the `each` makes nothing known in the body.
-  `schemas(pack)` is a runtime-only
-  borrowed schema view, not a storable value/result or general reflection
-  facility.
+  type of the first alternative that can hold (condition 2).
+
+  GEN-10c. **Cardinality.** A pack takes any number of arguments unless
+  a cardinality after it says how many.
+
+  1. A cardinality follows the pack it bounds, on a pack parameter or a
+     generic pack parameter: `{n}`, `{n:*}`, and `{n:m}` mean exact,
+     minimum, and inclusive bounded arity, with m at least n. An upper
+     bound below the lower rejects, at the upper bound
+     (`pack.cardinality`).
+  2. A call that gives a pack a number of arguments its cardinality does
+     not admit rejects (`pack.cardinality`).
+  3. A pack without one admits any number of arguments, none included.
+  4. A generic struct takes an argument for each parameter that is no
+     pack and, for its pack, as many as the pack admits; one whose only
+     parameter is a pack that admits none may be named bare. An
+     application that gives another number rejects, at the struct's name
+     (`generic.argument_count`, GEN-2).
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.pack_cardinality
+
+  const fn pair<...Ts{2}>(items: ...Ts) -> i64 => 2
+
+  const fn some(items: ...i64{1:*}) -> i64 => items[0]
+
+  const fn few(items: ...i64{1:2}) -> i64 => items[0]
+
+  const fn any_number(items: ...i64) -> i64 => 0
+
+  test admitted {
+      assert pair(1, "a") == 2
+      assert some(7, 8, 9) == 7
+      assert few(7, 8) == 7
+      assert any_number() == 0
+  }
+
+  test too_few {
+      # expect-error(type, "pack.cardinality")
+      assert pair(1) == 2
+  }
+
+  test too_many {
+      # expect-error(type, "pack.cardinality")
+      assert few(1, 2, 3) == 1
+  }
+  ```
+
+  `pair` takes exactly two, `some` one or more, `few` one or two, and
+  `any_number` any, none included. Bounded fragment for condition 4:
+  `struct Row<...Ts>`, whose only parameter is a pack that admits none,
+  may be named `Row`, and `Row<i64, str>` gives its pack two.
+
+  GEN-10d. **A type pack among type arguments.** A type pack is a
+  sequence of types and no type. Among type arguments it is written with
+  `...` before its name, and stands for its types in their order.
+
+  1. A type pack is given among type arguments as an expansion: `...`
+     before the pack's name, `Pair<...Ts>`, as a pack of values is given
+     to a call (FN-19).
+  2. Type arguments are the types of a `tuple` and the generic arguments
+     of a struct, of a call, and of a function or an operator given with
+     them and no call (FN-17).
+  3. An expansion stands for as many arguments as its pack holds, the
+     pack's types in their order, among whatever other arguments the
+     list writes.
+  4. Where the number the pack holds is a range, the application rejects
+     only when no length in it makes the whole list, the arguments
+     written beside the expansion with the pack's types, one the struct
+     takes (GEN-7, D1, I10). It rejects then at the struct's name
+     (`generic.argument_count`).
+  5. A type pack is no type (GEN-2). Outside an expansion its name is no
+     type argument, so `Pair<Ts>` and `tuple<Ts>` reject, at the name.
+     GEN-28 proposes the diagnostic code. Where one type is written it
+     rejects as no type (`type.not_a_type`): `list<Ts>`, `value: Ts`.
+  6. `tuple<...Ts>` is the tuple of the pack's types, in their order,
+     and a parameter of that type binds `Ts` from the tuple it is given.
+  7. When `Ts` is empty, `tuple<...Ts>` is `tuple<>`. Passing `()` to a
+     parameter of that type binds `Ts` to the empty pack. The angle
+     brackets are required even for the empty tuple type.
+
+  Accepted illustration, bounded fragment:
+
+  ```hgl
+  struct Pair<A, B> {
+      first: A
+      second: B
+  }
+
+  const fn echo<...Ts>(value: tuple<...Ts>) -> tuple<...Ts> => value
+
+  const fn boxed<...Ts>(value: tuple<...Ts>) -> bool {
+      let pair: Pair<...Ts>? = null
+      let flagged: tuple<bool, ...Ts>? = null
+      return true
+  }
+  ```
+
+  For a `Ts` of `i64` and `str`, `Pair<...Ts>` is `Pair<i64, str>` and
+  `tuple<bool, ...Ts>` is `tuple<bool, i64, str>` (condition 3).
+  `echo((1, "a"))` binds `Ts` to `i64` and `str` from the tuple, and
+  `echo(())` binds it to the empty pack (conditions 6 and 7). Deliberate
+  rejections: `value: tuple<Ts>` and `Pair<Ts>`, at `Ts` (GEN-28,
+  proposed: `pack.unexpanded`); `list<Ts>` and `value: Ts`
+  (`type.not_a_type`).
+
+  GEN-10e. **The view `field_types`.** `field_types(S)` is the list of
+  the declared types of the fields of a struct `S`. It is written in one
+  place only, after the `in` of an `each` or an `any`.
+
+  1. `field_types(S)`, of a struct type `S`, is a view of its fields'
+     types, read where the program is compiled: the declared type of
+     each field, one for each, a field `S` has from a parent included,
+     in the order a loop over the struct takes them (CTRL-15).
+  2. Each is the type TYPE-4 gives the field with the arguments `S` has:
+     for `struct Box<T> { value: T }`, the view of a `Box<i64?>` is
+     `i64?`. It is the type declared, whatever the field holds: a field
+     of an abstract struct gives that struct.
+  3. The view is written after the `in` of an `each` or an `any` in a
+     `requires` (GEN-3), and nowhere else.
+  4. It is given one argument, positional and written as a name: given
+     none, several, a named argument, or one that is no name, it rejects
+     (`field_types.form`). That code is of the argument's form alone.
+  5. The name stands in a type position and rejects there as any name
+     does, at the name: one that nothing binds with `name.unknown`
+     (UNIT-10), and one that binds no single type, a local, a function,
+     a generic value parameter or a type pack, with `type.not_a_type`.
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.field_types_form
+
+  struct Row {
+      id: i64
+      name: str
+  }
+
+  const fn whole<S>(value: S) -> bool requires each T in field_types(S) { T in {i64, str} } => true
+
+  # expect-error(name, "name.unknown")
+  const fn missing<S>(value: S) -> bool requires each T in field_types(Missing) { T == i64 } => true
+
+  test form {
+      assert whole(Row(id: 1, name: "a"))
+  }
+  ```
+
+  The view of a `Row` is `i64`, `str`, in the fields' order. `Missing`
+  is bound by nothing. Bounded fragment: `field_types()`,
+  `field_types(S, U)`, `field_types(s: S)`, `field_types(3)` and
+  `field_types((S))` reject (`field_types.form`): a name in parentheses
+  is not written as a name. `field_types(value)`, of a parameter
+  `value`, rejects with `type.not_a_type`.
+
+  GEN-10f. **`each` and `any` over a struct's fields.** The two
+  quantifiers range over a struct's fields as over a pack. Each is one
+  term of its enclosing `requires`, a function's, a struct's, an
+  operator's or a candidate's, and it is the whole `requires` that
+  decides.
+
+  1. `each T in field_types(S) { ... }` checks every field's type, and
+     holds for a struct that has no field, where an `any` does not.
+  2. An `any` over the view that stands as a positive conjunct binds an
+     unresolved generic as one over a pack does (GEN-10b), the fields
+     taken in the view's order.
+  3. It is tested wherever its `requires` is, as one term of it, and
+     reads no body.
+  4. The whole `requires` decides (GEN-15): a candidate whose `requires`
+     does not hold is no candidate of the call (GEN-5), nor of a
+     [named operator requirement](#terms) that asks only whether one
+     exists (GEN-16), and a field that does not meet the `each` removes
+     the candidate only where the whole then does not hold.
+  5. Over a type that is no struct neither quantifier holds, and
+     `S in struct` holds for concrete structs alone (GEN-3), so
+     `S in struct && each T in field_types(S) { ... }` holds neither for
+     an `i64` nor for an abstract `S`, even with no fields, and rejects
+     nothing.
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.field_types_view
+
+  struct Row {
+      id: i64
+      name: str
+  }
+
+  struct Empty {
+  }
+
+  struct Mixed {
+      id: i64
+      at: f64
+  }
+
+  operator leaf<T>(value: T) -> str
+
+  impl const fn leaf(value: i64) -> str => "i64"
+  impl const fn leaf(value: str) -> str => "str"
+
+  const fn shown<S>(value: S) -> str
+      requires S in struct && each T in field_types(S) { leaf(T) -> str } => "all leaves"
+
+  const fn loose<S>(value: S) -> str
+      requires S == Mixed || each T in field_types(S) { leaf(T) -> str } => "admitted"
+
+  const fn has_text<S>(value: S) -> str
+      requires any T in field_types(S) { T == str } => "has text"
+
+  test fields {
+      assert shown(Row(id: 1, name: "a")) == "all leaves"
+      assert shown(Empty()) == "all leaves"
+      assert loose(Mixed(id: 1, at: 1.0)) == "admitted"
+      assert has_text(Row(id: 1, name: "a")) == "has text"
+  }
+
+  test a_field_without {
+      # expect-error(constraint, "requires.unmet")
+      assert shown(Mixed(id: 1, at: 1.0)) == "all leaves"
+  }
+
+  test any_over_none {
+      # expect-error(constraint, "requires.unmet")
+      assert has_text(Empty()) == "has text"
+  }
+
+  test no_struct {
+      # expect-error(constraint, "requires.unmet")
+      assert shown(7) == "all leaves"
+  }
+  ```
+
+  `leaf` has no candidate for the `f64` of `Mixed`, so `shown` rejects
+  it, and `loose` admits it whatever its fields are: its whole
+  `requires` holds (condition 4). `Empty` meets the `each` and not the
+  `any` (condition 1). An `i64` is no struct (condition 5). Bounded
+  fragment for condition 2: with `struct Row { cells: list<i64, 5> }`
+  and
+  `const fn width<S, const N: i64 = 3>(value: S) -> i64 requires any T in field_types(S) { T in {list<i64, N>, list<f64, N>} } => N`,
+  `width(row)` of a `Row` is 5, the field binding N before its default
+  is taken (GEN-2).
+
+  GEN-10g. **A requirement that repeats through `field_types`.** A
+  requirement asked of every field can come round to itself, as where a
+  struct holds itself. With no negation on the way the repeat holds, so
+  such a struct meets the requirement where its other fields do. Under a
+  negation GEN-16e applies. Where a requirement on the way holds only
+  with the repeat left out, the program rejects.
+
+  1. Where testing a named operator requirement comes, through this view
+     and with no negation on the way, to the same requirement of the
+     same types, it holds there, so a struct that holds itself (TYPE-6)
+     meets a requirement that its other fields meet.
+  2. Where a requirement tested on the way to that repeat holds with the
+     repeat left out and does not hold with it counted, as where the
+     repeat admits a second candidate as specific as the one that took
+     the types (GEN-5), the program rejects as under a negation
+     (GEN-16), at the call or the requirement that began the whole test.
+     GEN-24 proposes the diagnostic code.
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.field_types_repeat
+
+  struct Node {
+      value: i64
+      next: Node?
+  }
+
+  struct Odd {
+      flag: bool
+      next: Odd?
+  }
+
+  operator leaf<T>(value: T) -> str
+
+  impl const fn leaf(value: i64) -> str => "i64"
+  impl const fn leaf<T>(value: T?) -> str requires leaf(T) -> str => "nullable"
+  impl const fn leaf<S>(value: S) -> str
+      requires S in struct && each T in field_types(S) { leaf(T) -> str } => "struct"
+
+  test holds_itself {
+      assert leaf(Node(value: 1, next: null)) == "struct"
+  }
+
+  test other_field_fails {
+      # expect-error(operator, "operator.no_candidate")
+      assert leaf(Odd(flag: true, next: null)) == "struct"
+  }
+  ```
+
+  `leaf(Node)` asks `leaf` of each field: of `i64`, which holds, and of
+  `Node?`, which asks `leaf(Node)` again. That repeat holds, and `Node`
+  is admitted (condition 1). `Odd` has a `bool`, which no candidate
+  takes, so the repeat does not save it. Deliberate rejections, bounded
+  fragment, each at the call written (GEN-24, proposed:
+  `requires.cycle`), with `struct R { x: i64 }` and candidates
+  `a<A>(x: A, y: R) requires each T in field_types(R) { b(T, T) -> str }`,
+  `b<B>(x: i64, y: B)` and
+  `b<A>(x: A, y: i64) requires a(R, R) -> str`: `b(1, 2)` and
+  `a(R(x: 1), R(x: 2))`. Counted, the second candidate of `b` ties with
+  the first and `b(i64, i64)` does not hold; left out, the first alone
+  takes it and it holds (condition 2).
+
+  GEN-10h. **What an `each` makes known in a body.** Where a function or
+  a candidate cannot be called unless its `each` over `field_types(S)`
+  holds, its body may loop over the fields of a value of `S` and use on
+  each what the `each` asks of it.
+
+  1. Where the whole `requires` cannot hold unless the `each` does, as
+     where the `each` is a positive conjunct of it, a loop in the body
+     over a value of `S` (CTRL-15) is judged where it is declared with a
+     field of a type the `each` holds of, so its body makes an operation
+     known for the field as a requirement of `T` does for a `T` (GEN-7,
+     D2), and each [instance](#terms) has the loop's [passes](#terms)
+     for the fields of `S` (GEN-7, I6): for an abstract `S`, only those
+     `S` declares or inherits, not a concrete child's further fields
+     (CTRL-15).
+  2. Under any other `requires` the `each` makes nothing known in the
+     body.
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.field_types_loop
+
+  struct Row {
+      id: i64
+      name: str
+  }
+
+  operator leaf<T>(value: T) -> str
+
+  impl const fn leaf(value: i64) -> str => "i64"
+  impl const fn leaf(value: str) -> str => "str"
+
+  const fn summary<S>(value: S) -> str
+      requires each T in field_types(S) { leaf(T) -> str }
+  {
+      var out = ""
+      for name, field in value {
+          out += name + ":" + leaf(field) + ";"
+      }
+      return out
+  }
+
+  test loop {
+      assert summary(Row(id: 1, name: "a")) == "id:i64;name:str;"
+  }
+  ```
+
+  The `each` is the whole `requires` of `summary`, so `leaf(field)` is
+  known in the loop where `summary` is declared, and the instance for a
+  `Row` has a pass for `id` and one for `name`. Deliberate rejection,
+  bounded fragment: the same body under
+  `requires S == Row || each T in field_types(S) { leaf(T) -> str }`
+  rejects where it is declared: the `each` need not hold, and makes
+  nothing known (condition 2).
 - **GEN-11.** No type holds a reference (TYPE-12), so argument inference
   removes none: a generic binds from the type of the connection it is
   given, at a `ref` parameter as at any other (FN-16). `ref low: T` given a
@@ -593,9 +3190,8 @@ expression; group a constant expression that uses them as operand data.
   it is nullable, as GEN-2 says. A structural projection is a call of
   `getattr_` or `getitem_` (GEN-19, GEN-21), and binds the generics of
   the candidate it selects as any call does (GEN-2).
-- **GEN-12.** Compare structural specificity component by component; a `ref`
-  mark adds no priority (FN-16), and a repeated variable counts once. Scalar
-  configuration separates only otherwise equally specific candidates. A prior
+- **GEN-12.** Compare structural specificity (GEN-5, R6) component by component; a `ref`
+  mark adds no priority (FN-16), and a repeated variable counts once. A prior
   binding constrains every later occurrence in declared parameter order.
 - **GEN-13.** A generic parameter denotes a type, type pack, or compile-time
   ordinary value, never a temporal connection or current payload; a type
@@ -640,60 +3236,420 @@ expression; group a constant expression that uses them as operand data.
 - **GEN-15.** Constraint negation binds before conjunction, which binds before
   disjunction: `A || B && C` means `A || (B && C)`, for Boolean constraints
   A, B, and C. Evaluate binding equalities under GEN-3's restrictions.
-- **GEN-16.** Constraint calls share one syntactic form. Resolve their meaning
-  from the referenced declaration or intrinsic: a constraint predicate tests
-  compile-time data; a named operator requirement tests callability with the
-  supplied types. A result arrow constrains that operator's result type and
-  is not admitted on a predicate call. This grants no arbitrary function calls.
-  A requirement names a value operation, whatever declares it: it is tested
-  against the operator's value candidates, and holds where one most-specific
-  value candidate takes the types supplied (GEN-5). So what a graph requires
-  is what a node or a value function it calls may require. The types are
-  taken as supplied. A requirement gives no value to read: a candidate that
-  takes a T answers no requirement of a `T?` (ERR-12) or of a
-  `result<T, error>` (ERR-15), and one that takes either whole does. An
-  argument is widened as at a call (GEN-5). A result arrow is taken as
-  written too. A requirement has no place for a result to take its form
-  at: a candidate that gives a `result<R, error>` or an `R?` answers no
-  requirement of `-> R`, though it meets a call that asks an R (GEN-5),
-  and one that gives a `result<R, error>` answers none of `-> R?`. One
-  that gives R answers a requirement of `-> R?` (TYPE-14). Testing a
-  requirement tests the `requires` of the candidates it is tested
-  against, and so may come to a repeat: a candidate whose `requires`
-  it is already testing, for a call or for a requirement, with the same
-  types. A candidate left out before its conditions are checked is no
-  repeat, as one is that does not give the result asked for (GEN-5).
-  Where it comes to one with a negation on the way, a `!` that any
-  requirement stands under from that candidate's `requires` to the
-  repeat, however many there are, the program rejects, at the call or the requirement that
-  began the whole test, not at one tested on the way. Proposed: with
-  the code `requires.cycle`. Two requirements that each negate the
-  other have no one answer: which held would turn on which was tested
-  first. GEN-10 says what a repeat through `field_types` with no
-  negation on the way gives. Any other repeat with no negation on the
-  way does not hold: the candidate is left out there, so a candidate
-  does not answer its own requirement, and a call that then has no
-  candidate rejects (`operator.no_candidate`). The report of a call or
-  a requirement that rejects for a candidate so left out names that
-  candidate and the requirement that came back to it. Where a
-  requirement tested on the way to such a repeat holds with it left
-  out and does not hold with it counted, the program rejects as GEN-10
-  says of a repeat through `field_types`. An argument of
-  a requirement may state a modifier, `var` or `const`, before its type:
-  the requirement then holds only where the candidate selected marks that
-  parameter so. One that states none holds whatever the candidate marks.
-  `requires iadd_(var T, T)` holds where the candidate for two T takes
-  its first as a place, and `requires !bump(var T)` where no candidate
-  for a T does. A body is still checked against the candidate its
-  instance selects (GEN-7): where that one marks a parameter `var`, the
-  argument given is a place (FN-15). A requirement of `setitem_` or
-  `setattr_` so says nothing of a temporal candidate: an assignment into
-  a connection in a generic graph is admitted under it where it is
-  declared, and each instance rejects where its type has no temporal
-  candidate (GEN-21, `operator.no_candidate`). Proposed: a modifier stands before a
-  type argument of an operator requirement and nowhere else: before an
-  argument of a constraint predicate, `associative(var f)`, or before
-  what is no type, a category or a set, it rejects.
+- **GEN-16.** A `requires` may hold a term written as a call,
+  `label(T) -> str`. This rule says what such a term means: a
+  [constraint predicate](#terms), which tests what is known where the
+  program is compiled, or a [named operator requirement](#terms), which
+  asks that an [operator](#terms) can be called with the types given, so
+  that the body may call it.
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.operator_requirement
+
+  struct Point { x: f64 }
+
+  operator label<T>(value: T) -> str
+
+  impl const fn label(value: i64) -> str => "whole"
+
+  const fn text<T>(x: T) -> str requires label(T) -> str => label(x)
+
+  test holds {
+      assert text(7) == "whole"
+  }
+
+  test does_not_hold {
+      # expect-error(constraint, "requires.unmet")
+      assert text(Point(x: 1.0)) == "point"
+  }
+  ```
+
+  `text` requires `label` of its `T`, and its body calls it under that
+  requirement. `label` has a [candidate](#terms) for an `i64`, so
+  `text(7)` is accepted. It has none for a `Point`: the requirement does
+  not hold, and `text(Point(x: 1.0))` rejects at that call.
+
+  1. A term written as a call is a constraint predicate or a named
+     operator requirement (GEN-16a).
+  2. A named operator requirement holds where one most-specific value
+     candidate of the operator takes the types it gives, and gives the
+     result where one is written (GEN-16b, GEN-16c).
+  3. A term that does not hold may make its `requires` not hold. A call
+     of a function, or an application of a struct, whose `requires` does
+     not hold rejects (`requires.unmet`, GEN-3). A candidate whose
+     `requires` does not hold is not [admitted](#terms) (GEN-5, A6), and
+     a call of its operator left with no candidate rejects
+     (`operator.no_candidate`).
+
+  | Of a constraint call | Rejects | Detail |
+  | --- | --- | --- |
+  | Its form, and what it is given: types | `requirement.operand`, where it is written | GEN-16a |
+  | What it is tested against: [value candidates](#terms) | | GEN-16b |
+  | Its types and its result: taken as written, [widened](#terms), never [read](#terms) | | GEN-16c |
+  | A test that comes back to a candidate it is testing | `operator.no_candidate`, for a call left with no candidate | GEN-16d |
+  | The same with a negation on the way | Proposed code, GEN-24 | GEN-16e |
+  | The same where a requirement on the way holds only with the candidate left out | Proposed code, GEN-24 | GEN-16f |
+  | A modifier, `var` or `const`, before a type | | GEN-16g |
+
+  GEN-16a. **A predicate or a requirement.** A term of a `requires`
+  written as a call is one of two things, and what it names says which:
+  a predicate, which tests what is known where the program is compiled,
+  or an operator, which makes the term a requirement.
+
+  1. Constraint calls share one syntactic form. Resolve their meaning
+     from the referenced declaration or intrinsic: a constraint
+     predicate tests compile-time data; a named operator requirement
+     tests callability with the supplied types.
+  2. A result arrow constrains that operator's result type and is not
+     admitted on a predicate call.
+  3. This grants no arbitrary function calls.
+  4. What a named operator requirement is given are types: an argument
+     that is a value, `leaf(7)`, or a set, `leaf({i64, str})`, rejects
+     where the requirement is written (`requirement.operand`).
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.requirement_forms
+
+  operator total<T>(l: T, r: T) -> T properties<i64> { associative }
+
+  impl const fn total(l: i64, r: i64) -> i64 => l + r
+
+  operator less<T>(l: T, r: T) -> T
+
+  impl const fn less(l: i64, r: i64) -> i64 => l - r
+
+  const fn fold3<T>(f: const fn(T, T) -> T, a: T, b: T, c: T) -> T requires associative(f) => f(f(a, b), c)
+
+  const fn sum3<T>(a: T, b: T, c: T) -> T requires total(T, T) -> T => total(total(a, b), c)
+
+  test forms {
+      assert fold3(total, 1, 2, 3) == 6
+      assert sum3(1, 2, 3) == 6
+  }
+
+  test no_law {
+      # expect-error(constraint, "requires.unmet")
+      assert fold3(less, 1, 2, 3) == 0
+  }
+  ```
+
+  `associative(f)` is a predicate (GEN-18): it holds of `total`, whose
+  properties declare the law for an `i64`, and not of `less`.
+  `total(T, T) -> T` names an operator, and is a requirement. Deliberate
+  rejection, bounded fragment: `requires total(T, 7)`, whose second
+  argument is a value, rejects where it is written
+  (`requirement.operand`).
+
+  GEN-16b. **Tested against value candidates.** A requirement asks for
+  an operation on values, so only the operator's value candidates can
+  answer it, whatever declares the requirement.
+
+  1. A requirement names a value operation, whatever declares it: it is
+     tested against the operator's value candidates, and holds where one
+     most-specific value candidate takes the types supplied (GEN-5).
+  2. So what a graph requires is what a node or a value function it
+     calls may require.
+  3. A requirement of `setitem_` or `setattr_` so says nothing of a
+     [temporal candidate](#terms): an assignment into a
+     [connection](#terms) in a generic graph is admitted under it where
+     it is declared (GEN-7, D2), and each [instance](#terms) rejects
+     where its type has no temporal candidate (GEN-7, I1; GEN-21,
+     `operator.no_candidate`).
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.requirement_value_candidates
+
+  operator tick<V>(value: V) -> V
+
+  impl fn tick(value: i64) -> i64 {
+      when { return value }
+  }
+
+  impl const fn tick(value: f64) -> f64 => value
+
+  operator pass<T>(a: T) -> T
+
+  impl fn pass<T>(a: T) -> T requires tick(T) -> T => tick(a)
+
+  fn reals(x: f64) -> f64 => pass(x)
+
+  fn wholes(n: i64) -> i64 {
+      # expect-error(operator, "operator.no_candidate")
+      return pass(n)
+  }
+
+  test value_candidate {
+      assert eval reals(x: [1.5]) == [1.5]
+  }
+  ```
+
+  For an `f64`, `tick` has a value candidate: the requirement of `pass`
+  holds, and `pass(x)` is accepted. For an `i64` it has a temporal
+  candidate alone, which a call in [composition](#terms) may select and a
+  requirement is not tested against: the requirement does not hold, no
+  candidate of `pass` admits `pass(n)`, and it rejects.
+
+  GEN-16c. **Types and result as written.** A call can
+  read a `T?` or a `result`, and its place can give a result
+  its form. A requirement has no value to read and no place: neither an
+  argument nor a candidate's result is read. Widening still applies.
+
+  1. The types are taken as supplied. A requirement gives no value to
+     read: a candidate that takes a T answers no requirement of a `T?`
+     (ERR-12) or of a `result<T, error>` (ERR-15), and one that takes
+     either [whole](#terms) does.
+  2. An argument is widened as at a call (GEN-5).
+  3. A result arrow is taken as written too. A requirement has no place
+     for a result to take its form at: a candidate that gives a
+     `result<R, error>` or an `R?` answers no requirement of `-> R`,
+     though it meets a call that asks an R (GEN-5), and one that gives a
+     `result<R, error>` answers none of `-> R?`.
+  4. One that gives R answers a requirement of `-> R?` (TYPE-14).
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.requirement_as_written
+
+  struct OnlyInt { v: i64 }
+
+  operator label<T>(value: T) -> str
+
+  impl const fn label(value: OnlyInt) -> str => "only"
+
+  const fn text<T>(x: T) -> str requires label(T) -> str => label(x)
+
+  const fn plain(x: OnlyInt) -> str => text(x)
+
+  const fn maybe(x: OnlyInt?) -> str {
+      # expect-error(constraint, "requires.unmet")
+      return text(x)
+  }
+
+  operator parse<R, T>(value: T) -> R
+
+  impl const fn parse(value: str) -> result<i64, error> => ok(7)
+
+  const fn number<T>(x: T) -> i64 requires parse(T) -> i64 => parse<i64>(x)
+
+  const fn outcome<T>(x: T) -> result<i64, error>
+      requires parse(T) -> result<i64, error> => parse(x)
+
+  const fn direct(x: str) -> i64 => parse<i64>(x)
+
+  const fn generic(x: str) -> i64 {
+      # expect-error(constraint, "requires.unmet")
+      return number(x)
+  }
+
+  operator half<R, T>(value: T) -> R
+
+  impl const fn half(value: i64) -> i64 => value // 2
+
+  const fn halved<T>(x: T) -> i64? requires half(T) -> i64? => half(x)
+
+  test as_written {
+      assert plain(OnlyInt(v: 1)) == "only"
+      assert direct("7") == 7
+      assert is_ok(outcome("7"))
+      assert halved(4) == 2
+  }
+  ```
+
+  `label` has a candidate for an `OnlyInt` alone, so `text` of an
+  `OnlyInt?` rejects: the requirement reads no nullable (condition 1).
+  `direct` calls `parse` at a place, which reads the result. `number`
+  requires `-> i64`, which a candidate that gives a `result<i64, error>`
+  does not answer, so `number(x)` rejects; `outcome` requires the result
+  itself, and is accepted (condition 3). The candidate of `half` gives
+  an `i64`, and answers `-> i64?` (condition 4).
+
+  GEN-16d. **A requirement that comes back to itself.** A candidate's
+  own `requires` may hold a requirement, so testing one can lead round
+  to a candidate already under test. With no negation on the way, and
+  but for a repeat through `field_types`, which holds as GEN-10 says,
+  that candidate is left out: no candidate answers its own requirement.
+
+  1. Testing a requirement tests the `requires` of the candidates it is
+     tested against, and so may come to a repeat: a candidate whose
+     `requires` it is already testing, for a call or for a requirement,
+     with the same types.
+  2. A candidate left out before its [conditions](#terms) are checked is
+     no repeat, as one is that does not give the result asked for
+     (GEN-5).
+  3. A repeat with no negation on the way, other than one through
+     `field_types` (GEN-16f), does not hold: the candidate is left out
+     there, so a candidate does not answer its own requirement, and a
+     call that then has no candidate rejects (`operator.no_candidate`).
+  4. The report of a call or a requirement that rejects for a candidate
+     so left out names that candidate and the requirement that came back
+     to it.
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.requirement_repeat
+
+  struct P {
+      x: i64
+  }
+
+  operator same<T>(l: T, r: T) -> bool
+  operator differ<T>(l: T, r: T) -> bool
+
+  impl const fn same<T>(l: T, r: T) -> bool requires differ(T, T) -> bool => !differ(l, r)
+  impl const fn differ<T>(l: T, r: T) -> bool requires same(T, T) -> bool => !same(l, r)
+  impl const fn same(l: i64, r: i64) -> bool => l == r
+
+  operator pick<T>(value: T) -> str
+
+  impl const fn pick<T>(value: T) -> str requires same(T, T) -> bool => "same"
+  impl const fn pick<T>(value: T) -> str requires !same(T, T) => "none"
+
+  const fn has_same<T>(value: T) -> bool requires same(T, T) -> bool => true
+
+  operator tag<T, R>(value: T) -> R
+
+  impl const fn tag(value: i64) -> str requires !(tag(i64) -> bool) => "ok"
+
+  const fn demo() -> str => tag(1)
+
+  test repeat {
+      assert differ(1, 2)
+      assert pick(1) == "same"
+      assert pick(P(x: 1)) == "none"
+      assert demo() == "ok"
+  }
+
+  test own_requirement {
+      # expect-error(operator, "operator.no_candidate")
+      assert same(P(x: 1), P(x: 1))
+  }
+
+  test left_out {
+      # expect-error(constraint, "requires.unmet")
+      assert has_same(P(x: 1))
+  }
+  ```
+
+  `same` is declared for an `i64`, so `differ(1, 2)` follows from it,
+  and `pick(1)` is `"same"`. For `P` neither is declared: `same(P, P)`
+  asks `differ(P, P)`, whose candidate asks `same(P, P)`, the candidate
+  being tested, which is left out. Neither holds (condition 3), so
+  `same(P(x: 1), P(x: 1))` and `has_same(P(x: 1))` reject, and
+  `pick(P(x: 1))` is `"none"`. In `demo` the call asks a `str` of `tag`.
+  Its requirement asks a `bool`, which the candidate does not give: it
+  is left out there, and is no repeat (condition 2).
+
+  GEN-16e. **A repeat under a negation.** Where a `!` stands between a
+  candidate's `requires` and the repeat, leaving the candidate out would
+  make the answer turn on where the test began. The program rejects.
+
+  1. Where a test comes to a repeat with a negation on the way, a `!`
+     that any requirement stands under from that candidate's `requires`
+     to the repeat, however many there are, the program rejects, at the
+     call or the requirement that began the whole test, not at one
+     tested on the way. GEN-24 proposes the diagnostic code.
+  2. Two requirements that each negate the other have no one answer:
+     which held would turn on which was tested first.
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.requirement_negation
+
+  operator first<T>(value: T) -> str
+  operator second<T>(value: T) -> str
+
+  impl const fn first<T>(value: T) -> str requires !second(T) => "first"
+  impl const fn second<T>(value: T) -> str requires !first(T) => "second"
+  ```
+
+  The declarations reject nothing: a `requires` is tested where a call
+  or a requirement asks. Deliberate rejections, bounded fragment, each
+  at the call written (GEN-24, proposed: `requires.cycle`): `first(1)`,
+  whose candidate asks `!second(i64)`, whose candidate asks
+  `!first(i64)`, the candidate the call is testing; and `second(1)`, the
+  same from the other side. A requirement begins a test too. With
+  `const fn shown<T>(value: T) -> str requires first(T) -> str => first(value)`
+  beside them, the call `shown(1)` has the `requires` of `shown`
+  tested, and its requirement `first(T) -> str` begins the test that
+  comes to the repeat. The rejection is at that requirement, in the
+  declaration of `shown`, and not at the call `shown(1)`. Were the
+  repeat to hold, `!first(i64)` would be false, `second` would take no
+  `i64`, and `first(1)` would be admitted, where a test begun at
+  `second(1)` would admit that and not `first(1)`. In GEN-16d's `pick`, the `!` stands before the candidate
+  of `same`, not between its `requires` and the repeat, so nothing
+  rejects.
+
+  GEN-16f. **Where a requirement holds only with the candidate left
+  out.** Take a candidate that GEN-16d has left out. In one case that
+  is refused: a requirement tested on the way holds with the candidate
+  left out, and would not hold with it counted. The program then
+  rejects.
+
+  1. What a repeat through `field_types` with no negation on the way
+     gives, GEN-10 says.
+  2. Of any other repeat with no negation on the way: where a
+     requirement tested on the way to it holds with the candidate left
+     out and does not hold with it counted, the program rejects, at the
+     call or the requirement that began the whole test, as GEN-10 says
+     of a repeat through `field_types`. GEN-24 proposes the diagnostic
+     code.
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.requirement_counted
+
+  struct R {
+      x: i64
+  }
+
+  operator a<A, B>(x: A, y: B) -> str
+  operator b<A, B>(x: A, y: B) -> str
+
+  impl const fn a<B>(x: R, y: B) -> str => "a1"
+  impl const fn a<A>(x: A, y: R) -> str requires b(i64, i64) -> str => "a2"
+
+  impl const fn b<B>(x: i64, y: B) -> str => "b1"
+  impl const fn b<A>(x: A, y: i64) -> str requires a(R, R) -> str => "b2"
+
+  test one_candidate {
+      assert a(R(x: 1), 2) == "a1"
+      assert b(1, "x") == "b1"
+  }
+  ```
+
+  Each call of the test fits one candidate, and tests no requirement.
+  Deliberate rejections, bounded fragment, each at the call written
+  (GEN-24, proposed: `requires.cycle`):
+  `a(R(x: 1), R(x: 2))`, where `a2` asks `b(i64, i64)`, `b2` asks
+  `a(R, R)` and comes back to `a2`. Left out, `a1` alone takes
+  `a(R, R)` and it holds; counted, `a2` ties with `a1` and it does not.
+  `b(1, 2)` rejects the same way from the other side.
+
+  GEN-16g. **A modifier before a type.** A requirement may ask that the
+  candidate takes an argument as a place, `var`, or as a constant,
+  `const`. With no modifier it asks nothing of the mark.
+
+  1. An argument of a requirement may state a modifier, `var` or
+     `const`, before its type: the requirement then holds only where the
+     candidate selected marks that parameter so. One that states none
+     holds whatever the candidate marks.
+  2. `requires iadd_(var T, T)` holds where the candidate for two T
+     takes its first as a place, and `requires !bump(var T)` where no
+     candidate for a T does.
+  3. A body is still checked against the candidate its instance selects
+     (GEN-7, I2): where that one marks a parameter `var`, the argument
+     given is a place (FN-15).
+  4. That a modifier stands nowhere else is proposed by GEN-25.
 
   Accepted declaration fragments:
 
@@ -708,98 +3664,11 @@ expression; group a constant expression that uses them as operand data.
   }
   ```
 
-  Deliberate source rejection: `impl const fn bump(value: f64, by: f64)`,
-  which leaves out the `var` its operator states (GEN-6; proposed code
-  `impl.parameter`).
-
-  Accepted declaration fragments, two requirements that each negate the
-  other:
-
-  ```hgl
-  operator first<T>(value: T) -> str
-  operator second<T>(value: T) -> str
-  impl const fn first<T>(value: T) -> str requires !second(T) => "first"
-  impl const fn second<T>(value: T) -> str requires !first(T) => "second"
-  ```
-
-  The declarations reject nothing: a `requires` is tested where a call
-  or a requirement asks. Deliberate source rejections, each at the call
-  written (proposed code `requires.cycle`): `first(1)`, whose candidate
-  asks `!second(i64)`, whose candidate asks `!first(i64)`, the candidate the
-  call is testing; and `second(1)`, the same from the other side. Were the
-  repeat to hold, `!first(i64)` would be false, `second` would take no
-  `i64`, and `first(1)` would be admitted, where a test begun at
-  `second(1)` would admit that and not `first(1)`. Conformance planned.
-
-  Accepted illustration, two requirements each written from the other:
-
-  ```hgl
-  struct P {
-      x: i64
-  }
-
-  operator same<T>(l: T, r: T) -> bool
-  operator differ<T>(l: T, r: T) -> bool
-  impl const fn same<T>(l: T, r: T) -> bool requires differ(T, T) -> bool => !differ(l, r)
-  impl const fn differ<T>(l: T, r: T) -> bool requires same(T, T) -> bool => !same(l, r)
-  impl const fn same(l: i64, r: i64) -> bool => l == r
-
-  operator pick<T>(value: T) -> str
-  impl const fn pick<T>(value: T) -> str requires same(T, T) -> bool => "same"
-  impl const fn pick<T>(value: T) -> str requires !same(T, T) => "none"
-
-  const fn has_same<T>(value: T) -> bool requires same(T, T) -> bool => true
-  ```
-
-  `same` is declared for an `i64`, so `differ(1, 2)` follows from it and
-  is true, and `pick(1)` is `"same"`. For `P` neither is declared:
-  `same(P, P)` asks `differ(P, P)`, whose candidate asks `same(P, P)`,
-  the candidate being tested, which is left out: neither holds.
-  `pick(P(x: 1))` is `"none"`: the `!` of `pick` stands before the
-  candidate of `same`, not between its `requires` and the repeat, so
-  nothing rejects. Deliberate source rejections, each at the call
-  written: `same(P(x: 1), P(x: 1))` (`operator.no_candidate`) and
-  `has_same(P(x: 1))` (`requires.unmet`). Each report names the
-  candidate of `same` and the requirement that came back to it.
-  Conformance planned.
-
-  Deliberate source rejections, both calls, each at the call written
-  (proposed code `requires.cycle`):
-
-  ```hgl
-  struct R {
-      x: i64
-  }
-
-  operator a<A, B>(x: A, y: B) -> str
-  operator b<A, B>(x: A, y: B) -> str
-
-  impl const fn a<B>(x: R, y: B) -> str => "a1"
-  impl const fn a<A>(x: A, y: R) -> str requires b(i64, i64) -> str => "a2"
-
-  impl const fn b<B>(x: i64, y: B) -> str => "b1"
-  impl const fn b<A>(x: A, y: i64) -> str requires a(R, R) -> str => "b2"
-  ```
-
-  `a(R(x: 1), R(x: 2))`: `a2` asks `b(i64, i64)`, where `b2` asks
-  `a(R, R)` and comes back to `a2`. Left out, `a1` alone takes `a(R, R)`
-  and it holds; counted, `a2` ties with `a1` and it does not. `b(1, 2)`
-  rejects the same way from the other side. Conformance planned.
-
-  Accepted illustration, a fragment, no repeat where the result asked
-  for differs:
-
-  ```hgl
-  operator tag<T, R>(value: T) -> R
-  impl const fn tag(value: i64) -> str requires !(tag(i64) -> bool) => "ok"
-  const fn demo() -> str => tag(1)
-  ```
-
-  `demo()` is `"ok"`. The call asks a `str` of `tag`, and tests the
-  candidate. Its requirement asks a `bool`, which the candidate does
-  not give: it is left out there, its `requires` is not tested again,
-  no candidate takes the requirement, and the negation holds.
-  Conformance planned.
+  `twice` requires a candidate of `bump` that takes its first argument
+  as a place, and gives it `total`, its own `var` parameter. Deliberate
+  rejection, bounded fragment: `impl const fn bump(value: f64, by: f64)`,
+  which leaves out the `var` its operator states (GEN-6; GEN-23,
+  proposed: `impl.parameter`).
 - **GEN-17.** In a function type (FN-17) a named pack stands for
   the parameters the fixed ones leave: `f: fn(...{Ps}) -> R` binds `Ps` to
   the parameters of the function given, each under its own name with its
@@ -817,9 +3686,9 @@ expression; group a constant expression that uses them as operand data.
   compared with a constant `str` or `i64` by `==` and `!=`, and one of the
   other kind is not equal to it. `arg in arg_keys(As)` is whether the pack
   has that key, a constant where the program is compiled: it is written
-  as a condition, at the tier of a comparison, and its left is a name
-  that is a key. A key the pack has not rejects
-  (`pack.name`). Nothing of a
+  as a condition, at the tier of a comparison, its left is a name
+  that is a key, and it is no call of `in_` (EXPR-21). A key the pack
+  has not rejects (`pack.name`). Nothing of a
   function is read but its parameters' names and types, its result type,
   and the laws it declares (GEN-18), and nothing is read while the program
   runs.
@@ -837,18 +3706,20 @@ expression; group a constant expression that uses them as operand data.
   Of a body's own parameter that takes a function, a predicate holds in
   that body only where the declaration's `requires` states it: the body
   knows nothing of the function given (FN-17) and is judged where it is
-  declared (GEN-7). So a function that gives its parameter on to a call
+  declared (GEN-7, D2, D3). So a function that gives its parameter on to a call
   that requires a law states the law, `requires associative(f)`, and a
   call of it with a function that has not the law rejects at that call. One
   that states none and gives its parameter on to such a call rejects
-  where it is declared (`operator.no_candidate`), also where what it
-  calls has a candidate for the law holding and one for it not holding:
-  between them they take every function and neither takes every one
-  (GEN-7). A function that takes either declares the law as its own
+  where it is declared. A call of an operator rejects with
+  `operator.no_candidate` (GEN-7, D2), also where the operator
+  has a candidate for the law holding and one for it not holding:
+  between them they take every function and neither takes every one.
+  A call of a function whose own `requires` states the law rejects with
+  `requires.unmet` (GEN-7, D3). A function that takes either declares the law as its own
   generic value parameter, `<const associative: bool = associative(f)>`,
   with `requires associative in {true, false}`, and gives it on,
   `fold{associative: associative}(f, a, b)`: each instance then selects
-  its own candidate (GEN-3).
+  its own candidate (GEN-3; GEN-7, I1).
 
 - **GEN-19.** Index and member syntax bind `getitem_` and
   `getattr_` wherever a value or a connection is read by an index or a
@@ -875,7 +3746,7 @@ expression; group a constant expression that uses them as operand data.
   | Atomic projection of a connection (EXPR-7) | The lifted call of the value candidate (FN-6) |
   | A child of a structural connection by a key or an index that is itself a connection (GEN-21, TIME-10) | The temporal candidate, the key its input, or the value candidate lifted (FN-6) where the type declares no temporal one |
   | Structural projection of a connection, in composition (EXPR-7) | The temporal candidate, or the value candidate lifted (FN-6) where the type declares no temporal one; core's selects the child connection and creates no node, but for an index of a list that grows which GEN-21 has followed as a connection is |
-  | In a hook, a collection's child, `parts[i]` or `quote.bid`, a `ref` parameter's child among them (ERR-14, TIME-9, FN-16) | No call: it is an endpoint, and ERR-14 says how its payload is read |
+  | In a hook, a child of a type with children, `parts[i]` or `quote.bid`, a `ref` parameter's child among them (ERR-14, TIME-9, FN-16) | No call: it is an endpoint, and ERR-14 says how its payload is read |
   | A property of a capability (TIME-8), of a native type (NATIVE-6) or of a `delta<T>` (TYPE-16); `.value` and `.error` of a result (ERR-3) or of a capture (ERR-7) | No call: each is the language's own form, and takes no candidate |
 
   Accepted illustration, a fragment; the parameter names are those core's
@@ -899,83 +3770,302 @@ expression; group a constant expression that uses them as operand data.
       return next
   }
   ```
-- **GEN-20.** An assignment into a place binds `setitem_` and
-  `setattr_`, as a read binds `getitem_` and `getattr_` (GEN-19).
-  `x[k] = v` is `setitem_(x, k, v)`. `x.name = v` is
-  `setattr_(x, "name", v)`, the member's name given as a `str` constant.
-  Each identity's declaration marks its first parameter `var`
-  (FN-15, GEN-6): it is the place that holds what is assigned into, and
-  the call assigns that place and gives no result. Places nest.
-  `book.rows[0].qty = 1` is `setattr_(book.rows[0], "qty", 1)`, whose
-  first argument is itself a place (FN-15), here of the language's own
-  types. Core declares both
-  identities and owns the candidates of the language's own types. The
-  value ones' contract is EXPR-3:
-  a list's index within its size, counted from the
-  end where it is below zero, a dictionary's key,
-  added where the dictionary has it not, a tuple's constant position, and
-  a struct's field. GEN-21 gives the temporal ones'. A candidate declared for another type gives
-  that type the syntax. `x = v`, the assignment of a whole
-  binding, binds no identity. The table says what each assignment is.
-  Core's candidates of `setitem_` for a list, the value one and the
-  temporal ones, for a structural list and for an atomic one (GEN-21),
-  each declare an option (GEN-6) under which an index that would fail the write
-  writes nothing instead. The call by name gives it
-  (GEN-21), as it gives any option (EXPR-10),
-  `setitem_{outside: .skip}(row, i, v)`: the `assignment` production
-  takes no configuration after `=`, where a brace is the value assigned
-  (TYPE-5). Proposed: the option's name, `outside`, its kind (GEN-6),
-  and its values, `.fail`, the default, and `.skip`, which core's
-  declaration settles.
+- **GEN-20.** An assignment into a place, `x[k] = v` or `x.name = v`,
+  is a call of `setitem_` or `setattr_`, as a read is a call of
+  `getitem_` or `getattr_` (GEN-19). The place may hold an ordinary
+  value or a [connection](#terms), or be part of `out`. This rule says
+  which call each assignment is, which [candidate](#terms) it selects,
+  which assignments reject, and what is read and written back where a
+  program's own type gives the syntax.
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.assignment_into_place
+
+  struct Line {
+      qty: i64
+      price: f64
+  }
+
+  struct Book {
+      rows: list<Line>
+  }
+
+  const fn edited(book: Book) -> Book {
+      var next = book
+      next.rows[0].qty = 1
+      return next
+  }
+
+  const fn fixed(xs: list<i64>) -> list<i64> {
+      # expect-error(name, "binding.immutable")
+      xs[0] = 7
+      return xs
+  }
+
+  test nested {
+      assert edited(Book(rows: [Line(qty: 5, price: 1.0)])).rows[0].qty == 1
+  }
+  ```
+
+  `next.rows[0].qty = 1` is `setattr_(next.rows[0], "qty", 1)`: its
+  place is `next.rows[0]`, inside the `var` `next`. `xs[0] = 7` rejects:
+  `xs` is a parameter that is not `var`, and is read-only all the way
+  down (EXPR-3).
+
+  1. An assignment into a place binds `setitem_` and `setattr_`, as a
+     read binds `getitem_` and `getattr_` (GEN-19).
+  2. `x = v`, the assignment of a whole binding, binds no identity.
+  3. Core declares both identities and owns the candidates of the
+     language's own types. A candidate declared for another type gives
+     that type the syntax.
+  4. A program's candidate is selected as any candidate is (GEN-5), and
+     an assignment that none [admits](#terms) rejects
+     (`operator.no_candidate`).
+     The language's own types keep the narrower codes of EXPR-3 and
+     EXPR-7.
+  5. A place whose root is read-only, a `let`, a parameter that is not
+     `var` or an iteration binding, rejects as EXPR-3 has it
+     (`binding.immutable`).
+
+  | Of a write into a place | Rejects | Detail |
+  | --- | --- | --- |
+  | The call an assignment is | | GEN-20a |
+  | The candidate it binds, by what the place holds and where it is written, and the places that are never assigned | `binding.immutable` | GEN-20b |
+  | A list write whose index would fail, under an [option](#terms) | | GEN-20c |
+  | A compound assignment, `x[k] += v` | `operator.no_candidate` | GEN-20d |
+  | A place that a program's candidate reads: assigned inside, or given to a `var` parameter | `operator.no_candidate` | GEN-20e |
+  | A step that fails | | GEN-20f |
+
+  GEN-20a. **The call an assignment is.** Brackets on the left of `=`
+  are `setitem_`, and a member there is `setattr_`. The first argument
+  is the place assigned into.
+
+  1. `x[k] = v` is `setitem_(x, k, v)`.
+  2. `x.name = v` is `setattr_(x, "name", v)`, the member's name given
+     as a `str` constant.
+  3. Each identity's declaration marks its first parameter `var` (FN-15,
+     GEN-6): it is the place that holds what is assigned into, and the
+     call assigns that place and gives no result.
+  4. Places nest. `book.rows[0].qty = 1` is
+     `setattr_(book.rows[0], "qty", 1)`, whose first argument is itself
+     a place (FN-15), here of the language's own types.
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.assignment_calls
+
+  struct Point {
+      x: f64
+      y: f64
+  }
+
+  const fn moved(point: Point, rows: list<Point>) -> list<Point> {
+      var p = point
+      p.x = 1.0
+      var next = rows
+      next[0] = p
+      next[1].y = 2.0
+      return next
+  }
+
+  test calls {
+      let rows = moved(Point(x: 0.0, y: 0.0), [Point(x: 5.0, y: 5.0), Point(x: 6.0, y: 6.0)])
+      assert rows[0].x == 1.0
+      assert rows[1].y == 2.0
+  }
+  ```
+
+  `p.x = 1.0` is `setattr_(p, "x", 1.0)` and `next[0] = p` is
+  `setitem_(next, 0, p)`. `next[1].y = 2.0` is
+  `setattr_(next[1], "y", 2.0)`, whose place `next[1]` is inside the
+  place `next` (condition 4).
+
+  GEN-20b. **The candidate an assignment binds.** Core has the
+  candidates for the language's own types, and a program may declare
+  one for its own. Which one an assignment binds turns on what the place
+  holds, an ordinary value, a connection or `out` in a `when`, and on
+  where it is written. A few places are never assigned, and reject.
+
+  1. Core declares both identities and owns the candidates of the
+     language's own types. The value ones' contract is EXPR-3: a list's
+     index within its size, counted from the end where it is below zero,
+     a dictionary's key, added where the dictionary has it not, a
+     tuple's constant position, and a struct's field. GEN-21 gives the
+     temporal ones'.
+  2. A candidate declared for another type gives that type the syntax.
+  3. The table says what each assignment is.
 
   | Assignment into a place | Binding |
   | --- | --- |
-  | Of an ordinary value: in a value function, a hook, a source's statements (SOURCE-1), a test, or composition where the place holds one | The value candidate, the place its `var` |
-  | Of a connection, in composition (EXPR-15) | The temporal candidate, the place its `var`, rebound to the connection the candidate leaves it (GEN-21); no storage is created |
+  | Of an ordinary value: in a value function, a hook, a source's statements (SOURCE-1), a test, or [composition](#terms) where the place holds one | The [value candidate](#terms), the place its `var` |
+  | Of a connection, in composition (EXPR-15) | The [temporal candidate](#terms), the place its `var`, rebound to the connection the candidate leaves it (GEN-21); no storage is created |
   | In `out`, in a `when` (TIME-7), of a shape EXPR-18 admits | The candidate whose first parameter is a `var` `endpoint<T>` (FN-15): the publication TIME-7 gives |
   | A property of a capability, of a native type or of a `delta<T>`; a field of an `error`; `.value` and `.error` of a result or a capture; a part of `out` of a `ref` result | Rejects, as EXPR-3 and FN-16 have it (`binding.immutable`) |
 
-  A compound assignment (EXPR-18) into a place of an ordinary value
-  that a candidate a program declares reads, `track[0] += 1.0` or `track.level += 1.0`,
-  reads it by the identity its read binds, `getitem_` or `getattr_`,
-  applies the compound candidate to what it read, and writes the result
-  by the matching `setitem_` or `setattr_`; a type that declares the read
-  and not the write rejects it (`operator.no_candidate`). The order is
-  EXPR-18's: the key is evaluated once and given to both calls, then the
-  configuration, which is the compound candidate's, then the right
-  operand; the read, the compound candidate and the write follow. Into a
-  place of the language's own types the compound candidate is given the
-  place itself.
-  The same holds wherever such a place is written through.
-  What a program's candidate reads, `shelf[0]` for a `Shelf` that
-  declares `getitem_`, is a value and no storage. So an assignment into
-  a place inside it, `shelf[0][1] = 0.0`, and a call that gives it to a
-  `var` parameter, `scale(track[0], 2.0)`, read it into a temporary by
-  `getitem_` or `getattr_`, assign into the temporary or give it as the
-  place, and write the temporary back by the matching `setitem_` or
-  `setattr_`. Each key is evaluated once, and where such places nest
-  the innermost is written back first. The read follows every argument
-  of the call, the value assigned among them, and a call given several
-  such places writes them back in the order of its parameters (FN-15).
-  It reads them in that order too, whatever order its
-  arguments are written in, so the first read to fail in the order of
-  the parameters is the failure of the call.
-  A type that declares the read and
-  not the write rejects there (`operator.no_candidate`). `shelf[0] = t`
-  reads nothing: it is `setitem_(shelf, 0, t)`.
-  Where the read, the compound candidate, the assignment into the
-  temporary or the call fails, the write is not called. That is no
-  rollback: nothing a step had changed before the failure is undone
-  (FN-15), a write already made for an inner place among them, and what
-  the place holds after such a failure is unspecified.
-  In composition, where the place is a connection, no compound
-  candidate is selected (EXPR-18): `next[k] += v` is
-  `next[k] = next[k] + v`, the candidate that of `+`, the read GEN-19's
-  and the write GEN-21's, and `k` evaluated once for both (EXPR-18).
+  Accepted illustration, complete module:
 
-  Accepted illustration, a fragment. Proposed: the parameter names of
-  `setitem_`, which core's declarations settle; those of `getitem_` are
-  core's (GEN-19). Conformance planned:
+  ```hgl
+  module examples.assignment_candidates
+
+  const fn changed(xs: list<i64>) -> list<i64> {
+      var next = xs
+      next[0] = 7
+      next = [next[0], 8]
+      return next
+  }
+
+  const fn keyed(d: dict<str, i64>) -> dict<str, i64> {
+      var next = d
+      next["b"] = 2
+      return next
+  }
+
+  const fn paired(t: tuple<i64, str>) -> tuple<i64, str> {
+      var next = t
+      next[0] = 5
+      return next
+  }
+
+  fn replaced(prices: list<f64, 2>, by: f64) -> list<f64, 2> {
+      var next = prices
+      next[1] = by
+      return next
+  }
+
+  test value_candidates {
+      assert changed([1, 2, 3]) == [7, 8]
+      let d: dict<str, i64> = ["a": 1]
+      assert keyed(d)["b"] == 2
+      assert paired((1, "a"))[0] == 5
+  }
+  ```
+
+  Each place of the value functions holds an ordinary value and binds
+  the value candidate: a list's, a dictionary's, whose key `"b"` is
+  added, and a tuple's. `next = [next[0], 8]` assigns the whole binding
+  and binds no identity. In `replaced` the place is a connection, and
+  binds the temporal candidate (GEN-21). Bounded fragments: with `var e`
+  an `error`, `e.message = "other"` rejects (`binding.immutable`);
+  `next[-1] = 9`, for a list of three, assigns its last element.
+
+  GEN-20c. **A list write that would fail.** Into an ordinary list, a
+  write at an index outside the list fails (EXPR-3). GEN-21 says which
+  writes into a connection's list fail: a structural list that grows,
+  `list<V>`, is extended at or past its end, under the option too, where
+  a fixed-size one, `list<V, N>`, fails there. Core's list candidates
+  take an option under which a write that would fail does nothing
+  instead. A constant index outside a fixed-size list still rejects
+  where it is compiled.
+
+  1. Core's candidates of `setitem_` for a list, the value one and the
+     temporal ones, for a structural list and for an atomic one
+     (GEN-21), each declare an option (GEN-6) under which an index that
+     would fail the write writes nothing instead. GEN-26 proposes the
+     option's name, its kind and its values.
+  2. The call by name gives it (GEN-21), as it gives any option
+     (EXPR-10): the `assignment` production takes no configuration after
+     `=`, where a brace is the value assigned (TYPE-5).
+
+  Accepted illustration, bounded fragment, with the option as GEN-26
+  proposes it, a `var row` that is a `list<i64>` of two, and `i` an
+  `i64`:
+
+  ```hgl
+  row[i] = 0
+  setitem_{outside: .skip}(row, i, 0)
+  ```
+
+  With `i` 5, the first statement fails the write, and the second
+  writes nothing and `row` is as it was. With `i` 1 each assigns the
+  second element.
+
+  GEN-20d. **A compound assignment.** Take a place that holds an
+  ordinary value. Where a program's candidate reads it, `x[k] += v`
+  reads it, applies the compound candidate and writes the result back.
+  Where it is of the language's own types, the compound candidate is
+  given the place itself. In composition, where the place is a
+  connection, neither holds: there is no compound candidate, and
+  `x[k] += v` is `x[k] = x[k] + v`.
+
+  1. A compound assignment (EXPR-18) into a place of an ordinary value
+     that a candidate a program declares reads, `track[0] += 1.0` or
+     `track.level += 1.0`, reads it by the identity its read binds,
+     `getitem_` or `getattr_`, applies the compound candidate to what it
+     read, and writes the result by the matching `setitem_` or
+     `setattr_`; a type that declares the read and not the write rejects
+     it (`operator.no_candidate`).
+  2. The order is EXPR-18's: the key is evaluated once and given to both
+     calls, then the configuration, which is the compound candidate's,
+     then the right operand; the read, the compound candidate and the
+     write follow.
+  3. Into a place of the language's own types, other than a connection
+     in composition (condition 4), the compound candidate is given the
+     place itself (EXPR-18).
+  4. In composition, where the place is a connection, no compound
+     candidate is selected (EXPR-18): `next[k] += v` is
+     `next[k] = next[k] + v`, the candidate that of `+`, the read
+     GEN-19's and the write GEN-21's, and `k` evaluated once for both
+     (EXPR-18).
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.assignment_compound
+
+  const fn bumped(xs: list<f64>) -> list<f64> {
+      var next = xs
+      next[0] += 1.5
+      return next
+  }
+
+  fn stepped(prices: list<f64, 2>, by: f64) -> list<f64, 2> {
+      var next = prices
+      next[0] += by
+      return next
+  }
+
+  test compound {
+      assert bumped([1.0, 2.0]) == [2.5, 2.0]
+  }
+  ```
+
+  In `bumped` the place is a list's element, and the compound candidate
+  is given it (condition 3). In `stepped` the place is a connection:
+  `next[0] += by` is `next[0] = next[0] + by` (condition 4). GEN-20e's
+  fragment has the case of condition 1, `next[1] += 1.5` for a `Track`.
+
+  GEN-20e. **A place that a program's candidate reads.** What a
+  program's `getitem_` or `getattr_` gives is a value, not a part of the
+  container. To assign inside it, or to give it to a `var` parameter,
+  the program reads it into a temporary and writes the temporary back.
+
+  1. What GEN-20d says of a compound assignment, read, change and write
+     back, holds wherever a place of an ordinary value that a program's
+     candidate reads is written through. What a program's candidate
+     reads, `shelf[0]` for a `Shelf` that declares `getitem_`, is a
+     value and no storage.
+  2. So an assignment into a place inside it, `shelf[0][1] = 0.0`, and a
+     call that gives it to a `var` parameter, `scale(track[0], 2.0)`,
+     read it into a temporary by `getitem_` or `getattr_`, assign into
+     the temporary or give it as the place, and write the temporary back
+     by the matching `setitem_` or `setattr_`.
+  3. Each key is evaluated once, and where such places nest the
+     innermost is written back first.
+  4. The read follows every argument of the call, the value assigned
+     among them, and a call given several such places writes them back
+     in the order of its parameters (FN-15). It reads them in that order
+     too, whatever order its arguments are written in, so the first read
+     to fail in the order of the parameters is the failure of the call.
+  5. A type that declares the read and not the write rejects there
+     (`operator.no_candidate`).
+  6. `shelf[0] = t` reads nothing: it is `setitem_(shelf, 0, t)`.
+
+  Accepted illustration, a fragment; the parameter names of `setitem_`
+  are proposed (GEN-27), and those of `getitem_` are core's (GEN-19).
+  Conformance planned:
 
   ```hgl
   struct Track { points: list<f64> }
@@ -1020,9 +4110,26 @@ expression; group a constant expression that uses them as operand data.
 
   Deliberate source rejections: `track[0] = 0.0` for a parameter `track`
   that is not `var` (`binding.immutable`); `next["a"] = 0.0`, a key no
-  candidate takes (`operator.no_candidate`); and
-  `next[0][1] = 0.0` for a `Shelf` that declares `getitem_` and no
-  `setitem_` (`operator.no_candidate`).
+  candidate takes (`operator.no_candidate`); and `next[0][1] = 0.0` for
+  a `Shelf` that declares `getitem_` and no `setitem_`
+  (`operator.no_candidate`).
+
+  GEN-20f. **A step that fails.** Reading, changing and writing back are
+  separate steps. Where one fails, the steps after it are not taken, and
+  the steps before it are not undone.
+
+  1. Where the read, the compound candidate, the assignment into the
+     temporary or the call fails, the write is not called.
+  2. That is no rollback: nothing a step had changed before the failure
+     is undone (FN-15), a write already made for an inner place among
+     them, and what the place holds after such a failure is unspecified.
+
+  Accepted illustration, bounded fragment, with GEN-20e's declarations
+  and `next` a `Track` of four points: in `scale(next[9], 2.0)` the read
+  `getitem_(next, 9)` fails, so `scale` is not called and `setitem_` is
+  not called. In `spread(high: next[9], low: next[0])` the read of
+  `next[0]`, for `low`, is made first and the read of `next[9]` fails:
+  nothing is written back, and that failure is the call's.
 - **GEN-21.** In composition the same four identities bind: a structural
   projection of a connection, and an assignment into one, call the
   identity's temporal candidate (GEN-19, GEN-20), or, for a read of a
@@ -1220,8 +4327,9 @@ expression; group a constant expression that uses them as operand data.
   temporal candidate of its own, or, for a read, by its value candidate
   lifted (FN-6).
 
-  Accepted illustration, a fragment. Proposed, as in GEN-20: the
-  parameter names and the option's name and values. Conformance planned:
+  Accepted illustration, a fragment; the parameter names of `setitem_`
+  (GEN-27) and the option's name and values (GEN-26) are proposed.
+  Conformance planned:
 
   ```hgl
   struct Quote {
@@ -1301,38 +4409,171 @@ expression; group a constant expression that uses them as operand data.
   node (`parameter.var`); and, in a program,
   `native impl fn setitem_(var container: Track, key: i64, value: f64)`,
   a native temporal candidate that is not core's (`parameter.var`).
+- **GEN-22.** Proposed: the rejection of a candidate that declares a
+  fixed parameter where its operator declares a pack (GEN-6a,
+  condition 1) has the code `impl.pack`, in the category `operator`.
+  Its primary location is the candidate parameter's name.
+- **GEN-23.** Proposed: two rejections of a candidate share the code
+  `impl.parameter`, in the category `operator`: of one that writes for a
+  parameter a type that is not the one its operator gives it (GEN-6b,
+  condition 1), and of one that leaves out a `const` or a `var` its
+  operator states (GEN-6c, condition 1). The primary location of each
+  is the candidate parameter's name.
+- **GEN-24.** Proposed: three rejections of a test of a requirement
+  share the code `requires.cycle`, in the category `constraint`: of one
+  that comes to a repeat with a negation on the way (GEN-16e,
+  condition 1); of one where a requirement tested on the way to a repeat
+  holds with the candidate left out and does not hold with it counted
+  (GEN-16f, condition 2); and of one where a requirement tested on the
+  way to a repeat through `field_types` holds with the repeat left out
+  and does not hold with it counted (GEN-10g, condition 2). The primary
+  location of each is the call or the requirement that began the whole
+  test.
+- **GEN-25.** Proposed: a modifier stands before a type argument of an
+  operator requirement (GEN-16g) and nowhere else: before an argument of
+  a constraint predicate, `associative(var f)`, or before what is no
+  type, a category or a set, it rejects.
+- **GEN-26.** Proposed: of the option that core's candidates of
+  `setitem_` for a list declare (GEN-20c, condition 1), its name,
+  `outside`, its kind (GEN-6), and its values, `.fail`, the default, and
+  `.skip`, which core's declaration settles.
+- **GEN-27.** Proposed: the parameter names of `setitem_` and of
+  `setattr_` that an illustration of GEN-20 or of GEN-21 writes, which
+  core's declarations settle.
+- **GEN-28.** Proposed: the rejection of a type pack's name written as a
+  type argument outside an [expansion](#terms) (GEN-10d, condition 5)
+  has the code `pack.unexpanded`, in the category `type`. Its primary
+  location is the name.
+- **GEN-29.** Proposed: a call, or a function or an [operator](#terms)
+  given with its [generic arguments](#terms), may write an
+  [expansion](#terms) among them, to give the callee's type pack the
+  types of the caller's.
 
-Syntax binds these core identities independently of local same-named functions.
-A symbol is the call of its identity: its operands are read as that call's
-arguments are, the type its place expects is requested of the candidates
-(GEN-5), and its configuration gives the call's named arguments (EXPR-10).
-`n + 1` is `add_(n, 1)` wherever it stands.
+  1. Among the generic arguments of a call, or of a function or an
+     operator given with them, an expansion is written for the callee's
+     type pack alone: each [generic parameter](#terms) the callee
+     declares before its pack takes one argument that is no expansion,
+     and an expansion that stands for a parameter that is no type pack
+     rejects where it is written (`generic.argument_count`), at its
+     `...`.
+  2. Such a list writes the callee's pack whole (GEN-8), the expansion's
+     types among whatever others the list writes for it, whatever number
+     the caller's pack holds: where that is none and the list writes no
+     other, the callee's pack is empty and is not left to the arguments.
 
-| Syntax | Identity |
-| --- | --- |
-| `+`, binary `-`, `*`, `/` | `add_`, `sub_`, `mul_`, `div_` |
-| `//`, `%`, unary `-` | `floordiv_`, `mod_`, `neg_` |
-| `==`, `!=`, `<`, `<=`, `>`, `>=` | `eq_`, `ne_`, `lt_`, `le_`, `gt_`, `ge_` |
-| `<=>` | `compare_`, the core full-comparison identity |
-| `+=`, `-=`, `*=`, `/=`, `//=`, `%=` | The compound identities of EXPR-18, each taking a `var` first |
-| `x[k]`, `x.name` | `getitem_`, `getattr_` as GEN-19 says |
-| `x[k] = v`, `x.name = v` | `setitem_`, `setattr_` as GEN-20 says |
+  GEN-29a. **Judged where the caller is declared.** Such a call is
+  checked once, in the caller's body, for every pack the caller may be
+  given, and no [instance](#terms) checks it again.
 
-Boolean forms `&&`, `||`, and `!` bind `and_`, `or_`, and `not_` respectively.
-A chain of three or more operands joined by `&&` alone, with no parentheses
-among them, binds `all_` over its operands in order: `ready && open && live`
-is `all_(ready, open, live)`. One joined by `||` alone binds `any_`. The
-candidate selected for the operands' types (GEN-5) takes the chain whole.
-The core [scalar operator contract](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md)
-owns the default candidates of both identities. `(ready && open) && live`
-is no chain: it binds `and_` twice.
-Operator configuration uses the same identity; EXPR-10 defines its source form.
-The core [numeric contract](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md)
-owns default and configured numeric behavior, including full comparison.
+  1. The call is judged where the body is declared (GEN-7, D1), and its
+     expansion gives an instance nothing more to judge.
+  2. The caller's pack stands there for types, and for a number of them,
+     of which the `requires` and its cardinality say all that is known,
+     as a type parameter stands for a type, and what the callee asks of
+     its pack holds for every such pack or the call rejects there.
+  3. The arguments the call writes out for the callee's pack, a pack
+     given with `...` aside (FN-19; GEN-7, I6), are as many as the
+     callee's pack holds, the types the list writes for it beside the
+     expansion counted with the caller's, for every pack the caller's
+     `requires` and cardinality together admit: an argument beyond the
+     least number the callee's pack may so hold rejects, at that
+     argument, and fewer than the greatest reject at the call's closing
+     parenthesis (`pack.cardinality`).
+  4. The only facts read for this check are the caller's declared
+     cardinality and a positive conjunct equating `tuple<...Us>` with an
+     explicitly written tuple (GEN-3); any other `requires`
+     [condition](#terms), an `each` included, supplies no pack number or
+     element types here.
 
-Harness comparison, null presence checks, and constraint predicates have their
-own language rules; token shape alone does not make them extensible candidate
-calls. GEN-19 to GEN-21 say which projections are candidate calls.
+  Proposed illustration, bounded fragment:
+
+  ```hgl
+  const fn echo<...Ts>(value: tuple<...Ts>) -> tuple<...Ts> => value
+  const fn f<...Ts>(items: ...Ts) -> i64 => 1
+
+  const fn relay<...Us>(xs: tuple<...Us>) -> i64 {
+      let same = echo<...Us>(xs)
+      return 1
+  }
+  ```
+
+  `echo<...Us>(xs)` is admitted, `xs` being the tuple of the callee's
+  pack. `f<...Us>(1)` in that body rejects where `relay` is declared, at
+  `1`, whatever a call of `relay` gives: a `Us` may hold none. In a
+  `relay` that states `requires tuple<...Us> == tuple<i64, str>`, every
+  `Us` is `i64` and `str`, whatever its cardinality alone admits, and
+  `f<...Us>(1, "a")` is admitted.
+- **GEN-30.** Proposed: what follows the `...` of an [expansion](#terms)
+  may be a pattern, a type that names the pack. The expansion is then
+  that pattern once for each type the pack holds: for a `Ts` of `i64`
+  and `str`, `tuple<...list<Ts>>` is `tuple<list<i64>, list<str>>`.
+
+  1. What follows the `...` is a pattern, as `endpoint<As>` is in a
+     parameter's `...endpoint<As>` (FN-8): a type that names one type
+     pack of the declaration, once or more, where a type is written in
+     it, and the expansion is the pattern once for each type the pack
+     holds, that type where the name is.
+  2. A pack that an expansion written inside the pattern names is that
+     expansion's and none of the pattern's, so `...tuple<...Ts>` names
+     none.
+  3. The pattern's pack is the first it names, in the order the pattern
+     is written, whatever order the packs are declared in, and the name
+     of another pack after it in the pattern stands as it does outside
+     an expansion and rejects as there: `tuple<...Pair<As, Bs>>` at `Bs`
+     (`pack.unexpanded`), in a declaration of `<...Bs, ...As>` too.
+  4. An expansion among type arguments whose pattern names no type pack
+     of the declaration, `tuple<...i64>` or `tuple<...tuple<...Ts>>`,
+     rejects (`pack.undeclared`), at its `...`.
+- **GEN-31.** Proposed: a type that writes an [expansion](#terms) is
+  matched as any other type is, and the match binds a pack that nothing has
+  resolved: `tuple<bool, ...Ts>` matched with `tuple<bool, i64, str>`
+  binds `Ts` to `i64` and `str`, and `tuple<...list<Ts>>` matched with
+  `tuple<list<i64>, list<str>>` binds it to the same.
+
+  1. A type that writes an expansion is matched part for part as any
+     other is (GEN-2), with the type a place expects of a result, with
+     the value a field is given in a construction, and with an argument,
+     and the match binds an unresolved pack through its expansion.
+  2. The other arguments of the expansion's list, an expansion of a
+     resolved pack counted as the types it holds, are matched from the
+     front and from the back, and the pack is the types between them, in
+     their order, each matched with the pattern where the expansion has
+     one.
+  3. Two expansions of unresolved packs in one list fix no split and
+     bind neither, `tuple<...As, ...Bs>`, and a call that nothing else
+     resolves them for rejects (`generic.unresolved`, GEN-8).
+- **GEN-32.** Proposed: an [expansion](#terms) among type arguments
+  gives a pack's types and none of its keys: for `kwargs: ...{Ks}` given
+  `size: 2, side: "bid"`, `tuple<...Ks>` is `tuple<i64, str>`. A
+  [named pack](#terms) or a function type gives a pack names for its
+  keys, and an entry with no name keeps its position as its key.
+
+  1. An expansion among type arguments gives the pack's types in the
+     pack's order and none of its keys (GEN-17), so of a pack that holds
+     its entries under names, a named pack's (FN-8) or a function's
+     parameters, it is the types alone.
+  2. Binding a pack through an expansion decides its types, and so their
+     number, in order, and no key.
+  3. A named pack, `...{Ks}` (FN-8), or a function type, `fn(...{Ps})`
+     (GEN-17), of the declaration gives the pack its keys, whether it is
+     matched before the expansion or after it (GEN-2).
+  4. Matched after, it is checked against the types the expansion
+     decided, as against a pack the call writes (GEN-8): a named pack
+     given an entry more or fewer rejects (`pack.cardinality`), one
+     given an entry of another type rejects (`type.mismatch`), and a
+     function whose parameters are not of those types, in that order,
+     does not fit the function type (FN-17).
+  5. An entry that neither gives a name keeps its position as its key
+     (GEN-17).
+  6. The form in braces, `...{Ks}`, which gives each entry under its
+     name where names are taken, in a named pack and in a function type
+     (FN-8, GEN-17), is no type argument, since none is given by name:
+     `tuple<...{Ks}>` rejects where it is parsed
+     (`syntax.expected_token`).
+
+A symbol is the call of a core identity, and a chain of `&&` or of `||`
+one call: EXPR-19 and EXPR-20 say which. GEN-19 to GEN-21 say which
+projections are candidate calls.
 
 Accepted illustration, complete module:
 
@@ -1363,7 +4604,7 @@ struct Label {
 operator shown<T>(value: T) -> str
 impl const fn shown<T>(value: T) -> str requires T in struct => "a struct"
 impl const fn shown(value: Point) -> str => "a point"
-impl const fn shown<...Ts>(value: tuple<Ts>) -> str => "a tuple"
+impl const fn shown<...Ts>(value: tuple<...Ts>) -> str => "a tuple"
 
 test selection {
     assert shown(Label(text: "a")) == "a struct"
@@ -1374,7 +4615,7 @@ test selection {
 
 A `Label` selects the candidate for any concrete struct. A `Point` selects the
 candidate that names it: a concrete type outranks a variable (GEN-5). A
-tuple selects the candidate whose `tuple<Ts>` binds `Ts` to `i64` and
+tuple selects the candidate whose `tuple<...Ts>` binds `Ts` to `i64` and
 `str`. Deliberate rejection: `shown(1)`, an `i64`, which is no struct and
 no tuple (`operator.no_candidate`). Conformance planned.
 
@@ -1384,7 +4625,7 @@ Accepted illustration, complete module (GEN-5).
 module examples.tuple_specificity
 
 operator p<T>(value: T) -> str
-impl const fn p<...Ts>(value: tuple<Ts>) -> str => "pack"
+impl const fn p<...Ts>(value: tuple<...Ts>) -> str => "pack"
 impl const fn p<A, B>(value: tuple<A, B>) -> str => "pair"
 
 test pair { assert p((1, "a")) == "pair" }
@@ -1403,6 +4644,61 @@ given two `i64` matches them equally, and `amb(1, 1)` rejects
 (`operator.ambiguous`). `amb(1, "a")` and `amb("a", 1)` select one each.
 A third candidate, `impl const fn amb(a: i64, b: i64) -> i64`, takes
 `amb(1, 1)` and ends the warning.
+
+Accepted declaration fragments and deliberate rejections, one row for
+each entry of GEN-7. Each rejection is a source rejection, made where
+the program is compiled, with the code its row states; a code marked
+proposed is not yet agreed. "Below" is a fragment of this section; the
+declarations of one row stand together.
+
+| Entry | Program | Observation |
+| --- | --- | --- |
+| D1 | `const fn keep<T>(a: T) -> i64 => a` | Rejects where it is declared (`type.mismatch`): a `T` is no `i64`, though every call may give one |
+| D2 | `less` and `wrap`, below; `ratio_in`, below, whose call names `z` in an option alone | `less` with no `requires` rejects where it is declared (`operator.no_candidate`), and so does `ratio_in` with none |
+| D3 | `const fn bounded<T>(a: T) -> T requires T in {i64, f64} => a` and `const fn relay<U>(a: U) -> U => bounded(a)`. And `const fn one_only<const X: f64>(v: f64) -> f64 requires X == 1.0 => v` and `const fn outer<const Y: f64>(v: f64) -> f64 => one_only<Y>(v)` | `relay` rejects where it is declared (`requires.unmet`), though each call gives an `i64`. With `requires U in {i64, f64}`, or `requires U == i64`, it is accepted. `outer` rejects where it is declared too (`requires.unmet`), though each call gives 1.0; with `requires Y == 1.0` it is accepted |
+| D4 | `parent` and `go`, below | Each is accepted with `requires T in {i64}`, and rejects where it is declared (`type.mismatch`) with `requires T in {str}` |
+| I1 | `wrap`, below. And `operator amb<A, B>(a: A, b: B) -> i64` with candidates for `(i64, B)`, for `(A, i64)` and for `(A, B)`, called in `const fn pair<T>(a: T, b: T) -> i64 => amb(a, b)` | `wrap(7)` is 1 and `wrap(true)` is 2. `pair` is accepted: the third candidate takes every `T`. `pair("a", "b")` selects it; `pair(1, 1)` rejects at that call (`operator.ambiguous`), as `amb(1, 1)` does (GEN-6) |
+| I2 | `through` and `bump`, below | `through(3)` rejects at that call (`binding.immutable`) |
+| I3 | `inferred` and `first_of`, below | `inferred(3)` rejects at that call (`type.mismatch`); `first_of(5)` is 5 and `first_of("s")` is 1 |
+| I4 | `fn through<R>(f: fn(i64) -> R, a: i64) -> R { return f(a) }`, given a `record` that gives none | `through(record, count)` rejects at that call (`type.mismatch`); with the body `=> f(a)` it is a statement |
+| I5 | `fn head<T, N>(xs: list<T, N>) -> T => xs[0]` | Accepted where declared; rejects at a call that gives a `list<i64, 0>` (GEN-21; proposed code `list.index`) |
+| I6 | `tagged` and `labelled` of FN-19's fragments ([functions](functions-and-phases.md)), and `fn numbered(key: i64, price: f64) -> f64 => price`, with `price` a connection of `f64` | `tagged(labelled, price)` is accepted. `tagged(numbered, price)` rejects at that call (`type.mismatch`): in its instance the pass for `key` gives a `str`, and `f(...given)` gives it to a parameter that is an `i64` |
+| I7 | `climb`, below | `climb<0>(3)` rejects (`generic.instance_limit`) |
+| I8 | `pick`, below | `pick` is accepted where declared, and so is `pick<2>(v)`. `pick<1>(v)` rejects at that call (`switch.duplicate_label`), the report naming the instance `pick<1>` and the label `K` |
+| I9 | `watch`, below, with `count` a connection of `i64`, `prices` one of `rolling_window<f64, 3s, 2s>` and `tick` a `signal` | `watch` is accepted where declared, and so are `watch(count)` and `watch(prices)`. `watch(tick)` rejects at that call (`delta.unsupported_shape`), the report naming the instance and the `delta<T>`. With `let d: delta<T> = delta_value(x)` in its place, `watch` is still accepted where declared and `watch(count)` with it, and `watch(prices)` rejects at that call (`payload.unguarded`) |
+| I10 | `struct Pair<A, B> { fields: tuple<A, B> }`, and `check` and `flagged`, below | `check` is accepted where declared: a pack of two fits `Pair`. `check((1, 2))` is accepted. `check((1,))` rejects at that call (`generic.argument_count`), the report naming the instance and `Pair<...Ts>`. With `...Ts{3:*}`, `check` rejects where it is declared (`generic.argument_count`): no length it admits fits. `flagged` counts its `bool` with the pack: `flagged((1,))` is accepted, and `flagged((1, 2))`, whose list is three, rejects at that call (`generic.argument_count`), the report naming `Pair<bool, ...Ts>` |
+| I11 | `second_of`, below, with `bid` a connection of `f64` and `tick` a `signal` | `second_of` is accepted where declared, and so is `second_of(bid, bid)`. `second_of(tick, bid)` rejects at that call (`signal.position`), the report naming the instance and the entry `x`: `tuple<signal, f64>` is no type (EXPR-8) |
+
+```hgl
+const fn pick<const K: i64>(v: i64) -> str {
+    switch v {
+        case 1: return "one"
+        case K: return "other"
+    }
+    return "none"
+}
+
+fn watch<T>(x: T) -> bool {
+    when modified(x) {
+        let d: result<delta<T>, error> = delta_value(x)
+        return true
+    }
+}
+
+const fn check<...Ts>(xs: tuple<...Ts>) -> bool {
+    let p: Pair<...Ts>? = null
+    return true
+}
+
+const fn flagged<...Ts>(xs: tuple<...Ts>) -> bool {
+    let p: Pair<bool, ...Ts>? = null
+    return true
+}
+
+fn second_of<T>(x: T, bid: f64) -> f64 => (x, bid)[1]
+```
+
+Conformance planned.
 
 An instance checked for what its candidate asks (GEN-7): with
 `operator bump<T>(value: T) -> i64`, a candidate for every `T`, and one
@@ -1499,7 +4795,10 @@ operator window<T, const size: i64 = 3>(value: T) -> list<T, size>
 is a `Window<3>`, and `Window<5>` is as written. `let xs = window<f64>(x)`
 requests a `list<f64, 3>`; `window<f64, 5>(x)` a `list<f64, 5>`; and
 `let ys: list<f64, 5> = window<f64>(x)` a `list<f64, 5>`, since the place
-says what `size` is before the default does. An argument does too: for
+says what `size` is before the default does, of a function as of an
+operator (GEN-8): with
+`const fn sized<T, const size: i64 = 3>(value: T) -> list<T, size>`,
+`let ws: list<f64, 5> = sized<f64>(x)` has `size` 5. An argument does too: for
 `operator copy<const size: i64 = 3>(value: list<f64, size>) -> list<f64, size>`
 and a `list<f64, 5>` `xs`, `copy(xs)` requests a `list<f64, 5>`.
 Deliberate rejections:
@@ -1801,7 +5100,7 @@ impl const fn b<A>(x: A, y: i64) -> str requires a(R, R) -> str => "b2"
 
 The declarations reject nothing: a `requires` is tested where a call or
 a requirement asks. Deliberate source rejections, each at the call
-written (GEN-10; proposed code `requires.cycle`): `b(1, 2)` and
+written (GEN-10; GEN-24, proposed: `requires.cycle`): `b(1, 2)` and
 `a(R(x: 1), R(x: 2))`. For `b(1, 2)`, `b2` asks `a(R, R)`, whose
 candidate asks `b(i64, i64)` of the field, which comes back to `b2`:
 counted, `b2` ties with `b1` and `b(i64, i64)` does not hold; left out,
@@ -1836,6 +5135,141 @@ one argument more is given than it takes (`pack.cardinality`).
 `f<i64>(true)` rejects too, the one argument being no `i64`
 (`type.mismatch`).
 
+Accepted illustration, complete module, a type pack among type arguments
+(GEN-10):
+
+```hgl
+module examples.pack_expansion
+
+struct Pair<A, B> {
+    first: A
+    second: B
+}
+
+struct Row<...Ts> {
+    cells: tuple<...Ts>
+}
+
+struct Tagged<...Ts> {
+    cells: tuple<str, ...Ts>
+}
+
+const fn echo<...Ts>(value: tuple<...Ts>) -> tuple<...Ts> => value
+
+const fn row<...Ts>(value: tuple<...Ts>) -> Row<...Ts> => Row<...Ts>(cells: value)
+
+const fn pairs<...Ts{2}>(value: tuple<...Ts>) -> bool {
+    let pair: Pair<...Ts>? = null
+    return true
+}
+
+test expansion {
+    let same = echo((1, "a"))
+    let same_typed: tuple<i64, str> = same
+    let none = echo(())
+    let none_typed: tuple<> = none
+    let cells = row((1, "a"))
+    let cells_typed: Row<i64, str> = cells
+    let tagged = Tagged<i64, bool>(cells: ("n", 1, true))
+    assert same[1] == "a"
+    assert cells.cells[0] == 1
+    assert tagged.cells[2]
+    assert pairs((1, "a"))
+}
+```
+
+Each `let` with no annotation gives its call no place to resolve `Ts`
+from (GEN-2), so the argument binds it. `echo((1, "a"))` binds `Ts` to
+`i64` and `str`, and gives a `tuple<i64, str>`; `echo(())` binds it to
+the empty pack. In that instance of `row`, `Row<...Ts>` is
+`Row<i64, str>`. `Tagged<i64, bool>` has a field of
+`tuple<str, i64, bool>`. In `pairs`, `Pair<...Ts>` gives `Pair` the two
+types its pack holds. Deliberate rejections where the program is compiled
+(GEN-10): `value: tuple<Ts>` in `echo` and `let pair: Pair<Ts>? = null` in
+`pairs`, each a pack's name with no `...`, at `Ts` (GEN-28, proposed:
+`pack.unexpanded`); `value: list<Ts>`, a pack where one type is written
+(`type.not_a_type`); and `pairs` declared with `...Ts{3:*}`, of which no
+length fits `Pair` (`generic.argument_count`). Conformance planned.
+
+Proposed illustration, complete module, a pattern and a pack that holds
+its entries under names (GEN-10, GEN-17, GEN-29 to GEN-32):
+
+```hgl
+module examples.pack_patterns
+
+const fn columns<...Ts>(value: tuple<...list<Ts>>) -> tuple<...list<Ts>> => value
+
+const fn sample<R, ...Ps>(f: const fn(...{Ps}) -> R, given: tuple<...Ps>) -> bool => true
+
+const fn sized<...Ks>(kwargs: ...{Ks}) -> bool
+    requires tuple<...Ks> == tuple<i64, str> => true
+
+const fn after_flag<...Ts>(value: tuple<bool, ...Ts>) -> bool
+    requires tuple<...Ts> == tuple<i64, str> => value[0]
+
+const fn defaulted<...Ks>(defaults: tuple<...Ks>, kwargs: ...{Ks}) -> bool
+    requires any k in arg_keys(Ks) { k == "size" }
+          && any k in arg_keys(Ks) { k == "side" } => true
+
+const fn echo<...Ts>(value: tuple<...Ts>) -> tuple<...Ts> => value
+
+const fn relay<...Us>(xs: tuple<...Us>) -> tuple<...Us> => echo<...Us>(xs)
+
+const fn split<...As, ...Bs>(value: tuple<...As, ...Bs>) -> bool => true
+
+const fn scaled(scale: f64, count: i64) -> f64 => scale
+
+test patterns {
+    let ints = [1, 2]
+    let names = ["a"]
+    let both = columns((ints, names))
+    let both_typed: tuple<list<i64>, list<str>> = both
+    assert sample(scaled, (2.0, 3))
+    assert sized(size: 2, side: "bid")
+    assert after_flag((true, 1, "a"))
+    assert defaulted((0, ""), size: 2, side: "bid")
+    let relayed = relay((1, "a"))
+    let relayed_typed: tuple<i64, str> = relayed
+}
+```
+
+`columns((ints, names))`, with no place to resolve `Ts` from, binds it
+to `i64` and `str` from the lists' element types. `Ps` is the parameters
+of `scaled`, `scale: f64` and
+`count: i64`, and `tuple<...Ps>` is `tuple<f64, i64>`, their types
+without their names. `Ks` is `size: i64` and `side: str`, and
+`tuple<...Ks>` is `tuple<i64, str>`. `after_flag` binds `Ts` to the
+types its `bool` leaves, `i64` and `str`. In `defaulted`, the tuple
+decides the types of `Ks`, `i64` and `str`, and the named arguments give
+them the keys `size` and `side`, which its `requires` reads: with the
+positions 0 and 1 for keys it would not hold. `relay` writes the pack of
+`echo` whole, and its call is judged where `relay` is declared.
+Deliberate rejections where the
+program is compiled: `sample(scaled, (2.0, "a"))`, a `str` where
+`count`'s `i64` stands (`type.mismatch`);
+`sized(side: "bid", size: 2)`, whose pack is in the
+order given and makes `tuple<str, i64>`, and `after_flag((true, 1))`,
+whose pack is `i64` alone (`requires.unmet`);
+`defaulted((0, ""), size: 2, side: "bid", more: 1)`, one entry more
+than the tuple decided, at `more` (`pack.cardinality`), and
+`defaulted((0, ""), size: 2, side: 3)`, an
+`i64` where it decided a `str` (`type.mismatch`);
+a body `=> f<...Us>(1)` in a `relay` that gives an `i64`, with
+`const fn f<...Ts>(items: ...Ts) -> i64`, where `relay` is declared, at
+`1`, since a `Us` may hold none (`pack.cardinality`), and
+`same<...Us>(xs, xs)` there, with `const fn same<T>(a: T, b: T) -> T`,
+whose `T` is no pack, at its `...` (`generic.argument_count`);
+`split((1, "a"))`, whose two expansions fix no split
+(`generic.unresolved`);
+`value: tuple<...i64>`, a pattern that names no pack, and
+`value: tuple<...tuple<...Ts>>`, whose pack is the inner expansion's,
+each at its first `...` (`pack.undeclared`);
+`value: tuple<...Pair<As, Bs>>` in a declaration of
+`<...As, ...Bs>`, with the `Pair` above, a second pack in the pattern, at
+`Bs` (`pack.unexpanded`); and `held: tuple<...{Ks}>`, the form in braces
+among type arguments, at `{` (`syntax.expected_token`). Conformance
+planned.
+
 Deliberate rejection (ERR-15, `operator.ambiguous`), a candidate whose
 condition admits two arrangements:
 
@@ -1854,7 +5288,7 @@ raise a different error: the call rejects. `read_one(left, 3)` and
 means one arrangement says so in its condition, with the first
 alternative alone.
 
-Deliberate rejection (GEN-6; proposed: `impl.pack`), given
+Deliberate rejection (GEN-6; GEN-22, proposed: `impl.pack`), given
 `operator first_of<T>(values: ...T{1:*}) -> T`:
 `impl const fn first_of(values: i64) -> i64`, a fixed parameter where the
 operator declares a pack, reported at `values`.
@@ -2226,14 +5660,16 @@ composition, for a temporal `count` of `i64`, selects the temporal
 candidate, the one that takes `step`. Given `const fn inc(x: i64) -> i64`,
 `applied(inc, n)` and `applied(fn(y) => y + 1, n)` in a `const fn`, with
 `n` an `i64`, select the value candidate, as a call there selects among
-the value candidates (GEN-5).
+the value candidates (GEN-5, A1).
 Deliberate rejections: `applied(step, 1)` in a test, which selects the
 temporal candidate in value code (`call.role`); and `applied(step, n)` in
 a `const fn`, which no value candidate admits (`operator.no_candidate`).
 `applied(inc, count)` and `applied(fn(y) => y + 1, count)` select the
 temporal candidate, which lifts `inc` and composes the anonymous
 function's body. `applied(inc, 1)` selects the value candidate, in a test
-and written in composition alike. Conformance planned.
+and written in composition alike: both candidates take `inc`, they are of
+the same parameter types, and the call's arguments select (GEN-5, R8).
+Conformance planned.
 
 Accepted declaration fragments, results that admit none (GEN-1, GEN-6,
 GEN-7, FN-17), with `fn plus_one(value: i64) -> i64` and an outputless
@@ -2376,6 +5812,42 @@ candidate of `<` takes every `T`; `less` with `requires T in {i64, Point}`,
 for a `struct Point { x: f64 }` that `<` has no candidate for; and `wrap`
 with no `requires`, as the two candidates of `kind_of` between them take
 every `U` and neither takes every one. Conformance planned.
+
+Accepted declaration fragments and deliberate source rejections, a
+conversion and a function-type match a membership authorizes (GEN-3, GEN-7,
+TYPE-3, FN-17):
+
+```hgl
+abstract struct Base<A> { value: A }
+
+struct Child<T>: Base<T> { label: str }
+
+const fn parent<T>(x: Child<T>) -> Base<i64> requires T in {i64} => x
+
+struct Stamp<A> { a: A }
+
+const fn stamp_of(s: Stamp<i64>) -> i64 => s.a
+
+const fn apply_stamp<U>(s: Stamp<U>, f: const fn(Stamp<U>) -> i64) -> i64 =>
+  f(s)
+
+const fn go<T>(s: Stamp<T>) -> i64 requires T in {i64} => apply_stamp(s,
+  stamp_of)
+```
+
+The one listed type admits the parent conversion: `Child<i64>` is a
+`Base<i64>` (TYPE-3), so the body may give `x` where the result `Base<i64>`
+is expected, and `parent` is accepted. In `go`'s body the call of
+`apply_stamp` binds its `U` from the first argument, so its second
+parameter is read as `const fn(Stamp<T>) -> i64`, and the named
+`stamp_of`, which takes a `Stamp<i64>`, matches it for the one listed
+type (FN-17); the declaration is accepted. Deliberate rejections, each at
+its declaration (`type.mismatch`): `parent` with no `requires`, as
+nothing makes `Child<T>` a `Base<i64>` for the unresolved `T` (TYPE-3);
+`parent` with `requires T in {str}`, as `Child<str>` is no `Base<i64>`;
+`go` with no `requires`, as nothing makes the match for the unresolved
+`T`; and `go` with `requires T in {str}`, as `stamp_of` takes no
+`Stamp<str>`. Conformance planned.
 
 Accepted declaration fragment, candidates for the values of an option that
 selects among them (GEN-6):

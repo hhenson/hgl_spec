@@ -1,12 +1,12 @@
 # Temporal model
 
 Status: agreed publication, handler, state/cache, and capability baseline.
-The alarm, the run-wide keyed store, collection validity with
-`all_valid` (TIME-9), and the read of a collection's child and of a
-collection whole (TIME-1) are agreed.
-In TIME-8, "Proposed:" begins what is proposed: that sentence and those
-after it in its paragraph. The sentence of TIME-9 that begins "Proposed:"
-is proposed.
+TIME-11, the alarm, is agreed. TIME-12, the run-wide keyed store, is
+agreed, but for what begins "Proposed:" in it: that sentence and those
+after it in its paragraph are proposed. The validity of a type with
+children, with `all_valid` (TIME-9), and the read of its child and of it
+whole (TIME-1) are agreed. The sentence of TIME-9 that begins
+"Proposed:" is proposed.
 
 ## Grammar
 
@@ -44,7 +44,7 @@ chapter.
   where the value is valid, is none (TIME-7). A
   payload read requires
   admission/readability; metadata may observe an invalid endpoint.
-  A child of a collection (TIME-9), an element, a field or an entry, is an
+  A child of a type with children (TIME-9), an element, a field or an entry, is an
   endpoint whether or not it is valid: `parts[1]` is given to `valid` and
   passed on as a connection while it is invalid. In a hook, a read of a
   child's value, or of its `delta_value`, requires that child's admission:
@@ -103,7 +103,8 @@ chapter.
   undefined. Input activity controls notification; required validity
   controls admission. Mutation of output and mutation of configuration are
   different effects.
-- **TIME-3.** Function-level `when` conditions are checked in source order.
+- **TIME-3.** Function-level `when` conditions are checked in source order,
+  after the node's `expect` lines that read an input (FN-20).
   The first satisfied condition runs its body first. If that body completes
   without returning, checking continues with the next condition. A `return`
   exits the function's current evaluation; later handlers are not reached
@@ -153,7 +154,11 @@ chapter.
   A `when` nested in another block is rejected.
 - **TIME-4.** Aggregate subscriptions cover every handler. Node-wide validity
   includes only requirements common to executable handlers; other guards stay
-  per-handler. A payload read under manual admission must be dominated by a
+  per-handler. An `expect` line that reads an input (FN-20) counts
+  here with the handlers, the inputs it reads being what it requires:
+  node-wide validity includes no input that such a line does not read,
+  so the line is checked at a wake where those inputs are valid and a
+  handler's are not. It adds no subscription. A payload read under manual admission must be dominated by a
   successful guard. A guard is a test of `valid(input)` or of
   `modified(input)`, on the input by its
   name, that holds where the read stands: in the branch it holds for, in the
@@ -210,7 +215,21 @@ chapter.
   A delta that names no change, `delta<set<i64>>()`,
   `delta<dict<str, i64>>()` or `delta<list<i64>>()`, ticks only where it
   changes validity. For a never-published or wholly invalidated `list<V>`,
-  dictionary or set, it publishes a valid empty value. A growing list whose
+  dictionary or set, it publishes a valid empty value. What a delta
+  does to a valid list follows from what it leaves. One that leaves the
+  list, sized or not, with a position and with none that is valid
+  invalidates it and is no tick: it satisfies no `modified` of it
+  (TIME-3), so an input is still not modified without being valid
+  (TIME-4). After `[10, 20]`, `delta<list<i64>>(removed: [0, 1])` runs no
+  `when modified(xs)`, and `valid(xs)` is false from then; so it is where
+  a reduction of the size drops the last valid position and leaves a
+  position, `size_modified: 1` on a list of two whose second position
+  alone is valid. One that gives a position a value leaves the list
+  valid, and ticks. So does one that reduces a `list<V>` that has a
+  position to none, `delta<list<i64>>(removed: [0, 1], size_modified: 0)`
+  after `[10, 20]` or `size_modified: 0` after `[10]`: it publishes a
+  valid empty list. One that names no change on a valid empty list
+  leaves it as it is, and is no tick, as below. A growing list whose
   last valid position loses its value keeps its size. While it still has
   positions, a delta that names no change leaves it invalid and wakes no
   subscriber. Writing `size_modified: 0` or publishing `[]` whole then
@@ -219,7 +238,12 @@ chapter.
   marks nothing `modified`, wakes no subscriber, and a trace records
   nothing for it (TST-5). A struct, a tuple and a `list<V, N>` are valid where a
   child is (TIME-9), and such a delta of one, `delta<Quote>()`, sets no
-  child: it changes no validity, and is never a tick. A delta whose every
+  child: it changes no validity, and is never a tick. One that has no
+  child, `tuple<>`, a struct with no field or a `list<V, 0>`, is as an
+  empty collection is: its value given whole, or its delta, makes it valid
+  and ticks where it is not valid, and is no tick where it is.
+  `delta<tuple<>>` is `tuple<>` (TYPE-16): `()` is the value and its delta
+  alike. A delta whose every
   entry is ignored, the removal of a key, a member or a position that is
   not held (TYPE-16), names no change too, and ticks only where it makes
   the value valid: `delta<set<i64>>(removed: [9])` on a valid set that
@@ -298,26 +322,29 @@ chapter.
   `removed_value`, `last_modified`, `invalidate`, `is_active`, `activate`,
   and `passivate`. `removed_value` takes a window (TYPE-11), and nothing
   else.
-  A collection is a type whose temporal form has children valid on their
-  own (TYPE-9): a list, a tuple, a struct and a dictionary. `valid` of a
-  collection is true where any element, field or entry is valid: work is
+  A type with children is one whose temporal form has children valid on
+  their own (TYPE-9): a list, a tuple, a struct and a dictionary. A set
+  has none: it is a collection, as a list and a dictionary are (TIME-7,
+  TYPE-6), and no type with children. `valid` of a
+  type with children is true where any element, field or entry is valid: work is
   possible on a partly populated value. It admits no child's read, and
   `all_valid` admits the read of the whole and of every child, but for a
   child read whole as a struct, a tuple or a fixed list, which needs its
   own `all_valid` (TIME-1).
   A published empty list or dictionary, or one that a delta naming no
-  change makes valid (TIME-7), has no element and is valid.
+  change makes valid (TIME-7), has no element and is valid. So is a
+  published struct, tuple or `list<V, N>` that has no child.
   `all_valid` is true where every one is, by its own `valid`, one level
   deep, an optional child aside: one whose type is `T?`, or a field that
   TYPE-4 makes optional, is not asked. For a list of lists, each contained
   list is present and has a valid element or is a published empty list.
-  It is true of a valid empty collection. `all_valid` of a collection that
+  It is true of a valid one that has no child. `all_valid` of one that
   is not valid is false. Read as the child under `all_valid`,
   `order.note`, an optional child that is not valid is null, as it is in
   the whole value. A window is valid and all valid as TYPE-11
   has it.
-  `all_valid` takes only a collection or a window; another endpoint is
-  rejected (`endpoint.argument`). A hook gives a fixed endpoint parameter
+  `all_valid` takes only a type with children or a window; another
+  endpoint, a set's among them, is rejected (`endpoint.argument`). A hook gives a fixed endpoint parameter
   or an entry of a native endpoint pack (FN-8) a temporal input of its
   node, a child of one (`parts[1]`, `quote.bid` or `parts[i]`), or `out`.
   Proposed: or a child of `out`, `out.bid`, so that `valid(out.bid)`
@@ -343,7 +370,9 @@ chapter.
   evaluation, whether or not a temporal input has ticked. It stays true for
   the rest of the evaluation after `un_schedule` or `reset` in it. In a node
   that injects `alarm` it holds where the node is evaluated and no temporal input
-  has ticked. A node that injects neither rejects it (`inject.no_scheduler`),
+  has woken it, by a tick or by an active input's transition to invalid
+  (TIME-3, TIME-11). A node that injects neither
+  rejects it (`inject.no_scheduler`),
   and so do `start` and `stop` (`scheduled.lifecycle`).
   `modified` and `valid` are selectors in a `when` header (TIME-3): there
   they are forms of the language, which set subscription and admission.
@@ -377,6 +406,18 @@ chapter.
   another. Where the result is given the
   designation it holds, that gives the reader no tick: it goes on
   observing the endpoint, a publication of it in that cycle included.
+  A child that core's temporal candidate reads from a structural
+  dictionary or list, by a key or an index that is a connection or by a
+  constant index below zero of a list that grows (GEN-21), is observed
+  the same way. An ordinary reader of the read observes the child the
+  key or the index then selects as the reader above observes the
+  endpoint designated. Another child coming to be selected, as the key
+  or the index ticks or as the collection changes under one that does
+  not, `xs[-1]` as `xs` grows, is the result coming to designate another
+  endpoint. A key or an index that is not valid, or that selects no
+  child of a dictionary or of a list that grows, is the result given the
+  empty designation. An index that is a connection and is outside a
+  `list<V, N>` is no designation: it fails the read (GEN-21).
   In a node, a `ref` parameter is passive to what it designates: a
   publication of that endpoint does not wake the node and satisfies no
   test of the parameter, and the endpoint operations given the parameter
@@ -439,7 +480,7 @@ guard (TIME-5); `stop { last = value }` is an unguarded read
 none has a value (`input.lifecycle`).
 Conformance planned.
 
-Accepted illustration, complete module, collection validity (TIME-9):
+Accepted illustration, complete module, the validity of types with children (TIME-9):
 
 ```hgl
 module examples.collection_validity
@@ -614,8 +655,9 @@ handler, whose header is `scheduled()` alone and requires no input to be
 valid, and publish 0.0.
 
 With `inject alarm` in place of `inject scheduler`, `scheduled()` is false
-at 1s, where `price` has ticked: nothing is published, and no further wake is
-asked for. Deliberate rejections: `when scheduled()` in a node that injects
+at 1s, where `price`, which wakes the node, has ticked: nothing is
+published, and no further wake is asked for. Deliberate rejections:
+`when scheduled()` in a node that injects
 neither (`inject.no_scheduler`), and `scheduled()` in `start` or `stop`
 (`scheduled.lifecycle`). Conformance planned.
 
@@ -685,7 +727,10 @@ still does. Once a second it publishes the value `a` holds, whether or not
 `a` has ticked, and nothing while `a` is invalid. In its body `modified([])`
 is a bool, and true at every wake, one where `a` has ticked included: its
 header selects it. In the body of a handler whose header is `scheduled()`,
-it is false at a wake where `a` has ticked. `null_sink`
+it is false at a wake where `a` has ticked. With `inject alarm` in
+place of `inject scheduler`, `sampled` publishes the same: `a` is passive,
+so a wake that lands with its tick is the alarm's, and runs the handler,
+which asks for the next (TIME-11). `null_sink`
 takes its input and does nothing with it: no input wakes it and it has no
 scheduler, so it is dormant, which is what it is for, and it acknowledges
 the warning. Without the annotation it is warned of (`node.no_activation`)
@@ -737,52 +782,60 @@ taken (`type.mismatch`); and `return low + 1.0` in `pick`, a read of a
 
 ## Alarm and global state
 
-`alarm` is a scheduler that tracks nothing: a node asks it for a wake, and
-that wake is neither queried, moved, nor cancelled. It keeps the earliest
-wake asked for and is best effort. Any node injects it, with temporal inputs
-or with none, in place of `scheduler`. An alarm keeps no record of a wake, so
-its wake is told from the inputs (TIME-9): an evaluation in which a temporal
-input has ticked runs the handlers that tick wakes, and one in which none
-has ticked is the alarm's, and runs the handlers a wake does (TIME-3). A
-wake that lands with an input's tick is not told from the tick. In a node
-with no temporal input every handler subscribes to none, so a `when` with no
-selector handles the wake as `when scheduled()` does. The
-[generator form](control-flow-and-sources.md) owns its own wake mechanism.
-
-`global_state` is a run-wide typed store with const string keys. Before the
-graph is built it holds what the run's application put there (UNIT-14), and
-nothing else. A graph that injects it puts values there as it is built
-(FN-9), before any node of that graph starts. Nothing outside the program
-puts a value in it. All uses of a key bind
-the same exact ordinary type: a use of another type rejects where the two
-uses are in one program, and fails as it runs where they are not, each
-with `store.key_type`. Binding alone does not initialize a value. `get`
-of an absent entry can fail and says so: it takes its form from its place
-(ERR-15), and its failure has the code a dictionary's has,
-`value.missing_key` (ERR-6). A write preserves the type. Writable borrows are
-hook-scoped; retained results own independent values. Storage access adds no
-activation dependency or temporal endpoint type, and so no rank (TIME-2): a
-`put` is seen by what is evaluated after it, and what a node sees of a `put`
-by a node of its own rank in the same cycle is undefined. A program that
-shares a key between two such nodes takes that order on itself. The key
-`"run.output"` is
-the run's own, where it keeps its output: a program that names it rejects
-(`store.reserved_key`). Proposed: the rejection is in source where the
-program's text fixes the key: the key is a constant expression (FN-1), and
-so is the argument of each `const` parameter or generic value parameter
-it reads, back through the calls that reach it. Where a computation gives
-the key, or an argument on that path, the key is fixed only as the graph
-is built, and building the graph fails with that code. Where a function
-calls itself, directly or through other functions, and the key can differ
-between the calls on the way round, each call's key is fixed and the run
-decides how many calls there are, whatever the first is given: neither
-the text nor the building of the graph fixes which key is used, and the
-call that uses it fails with that code as it is evaluated. The key
-differs where it is computed from a `const` parameter, `key + ".output"`,
-a constant expression FN-1 admits, where it is another `const` parameter,
-as two exchanged on the way round are, and where a call on the way round
-gives it anew, by a literal or by leaving it to a default. A key handed
-round unchanged is as fixed as in a function that does not call itself.
+- **TIME-11.** `alarm` is a scheduler that tracks nothing: a node asks it
+  for a wake, and that wake is neither queried, moved, nor cancelled. It
+  keeps the earliest wake asked for and is best effort. Any node injects
+  it, with temporal inputs or with none, in place of `scheduler`. An alarm
+  keeps no record of a wake, so its wake is told from the inputs that wake
+  the node (TIME-9): an evaluation that one of them has woken, by a tick
+  or by an active input's transition to invalid (TIME-3), runs the
+  handlers that wake runs, and one that none of them has woken is the
+  alarm's, and runs the handlers a wake does (TIME-3). A passive input,
+  one that no handler of the node subscribes to or that the node has
+  passivated (TIME-3), wakes nothing, and its tick is not counted: a wake
+  that lands with it alone is the alarm's, and an evaluation an active
+  input's invalidation wakes is that input's, a passive input ticking
+  then or not. A wake that lands with an input's wake of the node is not
+  told from it. In a node with no temporal
+  input every handler subscribes to none, so a `when` with no selector
+  handles the wake as `when scheduled()` does. The
+  [generator form](control-flow-and-sources.md) owns its own wake
+  mechanism.
+- **TIME-12.** `global_state` is a run-wide typed store with const string
+  keys. Before the graph is built it holds what the run's application put
+  there (UNIT-14), and nothing else. A graph that injects it puts values
+  there as it is built (FN-9), before any node of that graph starts.
+  Nothing outside the program puts a value in it. All uses of a key bind
+  the same exact ordinary type: a use of another type rejects where the
+  two uses are in one program, and fails as it runs where they are not,
+  each with `store.key_type`. Binding alone does not initialize a value.
+  `get` of an absent entry can fail and says so: it takes its form from
+  its place (ERR-15), and its failure has the code a dictionary's has,
+  `value.missing_key` (ERR-6). A write preserves the type. Writable
+  borrows are hook-scoped; retained results own independent values.
+  Storage access adds no activation dependency or temporal endpoint type,
+  and so no rank (TIME-2): a `put` is seen by what is evaluated after it,
+  and what a node sees of a `put` by a node of its own rank in the same
+  cycle is undefined. A program that shares a key between two such nodes
+  takes that order on itself. The key `"run.output"` is the run's own,
+  where it keeps its output: a program that names it rejects
+  (`store.reserved_key`). Proposed: the rejection is in source where the
+  program's text fixes the key: the key is a constant expression (FN-1),
+  and so is the argument of each `const` parameter or generic value
+  parameter it reads, back through the calls that reach it. Where a
+  computation gives the key, or an argument on that path, the key is
+  fixed only as the graph is built, and building the graph fails with
+  that code. Where a function calls itself, directly or through other
+  functions, and the key can differ between the calls on the way round,
+  each call's key is fixed and the run decides how many calls there are,
+  whatever the first is given: neither the text nor the building of the
+  graph fixes which key is used, and the call that uses it fails with
+  that code as it is evaluated. The key differs where it is computed
+  from a `const` parameter, `key + ".output"`, a constant expression FN-1
+  admits, where it is another `const` parameter, as two exchanged on the
+  way round are, and where a call on the way round gives it anew, by a
+  literal or by leaving it to a default. A key handed round unchanged is
+  as fixed as in a function that does not call itself.
 
 Accepted illustration, complete module:
 
