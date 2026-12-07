@@ -3929,21 +3929,105 @@ expression; group a constant expression that uses them as operand data.
   `sized(1.0, size: 2)` gives `size` by name and `window<f64, 5>`
   writes it. In `pinned()` the `requires` binds `n` as 3, so its default
   of 4 is not taken.
-- **GEN-9.** Property clauses apply to explicit concrete domains. Missing
-  metadata gives no algebraic guarantee. Recorded laws are contracts, not
-  proofs authorizing reassociation across overflow or floating-point effects.
-  A domain that names a generic parameter is not concrete, and rejects
-  where it is declared (`property.domain`), as
-  `properties<T> { associative }` does on
-  `operator joined<T>(lhs: T, rhs: T) -> T`.
-  A clause gives its properties to each domain it names:
-  `properties<i64, f64> { associative }` declares the law for `i64` and
-  for `f64`. The identity it gives is a value of each of those types, and
-  one that is not rejects where it is declared (`type.mismatch`). A clause
-  that names a domain an earlier clause of the operator names rejects
-  where it is declared, and so do a domain that one clause names twice
-  and a property that one clause gives twice, each with the code
-  `property.duplicate`, at the later of the two.
+- **GEN-9.** A property clause records a law of an [operator](#terms),
+  `associative` or `commutative`, or its identity, for the types the
+  clause names. A [constraint predicate](#terms) reads the laws
+  recorded (GEN-18). The language does not check that a recorded law
+  holds: that is its author's word. It does check the clause itself,
+  the identity's type included (GEN-9a).
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.property_clauses
+
+  operator combined<T>(a: T, b: T) -> T
+      properties<i64, f64> { associative, commutative, identity = 0 }
+
+  impl const fn combined(a: i64, b: i64) -> i64 => a + b
+
+  impl const fn combined(a: f64, b: f64) -> f64 => a + b
+
+  impl const fn combined(a: str, b: str) -> str => a + b
+
+  const fn regrouped<T>(f: const fn(T, T) -> T, a: T, b: T, c: T) -> T
+      requires associative(f) => f(a, f(b, c))
+
+  const fn text() -> str {
+      # expect-error(constraint, "requires.unmet")
+      return regrouped(combined, "a", "b", "c")
+  }
+
+  test property_clauses {
+      assert regrouped(combined, 1, 2, 3) == 6
+      assert regrouped(combined, 1.0, 2.0, 3.0) == 6.0
+  }
+  ```
+
+  The clause declares both laws and the identity for `i64` and for
+  `f64`: the identity is `0`, and `0.0` (EXPR-5). `associative(f)`
+  holds of `combined` for those two types. `combined` has a
+  [candidate](#terms) for `str`, but no clause names `str`, so nothing
+  is known of it there and the predicate does not hold. For `f64` the
+  law is a contract and no proof: nothing checks it, and addition that
+  rounds does not keep it.
+
+  1. Property clauses apply to explicit concrete domains.
+  2. A clause gives its properties to each domain it names:
+     `properties<i64, f64> { associative }` declares the law for `i64`
+     and for `f64`.
+  3. The identity it gives is a value of each of those types.
+  4. Missing metadata gives no algebraic guarantee.
+  5. Recorded laws are contracts, not proofs authorizing reassociation
+     across overflow or floating-point effects.
+  6. The sub-rule says what a clause may not write.
+
+  | Case | Rejects with | Sub-rule |
+  | --- | --- | --- |
+  | A domain that is not concrete, an identity of another type, and what a clause says twice | `property.domain`, `type.mismatch`, `property.duplicate` | GEN-9a |
+
+  GEN-9a. **What a clause may not write.** Each of these rejects where
+  the operator is declared, whether or not anything reads the clause.
+
+  1. A domain that names a [generic parameter](#terms) is not concrete,
+     and rejects where it is declared (`property.domain`), as
+     `properties<T> { associative }` does on
+     `operator joined<T>(lhs: T, rhs: T) -> T`.
+  2. An identity that is no value of each type its clause names rejects
+     where it is declared (`type.mismatch`).
+  3. A clause that names a domain an earlier clause of the operator
+     names rejects where it is declared, and so do a domain that one
+     clause names twice and a property that one clause gives twice,
+     each with the code `property.duplicate`, at the later of the two.
+
+  Deliberate rejections, complete module:
+
+  ```hgl
+  module examples.property_clause_rejections
+
+  # expect-error(type, "type.mismatch")
+  operator named<T>(lhs: T, rhs: T) -> T properties<i64> { identity = "zero" }
+
+  # expect-error(type, "type.mismatch")
+  operator halved<T>(lhs: T, rhs: T) -> T properties<i64, f64> { identity = 0.5 }
+
+  # expect-error(operator, "property.duplicate")
+  operator again<T>(lhs: T, rhs: T) -> T properties<i64, f64> { associative } properties<f64> { commutative }
+
+  # expect-error(operator, "property.duplicate")
+  operator twice<T>(lhs: T, rhs: T) -> T properties<i64, i64> { associative }
+
+  # expect-error(operator, "property.duplicate")
+  operator doubled<T>(lhs: T, rhs: T) -> T properties<i64> { associative, associative }
+  ```
+
+  `"zero"` is no `i64`, and `0.5` is an `f64` but no `i64`, the first
+  type its clause names. `again` names `f64` in two clauses, `twice`
+  names `i64` twice in one, and `doubled` gives `associative` twice:
+  each is reported at the second. Bounded fragment: the domain `T` of
+  condition 1 names the generic parameter `T`, and so does `list<T>`
+  in `properties<list<T>> { associative }`. Neither is concrete, and
+  each rejects at the domain (`property.domain`).
 - **GEN-10.** A `requires` can ask something of every type in a pack, or
   of every field of a struct, without knowing how many there are. This
   rule gives the two quantifiers that do so, `each` and `any`, the views
