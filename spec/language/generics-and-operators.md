@@ -4744,22 +4744,15 @@ expression; group a constant expression that uses them as operand data.
   and binds `T` as `f64`, whatever order the call writes. In `later` it
   binds `T` as `i64`, and `"a"` does not fit. In `unmatched` the one
   candidate of `matched` is not [admitted](#terms) for the same reason,
-  and none is left. Bounded fragments, each of two candidates of one
-  [operator](#terms). `flagged(ref value: f64)` and
-  `flagged(value: f64)` differ by the mark alone, so neither
-  [outranks](#terms), and `flagged(price)` is ambiguous
-  (`operator.ambiguous`, GEN-5). With `rel<T>(a: T, b: T)` and
-  `rel<A, B>(a: A, b: B)`, `rel(1, 2)` selects the first: `a` binds
-  `T`, `b` must fit that binding, and so it is more specific at `b`
-  than the candidate with independent variables. `rel(1, "x")` selects
-  the second, which alone takes it.
+  and none is left. Bounded fragment: `flagged(ref value: f64)` and
+  `flagged(value: f64)` of one [operator](#terms) differ by the mark
+  alone, so neither [outranks](#terms), and `flagged(price)` is
+  ambiguous (`operator.ambiguous`, GEN-5).
 
   1. Compare structural specificity (GEN-5, R6) component by component
      (GEN-12a).
   2. A `ref` mark adds no priority (FN-16).
-  3. A repeated variable counts once: its first occurrence binds it,
-     and each later one must fit that binding (condition 4). So at a
-     later occurrence it is more specific than an independent variable.
+  3. A repeated variable counts once (GEN-12b).
   4. A prior binding constrains every later occurrence in declared
      parameter order. A later one that does not fit it rejects a
      function's call (`type.mismatch`). At an operator's call the
@@ -4772,8 +4765,8 @@ expression; group a constant expression that uses them as operand data.
 
   1. The components are the parameters the operator declares, one by
      one (GEN-5e), and the parts of a parameter's type, one by one.
-  2. A candidate outranks another where it is as specific at every
-     component and more specific at one.
+  2. A candidate outranks another where it is at least as specific at
+     every component and more specific at one.
   3. Where each is more specific at a different component, neither
      outranks (GEN-5e).
 
@@ -4801,14 +4794,45 @@ expression; group a constant expression that uses them as operand data.
   ```
 
   The components of `paired` are its parameters `a` and `b`, and in `b`
-  the parts of a list: its element and its size. "first i64" is more
-  specific than "any" at `a` and as specific at `b`. "sized" is as
-  specific as that at `a` and more at `b`, and "exact" more again at
-  both parts of `b`. So each outranks those before it for a call all of
-  them take. Bounded fragment: candidates for `tuple<i64, B>` and for
+  the parts of a list: its element, and whether it has a fixed size
+  (GEN-5n). "first i64" is more specific than "any" at `a` and as
+  specific at `b`. "sized" is as specific as that at `a` and more at
+  `b`. "exact" is as specific as "sized" at `a` and at the size, both
+  lists being of a fixed size, and more at the element: `i64` over
+  `T`. So each outranks those before it for a call all of them take.
+  Bounded fragment: candidates for `tuple<i64, B>` and for
   `tuple<A, i64>` are each more specific at one part of a `(1, 1)`.
   Neither outranks, and the call is ambiguous (`operator.ambiguous`,
   GEN-5).
+
+  GEN-12b. **A repeated variable.** A candidate that writes one
+  variable in two components asks that both be of one type. That
+  constraint makes it more specific than a candidate that leaves them
+  independent, whichever component comes first.
+
+  1. A repeated variable counts once: its first occurrence binds it,
+     and each later one must fit that binding (GEN-12, condition 4).
+  2. The components that share a variable are constrained together.
+     That constraint is one thing more at which the candidate is more
+     specific than one that leaves a variable independent among those
+     components.
+  3. It is weighed as any component is (GEN-12a): against a candidate
+     that is more specific at another component, neither outranks.
+
+  Accepted illustration and deliberate rejections, bounded fragment,
+  each row a second candidate beside `rel<T>(a: T, b: T)` of one
+  operator:
+
+  | The other candidate | `rel(1, 2)` |
+  | --- | --- |
+  | `rel<A, B>(a: A, b: B)` | Selects `rel<T>`: the shared `T` |
+  | `rel<U>(a: i64, b: U)` | Ambiguous: `i64` at `a` against the shared `T` |
+  | `rel<U>(a: U, b: i64)` | Ambiguous, as its mirror is: `i64` at `b` against the shared `T` |
+  | `rel(a: i64, b: i64)` | Selects this one: concrete at both, and nothing left independent |
+
+  `rel(1, "x")` selects `rel<A, B>`, which alone takes it: `"x"` does
+  not fit the `T` that `1` bound. The ambiguous calls reject with
+  `operator.ambiguous` (GEN-5).
 - **GEN-13.** A generic parameter denotes a type, type pack, or compile-time
   ordinary value, never a temporal connection or current payload; a type
   parameter bound to none (GEN-1) denotes no result. Infer its
