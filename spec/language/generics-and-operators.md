@@ -3673,10 +3673,11 @@ expression; group a constant expression that uses them as operand data.
   is `relabel(7)`, written in the test, and the report names both
   instances and `shown(value)`, the call in the body.
 - **GEN-8.** A call may write [generic arguments](#terms) of its callee
-  itself, where GEN-2 would otherwise resolve them: types after the
-  name, `count<i64>(3)`, and a generic value parameter by name,
-  `ratio(a, b, zero: .error)`. This rule says what it may write, and
-  what is then left to resolution and to defaults.
+  itself, where GEN-2 would otherwise resolve them: types and values
+  after the name, `count<i64>(3)` and `window<f64, 5>(x)`, or a generic
+  value parameter by name, `ratio(a, b, zero: .error)`. This rule says
+  what it may write, and what is then left to resolution and to
+  defaults.
 
   Accepted illustration and deliberate rejection, complete module:
 
@@ -3715,7 +3716,8 @@ expression; group a constant expression that uses them as operand data.
   2. It may supply the first of them and leave the rest to be resolved
      under GEN-2: with `operator recast<T, V>(value: V) -> T`,
      `recast<f64>(count)` supplies T and resolves V from `count`.
-  3. A struct application supplies all or none (GEN-2).
+  3. A struct application supplies all or none
+     (`generic.argument_count`, GEN-2).
   4. A call rejects when it leaves a [generic parameter](#terms)
      unresolved (`generic.unresolved`).
   5. The table names the sub-rules.
@@ -3724,7 +3726,7 @@ expression; group a constant expression that uses them as operand data.
   | --- | --- | --- |
   | `instantiate` | | GEN-8a |
   | The types a call writes for a type pack | `pack.cardinality` | GEN-8b |
-  | A generic value parameter given by name | `generic.argument_constant` | GEN-8c |
+  | What a call gives a generic value parameter, after the name or by name | `generic.argument_constant` | GEN-8c |
   | A generic value parameter the call does not give | | GEN-8d |
 
   GEN-8a. **`instantiate`.** An `instantiate` declaration names a
@@ -3758,8 +3760,10 @@ expression; group a constant expression that uses them as operand data.
   writes `T` and retains `size`. Neither is a call: the test's own call
   of `recast` is one.
 
-  GEN-8b. **The types written for a pack.** A type pack takes any
-  number of types, so the types a call writes for one are all of it.
+  GEN-8b. **The types written for a pack.** A type pack stands for a
+  sequence of types, as many as its cardinality admits (GEN-10), and
+  for no one type. So the types a call writes for one are the whole of
+  it, and never a first part.
 
   1. The types a call writes for a type pack are the pack, whole: with
      `const fn f<...Ts>(items: ...Ts) -> i64`, `f<i64>(1, true)` makes
@@ -3801,10 +3805,11 @@ expression; group a constant expression that uses them as operand data.
   too many. `g<i64, bool>(1, true, label: "a")` writes `Ts` alone, and
   `Fields` comes with `label`.
 
-  GEN-8c. **A generic value parameter given by name.** A generic value
-  parameter is a constant of the callee. A call gives it by name, as it
-  gives an [option](#terms), and what it gives must be known where the
-  program is compiled.
+  GEN-8c. **What a call gives a generic value parameter.** A generic
+  value parameter is a constant of the callee. A call may write it
+  after the callee's name, as it writes a type, or give it by name, as
+  it gives an [option](#terms). Either way, what it gives must be known
+  where the program is compiled.
 
   1. A call may give a generic value parameter of its callee by name,
      among its named arguments or in a symbol's configuration (EXPR-10):
@@ -3815,12 +3820,13 @@ expression; group a constant expression that uses them as operand data.
      constant: a literal, an enum member however it is written (TYPE-7),
      `Zero.nan` or `.nan`, a constant (UNIT-13), a generic value
      parameter in scope, or a constant expression of those.
-  4. Any other rejects (`generic.argument_constant`).
+  4. Any other rejects, after the name or by name
+     (`generic.argument_constant`).
 
   Accepted illustration and deliberate rejection, complete module:
 
   ```hgl
-  module examples.generic_value_by_name
+  module examples.generic_value_given
 
   enum Zero { ieee, nan, error }
 
@@ -3837,29 +3843,45 @@ expression; group a constant expression that uses them as operand data.
   const fn passed_on<const z: Zero>(lhs: f64, rhs: f64) -> f64
       requires z in {.ieee, .error} => ratio(lhs, rhs, zero: z)
 
+  const fn sized<T, const size: i64 = 3>(value: T) -> list<T, size> => [for i in 0..<size: value]
+
+  const width: i64 = 4
+
   const fn chosen(policy: Zero) -> f64 {
       # expect-error(type, "generic.argument_constant")
       return ratio(1.0, 2.0, zero: policy)
   }
 
-  test by_name {
+  const fn measured(n: i64) -> f64 {
+      # expect-error(type, "generic.argument_constant")
+      return sized<f64, n>(1.0)[0]
+  }
+
+  test given {
       assert ratio(1.0, 2.0, zero: .error) == 0.0
       assert ratio(1.0, 2.0, zero: Zero.nan) == 0.5
       assert ratio(1.0, 2.0, zero: fallback) == 0.5
       assert passed_on(1.0, 2.0, z: .error) == 0.0
+      assert passed_on<.error>(1.0, 2.0) == 0.0
       assert 1.0 /{zero: .ieee} 2.0 == 0.5
+      assert sized<f64, 5>(1.0)[4] == 1.0
+      assert sized<f64, width + 1>(1.0)[4] == 1.0
+      assert sized(1.0, size: width + 1)[4] == 1.0
   }
   ```
 
-  `zero` is given as an enum member, written `.error` and `Zero.nan`,
-  as the constant `fallback`, and in `passed_on` as `z`, a generic value
-  parameter in scope. `/{zero: .ieee}` gives it in a symbol's
-  configuration, to core's `div_`. In `chosen`, `policy` is a parameter:
-  its value is not known where the program is compiled.
+  `zero` is given by name as an enum member, written `.error` and
+  `Zero.nan`, as the constant `fallback`, and in `passed_on` as `z`, a
+  generic value parameter in scope. `/{zero: .ieee}` gives it in a
+  symbol's configuration, to core's `div_`. `passed_on<.error>` and
+  `sized<f64, 5>` write the value after the name, and `width + 1` is a
+  constant expression in either place. `policy` and `n` are parameters,
+  not known where the program is compiled, and each rejects.
 
   GEN-8d. **A generic value parameter the call does not give.** A
-  default is the last thing tried: what the call writes, its place and
-  its arguments come first.
+  default is the last thing tried: what the call writes or gives by
+  name, its place, its arguments and what a `requires` binds come
+  first.
 
   1. A generic value parameter the call does not give takes its default,
      when it has one, last of all and only where resolution under GEN-2
@@ -3884,6 +3906,8 @@ expression; group a constant expression that uses them as operand data.
 
   const fn sized<T, const size: i64 = 3>(value: T) -> list<T, size> => [for i in 0..<size: value]
 
+  const fn pinned<const n: i64 = 4>() -> i64 requires n == 3 => n
+
   test value_default {
       let three = window<f64>(1.0)
       assert three[2] == 1.0
@@ -3894,13 +3918,17 @@ expression; group a constant expression that uses them as operand data.
       let also_five: list<f64, 5> = sized<f64>(1.0)
       assert also_five[4] == 1.0
       assert sized(1.0, size: 2)[1] == 1.0
+      assert window<f64, 5>(1.0)[4] == 1.0
+      assert pinned() == 3
   }
   ```
 
   Nothing says what `size` is for `three`, so it takes the default, and
   the call requests a `list<f64, 3>`. The place of `five` says 5 before
-  the default is tried. `sized`, a function, gives the same two types,
-  and `sized(1.0, size: 2)` gives `size` by name.
+  the default is tried. `sized`, a function, gives the same two types.
+  `sized(1.0, size: 2)` gives `size` by name and `window<f64, 5>`
+  writes it. In `pinned()` the `requires` binds `n` as 3, so its default
+  of 4 is not taken.
 - **GEN-9.** Property clauses apply to explicit concrete domains. Missing
   metadata gives no algebraic guarantee. Recorded laws are contracts, not
   proofs authorizing reassociation across overflow or floating-point effects.
