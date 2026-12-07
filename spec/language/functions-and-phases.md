@@ -429,7 +429,7 @@ Local source/native declaration matching is defined in the native chapter.
   nothing selects, whether the operator has one candidate or several:
   the call rejects (`generic.unresolved`). Proposed: where the
   declaration's `requires` gives alternatives for how an argument's type
-  relates to its parameter's, GEN-3 selects the unique best alternatives
+  relates to its parameter's, GEN-34 selects the unique best alternatives
   compatible with the complete function type and the types known across
   the call. Proposed: a type from a less specific alternative may select a
   candidate or resolve a generic where a more specific alternative would
