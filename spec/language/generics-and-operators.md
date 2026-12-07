@@ -3931,9 +3931,10 @@ expression; group a constant expression that uses them as operand data.
   of 4 is not taken.
 - **GEN-9.** A property clause records a law of an [operator](#terms),
   `associative` or `commutative`, or its identity, for the types the
-  clause names. A [constraint predicate](#terms) reads what is recorded
-  (GEN-18). The language checks none of it: the clause is its author's
-  word.
+  clause names. A [constraint predicate](#terms) reads the laws
+  recorded (GEN-18). The language does not check that a recorded law
+  holds: that is its author's word. It does check the clause itself,
+  the identity's type included (GEN-9a).
 
   Accepted illustration and deliberate rejection, complete module:
 
@@ -4023,10 +4024,10 @@ expression; group a constant expression that uses them as operand data.
   `"zero"` is no `i64`, and `0.5` is an `f64` but no `i64`, the first
   type its clause names. `again` names `f64` in two clauses, `twice`
   names `i64` twice in one, and `doubled` gives `associative` twice:
-  each is reported at the second. Bounded fragment: in condition 1,
-  `T` is a generic parameter and no concrete type, and so is
-  `list<T>` in `properties<list<T>> { associative }`; each is reported
-  at the domain.
+  each is reported at the second. Bounded fragment: the domain `T` of
+  condition 1 names the generic parameter `T`, and so does `list<T>`
+  in `properties<list<T>> { associative }`. Neither is concrete, and
+  each rejects at the domain (`property.domain`).
 - **GEN-10.** A `requires` can ask something of every type in a pack, or
   of every field of a struct, without knowing how many there are. This
   rule gives the two quantifiers that do so, `each` and `any`, the views
