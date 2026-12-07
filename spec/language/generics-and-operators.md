@@ -943,9 +943,11 @@ expression; group a constant expression that uses them as operand data.
      generic that nothing else resolves stays unresolved
      (`generic.unresolved`, GEN-2).
   3. Solve bindings to a fixed point; reject unresolved/conflicting
-     dependencies. A generic that no equality can bind stays unresolved
-     (`generic.unresolved`). Bindings that conflict leave a `requires`
-     that does not hold, with the outcomes of GEN-3, condition 3.
+     dependencies. A generic the call needs that is still unresolved at
+     the fixed point, no equality and no `any` having bound it, rejects
+     (`generic.unresolved`, GEN-2). Bindings that conflict leave a
+     `requires` that does not hold, with the outcomes of GEN-3,
+     condition 3.
   4. An equality of two constants there is the `==` a program evaluates,
      and not their sameness (UNIT-13): with `const k: f64`,
      `requires k == 0.0` holds where `k` is `-0.0`.
