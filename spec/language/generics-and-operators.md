@@ -1057,20 +1057,171 @@ expression; group a constant expression that uses them as operand data.
   `numeric(held)` holds: `strip_null(i64?)` is `i64`. `numeric(1.5)`
   holds, an `f64` having no `?` to lose. A `str` is neither listed
   type. In `local` the form stands outside a `requires`.
-- **GEN-4.** An operator has nominal identity `(module, name)`, or
-  `(module, test, name)` where a named test declares it (TST-1), and owns public
-  names/order, roles, generic relationships, and requirements, and the
-  defaults it declares: those of its own generic value parameters (GEN-8),
-  and those of its parameters, which a candidate that writes none may
-  take (GEN-6). An
-  `impl fn` is a temporal candidate of the operator it names and an
-  `impl const fn` a value candidate. Each binds that operator through local
-  declaration, selective import, or the prelude. An operator is neither
-  temporal nor value: the candidate a call selects is. No matching operator
-  is a declaration error. A plain fn is not a candidate. An operator is
-  private unless exported (UNIT-3): one that is not is called, and given
-  candidates, in its own module alone, and a candidate of an exported
-  operator may stand in any module that imports it.
+- **GEN-4.** An [operator](#terms) is a name with a signature and no
+  body. Its [candidates](#terms), each declared with `impl`, are the
+  implementations a call of it selects among. This rule says what an
+  operator is and owns, and what makes a declaration a candidate of it.
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.operator_identity
+
+  operator doubled<T>(value: T) -> T
+
+  impl const fn doubled(value: i64) -> i64 => value * 2
+
+  impl fn doubled(value: f64) -> f64 => value * 2.0
+
+  const fn twice(value: i64) -> i64 => doubled(value)
+
+  fn priced(price: f64) -> f64 => doubled(price)
+
+  const fn real() -> f64 {
+      # expect-error(operator, "operator.no_candidate")
+      return doubled(1.5)
+  }
+
+  test identity {
+      assert twice(21) == 42
+      assert eval priced(price: [1.5]) == [3.0]
+  }
+
+  test first {
+      operator tagged<T>(value: T) -> str
+      impl const fn tagged(value: i64) -> str => "first"
+      assert tagged(1) == "first"
+  }
+
+  test second {
+      operator tagged<T>(value: T) -> str
+      impl const fn tagged(value: i64) -> str => "second"
+      assert tagged(1) == "second"
+  }
+  ```
+
+  `doubled` is one operator, `(examples.operator_identity, doubled)`,
+  with a [value candidate](#terms) for an `i64` and a
+  [temporal candidate](#terms) for an `f64`. `twice` selects the first
+  and `priced` the second: the call is of a value or of a temporal
+  candidate, and the operator is neither. In
+  `real` no value candidate takes an `f64` (GEN-5). The two tests each
+  declare a `tagged`: two operators, of the tests `first` and `second`,
+  with nothing in common.
+
+  1. An operator has nominal identity `(module, name)`, or
+     `(module, test, name)` where a named test declares it (TST-1).
+  2. It owns public names/order, roles, generic relationships, and
+     requirements, and the defaults it declares: those of its own
+     generic value parameters (GEN-8), and those of its parameters,
+     which a candidate that writes none may take (GEN-6).
+  3. An `impl fn` is a temporal candidate of the operator it names and
+     an `impl const fn` a value candidate.
+  4. An operator is neither temporal nor value: the candidate a call
+     selects is.
+  5. The table names the sub-rules.
+
+  | Case | Rejects with | Sub-rule |
+  | --- | --- | --- |
+  | The operator a candidate names | `impl.unknown_operator` | GEN-4a |
+  | Who sees an operator and its candidates | `import.private`, `impl.unknown_operator` | GEN-4b |
+
+  GEN-4a. **The operator a candidate names.** A candidate names its
+  operator, and that name must be an operator where the candidate
+  stands: one its module declares, one it imports, or one of the
+  prelude.
+
+  1. Each binds that operator through local declaration, selective
+     import, or the prelude.
+  2. No matching operator is a declaration error
+     (`impl.unknown_operator`).
+  3. A plain fn is not a candidate.
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.operator_candidates
+
+  struct Money { amount: f64 }
+
+  operator doubled<T>(value: T) -> T
+
+  impl const fn doubled(value: i64) -> i64 => value * 2
+
+  impl const fn add_(lhs: Money, rhs: Money) -> Money => Money(amount: lhs.amount + rhs.amount)
+
+  const fn halved(value: f64) -> f64 => value / 2.0
+
+  # expect-error(operator, "impl.unknown_operator")
+  impl const fn tripled(value: i64) -> i64 => value * 3
+
+  # expect-error(operator, "impl.unknown_operator")
+  impl const fn halved(value: i64) -> i64 => value
+
+  test candidates {
+      assert doubled(2) == 4
+      assert (Money(amount: 1.0) + Money(amount: 2.0)).amount == 3.0
+  }
+  ```
+
+  The candidate of `doubled` binds the operator its module declares.
+  `add_` is an operator of the prelude, the call that `+` is (EXPR-19),
+  so its candidate for `Money` makes `+` add two of them. Nothing
+  declares an operator `tripled`. `halved` is a plain function and no
+  operator: it takes no candidate, and is none.
+
+  GEN-4b. **Who sees an operator.** An operator is private to its
+  module unless it is exported. A candidate takes no `export`: it goes
+  where its operator goes.
+
+  1. An operator is private unless exported (UNIT-3).
+  2. One that is not is called, and given candidates, in its own module
+     alone.
+  3. A candidate of an exported operator may stand in any module that
+     imports it.
+
+  Accepted illustration and deliberate rejections, two complete modules:
+
+  ```hgl
+  module examples.shapes
+
+  operator scaled_by<T>(value: T, factor: f64) -> T
+  impl const fn scaled_by(value: f64, factor: f64) -> f64 => value * factor
+  impl const fn scaled_by(value: i64, factor: f64) -> i64 => value
+
+  export operator area<S>(shape: S) -> f64
+  impl const fn area(side: f64) -> f64 => scaled_by(side, side)
+  ```
+
+  ```hgl
+  module examples.rooms
+
+  use examples.shapes::{area}
+  # expect-error(module, "import.private")
+  use examples.shapes::{scaled_by}
+
+  struct Room {
+      width: f64
+      depth: f64
+  }
+
+  impl const fn area(room: Room) -> f64 => room.width * room.depth
+
+  # expect-error(operator, "impl.unknown_operator")
+  impl const fn scaled_by(value: Room, factor: f64) -> Room => value
+
+  test rooms {
+      assert area(Room(width: 2.0, depth: 3.0)) == 6.0
+      assert area(2.0) == 4.0
+  }
+  ```
+
+  `scaled_by` is a helper: its two candidates are selected by type, which
+  no plain function offers, and nothing outside `examples.shapes` sees
+  it. So the import of it rejects, and the candidate written for it in
+  `examples.rooms` names no operator that module binds. `area` is
+  exported: `examples.rooms` imports it and adds a candidate, and a call
+  there selects among both modules' candidates.
 - **GEN-5.** A call of an [operator](#terms) selects exactly one of its
   [candidates](#terms). The steps below drop each candidate the call
   cannot use and rank the rest; the call selects the one that is left
@@ -6332,41 +6483,6 @@ Deliberate rejection (GEN-6; GEN-22, proposed: `impl.pack`), given
 operator declares a pack, reported at `values`.
 `impl const fn first_of(values: ...i64{1}) -> i64`, a pack of one, is
 accepted.
-
-Accepted illustration, two modules, an operator that is exported and one
-that is not (GEN-4, UNIT-3):
-
-```hgl
-module examples.shapes
-
-operator scaled_by<T>(value: T, factor: f64) -> T
-impl const fn scaled_by(value: f64, factor: f64) -> f64 => value * factor
-impl const fn scaled_by(value: i64, factor: f64) -> i64 => value
-
-export operator area<S>(shape: S) -> f64
-impl const fn area(side: f64) -> f64 => scaled_by(side, side)
-```
-
-```hgl
-module examples.rooms
-
-use examples.shapes::{area}
-
-struct Room {
-    width: f64
-    depth: f64
-}
-
-impl const fn area(room: Room) -> f64 => room.width * room.depth
-```
-
-`scaled_by` is a helper: its two candidates are selected by type, which
-no plain function offers, and nothing outside `examples.shapes` sees it.
-`area` is exported, so `examples.rooms` imports it and adds a candidate.
-Deliberate rejections: `use examples.shapes::{scaled_by}` in another
-module (`import.private`); and, in `examples.rooms`,
-`impl const fn scaled_by(value: Room, factor: f64) -> Room`, which names
-no operator that module binds (`impl.unknown_operator`).
 
 Deliberate rejection (FN-8, `pack.duplicate`):
 `const fn either(a: ...i64{0:1}, b: ...i64{0:1}) -> i64`, a second
