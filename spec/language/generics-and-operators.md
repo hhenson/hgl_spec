@@ -3672,41 +3672,235 @@ expression; group a constant expression that uses them as operand data.
   `label<i64>`, in which `return text` does not fit. The call rejected
   is `relabel(7)`, written in the test, and the report names both
   instances and `shown(value)`, the call in the body.
-- **GEN-8.** `instantiate` requests candidates, not calls or exports. `_` there
-  retains a generic parameter. A call may supply its generic arguments as a
-  generic constructor does, `count<i64>(3)`. It may supply the first of them
-  and leave the rest to be resolved under GEN-2: with
-  `operator convert<T, V>(value: V) -> T`, `convert<f64>(count)` supplies T
-  and resolves V from `count`. A struct application supplies all or none
-  (GEN-2). A call rejects when it leaves a generic parameter unresolved.
-  The types a call writes for a type pack are the pack, whole: with
-  `const fn f<...Ts>(items: ...Ts) -> i64`, `f<i64>(1, true)` makes `Ts`
-  the one type `i64`, so its pack takes one argument and the second
-  rejects (`pack.cardinality`, GEN-10). A call that writes none leaves the
-  pack to its arguments: `f(1, true)` makes it `i64, bool`. A declaration
-  has one positional pack and one named pack at most (FN-8), as `*args`
-  and `**kwargs` are. The types a call writes are the positional pack's;
-  a named pack's types are never written, and come with its named
-  arguments: with `const fn g<...Ts, ...Fields>(items: ...Ts, named:
-  ...{Fields}) -> i64`, `g<i64, bool>(1, true, label: "a")` writes `Ts`
-  and resolves `Fields` as `label: str`.
-  A call may give a generic value parameter of its callee by name, among
-  its named arguments or in a symbol's configuration (EXPR-10):
-  `div_(a, b, zero: .error)`. A name binds the callee's generic value
-  parameter of that name, or else its parameter of that name. The value a
-  call gives a generic value parameter is a compile-time constant: a
-  literal, an enum member however it is written (TYPE-7), `Zero.nan` or
-  `.nan`, a constant (UNIT-13), a generic value parameter in scope, or a
-  constant expression of those. Any other rejects. A generic value parameter the call does not
-  give takes its default, when it has one, last of all and only where
-  resolution under GEN-2 and GEN-3 leaves it unresolved, whatever the
-  callee is, a function as an operator. An operator's, so resolved, takes
-  part in the output requested.
-  For
-  `operator window<T, const size: i64 = 3>(value: T) -> list<T, size>`,
-  `let xs = window<f64>(x)` requests a `list<f64, 3>`, and
-  `let ys: list<f64, 5> = window<f64>(x)` a `list<f64, 5>`; a
-  `const fn window` declared so gives the same two types.
+- **GEN-8.** A call may write [generic arguments](#terms) of its callee
+  itself, where GEN-2 would otherwise resolve them: types after the
+  name, `count<i64>(3)`, and a generic value parameter by name,
+  `ratio(a, b, zero: .error)`. This rule says what it may write, and
+  what is then left to resolution and to defaults.
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.generic_arguments_written
+
+  const fn count<T>(n: i64) -> list<T> => []
+
+  operator recast<T, V>(value: V) -> T
+
+  impl const fn recast(value: i64) -> f64 => 0.0 + value
+
+  impl const fn recast(value: i64) -> str => "n"
+
+  const fn unwritten() -> i64 {
+      # expect-error(type, "generic.unresolved")
+      let values = count(3)
+      return 1
+  }
+
+  test written {
+      let values = count<i64>(3)
+      assert values == []
+      assert recast<f64>(2) == 2.0
+      assert recast<str>(2) == "n"
+  }
+  ```
+
+  `count<i64>(3)` writes `T`, which no argument says anything of, and
+  `count(3)` in a place that expects no type leaves it unresolved.
+  `recast<f64>(2)` writes `T`, the first of two, and `V` is resolved
+  from `2`: an `i64`.
+
+  1. A call may supply its generic arguments as a generic constructor
+     does, `count<i64>(3)`.
+  2. It may supply the first of them and leave the rest to be resolved
+     under GEN-2: with `operator recast<T, V>(value: V) -> T`,
+     `recast<f64>(count)` supplies T and resolves V from `count`.
+  3. A struct application supplies all or none (GEN-2).
+  4. A call rejects when it leaves a [generic parameter](#terms)
+     unresolved (`generic.unresolved`).
+  5. The table names the sub-rules.
+
+  | Case | Rejects with | Sub-rule |
+  | --- | --- | --- |
+  | `instantiate` | | GEN-8a |
+  | The types a call writes for a type pack | `pack.cardinality` | GEN-8b |
+  | A generic value parameter given by name | `generic.argument_constant` | GEN-8c |
+  | A generic value parameter the call does not give | | GEN-8d |
+
+  GEN-8a. **`instantiate`.** An `instantiate` declaration names a
+  generic declaration with generic arguments, and requests
+  [candidates](#terms) for them. It is no call, and exports nothing.
+
+  1. `instantiate` requests candidates, not calls or exports.
+  2. `_` there retains a generic parameter.
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.instantiate_requests
+
+  operator recast<T, V>(value: V) -> T
+
+  impl const fn recast<V>(value: V) -> str => "n"
+
+  operator window<T, const size: i64 = 3>(value: T) -> list<T, size>
+
+  impl const fn window<T, const size: i64>(value: T) -> list<T, size> => [for i in 0..<size: value]
+
+  instantiate recast<str, i64>, window<f64, _>
+
+  test requests {
+      assert recast<str>(2) == "n"
+  }
+  ```
+
+  `recast<str, i64>` writes both generic arguments. `window<f64, _>`
+  writes `T` and retains `size`. Neither is a call: the test's own call
+  of `recast` is one.
+
+  GEN-8b. **The types written for a pack.** A type pack takes any
+  number of types, so the types a call writes for one are all of it.
+
+  1. The types a call writes for a type pack are the pack, whole: with
+     `const fn f<...Ts>(items: ...Ts) -> i64`, `f<i64>(1, true)` makes
+     `Ts` the one type `i64`, so its [pack](#terms) takes one argument
+     and the second rejects (`pack.cardinality`, GEN-10).
+  2. A call that writes none leaves the pack to its arguments:
+     `f(1, true)` makes it `i64, bool`.
+  3. A declaration has one positional pack and one named pack at most
+     (FN-8), as `*args` and `**kwargs` are.
+  4. The types a call writes are the positional pack's; a named pack's
+     types are never written, and come with its named arguments: with
+     `const fn g<...Ts, ...Fields>(items: ...Ts, named: ...{Fields}) -> i64`,
+     `g<i64, bool>(1, true, label: "a")` writes `Ts` and resolves
+     `Fields` as `label: str`.
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.pack_types_written
+
+  const fn f<...Ts>(items: ...Ts) -> i64 => 1
+
+  const fn g<...Ts, ...Fields>(items: ...Ts, named: ...{Fields}) -> i64 => 2
+
+  const fn second() -> i64 {
+      # expect-error(type, "pack.cardinality")
+      return f<i64>(1, true)
+  }
+
+  test pack_types {
+      assert f(1, true) == 1
+      assert f<i64>(1) == 1
+      assert g<i64, bool>(1, true, label: "a") == 2
+  }
+  ```
+
+  `f(1, true)` makes `Ts` `i64, bool` from its arguments. `f<i64>(1)`
+  writes the whole pack, one type, so `f<i64>(1, true)` has an argument
+  too many. `g<i64, bool>(1, true, label: "a")` writes `Ts` alone, and
+  `Fields` comes with `label`.
+
+  GEN-8c. **A generic value parameter given by name.** A generic value
+  parameter is a constant of the callee. A call gives it by name, as it
+  gives an [option](#terms), and what it gives must be known where the
+  program is compiled.
+
+  1. A call may give a generic value parameter of its callee by name,
+     among its named arguments or in a symbol's configuration (EXPR-10):
+     `div_(a, b, zero: .error)`.
+  2. A name binds the callee's generic value parameter of that name, or
+     else its parameter of that name.
+  3. The value a call gives a generic value parameter is a compile-time
+     constant: a literal, an enum member however it is written (TYPE-7),
+     `Zero.nan` or `.nan`, a constant (UNIT-13), a generic value
+     parameter in scope, or a constant expression of those.
+  4. Any other rejects (`generic.argument_constant`).
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.generic_value_by_name
+
+  enum Zero { ieee, nan, error }
+
+  const fallback: Zero = .nan
+
+  operator ratio(lhs: f64, rhs: f64) -> f64
+
+  impl const fn ratio<const zero: Zero = .ieee>(lhs: f64, rhs: f64) -> f64
+      requires zero in {.ieee, .nan} => lhs / rhs
+
+  impl const fn ratio<const zero: Zero>(lhs: f64, rhs: f64) -> f64
+      requires zero == .error => 0.0
+
+  const fn passed_on<const z: Zero>(lhs: f64, rhs: f64) -> f64
+      requires z in {.ieee, .error} => ratio(lhs, rhs, zero: z)
+
+  const fn chosen(policy: Zero) -> f64 {
+      # expect-error(type, "generic.argument_constant")
+      return ratio(1.0, 2.0, zero: policy)
+  }
+
+  test by_name {
+      assert ratio(1.0, 2.0, zero: .error) == 0.0
+      assert ratio(1.0, 2.0, zero: Zero.nan) == 0.5
+      assert ratio(1.0, 2.0, zero: fallback) == 0.5
+      assert passed_on(1.0, 2.0, z: .error) == 0.0
+      assert 1.0 /{zero: .ieee} 2.0 == 0.5
+  }
+  ```
+
+  `zero` is given as an enum member, written `.error` and `Zero.nan`,
+  as the constant `fallback`, and in `passed_on` as `z`, a generic value
+  parameter in scope. `/{zero: .ieee}` gives it in a symbol's
+  configuration, to core's `div_`. In `chosen`, `policy` is a parameter:
+  its value is not known where the program is compiled.
+
+  GEN-8d. **A generic value parameter the call does not give.** A
+  default is the last thing tried: what the call writes, its place and
+  its arguments come first.
+
+  1. A generic value parameter the call does not give takes its default,
+     when it has one, last of all and only where resolution under GEN-2
+     and GEN-3 leaves it unresolved, whatever the callee is, a function
+     as an [operator](#terms).
+  2. An operator's, so resolved, takes part in the
+     [output requested](#terms).
+  3. For
+     `operator window<T, const size: i64 = 3>(value: T) -> list<T, size>`,
+     `let xs = window<f64>(x)` requests a `list<f64, 3>`, and
+     `let ys: list<f64, 5> = window<f64>(x)` a `list<f64, 5>`; a
+     `const fn window` declared so gives the same two types.
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.generic_value_default
+
+  operator window<T, const size: i64 = 3>(value: T) -> list<T, size>
+
+  impl const fn window<T, const size: i64>(value: T) -> list<T, size> => [for i in 0..<size: value]
+
+  const fn sized<T, const size: i64 = 3>(value: T) -> list<T, size> => [for i in 0..<size: value]
+
+  test value_default {
+      let three = window<f64>(1.0)
+      assert three[2] == 1.0
+      let five: list<f64, 5> = window<f64>(1.0)
+      assert five[4] == 1.0
+      let also_three = sized<f64>(1.0)
+      assert also_three[2] == 1.0
+      let also_five: list<f64, 5> = sized<f64>(1.0)
+      assert also_five[4] == 1.0
+      assert sized(1.0, size: 2)[1] == 1.0
+  }
+  ```
+
+  Nothing says what `size` is for `three`, so it takes the default, and
+  the call requests a `list<f64, 3>`. The place of `five` says 5 before
+  the default is tried. `sized`, a function, gives the same two types,
+  and `sized(1.0, size: 2)` gives `size` by name.
 - **GEN-9.** Property clauses apply to explicit concrete domains. Missing
   metadata gives no algebraic guarantee. Recorded laws are contracts, not
   proofs authorizing reassociation across overflow or floating-point effects.
