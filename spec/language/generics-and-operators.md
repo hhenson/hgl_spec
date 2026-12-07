@@ -177,7 +177,7 @@ expression; group a constant expression that uses them as operand data.
   | Occurrence | Asks | Rejects with |
   | --- | --- | --- |
   | An ordinary position: one where FN-1, TYPE-9, TYPE-11, TYPE-13, TYPE-14 or GEN-13 asks an ordinary value type, in a value function and in a temporal declaration or a struct alike | An ordinary value type (TYPE-12) | `type.not_ordinary` |
-  | A temporal position | Admits the temporal shapes, each where its rule places it (TYPE-9 to TYPE-12). A `signal` is the whole type of a temporal parameter or of its positional [pack](#terms), and stands nowhere else (GEN-7, I11). Neither a `signal` nor a window stands under `ref` (FN-16) | `signal.position`, `ref.position` |
+  | A temporal position | Admits the temporal shapes, each where its rule places it (TYPE-9 to TYPE-12). A `signal` is the whole type of a temporal parameter or of its positional [pack](#terms), and stands nowhere else (GEN-7, I11). A `ref` mark rejects on a `signal` parameter, and on a parameter or a result whose own type is a window (FN-16) | `signal.position`, `ref.position` |
   | Delta formation, `delta<T>` | Its own admitted domain (TYPE-16) | `delta.unsupported_shape` |
 
   Accepted illustration and deliberate rejection, complete module:
@@ -274,14 +274,16 @@ expression; group a constant expression that uses them as operand data.
 
   GEN-1c. **What decides a parameter, and a use that does not fit.** One
   use of a parameter decides what it is, and every other use is held to
-  that. A use that does not fit rejects the call or, for an
-  [operator](#terms), drops a [candidate](#terms).
+  that.
 
-  1. What decides a parameter is GEN-2's, the first of these that says
-     what it is. For a call: the [generic arguments](#terms) it writes,
-     the type its place expects of the result, then its arguments in
-     declared order. For a struct's constructor: the struct type
-     expected, then its fields.
+  1. What decides a parameter is GEN-2's. Among these sources, the
+     first that says what it is decides it: the
+     [generic arguments](#terms) a call or a struct's constructor
+     writes, a constructor all of them or none (GEN-8); the type the
+     place expects, of a call's result or, where it is the same struct,
+     of a constructor; then a call's arguments in declared order, or a
+     constructor's fields. What a `requires` binds and a default are as
+     GEN-2 has them.
   2. One later argument changes what an earlier argument decided: an
      abstract struct that the type decided inherits from
      [widens](#terms) the parameter to it. What the call writes, or
@@ -291,8 +293,9 @@ expression; group a constant expression that uses them as operand data.
      `T?` or a `result` is [read](#terms) for it (ERR-12, ERR-15).
   4. For a function or a struct, a use that does not fit rejects
      (`type.mismatch`).
-  5. For an operator, a candidate that an argument does not fit is not
-     admitted, and the call rejects as GEN-5 has it where none is left
+  5. For an [operator](#terms), a [candidate](#terms) that an argument
+     does not fit is not admitted, and the call rejects as GEN-5 has it
+     where none is left
      (`operator.no_candidate`).
 
   Accepted illustration and deliberate rejections, complete module:
@@ -348,11 +351,9 @@ expression; group a constant expression that uses them as operand data.
   `same<f64>(1, 2)` is decided by what it writes, `wide` by the type its
   place expects, and `same(1, 2)` by its first argument: an `i64`. In
   `named`, `round` decides `T` as `Round` and `shape` widens it to
-  `Shape`. In `narrowed` the call writes `Round`, which is not widened,
-  so `shape` does not fit. `Pair`'s first field decides `T` as `f64`:
-  `2` is taken as one, and `"a"` does not fit. `joined(1, "a")` is a
-  call of an operator: its one candidate is not admitted, and none is
-  left.
+  `Shape`. `narrowed` writes `Round`, which is not widened, so `shape`
+  does not fit. `Pair`'s first field decides `T` as `f64`: `2` is taken
+  as one, and `"a"` does not fit. `joined(1, "a")` leaves no candidate.
 - **GEN-2.** Resolve every needed generic from actual inputs, requested output,
   or solvable equality. A generic struct application supplies all arguments or
   infers them from constructor fields and expected type. A type position, a
