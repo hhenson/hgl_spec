@@ -4599,9 +4599,9 @@ expression; group a constant expression that uses them as operand data.
   2. A generic binds from the type of the connection it is given, at a
      `ref` parameter as at any other (FN-16). An argument that does not
      fit what is so bound rejects a function's call (`type.mismatch`).
-     At an [operator](#terms)'s call, a projection among them
-     (condition 5), the candidate is not [admitted](#terms), and the
-     call rejects where none is left (`operator.no_candidate`, GEN-2).
+     At an [operator](#terms)'s call the candidate is not
+     [admitted](#terms), and the call rejects where none is left
+     (`operator.no_candidate`, GEN-2).
   3. `ref low: T` given a connection of `f64` binds T to `f64`, and so
      does `value: T` given a `ref` result of `f64`, whose target that
      input observes (TIME-10).
@@ -4609,20 +4609,30 @@ expression; group a constant expression that uses them as operand data.
      requested, or, where it is nullable, as GEN-2 says (GEN-11a).
   5. A structural projection is a call of `getattr_` or `getitem_`
      (GEN-19, GEN-21), and binds the generics of the candidate it
-     selects as any call does (GEN-2).
+     selects as any call does (GEN-2). One of the language's own types
+     keeps EXPR-7's rejections (`type.mismatch`, `member.unknown`,
+     `tuple.index`); only one that selects among a program's candidates
+     rejects with `operator.no_candidate` (GEN-19).
 
   GEN-11a. **A requested output.** Where a call's result is a type
-  parameter alone, `-> T`, what is asked of the result can bind `T`
-  before any argument is looked at.
+  parameter alone, `-> T`, what the call writes, and then what its
+  place asks of the result, can bind `T` before any argument is looked
+  at.
 
   1. A whole output variable is a result that is a type parameter
-     alone, `-> T`. The type its place expects binds it as requested.
-  2. A [generic argument](#terms) the call writes binds the parameter
-     to all it writes: `head<i64?>(values)` makes `T` an `i64?`.
-  3. A nullable place `U?` says only that the parameter is `U` or `U?`,
-     and leaves it to the arguments, or to a `requires` that binds it.
-     A call that none of these resolves rejects
-     (`generic.unresolved`, GEN-2).
+     alone, `-> T`, marked `ref` or not. A [generic argument](#terms)
+     the call writes for it binds it whole, nullable included:
+     `head<i64?>(values)` makes `T` an `i64?`.
+  2. Where the call writes none, a place that is not nullable binds `T`
+     to the type it expects.
+  3. Where the call writes none, a nullable place `U?` binds nothing
+     before the arguments. The arguments decide `T`, in declared
+     parameter order, or a `requires` binds it, by an equality or a
+     positive `any` (GEN-3, GEN-10).
+  4. A call that none of these resolves rejects (`generic.unresolved`,
+     GEN-2). A result so bound that does not fit its place rejects
+     (`type.mismatch`, EXPR-5), or, at an operator's call that no
+     candidate meets, with `operator.no_candidate` (GEN-5).
 
   Accepted illustration and deliberate rejection, complete module:
 
@@ -4641,6 +4651,18 @@ expression; group a constant expression that uses them as operand data.
       return 1
   }
 
+  const fn written_first() -> f64 {
+      # expect-error(type, "type.mismatch")
+      let real: f64 = head<i64>([1, 2])
+      return real
+  }
+
+  const fn open_place() -> i64 {
+      # expect-error(type, "type.mismatch")
+      let real: f64? = head([1, 2])
+      return 1
+  }
+
   test requested_output {
       let real: f64 = head([1, 2])
       assert real == 1.0
@@ -4652,15 +4674,21 @@ expression; group a constant expression that uses them as operand data.
       assert held == 1
       let bound: i64? = fixed()
       assert bound == 7
+      let kept: i64? = head<i64>([1, 2])
+      assert kept == 1
   }
   ```
 
   `real` asks an `f64` of `head`: `T` is `f64`, and the literals are
   taken as `f64`. Nothing is asked for `whole`, so the arguments decide:
-  an `i64`. `written` is an `i64?`, as the call writes. The nullable
-  place of `held` leaves `T` to the arguments, an `i64`, and that of
-  `bound` to the `requires` of `fixed`. In `undecided`, `null` says
-  nothing of `T`, and nothing else does.
+  an `i64`. `written` is an `i64?`, as the call writes, and `kept`
+  writes `i64` in a nullable place. The nullable place of `held` leaves
+  `T` to the arguments, an `i64`, and that of `bound` to the `requires`
+  of `fixed`. In `undecided`, `null` says nothing of `T`, and nothing
+  else does. In `written_first` the call writes `i64` before its place
+  is looked at, and an `i64` is no `f64`. In `open_place` the place
+  `f64?` binds nothing, the arguments make `T` an `i64`, and that
+  result does not fit.
 - **GEN-12.** Compare structural specificity (GEN-5, R6) component by component; a `ref`
   mark adds no priority (FN-16), and a repeated variable counts once. A prior
   binding constrains every later occurrence in declared parameter order.
