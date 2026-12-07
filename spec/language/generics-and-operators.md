@@ -1069,11 +1069,11 @@ expression; group a constant expression that uses them as operand data.
 
   operator doubled<T>(value: T) -> T
 
-  impl const fn doubled(value: i64) -> i64 => value * 2
+  impl const fn doubled(count: i64) -> i64 => count * 2
 
-  impl fn doubled(value: f64) -> f64 => value * 2.0
+  impl fn doubled(price: f64) -> f64 => price * 2.0
 
-  const fn twice(value: i64) -> i64 => doubled(value)
+  const fn twice(value: i64) -> i64 => doubled(value: value)
 
   fn priced(price: f64) -> f64 => doubled(price)
 
@@ -1105,8 +1105,9 @@ expression; group a constant expression that uses them as operand data.
   [temporal candidate](#terms) for an `f64`. `twice` selects the first
   and `priced` the second: the call is of a value or of a temporal
   candidate, and the operator is neither. In
-  `real` no value candidate takes an `f64` (GEN-5). The two tests each
-  declare a `tagged`: two operators, of the tests `first` and `second`,
+  `real` no value candidate takes an `f64` (GEN-5). `twice` names
+  `value`, the operator's name, though the candidate writes `count`.
+  The tests `first` and `second` each declare a `tagged`: two operators
   with nothing in common.
 
   1. An operator has nominal identity `(module, name)`, or
@@ -1114,7 +1115,8 @@ expression; group a constant expression that uses them as operand data.
   2. It owns public names/order, roles, generic relationships, and
      requirements, and the defaults it declares: those of its own
      generic value parameters (GEN-8), and those of its parameters,
-     which a candidate that writes none may take (GEN-6).
+     which a candidate that writes none takes (GEN-6). GEN-4c says what
+     each means for a call.
   3. An `impl fn` is a temporal candidate of the operator it names and
      an `impl const fn` a value candidate.
   4. An operator is neither temporal nor value: the candidate a call
@@ -1125,14 +1127,17 @@ expression; group a constant expression that uses them as operand data.
   | --- | --- | --- |
   | The operator a candidate names | `impl.unknown_operator` | GEN-4a |
   | Who sees an operator and its candidates | `import.private`, `impl.unknown_operator` | GEN-4b |
+  | What an operator owns: names and order, roles, defaults | | GEN-4c |
 
   GEN-4a. **The operator a candidate names.** A candidate names its
   operator, and that name must be an operator where the candidate
-  stands: one its module declares, one it imports, or one of the
-  prelude.
+  stands: one its enclosing test or its module declares, one its file
+  selectively imports, or one of the prelude.
 
   1. Each binds that operator through local declaration, selective
-     import, or the prelude.
+     import, or the prelude. A named test's operator is local to that
+     test alone (TST-1). A selective import binds in its own file, and
+     an alias import binds no operator's name (UNIT-2).
   2. No matching operator is a declaration error
      (`impl.unknown_operator`).
   3. A plain fn is not a candidate.
@@ -1158,9 +1163,18 @@ expression; group a constant expression that uses them as operand data.
   # expect-error(operator, "impl.unknown_operator")
   impl const fn halved(value: i64) -> i64 => value
 
+  # expect-error(operator, "impl.unknown_operator")
+  impl const fn tagged(value: str) -> str => "module"
+
   test candidates {
       assert doubled(2) == 4
       assert (Money(amount: 1.0) + Money(amount: 2.0)).amount == 3.0
+  }
+
+  test local {
+      operator tagged<T>(value: T) -> str
+      impl const fn tagged(value: i64) -> str => "local"
+      assert tagged(1) == "local"
   }
   ```
 
@@ -1168,7 +1182,9 @@ expression; group a constant expression that uses them as operand data.
   `add_` is an operator of the prelude, the call that `+` is (EXPR-19),
   so its candidate for `Money` makes `+` add two of them. Nothing
   declares an operator `tripled`. `halved` is a plain function and no
-  operator: it takes no candidate, and is none.
+  operator: it takes no candidate, and is none. `tagged` is the test
+  `local`'s: its candidate there binds it, and one at the module's
+  level does not.
 
   GEN-4b. **Who sees an operator.** An operator is private to its
   module unless it is exported. A candidate takes no `export`: it goes
@@ -1178,7 +1194,7 @@ expression; group a constant expression that uses them as operand data.
   2. One that is not is called, and given candidates, in its own module
      alone.
   3. A candidate of an exported operator may stand in any module that
-     imports it.
+     imports it, in a file whose selective import binds it (GEN-4a).
 
   Accepted illustration and deliberate rejections, two complete modules:
 
@@ -1212,7 +1228,7 @@ expression; group a constant expression that uses them as operand data.
 
   test rooms {
       assert area(Room(width: 2.0, depth: 3.0)) == 6.0
-      assert area(2.0) == 4.0
+      assert area(shape: 2.0) == 4.0
   }
   ```
 
@@ -1222,6 +1238,50 @@ expression; group a constant expression that uses them as operand data.
   `examples.rooms` names no operator that module binds. `area` is
   exported: `examples.rooms` imports it and adds a candidate, and a call
   there selects among both modules' candidates.
+
+  GEN-4c. **What an operator owns.** A call is written against the
+  operator, whichever candidate it selects: by the operator's parameter
+  names and order, and with the operator's defaults where a candidate
+  writes none.
+
+  1. Names and order: a call gives the operator's parameters in its
+     order or by its names, whatever names a candidate writes for them.
+  2. Roles: each parameter's form and marks, a [pack](#terms), a
+     [configuration parameter](#terms), `const`, `var`, which every
+     candidate keeps (GEN-6). The temporal or value role is no part of
+     them: it is the candidate's (GEN-4, condition 4).
+  3. A generic value parameter's default is taken where a call neither
+     gives the parameter nor resolves it (GEN-8).
+  4. A parameter's default that a candidate writes is the candidate's.
+     A candidate that writes none takes the operator's, where its own
+     parameter admits that default (GEN-6).
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.operator_owns
+
+  operator scaled<T>(value: T, by: f64 = 2.0) -> f64
+
+  impl const fn scaled(amount: f64, factor: f64) -> f64 => amount * factor
+
+  impl const fn scaled(amount: i64, factor: f64 = 3.0) -> f64 => factor
+
+  test names {
+      assert scaled(value: 1.0, by: 4.0) == 4.0
+      assert scaled(by: 4.0, value: 1.0) == 4.0
+  }
+
+  test defaults {
+      assert scaled(1.0) == 2.0
+      assert scaled(1) == 3.0
+  }
+  ```
+
+  A call names `value` and `by`, the operator's names, though the
+  candidates write `amount` and `factor`. `scaled(1.0)` is 2.0: its
+  candidate writes no default and takes the operator's. `scaled(1)` is
+  3.0, its candidate's own.
 - **GEN-5.** A call of an [operator](#terms) selects exactly one of its
   [candidates](#terms). The steps below drop each candidate the call
   cannot use and rank the rest; the call selects the one that is left
