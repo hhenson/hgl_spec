@@ -673,6 +673,8 @@ expression; group a constant expression that uses them as operand data.
   1. A generic value parameter may have a default, a function's, a
      candidate's, a struct's, or an operator's, which it takes where a
      call or an application neither gives it nor resolves it (GEN-8).
+     A struct's is taken only by an application that writes no
+     arguments: GEN-2a checks the number of them before any default.
   2. Defaults are taken together and last of all: each parameter that
      what is written, the place, the arguments and what `requires`
      binds, by an equality or a positive `any` (GEN-3, GEN-10), leave
@@ -740,7 +742,7 @@ expression; group a constant expression that uses them as operand data.
   writes `n`, and the `requires` binds `m`. `both()` takes both
   defaults at once, 2 and 3, and its `requires` does not hold. `three`
   is a `list<f64, 3>`. The places of `five` and `wide` say what `size`
-  is before a default does, of a function as of an operator.
+  is before a default does.
 - **GEN-3.** `requires` may use type/category membership, equalities and
   inequalities, the
   membership of a constant in a set of constants, field/pack reflection, and
