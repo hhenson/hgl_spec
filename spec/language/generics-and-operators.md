@@ -17,8 +17,8 @@ reads are calls of `getitem_` and `getattr_`, is agreed. GEN-20, what an
 assignment into a place binds, is agreed. GEN-26, the name, kind and
 values of its list option, and GEN-27, the parameter names of
 `setitem_` and `setattr_` in an illustration of GEN-20 or GEN-21, are
-proposed. GEN-21, the same identities in composition, is agreed, but
-for each sentence of it that begins "Proposed:".
+proposed. GEN-21, the same identities in composition, is agreed.
+GEN-33, the code of a rejection of GEN-21, is proposed.
 
 ## Terms
 
@@ -1895,7 +1895,7 @@ expression; group a constant expression that uses them as operand data.
   | I2 | What the selected candidate asks of the call (FN-15, FN-20) | The code the call written out would have | GEN-7f |
   | I3 | The type the selected candidate gives, and each use the body makes of it | The code the body written out would have | GEN-7g |
   | I4 | A body that gives no result, a type parameter being bound to none (GEN-1) | `type.mismatch` | GEN-7h |
-  | I5 | A constant index of a fixed-size list, where a generic value parameter decides the size or the index (GEN-21) | The code GEN-21 gives: proposed there, `list.index` | GEN-7i |
+  | I5 | A constant index of a fixed-size list, where a generic value parameter decides the size or the index (GEN-21) | The code of GEN-21b: proposed, GEN-33 | GEN-7i |
   | I6 | What a generic argument unrolls or selects (CTRL-15, CTRL-16) | The code the [pass](#terms), the branch or the call written out would have | GEN-7j |
   | I7 | The instances a call makes, within the implementation's bound (GEN-13) | `generic.instance_limit` | GEN-7k |
   | I8 | Every other rule that rejects for the value of a constant, where a generic argument decides it (UNIT-13) | The code the rule gives | GEN-7l |
@@ -2330,7 +2330,7 @@ expression; group a constant expression that uses them as operand data.
 
   `head` is accepted where declared (GEN-7a, condition 2). Deliberate
   rejection, bounded fragment: `head(none)` for a `none` that is a
-  `list<i64, 0>` rejects at that call (GEN-21; proposed code
+  `list<i64, 0>` rejects at that call (GEN-21; GEN-33, proposed:
   `list.index`).
 
   GEN-7j. **What a generic argument unrolls or selects (I6).** A loop
@@ -4130,240 +4130,187 @@ expression; group a constant expression that uses them as operand data.
   not called. In `spread(high: next[9], low: next[0])` the read of
   `next[0]`, for `low`, is made first and the read of `next[9]` fails:
   nothing is written back, and that failure is the call's.
-- **GEN-21.** In composition the same four identities bind: a structural
-  projection of a connection, and an assignment into one, call the
-  identity's temporal candidate (GEN-19, GEN-20), or, for a read of a
-  type that declares none, its value candidate lifted (FN-6). An atomic projection is
-  as GEN-19 has it, the lifted call of the value candidate, which computes
-  from the whole payload and selects no child (EXPR-7).
-  A read. `quote.bid` and `xs[2]` of a connection are
-  `getattr_(quote, "bid")` and `getitem_(xs, 2)`; core's candidate for a
-  structural type selects the child connection and creates no node
-  (EXPR-7). A key or
-  an index may itself be a connection, `prices[symbol]` or `xs[i]`. The
-  candidate takes it as an input. Core's candidate for a structural
-  dictionary or list gives the child the current key
-  selects: it follows that child, moves to another when the key ticks,
-  and is not valid where the key is not valid or, in a dictionary or a
-  list that grows, selects no child (TIME-10). A list's index below zero counts from the end of the list
-  as it then is (EXPR-7): a constant one, of a list that grows, is
-  followed as a connection is. A read at a constant index a list that
-  grows has not is not valid until the list has that position, as a
-  read by a key the dictionary has not is until it has the key, and is
-  then the child's. A `list<V, N>` has every position it will have, so
-  an index outside it is a failure: a constant one rejects where it is
-  compiled, and a connection that is outside it fails the read in that
-  cycle with `value.index_out_of_range`: the node that reads fails, as
-  one in which a failure is raised in a `when` does, within whatever
-  `capture` bounds the graph the read stands in (ERR-7). Proposed: the
-  rejection's code, `list.index`. A value candidate lifted, for
-  an atomic connection or for a type that declares no temporal
-  candidate, is its value read in each cycle, and fails its node where
-  that fails: an index outside the list, or a key the dictionary has not
-  (EXPR-7, ERR-6). A constant index outside an `atomic<list<T, N>>`
-  rejects where it is compiled, as one outside a `list<T, N>` does and
-  with its code. A dictionary and a list admit a key or an index that
-  is a connection. A tuple's position
-  and a member's name stay constants: each fixes the type of the read
-  (EXPR-7).
-  A write. `point.x = price`, `row[0] = price` and
-  `book[symbol] = price` are `setattr_` and `setitem_`. A temporal
-  candidate marks the parameter its operator marks `var` (GEN-6), and
-  that parameter is a `var` as any other is (FN-15). The call gives it
-  a place, a graph's `var` or a place in one. In the candidate's body
-  it is a graph's `var` (EXPR-4), which first denotes the connection the
-  place denotes. The body assigns it, whole or into a place of it, and
-  the connection it denotes where the body ends is what the place is
-  rebound to (EXPR-15). A `return` (FN-7) that stands in no branch
-  selected at runtime ends the body where the graph is built: the place
-  is rebound to what the parameter denotes there. A `return` inside a
-  branch of a temporal `if` or `switch`, at any depth in it, gives
-  nothing: while that branch is selected the place is not valid,
-  whatever the branch assigned before the `return`, and while another
-  path is selected the place is what that path leaves it, another
-  branch or the statements that follow (CTRL-14). Nothing is changed in place, and what read the
-  place before keeps the connection it had. A body that does not assign
-  it leaves the place its connection. The candidate gives no result, as
-  its operator declares none (GEN-6, GEN-20):
-  `impl fn setitem_(var container: Track, key: i64, value: f64) { container.points[key] = value }`.
-  It is a graph (FN-2, NATIVE-3): a node has no `var` to rebind, and one that
-  marks a parameter `var` rejects (`parameter.var`). A native one has
-  no body to end: core's alone are native, for the language's own
-  types, with the contract this rule gives them, and a native temporal
-  candidate of `setitem_` or `setattr_` that a program declares rejects
-  (`parameter.var`). This is the one
-  case in which an operator that marks a parameter `var` has a temporal
-  candidate (FN-15).
-  Places nest (GEN-20), and each level is rebound in turn. A place
-  inside a graph's `var` is a connection its read gives and no storage,
-  so it is given as GEN-20 gives a place that a candidate reads: read
-  into a temporary `var`, which the candidate rebinds, and written back
-  by the candidate the place's own syntax binds, innermost first, until
-  the graph's `var` is rebound. The order is GEN-20's: each key is
-  evaluated once, in written order, then the value assigned, and then
-  each level is read once, outermost first, from the temporary of the
-  level before it. The write back uses those temporaries and keys and
-  reads none again. So `book.rows[0].qty = price` evaluates `price` and
-  then is `var rows = book.rows`,
-  `var row = rows[0]`, `row.qty = price`, `rows[0] = row` and
-  `book.rows = rows`: two reads and three writes, which leave
-  `book` with that one child from `price` (EXPR-15). A compound
-  assignment into such a place, `book.rows[1].qty += by`, evaluates its
-  keys and reads its levels once as well: the read of the innermost
-  place from its temporary is the left operand of `+`, and the write
-  back is of the same temporaries (EXPR-18). A key that is a
-  connection may stand at any level. Where a level read is a
-  structural entry of a dictionary, `next[k].qty = price` for a
-  `dict<str, Level>`, a key the dictionary has
-  not is added: its read is not valid, and the write back adds the
-  entry, which holds what was written, a `Level` with that field alone.
-  In a graph this stands in place of the failure FN-15 gives such a key
-  in value code. An entry of a `dict<str, atomic<Level>>` is added where
-  it is assigned whole, `next[k] = level`, or where the atomic write
-  (below) gives a payload. `next[k].qty = price` there, for a key the
-  dictionary has not, adds the entry where a `Level` can be constructed
-  from `qty` alone, while `price` is valid. Where it cannot, the temporary is not valid, the
-  write back of a value that is not valid adds no entry, and nothing
-  fails. So it is with a `list<atomic<Level>>` that grows:
-  `next[i].qty = price` at a position the list has not, or one that
-  holds no value, extends the list where a `Level` can be so
-  constructed, and otherwise extends none, writes nothing and fails
-  nothing. An assignment into a connection
-  selects among the temporal candidates alone: a value candidate, which
-  marks the parameter and is not lifted (FN-15), is none there, as a
-  temporal one is for a place that holds an ordinary value (GEN-5). So a
-  type with no temporal candidate for a write on the way rejects
-  (`operator.no_candidate`).
-  A call written by name, `setitem_(next, symbol, price)`, is the
-  assignment `next[symbol] = price` and binds as it does, here and in
-  value code: a statement, its first argument a place.
-  An atomic connection has no child to rebind, so an assignment into
-  one, `quote.bid = price` for `quote: atomic<Quote>`, computes from the
-  whole payload as its read does (EXPR-7): core's candidate rebinds it
-  to the output of a node. That output is what the original and the
-  value hold in the cycle: the node gives it when either ticks or
-  ceases to be valid, and holds nothing over from an earlier cycle.
-  While the value is not valid the output is not valid: there is no
-  part to write. While the value is valid and the original holds a
-  payload, the output is the original's payload with that part from
-  the value: a copy of it with that part changed. While the original
-  is not valid, or holds null, there is no payload to copy. Where the
-  type can be constructed from that part alone, which
-  the compiler sees from the type, a struct that is not abstract
-  (TYPE-3) whose every other field has
-  a default or is optional (TYPE-4, TYPE-5), the output is then the
-  payload so constructed, from the cycle the original ceases to hold
-  one as from a tick of the value. Where it cannot, the output is then
-  not valid. The candidate takes an `atomic<S?>` as it does an
-  `atomic<S>` (TYPE-14): its null is no payload, so the write copies or
-  constructs an S and gives no null, and where no S can be constructed
-  an original that holds null leaves the output not valid, as one that
-  is not valid does. An index, a key or a position written into an
-  atomic connection, `xs[i] = v`, is the same write, where the payload
-  is a list, sized or not, a dictionary, or a tuple, at a constant
-  position (EXPR-7), and where it is one of those written with `?`,
-  whose null is no payload: the copy has that element
-  changed as EXPR-3 changes the ordinary value, a key the
-  dictionary has not added. A collection or a tuple is constructed from
-  no one element, so such a write gives a payload only while the
-  original holds one. A key or an index that is a connection is a third
-  input of the node, which gives its output when that ticks or ceases
-  to be valid as well. While it is not valid nothing is written,
-  whatever the value holds: the output is what the original is, its
-  payload, its null, or not valid, as a structural write leaves its
-  place (below). While it is valid the output is as above: not valid
-  while the value is not valid or the original holds no payload. The
-  index is evaluated against the payload only where there is a write to
-  make, the original holding a payload and the index and the value
-  valid, so nothing fails otherwise. An ordinary list has no position
-  that holds no value, so an
-  index outside the payload, at or past its size or below the negative
-  of it, extends nothing: it fails the node in that cycle with
-  `value.index_out_of_range`, or under the option GEN-20 gives leaves
-  the output what the original holds. A constant index outside an
-  `atomic<list<V, N>>` does not run: it rejects where it is compiled,
-  whatever option the call gives (EXPR-3), as its read does, and a
-  position outside a tuple rejects as its read does (`tuple.index`).
-  What follows is the contract of core's candidates for a structural
-  dictionary and a structural list; a candidate a program declares leaves its `var` what its
-  body does. With a key that is a connection, the place is rebound to the original
-  with the entry of the current key taken from the value. When the key
-  ticks, the entry of the key it left is again what the original has
-  there, and is removed where the original has none. While the key is
-  not valid nothing is written: the place holds what the original
-  does. A list's index, a constant or a connection, counts from the end
-  of the list as it then is where it is below zero. A list that grows
-  is extended by a write at or past its size while the value is valid:
-  it has that position
-  from the value, and the positions between hold none and are not valid
-  until written, as a delta that writes past the end leaves them
-  (TYPE-16). One that has published none, or was last made not valid
-  whole, is extended as an empty one is. While the value is not valid
-  such a write adds no position, and the list has the size the original
-  has. So the list's size is the original's, or one past the current
-  index where that is more and the index and the value are valid: when
-  the index ticks, or it or the value is no longer valid, the positions
-  an earlier write had added past that size are removed, and are not
-  kept as positions that hold no value. This is a connection's: an ordinary list is grown by no
-  assignment (EXPR-3). A list is of the type that the expression or place
-  indexed has, `xs` in `xs[i]` and in `xs[i] = v`, in that function and
-  that instance (GEN-7): a
-  `list<V>` parameter given a connection of a `list<V, N>`
-  (TYPE-10) is a list that grows in that function. A write at or past
-  its end there extends it and a read outside it is not valid, as of
-  any `list<V>`; the fixed list the function was given is as it was.
-  Of a structural list, only where that type is a `list<V, N>` does an
-  index at or past the size fail, a read outside the list fail, or a constant index outside
-  it reject. An index before the first position, below the
-  negative of the size, fails the write in that cycle with
-  `value.index_out_of_range`, and so does any index outside a
-  `list<V, N>`, a constant one of which rejects where it is compiled,
-  as its read does. The failure is as one raised in a `when` is, which
-  fails its node in that cycle, within whatever
-  `capture` bounds the graph the write stands in (ERR-7). Under
-  the option GEN-20 gives, the write does not fail there, and the place
-  holds what the original does.
-  A type a program declares has these forms in a graph by a
-  temporal candidate of its own, or, for a read, by its value candidate
-  lifted (FN-6).
+- **GEN-21.** In [composition](#terms) a value is a
+  [connection](#terms), and reading or assigning a part of one wires the
+  graph. This rule says which [candidate](#terms) such a read or
+  assignment calls there, and how an assignment gives its place a new
+  connection in place of changing anything. What core's candidates do is
+  core's
+  [indexing contract](https://github.com/hhenson/hgl_core/blob/main/spec/indexing-and-members.md#rules).
 
-  Accepted illustration, a fragment; the parameter names of `setitem_`
-  (GEN-27) and the option's name and values (GEN-26) are proposed.
-  Conformance planned:
+  Accepted illustration, complete module:
 
   ```hgl
+  module examples.composition_places
+
   struct Quote {
       bid: f64
       ask: f64
   }
 
-  fn mid(quote: Quote) -> f64 => (quote.bid + quote.ask) / 2.0   # getattr_: child connections, no node
+  fn mid(quote: Quote) -> f64 => (quote.bid + quote.ask) / 2.0
 
-  fn rebid(quote: atomic<Quote>, price: f64) -> atomic<Quote> {
+  fn rebid(quote: Quote, price: f64) -> Quote {
       var next = quote
-      next.bid = price                                            # a node: the payload, its `bid` from `price`
+      next.bid = price
       return next
   }
 
-  fn price_of(prices: dict<str, f64>, symbol: str) -> f64 =>
-      prices[symbol]                                              # getitem_, `symbol` an input
+  fn new_mid(quote: Quote, price: f64) -> f64 => mid(rebid(quote, price))
 
-  fn marked(book: dict<str, f64>, symbol: str, price: f64) -> dict<str, f64> {
-      var next = book
-      next[symbol] = price                                        # setitem_: `next` is rebound
-      return next
+  test reads_and_writes {
+      assert eval mid(quote: [Quote(bid: 1.0, ask: 3.0)]) == [2.0]
+      assert eval new_mid(quote: [Quote(bid: 1.0, ask: 3.0)], price: [5.0]) == [4.0]
+  }
+  ```
+
+  In `mid`, `quote.bid` is `getattr_(quote, "bid")`: it selects the
+  child connection, and makes no node. In `rebid`, `next.bid = price` is
+  `setattr_(next, "bid", price)`: `next` is rebound to a connection
+  whose `bid` is `price`, and `quote` is as it was.
+
+  1. In composition the same four identities bind: a structural
+     projection of a connection, and an assignment into one, call the
+     identity's [temporal candidate](#terms) (GEN-19, GEN-20), or, for a
+     read of a type that declares none, its [value candidate](#terms)
+     [lifted](#terms) (FN-6).
+  2. An atomic projection is as GEN-19 has it, the lifted call of the
+     value candidate, which computes from the whole payload and selects
+     no child (EXPR-7).
+  3. A type a program declares has these forms in a graph by a temporal
+     candidate of its own, or, for a read, by its value candidate lifted
+     (FN-6).
+
+  | In composition | Rejects or fails | Detail |
+  | --- | --- | --- |
+  | A read of a part of a connection | | GEN-21a |
+  | A read that is outside a list, or that fails | `value.index_out_of_range`. Proposed code, GEN-33 | GEN-21b |
+  | A write: the candidate rebinds its place | | GEN-21c |
+  | What a temporal write candidate is | `parameter.var` | GEN-21d |
+  | A place inside a place | | GEN-21e |
+  | The candidates an assignment selects among | `operator.no_candidate` | GEN-21f |
+  | What core's write candidates leave in the place | As core's IDX-7 has it | GEN-21g |
+
+  GEN-21a. **A read.** A member or an index read of a connection is a
+  call of `getattr_` or `getitem_`. For the language's own structural
+  types it selects a child connection, and a key or an index may itself
+  be a connection.
+
+  1. `quote.bid` and `xs[2]` of a connection are
+     `getattr_(quote, "bid")` and `getitem_(xs, 2)`; core's candidate
+     for a structural type selects the child connection and creates no
+     node (EXPR-7).
+  2. A key or an index may itself be a connection, `prices[symbol]` or
+     `xs[i]`. The candidate takes it as an input.
+  3. Core's candidate for a structural dictionary or list gives the
+     child the current key selects: it follows that child, moves to
+     another when the key ticks, and is not valid where the key is not
+     valid or, in a dictionary or a list that grows, selects no child
+     (TIME-10).
+  4. A list's index below zero counts from the end of the list as it
+     then is (EXPR-7): a constant one, of a list that grows, is followed
+     as a connection is.
+  5. A read at a constant index a list that grows has not is not valid
+     until the list has that position, as a read by a key the dictionary
+     has not is until it has the key, and is then the child's.
+  6. A dictionary and a list admit a key or an index that is a
+     connection. A tuple's position and a member's name stay constants:
+     each fixes the type of the read (EXPR-7).
+
+  Core's IDX-6 is the contract of these candidates. Accepted
+  illustration, complete module:
+
+  ```hgl
+  module examples.composition_reads
+
+  struct Quote {
+      bid: f64
+      ask: f64
   }
 
-  struct Level { qty: f64 }
-  struct Book { rows: list<Level> }
+  fn bid_of(quote: Quote) -> f64 => quote.bid
 
-  fn requoted(book: Book, qty: f64, by: f64) -> Book {
-      var next = book
-      next.rows[0].qty = qty                                      # three writes, innermost first
-      next.rows[1].qty += by                                      # `add_`: each level read once, for `+` and the write
-      return next
+  fn price_of(prices: dict<str, f64>, symbol: str) -> f64 => prices[symbol]
+
+  fn second(xs: list<f64, 3>) -> f64 => xs[1]
+
+  fn at(xs: list<f64, 3>, i: i64) -> f64 => xs[i]
+
+  fn first(pair: tuple<f64, str>) -> f64 => pair[0]
+
+  test reads {
+      assert eval bid_of(quote: [Quote(bid: 1.0, ask: 3.0)]) == [1.0]
+      assert eval price_of(prices: [["a": 1.0, "b": 2.0]], symbol: ["a", "b"]) == [1.0, 2.0]
+      assert eval second(xs: [[1.0, 2.0, 3.0]]) == [2.0]
+      assert eval at(xs: [[1.0, 2.0, 3.0]], i: [0, 2]) == [1.0, 3.0]
+      assert eval first(pair: [(1.0, "a")]) == [1.0]
   }
+  ```
 
+  `prices[symbol]` follows the entry `symbol` names, and moves from
+  `"a"` to `"b"` when `symbol` ticks (condition 3). `xs[i]` takes `i` as
+  an input (condition 2). A tuple's position is a constant
+  (condition 6).
+
+  GEN-21b. **A read outside a list, and a read that fails.** A list of a
+  fixed size has every position it will have, so an index outside it is
+  an error: where it is compiled for a constant, and in the cycle for a
+  connection. A list that grows has no such error (GEN-21a).
+
+  1. A `list<V, N>` has every position it will have, so an index outside
+     it is a failure: a constant one rejects where it is compiled, and a
+     connection that is outside it fails the read in that cycle with
+     `value.index_out_of_range`: the node that reads fails, as one in
+     which a failure is raised in a `when` does, within whatever
+     `capture` bounds the graph the read stands in (ERR-7). GEN-33
+     proposes the code of the rejection.
+  2. A value candidate lifted, for an atomic connection or for a type
+     that declares no temporal candidate, is its value read in each
+     cycle, and fails its node where that fails: an index outside the
+     list, or a key the dictionary has not (EXPR-7, ERR-6).
+  3. A constant index outside an `atomic<list<T, N>>` rejects where it
+     is compiled, as one outside a `list<T, N>` does and with its code.
+
+  Accepted illustration, bounded fragment, with `xs` a connection of
+  `list<f64, 3>` and `i` one of `i64`: `xs[1]` and `xs[i]` are accepted.
+  `xs[3]` rejects where it is compiled (GEN-33, proposed: `list.index`).
+  `xs[i]` fails its node in a cycle in which `i` is 3
+  (`value.index_out_of_range`). With `xs` an `atomic<list<f64, 3>>`,
+  `xs[3]` rejects the same, and `xs[i]` with `i` 3 fails the lifted
+  node (condition 2).
+
+  GEN-21c. **A write rebinds its place.** A graph changes nothing in
+  place. An assignment into a connection rebinds its place to the
+  connection the candidate's `var` parameter denotes where its body
+  ends.
+
+  1. `point.x = price`, `row[0] = price` and `book[symbol] = price` are
+     `setattr_` and `setitem_`. A temporal candidate marks the parameter
+     its [operator](#terms) marks `var` (GEN-6), and that parameter is a
+     `var` as any other is (FN-15). The call gives it a place, a graph's
+     `var` or a place in one.
+  2. In the candidate's body it is a graph's `var` (EXPR-4), which first
+     denotes the connection the place denotes. The body assigns it,
+     whole or into a place of it, and the connection it denotes where
+     the body ends is what the place is rebound to (EXPR-15).
+  3. A `return` (FN-7) that stands in no branch selected at runtime ends
+     the body where the graph is built: the place is rebound to what the
+     parameter denotes there.
+  4. A `return` inside a branch of a temporal `if` or `switch`, at any
+     depth in it, gives nothing: while that branch is selected the place
+     is not valid, whatever the branch assigned before the `return`, and
+     while another path is selected the place is what that path leaves
+     it, another branch or the statements that follow (CTRL-14).
+  5. Nothing is changed in place, and what read the place before keeps
+     the connection it had. A body that does not assign it leaves the
+     place its connection.
+  6. The candidate gives no result, as its operator declares none
+     (GEN-6, GEN-20).
+
+  Accepted illustration, a fragment; the parameter names of `setitem_`
+  are proposed (GEN-27). Conformance planned:
+
+  ```hgl
   struct Track { points: list<f64> }
 
   impl fn setitem_(var container: Track, key: i64, value: f64) {
@@ -4375,6 +4322,173 @@ expression; group a constant expression that uses them as operand data.
       next[at] = price                                            # the candidate above rebinds `next`
       return next
   }
+  ```
+
+  In `patched`, `next[at] = price` calls the candidate with the place
+  `next`, which is rebound to the connection `container` denotes where
+  the body ends; `track` is as it was. Deliberate rejection:
+  `impl fn setitem_(var container: Track, key: i64, value: f64) -> Track`,
+  a result its operator does not declare (`impl.result`).
+
+  GEN-21d. **What a temporal write candidate is.** A temporal candidate
+  of `setitem_` or `setattr_` is a graph, the one temporal function that
+  marks a parameter `var`. Only core's are native.
+
+  1. It is a graph (FN-2, NATIVE-3): a node has no `var` to rebind, and
+     one that marks a parameter `var` rejects (`parameter.var`).
+  2. A native one has no body to end: core's alone are native, for the
+     language's own types, with the contract core's IDX-7 gives them,
+     and a native temporal candidate of `setitem_` or `setattr_` that a
+     program declares rejects (`parameter.var`).
+  3. This is the one case in which an operator that marks a parameter
+     `var` has a temporal candidate (FN-15).
+
+  Deliberate rejections, bounded fragment, with GEN-21c's `Track`: a
+  candidate of `setitem_` that marks the parameter and has a `when`, a
+  node (`parameter.var`); and, in a program,
+  `native impl fn setitem_(var container: Track, key: i64, value: f64)`,
+  a native temporal candidate that is not core's (`parameter.var`).
+
+  GEN-21e. **A place inside a place.** Each level of a nested place is a
+  connection that a read gives. It is read into a temporary, the
+  innermost is assigned, and each level is written back in turn until
+  the graph's `var` itself is rebound.
+
+  1. Places nest (GEN-20), and each level is rebound in turn. A place
+     inside a graph's `var` is a connection its read gives and no
+     storage, so it is given as GEN-20 gives a place that a candidate
+     reads: read into a temporary `var`, which the candidate rebinds,
+     and written back by the candidate the place's own syntax binds,
+     innermost first, until the graph's `var` is rebound.
+  2. The order is GEN-20's: each key is evaluated once, in written
+     order, then the value assigned, and then each level is read once,
+     outermost first, from the temporary of the level before it. The
+     write back uses those temporaries and keys and reads none again.
+  3. A compound assignment into such a place, `book.rows[1].qty += by`,
+     evaluates its keys and reads its levels once as well: the read of
+     the innermost place from its temporary is the left operand of `+`,
+     and the write back is of the same temporaries (EXPR-18).
+  4. A key that is a connection may stand at any level.
+  5. Where a level read is an entry the dictionary or the list has not,
+     core's IDX-7 says what is added.
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.composition_nested_places
+
+  struct Level { qty: f64 }
+
+  struct Book {
+      top: Level
+      name: str
+  }
+
+  fn requoted(book: Book, qty: f64) -> Book {
+      var next = book
+      next.top.qty = qty
+      return next
+  }
+
+  fn bumped(book: Book, by: f64) -> Book {
+      var next = book
+      next.top.qty += by
+      return next
+  }
+
+  test nested {
+      assert eval requoted(book: [Book(top: Level(qty: 1.0), name: "a")], qty: [5.0]) == [Book(top: Level(qty: 5.0), name: "a")]
+      assert eval bumped(book: [Book(top: Level(qty: 1.0), name: "a")], by: [2.0]) == [Book(top: Level(qty: 3.0), name: "a")]
+  }
+  ```
+
+  `next.top.qty = qty` evaluates `qty` and then is `var top = next.top`,
+  `top.qty = qty` and `next.top = top`: one read and two writes. Bounded
+  fragment, for a `Book` with `rows: list<Level>`:
+  `book.rows[0].qty = price` evaluates `price` and then is
+  `var rows = book.rows`, `var row = rows[0]`, `row.qty = price`,
+  `rows[0] = row` and `book.rows = rows`: two reads and three writes,
+  which leave `book` with that one child from `price` (EXPR-15).
+
+  GEN-21f. **The candidates an assignment selects among.** An assignment
+  into a connection can only be answered by a temporal candidate. A
+  value candidate would have to change a value in place, and a graph has
+  none.
+
+  1. An assignment into a connection selects among the temporal
+     candidates alone: a value candidate, which marks the parameter and
+     is not lifted (FN-15), is none there, as a temporal one is for a
+     place that holds an ordinary value (GEN-5).
+  2. So a type with no temporal candidate for a write on the way rejects
+     (`operator.no_candidate`).
+  3. A call written by name, `setitem_(next, symbol, price)`, is the
+     assignment `next[symbol] = price` and binds as it does, here and in
+     [value code](#terms): a statement, its first argument a place.
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.composition_write_candidates
+
+  fn marked(book: dict<str, f64>, symbol: str, price: f64) -> dict<str, f64> {
+      var next = book
+      next[symbol] = price
+      return next
+  }
+
+  fn placed(row: list<f64>, at: i64, price: f64) -> list<f64> {
+      var next = row
+      next[at] = price
+      return next
+  }
+  ```
+
+  Each assignment selects core's temporal candidate for its type.
+  Deliberate rejection, bounded fragment: with a `Track` that declares
+  a value candidate of `setitem_` and no temporal one, `next[at] = price`
+  for a connection `next` of `Track` rejects (`operator.no_candidate`).
+  `setitem_(next, symbol, price)` in `marked` is the same assignment
+  (condition 3).
+
+  GEN-21g. **What core's write candidates leave in the place.** The
+  language says that the place is rebound. What it is rebound to, for
+  the language's own types, is core's to say.
+
+  1. Core's IDX-7 gives the contract of core's candidates for a
+     structural dictionary and a structural list: what the place holds
+     for a key or an index that is a connection, what a key that moves
+     or is not valid restores, how a list that grows is extended and
+     loses positions, an index counted from the end, the bounds of a
+     `list<V, N>`, the failure of a write in its cycle, and what the
+     [option](#terms) of GEN-20c does.
+  2. Core's IDX-7 gives the write into an atomic connection, which has
+     no child to rebind: the output of a node that copies the payload
+     with one part changed, or constructs it where the type allows.
+  3. Core's IDX-7 gives what a write through an entry the dictionary or
+     the list has not adds (GEN-21e, condition 5).
+  4. A candidate a program declares leaves its `var` what its body does
+     (GEN-21c).
+
+  Accepted illustration, a fragment; the option's name and values are
+  proposed (GEN-26). Conformance planned:
+
+  ```hgl
+  struct Quote {
+      bid: f64
+      ask: f64
+  }
+
+  fn rebid(quote: atomic<Quote>, price: f64) -> atomic<Quote> {
+      var next = quote
+      next.bid = price                                            # a node: the payload, its `bid` from `price`
+      return next
+  }
+
+  fn marked(book: dict<str, f64>, symbol: str, price: f64) -> dict<str, f64> {
+      var next = book
+      next[symbol] = price                                        # setitem_: `next` is rebound
+      return next
+  }
 
   fn placed(row: list<f64>, at: i64, price: f64) -> list<f64> {
       var next = row
@@ -4383,32 +4497,16 @@ expression; group a constant expression that uses them as operand data.
   }
   ```
 
-  For `book` holding `{"a": 1.0}`, `symbol` ticking `"a"` then `"b"` and
-  `price` holding `9.0`, `marked` gives `{"a": 9.0}` and then
-  `{"a": 1.0, "b": 9.0}`. For `row` holding `[1.0, 2.0]`, `price`
-  holding `9.0` and `at` ticking 1, then -2, then -3, `placed` gives
-  `[1.0, 9.0]`, `[9.0, 2.0]` and then `[1.0, 2.0]`; with `next[at] = price`
-  in its place, the third cycle fails with `value.index_out_of_range`.
-  With `at` ticking 3, either gives four positions, `1.0`, `2.0`, one
-  not valid, and `9.0`. With `at` ticking 5 and then 3, either gives
-  six positions and then those four: the fifth and sixth are removed.
-  Until `price` is valid either gives `[1.0, 2.0]`. Given a
-  `list<f64, 2>` for `row`, either gives the same: `row` is a
-  `list<f64>` there. With `row` and the result an `atomic<list<f64>>`,
-  `next[at] = price` gives `[1.0, 9.0]` for `at` 1, `[1.0, 2.0]` while
-  `at` is not valid, and for `at` 3 fails its node with
-  `value.index_out_of_range`, where `placed` gives `[1.0, 2.0]`. `rebid` gives
-  nothing until `quote` and `price` are valid: a
-  `Quote` is not constructed from `bid` alone. With `ask: f64?` in its
-  place it gives `Quote(bid: price)` from the cycle `price` ticks, and
-  again from the cycle a `quote` that held a payload ceases to be valid.
-  Deliberate source rejections:
-  `impl fn setitem_(var container: Track, key: i64, value: f64) -> Track`,
-  a result its operator does not declare (`impl.result`); a
-  candidate of `setitem_` that marks the parameter and has a `when`, a
-  node (`parameter.var`); and, in a program,
-  `native impl fn setitem_(var container: Track, key: i64, value: f64)`,
-  a native temporal candidate that is not core's (`parameter.var`).
+  As core's IDX-7 has it: for `book` holding `{"a": 1.0}`, `symbol`
+  ticking `"a"` then `"b"` and `price` holding `9.0`, `marked` gives
+  `{"a": 9.0}` and then `{"a": 1.0, "b": 9.0}`. For `row` holding
+  `[1.0, 2.0]`, `price` holding `9.0` and `at` ticking 1, then -2, then
+  -3, `placed` gives `[1.0, 9.0]`, `[9.0, 2.0]` and then `[1.0, 2.0]`;
+  with `next[at] = price` in its place, the third cycle fails with
+  `value.index_out_of_range`. With `at` ticking 5 and then 3, either
+  gives six positions and then four. `rebid` gives nothing until `quote`
+  and `price` are valid: a `Quote` is not constructed from `bid` alone.
+  Core's chapter carries these observations and the rest of them.
 - **GEN-22.** Proposed: the rejection of a candidate that declares a
   fixed parameter where its operator declares a pack (GEN-6a,
   condition 1) has the code `impl.pack`, in the category `operator`.
@@ -4570,6 +4668,11 @@ expression; group a constant expression that uses them as operand data.
      (FN-8, GEN-17), is no type argument, since none is given by name:
      `tuple<...{Ks}>` rejects where it is parsed
      (`syntax.expected_token`).
+- **GEN-33.** Proposed: the rejection of a constant index outside a
+  `list<V, N>`, or outside the payload of an `atomic<list<V, N>>`, read
+  (GEN-21b, conditions 1 and 3) or assigned (core's IDX-7), has the code
+  `list.index`, in the category `type`. Its primary location is the
+  index.
 
 A symbol is the call of a core identity, and a chain of `&&` or of `||`
 one call: EXPR-19 and EXPR-20 say which. GEN-19 to GEN-21 say which
@@ -4661,7 +4764,7 @@ declarations of one row stand together.
 | I2 | `through` and `bump`, below | `through(3)` rejects at that call (`binding.immutable`) |
 | I3 | `inferred` and `first_of`, below | `inferred(3)` rejects at that call (`type.mismatch`); `first_of(5)` is 5 and `first_of("s")` is 1 |
 | I4 | `fn through<R>(f: fn(i64) -> R, a: i64) -> R { return f(a) }`, given a `record` that gives none | `through(record, count)` rejects at that call (`type.mismatch`); with the body `=> f(a)` it is a statement |
-| I5 | `fn head<T, N>(xs: list<T, N>) -> T => xs[0]` | Accepted where declared; rejects at a call that gives a `list<i64, 0>` (GEN-21; proposed code `list.index`) |
+| I5 | `fn head<T, N>(xs: list<T, N>) -> T => xs[0]` | Accepted where declared; rejects at a call that gives a `list<i64, 0>` (GEN-21; GEN-33, proposed: `list.index`) |
 | I6 | `tagged` and `labelled` of FN-19's fragments ([functions](functions-and-phases.md)), and `fn numbered(key: i64, price: f64) -> f64 => price`, with `price` a connection of `f64` | `tagged(labelled, price)` is accepted. `tagged(numbered, price)` rejects at that call (`type.mismatch`): in its instance the pass for `key` gives a `str`, and `f(...given)` gives it to a parameter that is an `i64` |
 | I7 | `climb`, below | `climb<0>(3)` rejects (`generic.instance_limit`) |
 | I8 | `pick`, below | `pick` is accepted where declared, and so is `pick<2>(v)`. `pick<1>(v)` rejects at that call (`switch.duplicate_label`), the report naming the instance `pick<1>` and the label `K` |
