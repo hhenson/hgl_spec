@@ -4744,15 +4744,22 @@ expression; group a constant expression that uses them as operand data.
   and binds `T` as `f64`, whatever order the call writes. In `later` it
   binds `T` as `i64`, and `"a"` does not fit. In `unmatched` the one
   candidate of `matched` is not [admitted](#terms) for the same reason,
-  and none is left. Bounded fragment: `flagged(ref value: f64)` and
-  `flagged(value: f64)` of one [operator](#terms) differ by the mark
-  alone, so neither [outranks](#terms), and `flagged(price)` is
-  ambiguous (`operator.ambiguous`, GEN-5).
+  and none is left. Bounded fragments, each of two candidates of one
+  [operator](#terms). `flagged(ref value: f64)` and
+  `flagged(value: f64)` differ by the mark alone, so neither
+  [outranks](#terms), and `flagged(price)` is ambiguous
+  (`operator.ambiguous`, GEN-5). With `rel<T>(a: T, b: T)` and
+  `rel<A, B>(a: A, b: B)`, `rel(1, 2)` selects the first: `a` binds
+  `T`, `b` must fit that binding, and so it is more specific at `b`
+  than the candidate with independent variables. `rel(1, "x")` selects
+  the second, which alone takes it.
 
   1. Compare structural specificity (GEN-5, R6) component by component
      (GEN-12a).
   2. A `ref` mark adds no priority (FN-16).
-  3. A repeated variable counts once.
+  3. A repeated variable counts once: its first occurrence binds it,
+     and each later one must fit that binding (condition 4). So at a
+     later occurrence it is more specific than an independent variable.
   4. A prior binding constrains every later occurrence in declared
      parameter order. A later one that does not fit it rejects a
      function's call (`type.mismatch`). At an operator's call the
