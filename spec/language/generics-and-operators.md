@@ -6,10 +6,12 @@ GEN-17, a function's parameters read as a named pack, is agreed, and so
 are the `any` of GEN-10, its binding through the alternatives of a
 membership included, GEN-3's `strip_null`, and the law predicates of
 GEN-18. Each sentence
-of GEN-3 and GEN-10 that begins "Proposed:" is proposed.
+of GEN-3 that begins "Proposed:" is proposed.
 GEN-22 and GEN-23, the codes of three rejections of GEN-6, are proposed.
-GEN-24, the code of two rejections of GEN-16, and GEN-25, that a
-modifier stands nowhere else in a constraint call, are proposed.
+GEN-24, the code of two rejections of GEN-16 and one of GEN-10, and
+GEN-25, that a modifier stands nowhere else in a constraint call, are
+proposed. GEN-28, the code of a rejection of GEN-10, and GEN-29 to
+GEN-32, of an expansion among type arguments, are proposed.
 GEN-19, which
 reads are calls of `getitem_` and `getattr_`, is agreed. GEN-20, what an
 assignment into a place binds, is agreed. GEN-26, the name, kind and
@@ -2672,208 +2674,499 @@ expression; group a constant expression that uses them as operand data.
   where it is declared, and so do a domain that one clause names twice
   and a property that one clause gives twice, each with the code
   `property.duplicate`, at the later of the two.
-- **GEN-10.** Pack views preserve positional order or supplied named keys.
-  `each T in types(Ts)` checks every selected type; an empty conjunction is true.
-  `any T in types(Ts)` holds where its body holds for at least one, and
-  over none it does not hold. Where an `any` stands as a positive conjunct
-  and its body is an equality that names an unresolved generic, the first
-  element, in the pack's or the view's order, for which the equality can hold binds that
-  generic (GEN-3), and what follows is checked against the binding:
-  `any arg in arg_keys(As) { As[arg] == dict<K, Ps[arg]> }` holds where at
-  least one argument is a dictionary of its parameter's type, and K is the
-  key type of the first such. Where the body is a membership of a type in
-  a set of types that each name the unresolved generic, the first
-  element, in the pack's or the view's order, for which an alternative
-  can hold binds it, the alternatives of that element taken in the order
-  written, and what follows is checked against the binding:
+- **GEN-10.** A `requires` can ask something of every type in a pack, or
+  of every field of a struct, without knowing how many there are. This
+  rule gives the two quantifiers that do so, `each` and `any`, the views
+  they range over, how many arguments a [pack](#terms) takes, and how a
+  type pack is written among type arguments.
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.pack_views
+
+  const fn count_all<...Ts>(items: ...Ts) -> i64 requires each T in types(Ts) { T in {i64, f64} } => 1
+
+  const fn has_text<...Ts>(items: ...Ts) -> i64 requires any T in types(Ts) { T == str } => 2
+
+  test views {
+      assert count_all(1, 2.0) == 1
+      assert count_all() == 1
+      assert has_text(1, "a") == 2
+  }
+
+  test each_fails {
+      # expect-error(constraint, "requires.unmet")
+      assert count_all(1, "a") == 1
+  }
+
+  test any_over_none {
+      # expect-error(constraint, "requires.unmet")
+      assert has_text() == 2
+  }
+  ```
+
+  `count_all` asks that every type of `Ts` is an `i64` or an `f64`: it
+  holds for none, and not for a `str`. `has_text` asks that at least one
+  is a `str`: over none it does not hold.
+
+  1. Pack views preserve positional order or supplied named keys.
+  2. `schemas(pack)` is a runtime-only borrowed schema view, not a
+     storable value/result or general reflection facility.
+  3. A quantifier that does not hold may make its `requires` not hold.
+     A call of a function whose `requires` does not hold rejects
+     (`requires.unmet`, GEN-3), and a [candidate](#terms) whose
+     `requires` does not hold is no candidate of the call (GEN-5).
+
+  | Of a pack or a view | Rejects | Detail |
+  | --- | --- | --- |
+  | `each` and `any` over a view | | GEN-10a |
+  | An `any` that binds a generic | | GEN-10b |
+  | How many arguments a pack takes | `pack.cardinality` | GEN-10c |
+  | A type pack among type arguments, as an [expansion](#terms) | `type.not_a_type`. Proposed code, GEN-28 | GEN-10d |
+  | The view `field_types(S)` and how it is written | `field_types.form`, `name.unknown`, `type.not_a_type` | GEN-10e |
+  | `each` and `any` over a struct's fields | | GEN-10f |
+  | A struct that holds itself | Proposed code, GEN-24 | GEN-10g |
+  | What an `each` over fields makes known in a body | | GEN-10h |
+
+  GEN-29 to GEN-32 are proposed, and say more of an expansion: among
+  the [generic arguments](#terms) of a call, with a pattern, matched to
+  bind a pack, and of a pack that has keys.
+
+  GEN-10a. **`each` and `any`.** `each` holds where its body holds for
+  every element of a view, and `any` where it holds for at least one.
+  Over no element at all, `each` holds and `any` does not.
+
+  1. `each T in types(Ts)` checks every selected type; an empty
+     conjunction is true.
+  2. `any T in types(Ts)` holds where its body holds for at least one,
+     and over none it does not hold.
+  3. After `any`, a name and `in` make the quantifier; `any` is
+     otherwise the scalar type of that name.
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.pack_quantifiers
+
+  const fn all_whole<...Ts>(items: ...Ts) -> bool requires each T in types(Ts) { T == i64 } => true
+
+  const fn some_whole<...Ts>(items: ...Ts) -> bool requires any T in types(Ts) { T == i64 } => true
+
+  const fn held(value: any) -> bool => true
+
+  test quantifiers {
+      assert all_whole(1, 2)
+      assert all_whole()
+      assert some_whole("a", 2)
+  }
+  ```
+
+  `all_whole()` holds: an `each` over none is true. `some_whole()` would
+  not: an `any` over none does not hold. In `held`, `any` is followed by
+  no name and `in`, and is the type (condition 3).
+
+  GEN-10b. **An `any` that binds a generic.** An `any` can do more than
+  test: where its body would fix a [generic parameter](#terms) that
+  nothing has resolved yet, the first element that fits decides it.
+
+  1. Where an `any` stands as a positive conjunct and its body is an
+     equality that names an unresolved generic, the first element, in
+     the pack's or the view's order, for which the equality can hold
+     binds that generic (GEN-3), and what follows is checked against the
+     binding.
+  2. Where the body is a [membership](#terms) of a type in a set of
+     types that each name the unresolved generic, the first element, in
+     the pack's or the view's order, for which an alternative can hold
+     binds it, the alternatives of that element taken in the order
+     written, and what follows is checked against the binding.
+  3. An alternative binds the one unresolved generic only where every
+     other part of it is resolved, T of a `strip_null(T)` it names
+     included, and the unresolved generic stands inside no `strip_null`
+     (GEN-3).
+  4. Where the generic is resolved already, by what the call writes, its
+     place, or an argument before (GEN-2), the `any` tests with it and
+     binds nothing.
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.pack_any_binds
+
+  const fn first_key<K, ...Ts>(items: ...Ts) -> K
+      requires any T in types(Ts) { T == list<K> } => items[0][0]
+
+  test binds {
+      let names: list<str> = ["a"]
+      let sizes: list<i64> = [7]
+      assert first_key(names, sizes) == "a"
+  }
+  ```
+
+  `K` is resolved by nothing else, so the first type of `Ts` that is a
+  `list<K>` binds it: a `list<str>`, and K is `str` (condition 1).
+  Bounded fragments, with `As` the arguments and `Ps` the parameters of
+  a function given (GEN-17):
+  `any arg in arg_keys(As) { As[arg] == dict<K, Ps[arg]> }` holds where
+  at least one argument is a dictionary of its parameter's type, and K
+  is the key type of the first such.
   `any arg in arg_keys(As) { As[arg] in {dict<K, Ps[arg]>, dict<K, strip_null(Ps[arg])>} }`
   holds where at least one argument is a dictionary of its parameter's
   type, or of that type without its outer `?` (GEN-3), K being the key
-  type of the first alternative that can hold. An alternative binds the
-  one unresolved generic only where every other part of it is resolved,
-  T of a `strip_null(T)` it names included, and the unresolved generic
-  stands inside no `strip_null` (GEN-3). Where the generic is resolved already, by
-  what the call writes, its place, or an argument before (GEN-2), the
-  `any` tests with it and binds nothing. After `any`, a name and `in`
-  make the quantifier; `any` is otherwise the scalar type of that name.
-  A cardinality follows the pack it bounds, on a pack parameter or a generic
-  pack parameter: `{n}`, `{n:*}`, and `{n:m}` mean exact, minimum, and
-  inclusive bounded arity, with m at least n. A call that gives a pack a
-  number of arguments its cardinality does not admit rejects
-  (`pack.cardinality`). A pack without one admits any
-  number of arguments, none included. A generic struct takes an argument for
-  each parameter that is no pack and, for its pack, as many as the pack
-  admits; one whose only parameter is a pack that admits none may be named
-  bare.
-  A type pack is given among type arguments as an expansion: `...` before
-  the pack's name, `Pair<...Ts>`, as a pack of values is given to a call
-  (FN-19). Type arguments are the types of a `tuple` and the generic
-  arguments of a struct, of a call, and of a function or an operator given
-  with them and no call (FN-17). An expansion stands for as many
-  arguments as its pack holds, the pack's types in their order, among
-  whatever other arguments the list writes: for a `Ts` of `i64` and `str`,
-  `Pair<...Ts>` is `Pair<i64, str>` and `tuple<bool, ...Ts>` is
-  `tuple<bool, i64, str>`. Where the number the pack holds is a range, the
-  application rejects only when no length in it makes the whole list, the
-  arguments written beside the expansion with the pack's types, one the
-  struct takes (GEN-7, D1, I10). A type pack is no
-  type (GEN-2). Outside an expansion its name is no type argument, so
-  `Pair<Ts>` and `tuple<Ts>` reject (proposed code `pack.unexpanded`), at
-  the name, and where one type is written it rejects as no type
-  (`type.not_a_type`): `list<Ts>`, `value: Ts`.
-  `tuple<...Ts>` is the
-  tuple of the pack's types, in their order, and a parameter of that
-  type binds `Ts` from the tuple it is given. When `Ts` is empty,
-  `tuple<...Ts>` is `tuple<>`. Passing `()` to a parameter of that type
-  binds `Ts` to the empty pack. The angle brackets are required even for
-  the empty tuple type.
-  Proposed: among the generic arguments of a call, or of a function or an
-  operator given with them, an expansion is written for the callee's type
-  pack alone: each generic parameter the callee declares before its pack
-  takes one argument that is no expansion, and an expansion that stands
-  for a parameter that is no type pack rejects where it is written
-  (`generic.argument_count`), at its `...`. Proposed: such a list writes
-  the callee's pack whole (GEN-8), the expansion's types among whatever
-  others the list writes for it, whatever number the caller's pack holds:
-  where that is none and the list writes no other, the callee's pack is
-  empty and is not left to the arguments. Proposed: the call is judged
-  where the body is declared (GEN-7, D1), and its expansion gives an
-  instance nothing more to judge. Proposed: the caller's pack stands
-  there for types, and for a number of them, of which the `requires` and its
-  cardinality say all that is known, as a type parameter stands for a
-  type, and what the callee asks of its pack holds for every such pack or
-  the call rejects there. Proposed: the arguments the call writes out for
-  the callee's pack, a pack given with `...` aside (FN-19; GEN-7, I6),
-  are as many as the callee's pack holds, the types the list writes for
-  it beside the expansion counted with the caller's, for every pack the
-  caller's `requires` and cardinality together admit: an argument beyond
-  the least number the callee's pack may so hold rejects, at that
-  argument, and fewer than the greatest reject at the call's closing
-  parenthesis (`pack.cardinality`). Proposed: with
-  `const fn echo<...Ts>(value: tuple<...Ts>) -> tuple<...Ts>` and
-  `const fn f<...Ts>(items: ...Ts) -> i64`, in the body of
-  `const fn relay<...Us>(xs: tuple<...Us>) -> i64` the call
-  `echo<...Us>(xs)` is admitted, `xs` being the tuple of the callee's
-  pack, and `f<...Us>(1)` rejects where `relay` is declared, at `1`,
-  whatever a call of `relay` gives: a `Us` may hold none. Proposed: in a
-  `relay` that states `requires tuple<...Us> == tuple<i64, str>`, every
-  `Us` is `i64` and `str`, whatever its cardinality alone admits, and
-  `f<...Us>(1, "a")` is admitted. Proposed: the only facts read for this
-  check are the caller's declared cardinality and a positive conjunct equating
-  `tuple<...Us>` with an explicitly written tuple (GEN-3); any other `requires`
-  condition, an `each` included, supplies no pack number or element types here.
-  Proposed: what follows the `...` is a pattern, as `endpoint<As>` is in
-  a parameter's `...endpoint<As>` (FN-8): a type that names one type pack
-  of the declaration, once or more, where a type is written in it, and
-  the expansion is the pattern once for each type the pack holds, that
-  type where the name is. Proposed: `tuple<...list<Ts>>` is
-  `tuple<list<i64>, list<str>>` for that `Ts`. Proposed: a pack that an
-  expansion written inside the pattern names is that expansion's and
-  none of the pattern's, so `...tuple<...Ts>` names none. Proposed: the
-  pattern's pack is the first it names, in the order the pattern is
-  written, whatever order the packs are declared in, and the name of
-  another pack after it in the pattern stands as it does outside an
-  expansion and rejects as there: `tuple<...Pair<As, Bs>>` at `Bs`
-  (`pack.unexpanded`), in a declaration of `<...Bs, ...As>` too.
-  Proposed: an expansion among type arguments whose pattern names no type
-  pack of the declaration, `tuple<...i64>` or `tuple<...tuple<...Ts>>`,
-  rejects (`pack.undeclared`), at its `...`.
-  Proposed: a type that writes an expansion is matched part for part as
-  any other is (GEN-2), with the type a place expects of a result, with
-  the value a field is given in a construction, and with an argument,
-  and the match binds an unresolved pack through its expansion. Proposed:
-  the other arguments of the expansion's list, an expansion of a
-  resolved pack counted as the types it holds, are matched from the
-  front and from the back, and the pack is the types between them, in their order, each
-  matched with the pattern where the expansion has one:
-  `tuple<bool, ...Ts>` matched with `tuple<bool, i64, str>` binds `Ts` to
-  `i64` and `str`, and `tuple<...list<Ts>>` matched with
-  `tuple<list<i64>, list<str>>` binds it to the same. Proposed: two
-  expansions of unresolved packs in one list fix no split and bind
-  neither, `tuple<...As, ...Bs>`, and a call that nothing else resolves
-  them for rejects (`generic.unresolved`, GEN-8).
-  Proposed: an expansion among type arguments gives the
-  pack's types in the pack's order and none of its keys (GEN-17), so of a
-  pack that holds its entries under names, a named pack's (FN-8) or a
-  function's parameters, it is the types alone: for `kwargs: ...{Ks}`
-  given `size: 2, side: "bid"`, `tuple<...Ks>` is `tuple<i64, str>`.
-  Proposed: binding a pack through an expansion decides its types, and so
-  their number, in order, and no key. Proposed: a named pack, `...{Ks}`
-  (FN-8), or a function type, `fn(...{Ps})` (GEN-17), of the declaration
-  gives the
-  pack its keys, whether it is matched before the expansion or after it
-  (GEN-2). Proposed: matched after, it is checked against the types the
-  expansion decided, as against a pack the call writes (GEN-8): a named pack given
-  an entry more or fewer rejects (`pack.cardinality`), one given an entry
-  of another type rejects (`type.mismatch`), and a function whose
-  parameters are not of those types, in that order, does not fit the
-  function type (FN-17). Proposed: an entry that neither gives a name
-  keeps its position as its key (GEN-17).
-  Proposed: the form in braces, `...{Ks}`, which gives each entry under
-  its name where names are taken, in a named pack and in a function type
-  (FN-8, GEN-17), is no type argument, since none is given by name:
-  `tuple<...{Ks}>` rejects where it is parsed (`syntax.expected_token`).
-  `field_types(S)`, of a struct type `S`, is a view of its fields' types,
-  read where the program is compiled: the declared type of each field,
-  one for each, a field `S` has from a parent included, in the order a
-  loop over the struct takes them (CTRL-15). Each is the type TYPE-4
-  gives the field with the arguments `S` has: for `struct Box<T> { value: T }`,
-  the view of a `Box<i64?>` is `i64?`. It is the type declared, whatever
-  the field holds: a field of an abstract struct gives that struct. The
-  view is written after the `in` of an `each` or an `any` in a `requires`
-  (GEN-3), and nowhere else. It is given one argument, positional and
-  written as a name: given none, several, a named argument, or one that
-  is no name, it rejects (`field_types.form`), as `field_types()`,
+  type of the first alternative that can hold (condition 2).
+
+  GEN-10c. **Cardinality.** A pack takes any number of arguments unless
+  a cardinality after it says how many.
+
+  1. A cardinality follows the pack it bounds, on a pack parameter or a
+     generic pack parameter: `{n}`, `{n:*}`, and `{n:m}` mean exact,
+     minimum, and inclusive bounded arity, with m at least n.
+  2. A call that gives a pack a number of arguments its cardinality does
+     not admit rejects (`pack.cardinality`).
+  3. A pack without one admits any number of arguments, none included.
+  4. A generic struct takes an argument for each parameter that is no
+     pack and, for its pack, as many as the pack admits; one whose only
+     parameter is a pack that admits none may be named bare.
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.pack_cardinality
+
+  const fn pair<...Ts{2}>(items: ...Ts) -> i64 => 2
+
+  const fn some(items: ...i64{1:*}) -> i64 => items[0]
+
+  const fn few(items: ...i64{1:2}) -> i64 => items[0]
+
+  const fn any_number(items: ...i64) -> i64 => 0
+
+  test admitted {
+      assert pair(1, "a") == 2
+      assert some(7, 8, 9) == 7
+      assert few(7, 8) == 7
+      assert any_number() == 0
+  }
+
+  test too_few {
+      # expect-error(type, "pack.cardinality")
+      assert pair(1) == 2
+  }
+
+  test too_many {
+      # expect-error(type, "pack.cardinality")
+      assert few(1, 2, 3) == 1
+  }
+  ```
+
+  `pair` takes exactly two, `some` one or more, `few` one or two, and
+  `any_number` any, none included. Bounded fragment for condition 4:
+  `struct Row<...Ts>`, whose only parameter is a pack that admits none,
+  may be named `Row`, and `Row<i64, str>` gives its pack two.
+
+  GEN-10d. **A type pack among type arguments.** A type pack is a
+  sequence of types and no type. Among type arguments it is written with
+  `...` before its name, and stands for its types in their order.
+
+  1. A type pack is given among type arguments as an expansion: `...`
+     before the pack's name, `Pair<...Ts>`, as a pack of values is given
+     to a call (FN-19).
+  2. Type arguments are the types of a `tuple` and the generic arguments
+     of a struct, of a call, and of a function or an [operator](#terms)
+     given with them and no call (FN-17).
+  3. An expansion stands for as many arguments as its pack holds, the
+     pack's types in their order, among whatever other arguments the
+     list writes.
+  4. Where the number the pack holds is a range, the application rejects
+     only when no length in it makes the whole list, the arguments
+     written beside the expansion with the pack's types, one the struct
+     takes (GEN-7, D1, I10).
+  5. A type pack is no type (GEN-2). Outside an expansion its name is no
+     type argument, so `Pair<Ts>` and `tuple<Ts>` reject, at the name.
+     GEN-28 proposes the diagnostic code. Where one type is written it
+     rejects as no type (`type.not_a_type`): `list<Ts>`, `value: Ts`.
+  6. `tuple<...Ts>` is the tuple of the pack's types, in their order,
+     and a parameter of that type binds `Ts` from the tuple it is given.
+  7. When `Ts` is empty, `tuple<...Ts>` is `tuple<>`. Passing `()` to a
+     parameter of that type binds `Ts` to the empty pack. The angle
+     brackets are required even for the empty tuple type.
+
+  Accepted illustration, bounded fragment:
+
+  ```hgl
+  struct Pair<A, B> {
+      first: A
+      second: B
+  }
+
+  const fn echo<...Ts>(value: tuple<...Ts>) -> tuple<...Ts> => value
+
+  const fn boxed<...Ts>(value: tuple<...Ts>) -> bool {
+      let pair: Pair<...Ts>? = null
+      let flagged: tuple<bool, ...Ts>? = null
+      return true
+  }
+  ```
+
+  For a `Ts` of `i64` and `str`, `Pair<...Ts>` is `Pair<i64, str>` and
+  `tuple<bool, ...Ts>` is `tuple<bool, i64, str>` (condition 3).
+  `echo((1, "a"))` binds `Ts` to `i64` and `str` from the tuple, and
+  `echo(())` binds it to the empty pack (conditions 6 and 7). Deliberate
+  rejections: `value: tuple<Ts>` and `Pair<Ts>`, at `Ts` (GEN-28,
+  proposed: `pack.unexpanded`); `list<Ts>` and `value: Ts`
+  (`type.not_a_type`).
+
+  GEN-10e. **The view `field_types`.** `field_types(S)` is the list of
+  the declared types of the fields of a struct `S`. It is written in one
+  place only, after the `in` of an `each` or an `any`.
+
+  1. `field_types(S)`, of a struct type `S`, is a view of its fields'
+     types, read where the program is compiled: the declared type of
+     each field, one for each, a field `S` has from a parent included,
+     in the order a loop over the struct takes them (CTRL-15).
+  2. Each is the type TYPE-4 gives the field with the arguments `S` has:
+     for `struct Box<T> { value: T }`, the view of a `Box<i64?>` is
+     `i64?`. It is the type declared, whatever the field holds: a field
+     of an abstract struct gives that struct.
+  3. The view is written after the `in` of an `each` or an `any` in a
+     `requires` (GEN-3), and nowhere else.
+  4. It is given one argument, positional and written as a name: given
+     none, several, a named argument, or one that is no name, it rejects
+     (`field_types.form`). That code is of the argument's form alone.
+  5. The name stands in a type position and rejects there as any name
+     does, at the name: one that nothing binds with `name.unknown`
+     (UNIT-10), and one that binds no single type, a local, a function,
+     a generic value parameter or a type pack, with `type.not_a_type`.
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.field_types_form
+
+  struct Row {
+      id: i64
+      name: str
+  }
+
+  const fn whole<S>(value: S) -> bool requires each T in field_types(S) { T in {i64, str} } => true
+
+  # expect-error(name, "name.unknown")
+  const fn missing<S>(value: S) -> bool requires each T in field_types(Missing) { T == i64 } => true
+
+  test form {
+      assert whole(Row(id: 1, name: "a"))
+  }
+  ```
+
+  The view of a `Row` is `i64`, `str`, in the fields' order. `Missing`
+  is bound by nothing. Bounded fragment: `field_types()`,
   `field_types(S, U)`, `field_types(s: S)`, `field_types(3)` and
-  `field_types((S))` do: a name in parentheses is not written as a name.
-  That code is of the argument's form alone. The name stands in a type
-  position and rejects there as any name does, at the name: one that
-  nothing binds with `name.unknown` (UNIT-10), `field_types(Missing)`,
-  and one that binds no single type, a local, a function, a generic
-  value parameter or a type pack, with `type.not_a_type`,
-  `field_types(value)` of a parameter `value`.
-  `each T in field_types(S) { ... }` checks
-  every field's type, and holds for a struct that has no field, where an
-  `any` does not. An `any` over the view that stands as a positive
-  conjunct binds an unresolved generic as one over a pack does, the
-  fields taken in the view's order: with
-  `struct Row { cells: list<i64, 5> }` and
+  `field_types((S))` reject (`field_types.form`): a name in parentheses
+  is not written as a name. `field_types(value)`, of a parameter
+  `value`, rejects with `type.not_a_type`.
+
+  GEN-10f. **`each` and `any` over a struct's fields.** The two
+  quantifiers range over a struct's fields as over a pack. They are one
+  term of the `requires`, and it is the whole `requires` that admits or
+  drops a candidate.
+
+  1. `each T in field_types(S) { ... }` checks every field's type, and
+     holds for a struct that has no field, where an `any` does not.
+  2. An `any` over the view that stands as a positive conjunct binds an
+     unresolved generic as one over a pack does (GEN-10b), the fields
+     taken in the view's order.
+  3. It is tested wherever its `requires` is, as one term of it, and
+     reads no body.
+  4. The whole `requires` decides (GEN-15): a candidate whose `requires`
+     does not hold is no candidate of the call (GEN-5), nor of a
+     [named operator requirement](#terms) that asks only whether one
+     exists (GEN-16), and a field that does not meet the `each` removes
+     the candidate only where the whole then does not hold.
+  5. Over a type that is no struct neither quantifier holds, and
+     `S in struct` holds for concrete structs alone (GEN-3), so
+     `S in struct && each T in field_types(S) { ... }` holds neither for
+     an `i64` nor for an abstract `S`, even with no fields, and rejects
+     nothing.
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.field_types_view
+
+  struct Row {
+      id: i64
+      name: str
+  }
+
+  struct Empty {
+  }
+
+  struct Mixed {
+      id: i64
+      at: f64
+  }
+
+  operator leaf<T>(value: T) -> str
+
+  impl const fn leaf(value: i64) -> str => "i64"
+  impl const fn leaf(value: str) -> str => "str"
+
+  const fn shown<S>(value: S) -> str
+      requires S in struct && each T in field_types(S) { leaf(T) -> str } => "all leaves"
+
+  const fn loose<S>(value: S) -> str
+      requires S == Mixed || each T in field_types(S) { leaf(T) -> str } => "admitted"
+
+  const fn has_text<S>(value: S) -> str
+      requires any T in field_types(S) { T == str } => "has text"
+
+  test fields {
+      assert shown(Row(id: 1, name: "a")) == "all leaves"
+      assert shown(Empty()) == "all leaves"
+      assert loose(Mixed(id: 1, at: 1.0)) == "admitted"
+      assert has_text(Row(id: 1, name: "a")) == "has text"
+  }
+
+  test a_field_without {
+      # expect-error(constraint, "requires.unmet")
+      assert shown(Mixed(id: 1, at: 1.0)) == "all leaves"
+  }
+
+  test any_over_none {
+      # expect-error(constraint, "requires.unmet")
+      assert has_text(Empty()) == "has text"
+  }
+
+  test no_struct {
+      # expect-error(constraint, "requires.unmet")
+      assert shown(7) == "all leaves"
+  }
+  ```
+
+  `leaf` has no candidate for the `f64` of `Mixed`, so `shown` rejects
+  it, and `loose` admits it whatever its fields are: its whole
+  `requires` holds (condition 4). `Empty` meets the `each` and not the
+  `any` (condition 1). An `i64` is no struct (condition 5). Bounded
+  fragment for condition 2: with `struct Row { cells: list<i64, 5> }`
+  and
   `const fn width<S, const N: i64 = 3>(value: S) -> i64 requires any T in field_types(S) { T in {list<i64, N>, list<f64, N>} } => N`,
-  `width(row)` of a `Row` is 5, the field binding N before its default is
-  taken (GEN-2). It is tested wherever its `requires` is, as one term
-  of it, and reads no body. The whole `requires` decides (GEN-15): a
-  candidate whose `requires` does not hold is no candidate of the call
-  (GEN-5), nor of a named operator requirement that asks only whether
-  one exists (GEN-16), and a field that does not meet the `each` removes
-  the candidate only where the whole then does not hold.
-  `S == Raw || each T in field_types(S) { leaf(T) -> str }` admits a
-  `Raw` whatever its fields are. Over a type that is no
-  struct neither quantifier holds, and `S in struct` holds for concrete
-  structs alone (GEN-3), so `S in struct && each T in
-  field_types(S) { ... }` holds neither for an `i64` nor for an
-  abstract `S`, even with no fields, and rejects nothing.
-  Where testing a named operator requirement comes, through
-  this view and with no negation on the way, to the same requirement of
-  the same types, it holds there, so a struct that holds itself (TYPE-6)
-  meets a requirement that its other fields meet. Where a requirement
-  tested on the way to that repeat holds with the repeat left out and
-  does not hold with it counted, as where the repeat admits a second
-  candidate as specific as the one that took the types (GEN-5), the
-  program rejects as under a negation (GEN-16), at the call or the
-  requirement that began the whole test. Proposed: with the code
-  `requires.cycle`. Where the
-  whole `requires` cannot hold unless the `each` does, as where the
-  `each` is a positive conjunct of it, a loop in the body over a value
-  of `S` (CTRL-15) is judged where it is declared with a field of a type
-  the `each` holds of, so its body makes an operation known for the
-  field as a requirement of `T` does for a `T` (GEN-7, D2), and each
-  instance has the loop's passes for the fields of `S` (GEN-7, I6): for an abstract
-  `S`, only those `S` declares or inherits, not a concrete child's further
-  fields (CTRL-15). Under
-  any other `requires` the `each` makes nothing known in the body.
-  `schemas(pack)` is a runtime-only
-  borrowed schema view, not a storable value/result or general reflection
-  facility.
+  `width(row)` of a `Row` is 5, the field binding N before its default
+  is taken (GEN-2).
+
+  GEN-10g. **A struct that holds itself.** A requirement asked of every
+  field comes round again where a struct has a field of its own type.
+  The repeat holds there, so such a struct meets the requirement where
+  its other fields do.
+
+  1. Where testing a named operator requirement comes, through this view
+     and with no negation on the way, to the same requirement of the
+     same types, it holds there, so a struct that holds itself (TYPE-6)
+     meets a requirement that its other fields meet.
+  2. Where a requirement tested on the way to that repeat holds with the
+     repeat left out and does not hold with it counted, as where the
+     repeat admits a second candidate as specific as the one that took
+     the types (GEN-5), the program rejects as under a negation
+     (GEN-16), at the call or the requirement that began the whole test.
+     GEN-24 proposes the diagnostic code.
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.field_types_repeat
+
+  struct Node {
+      value: i64
+      next: Node?
+  }
+
+  struct Odd {
+      flag: bool
+      next: Odd?
+  }
+
+  operator leaf<T>(value: T) -> str
+
+  impl const fn leaf(value: i64) -> str => "i64"
+  impl const fn leaf<T>(value: T?) -> str requires leaf(T) -> str => "nullable"
+  impl const fn leaf<S>(value: S) -> str
+      requires S in struct && each T in field_types(S) { leaf(T) -> str } => "struct"
+
+  test holds_itself {
+      assert leaf(Node(value: 1, next: null)) == "struct"
+  }
+
+  test other_field_fails {
+      # expect-error(operator, "operator.no_candidate")
+      assert leaf(Odd(flag: true, next: null)) == "struct"
+  }
+  ```
+
+  `leaf(Node)` asks `leaf` of each field: of `i64`, which holds, and of
+  `Node?`, which asks `leaf(Node)` again. That repeat holds, and `Node`
+  is admitted (condition 1). `Odd` has a `bool`, which no candidate
+  takes, so the repeat does not save it. Deliberate rejections, bounded
+  fragment, each at the call written (GEN-24, proposed:
+  `requires.cycle`), with `struct R { x: i64 }` and candidates
+  `a<A>(x: A, y: R) requires each T in field_types(R) { b(T, T) -> str }`,
+  `b<B>(x: i64, y: B)` and
+  `b<A>(x: A, y: i64) requires a(R, R) -> str`: `b(1, 2)` and
+  `a(R(x: 1), R(x: 2))`. Counted, the second candidate of `b` ties with
+  the first and `b(i64, i64)` does not hold; left out, the first alone
+  takes it and it holds (condition 2).
+
+  GEN-10h. **What an `each` makes known in a body.** Where a function
+  cannot be called unless its `each` holds, its body may loop over the
+  fields of a value and use on each what the `each` asks of it.
+
+  1. Where the whole `requires` cannot hold unless the `each` does, as
+     where the `each` is a positive conjunct of it, a loop in the body
+     over a value of `S` (CTRL-15) is judged where it is declared with a
+     field of a type the `each` holds of, so its body makes an operation
+     known for the field as a requirement of `T` does for a `T` (GEN-7,
+     D2), and each [instance](#terms) has the loop's [passes](#terms)
+     for the fields of `S` (GEN-7, I6): for an abstract `S`, only those
+     `S` declares or inherits, not a concrete child's further fields
+     (CTRL-15).
+  2. Under any other `requires` the `each` makes nothing known in the
+     body.
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.field_types_loop
+
+  struct Row {
+      id: i64
+      name: str
+  }
+
+  operator leaf<T>(value: T) -> str
+
+  impl const fn leaf(value: i64) -> str => "i64"
+  impl const fn leaf(value: str) -> str => "str"
+
+  const fn summary<S>(value: S) -> str
+      requires each T in field_types(S) { leaf(T) -> str }
+  {
+      var out = ""
+      for name, field in value {
+          out += name + ":" + leaf(field) + ";"
+      }
+      return out
+  }
+
+  test loop {
+      assert summary(Row(id: 1, name: "a")) == "id:i64;name:str;"
+  }
+  ```
+
+  The `each` is the whole `requires` of `summary`, so `leaf(field)` is
+  known in the loop where `summary` is declared, and the instance for a
+  `Row` has a pass for `id` and one for `name`. Deliberate rejection,
+  bounded fragment: the same body under
+  `requires S == Row || each T in field_types(S) { leaf(T) -> str }`
+  rejects where it is declared: the `each` need not hold, and makes
+  nothing known (condition 2).
 - **GEN-11.** No type holds a reference (TYPE-12), so argument inference
   removes none: a generic binds from the type of the connection it is
   given, at a `ref` parameter as at any other (FN-16). `ref low: T` given a
@@ -4117,8 +4410,9 @@ expression; group a constant expression that uses them as operand data.
   comes to a repeat with a negation on the way (GEN-16e, condition 1),
   and of one where a requirement tested on the way to a repeat holds
   with the candidate left out and does not hold with it counted
-  (GEN-16f, condition 2). The primary location of each is the call or
-  the requirement that began the whole test.
+  (GEN-16f, condition 2; through `field_types`, GEN-10g, condition 2).
+  The primary location of each is the call or the requirement that
+  began the whole test.
 - **GEN-25.** Proposed: a modifier stands before a type argument of an
   operator requirement (GEN-16g) and nowhere else: before an argument of
   a constraint predicate, `associative(var f)`, or before what is no
@@ -4130,6 +4424,132 @@ expression; group a constant expression that uses them as operand data.
 - **GEN-27.** Proposed: the parameter names of `setitem_` and of
   `setattr_` that an illustration of GEN-20 or of GEN-21 writes, which
   core's declarations settle.
+- **GEN-28.** Proposed: the rejection of a type pack's name written as a
+  type argument outside an [expansion](#terms) (GEN-10d, condition 5)
+  has the code `pack.unexpanded`, in the category `type`. Its primary
+  location is the name.
+- **GEN-29.** Proposed: a call may write an [expansion](#terms) among
+  its [generic arguments](#terms), to give the callee's type pack the
+  types of the caller's.
+
+  1. Among the generic arguments of a call, or of a function or an
+     operator given with them, an expansion is written for the callee's
+     type pack alone: each generic parameter the callee declares before
+     its pack takes one argument that is no expansion, and an expansion
+     that stands for a parameter that is no type pack rejects where it
+     is written (`generic.argument_count`), at its `...`.
+  2. Such a list writes the callee's pack whole (GEN-8), the expansion's
+     types among whatever others the list writes for it, whatever number
+     the caller's pack holds: where that is none and the list writes no
+     other, the callee's pack is empty and is not left to the arguments.
+
+  GEN-29a. **Judged where the caller is declared.** Such a call is
+  checked once, in the caller's body, for every pack the caller may be
+  given, and no instance checks it again.
+
+  1. The call is judged where the body is declared (GEN-7, D1), and its
+     expansion gives an [instance](#terms) nothing more to judge.
+  2. The caller's pack stands there for types, and for a number of them,
+     of which the `requires` and its cardinality say all that is known,
+     as a type parameter stands for a type, and what the callee asks of
+     its pack holds for every such pack or the call rejects there.
+  3. The arguments the call writes out for the callee's pack, a pack
+     given with `...` aside (FN-19; GEN-7, I6), are as many as the
+     callee's pack holds, the types the list writes for it beside the
+     expansion counted with the caller's, for every pack the caller's
+     `requires` and cardinality together admit: an argument beyond the
+     least number the callee's pack may so hold rejects, at that
+     argument, and fewer than the greatest reject at the call's closing
+     parenthesis (`pack.cardinality`).
+  4. The only facts read for this check are the caller's declared
+     cardinality and a positive conjunct equating `tuple<...Us>` with an
+     explicitly written tuple (GEN-3); any other `requires` condition,
+     an `each` included, supplies no pack number or element types here.
+
+  Proposed illustration, bounded fragment:
+
+  ```hgl
+  const fn echo<...Ts>(value: tuple<...Ts>) -> tuple<...Ts> => value
+  const fn f<...Ts>(items: ...Ts) -> i64 => 1
+
+  const fn relay<...Us>(xs: tuple<...Us>) -> i64 {
+      let same = echo<...Us>(xs)
+      return 1
+  }
+  ```
+
+  `echo<...Us>(xs)` is admitted, `xs` being the tuple of the callee's
+  pack. `f<...Us>(1)` in that body rejects where `relay` is declared, at
+  `1`, whatever a call of `relay` gives: a `Us` may hold none. In a
+  `relay` that states `requires tuple<...Us> == tuple<i64, str>`, every
+  `Us` is `i64` and `str`, whatever its cardinality alone admits, and
+  `f<...Us>(1, "a")` is admitted.
+- **GEN-30.** Proposed: what follows the `...` of an [expansion](#terms)
+  may be a pattern, a type that names the pack. The expansion is then
+  that pattern once for each type the pack holds: for a `Ts` of `i64`
+  and `str`, `tuple<...list<Ts>>` is `tuple<list<i64>, list<str>>`.
+
+  1. What follows the `...` is a pattern, as `endpoint<As>` is in a
+     parameter's `...endpoint<As>` (FN-8): a type that names one type
+     pack of the declaration, once or more, where a type is written in
+     it, and the expansion is the pattern once for each type the pack
+     holds, that type where the name is.
+  2. A pack that an expansion written inside the pattern names is that
+     expansion's and none of the pattern's, so `...tuple<...Ts>` names
+     none.
+  3. The pattern's pack is the first it names, in the order the pattern
+     is written, whatever order the packs are declared in, and the name
+     of another pack after it in the pattern stands as it does outside
+     an expansion and rejects as there: `tuple<...Pair<As, Bs>>` at `Bs`
+     (`pack.unexpanded`), in a declaration of `<...Bs, ...As>` too.
+  4. An expansion among type arguments whose pattern names no type pack
+     of the declaration, `tuple<...i64>` or `tuple<...tuple<...Ts>>`,
+     rejects (`pack.undeclared`), at its `...`.
+- **GEN-31.** Proposed: a type that writes an [expansion](#terms) is
+  matched as any other type is, and the match binds a pack that nothing has
+  resolved: `tuple<bool, ...Ts>` matched with `tuple<bool, i64, str>`
+  binds `Ts` to `i64` and `str`, and `tuple<...list<Ts>>` matched with
+  `tuple<list<i64>, list<str>>` binds it to the same.
+
+  1. A type that writes an expansion is matched part for part as any
+     other is (GEN-2), with the type a place expects of a result, with
+     the value a field is given in a construction, and with an argument,
+     and the match binds an unresolved pack through its expansion.
+  2. The other arguments of the expansion's list, an expansion of a
+     resolved pack counted as the types it holds, are matched from the
+     front and from the back, and the pack is the types between them, in
+     their order, each matched with the pattern where the expansion has
+     one.
+  3. Two expansions of unresolved packs in one list fix no split and
+     bind neither, `tuple<...As, ...Bs>`, and a call that nothing else
+     resolves them for rejects (`generic.unresolved`, GEN-8).
+- **GEN-32.** Proposed: an [expansion](#terms) among type arguments
+  gives a pack's types and none of its keys: for `kwargs: ...{Ks}` given
+  `size: 2, side: "bid"`, `tuple<...Ks>` is `tuple<i64, str>`. A pack
+  has its keys from a named pack or from a function type.
+
+  1. An expansion among type arguments gives the pack's types in the
+     pack's order and none of its keys (GEN-17), so of a pack that holds
+     its entries under names, a named pack's (FN-8) or a function's
+     parameters, it is the types alone.
+  2. Binding a pack through an expansion decides its types, and so their
+     number, in order, and no key.
+  3. A named pack, `...{Ks}` (FN-8), or a function type, `fn(...{Ps})`
+     (GEN-17), of the declaration gives the pack its keys, whether it is
+     matched before the expansion or after it (GEN-2).
+  4. Matched after, it is checked against the types the expansion
+     decided, as against a pack the call writes (GEN-8): a named pack
+     given an entry more or fewer rejects (`pack.cardinality`), one
+     given an entry of another type rejects (`type.mismatch`), and a
+     function whose parameters are not of those types, in that order,
+     does not fit the function type (FN-17).
+  5. An entry that neither gives a name keeps its position as its key
+     (GEN-17).
+  6. The form in braces, `...{Ks}`, which gives each entry under its
+     name where names are taken, in a named pack and in a function type
+     (FN-8, GEN-17), is no type argument, since none is given by name:
+     `tuple<...{Ks}>` rejects where it is parsed
+     (`syntax.expected_token`).
 
 A symbol is the call of a core identity, and a chain of `&&` or of `||`
 one call: EXPR-19 and EXPR-20 say which. GEN-19 to GEN-21 say which
@@ -4660,7 +5080,7 @@ impl const fn b<A>(x: A, y: i64) -> str requires a(R, R) -> str => "b2"
 
 The declarations reject nothing: a `requires` is tested where a call or
 a requirement asks. Deliberate source rejections, each at the call
-written (GEN-10; proposed code `requires.cycle`): `b(1, 2)` and
+written (GEN-10; GEN-24, proposed: `requires.cycle`): `b(1, 2)` and
 `a(R(x: 1), R(x: 2))`. For `b(1, 2)`, `b2` asks `a(R, R)`, whose
 candidate asks `b(i64, i64)` of the field, which comes back to `b2`:
 counted, `b2` ties with `b1` and `b(i64, i64)` does not hold; left out,
@@ -4746,7 +5166,7 @@ the empty pack. In that instance of `row`, `Row<...Ts>` is
 `tuple<str, i64, bool>`. In `pairs`, `Pair<...Ts>` gives `Pair` the two
 types its pack holds. Deliberate rejections where the program is compiled
 (GEN-10): `value: tuple<Ts>` in `echo` and `let pair: Pair<Ts>? = null` in
-`pairs`, each a pack's name with no `...`, at `Ts` (proposed code
+`pairs`, each a pack's name with no `...`, at `Ts` (GEN-28, proposed:
 `pack.unexpanded`); `value: list<Ts>`, a pack where one type is written
 (`type.not_a_type`); and `pairs` declared with `...Ts{3:*}`, of which no
 length fits `Pair` (`generic.argument_count`). Conformance planned.
