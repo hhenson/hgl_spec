@@ -18,7 +18,8 @@ assignment into a place binds, is agreed. GEN-26, the name, kind and
 values of its list option, and GEN-27, the parameter names of
 `setitem_` and `setattr_` in an illustration of GEN-20 or GEN-21, are
 proposed. GEN-21, the same identities in composition, is agreed.
-GEN-33, the code of a rejection of GEN-21, is proposed.
+GEN-33, the code of the rejection of a constant index outside a
+fixed-size list, read or assigned, is proposed.
 
 ## Terms
 
@@ -1895,7 +1896,7 @@ expression; group a constant expression that uses them as operand data.
   | I2 | What the selected candidate asks of the call (FN-15, FN-20) | The code the call written out would have | GEN-7f |
   | I3 | The type the selected candidate gives, and each use the body makes of it | The code the body written out would have | GEN-7g |
   | I4 | A body that gives no result, a type parameter being bound to none (GEN-1) | `type.mismatch` | GEN-7h |
-  | I5 | A constant index of a fixed-size list, where a generic value parameter decides the size or the index (GEN-21) | The code of GEN-21b: proposed, GEN-33 | GEN-7i |
+  | I5 | A constant index of a fixed-size list, where a generic value parameter decides the size or the index (GEN-21) | The code GEN-33 proposes: `list.index` | GEN-7i |
   | I6 | What a generic argument unrolls or selects (CTRL-15, CTRL-16) | The code the [pass](#terms), the branch or the call written out would have | GEN-7j |
   | I7 | The instances a call makes, within the implementation's bound (GEN-13) | `generic.instance_limit` | GEN-7k |
   | I8 | Every other rule that rejects for the value of a constant, where a generic argument decides it (UNIT-13) | The code the rule gives | GEN-7l |
@@ -4130,12 +4131,13 @@ expression; group a constant expression that uses them as operand data.
   not called. In `spread(high: next[9], low: next[0])` the read of
   `next[0]`, for `low`, is made first and the read of `next[9]` fails:
   nothing is written back, and that failure is the call's.
-- **GEN-21.** In [composition](#terms) a value is a
-  [connection](#terms), and reading or assigning a part of one wires the
-  graph. This rule says which [candidate](#terms) such a read or
-  assignment calls there, and how an assignment gives its place a new
-  connection in place of changing anything. What core's candidates do is
-  core's
+- **GEN-21.** A [connection](#terms) has no storage to change. In
+  [composition](#terms), reading a part of one selects or computes
+  another connection, and assigning into one rebinds its place. This
+  rule says which [candidate](#terms) such a read or assignment calls,
+  and how the place is rebound. A graph's `var` that holds an ordinary
+  value is assigned as in [value code](#terms) (GEN-20b). What core's
+  candidates do is core's
   [indexing contract](https://github.com/hhenson/hgl_core/blob/main/spec/indexing-and-members.md#rules).
 
   Accepted illustration, complete module:
@@ -4185,7 +4187,7 @@ expression; group a constant expression that uses them as operand data.
   | --- | --- | --- |
   | A read of a part of a connection | | GEN-21a |
   | A read that is outside a list, or that fails | `value.index_out_of_range`. Proposed code, GEN-33 | GEN-21b |
-  | A write: the candidate rebinds its place | | GEN-21c |
+  | A write: the candidate rebinds its place | `impl.result` | GEN-21c |
   | What a temporal write candidate is | `parameter.var` | GEN-21d |
   | A place inside a place | | GEN-21e |
   | The candidates an assignment selects among | `operator.no_candidate` | GEN-21f |
@@ -4193,8 +4195,9 @@ expression; group a constant expression that uses them as operand data.
 
   GEN-21a. **A read.** A member or an index read of a connection is a
   call of `getattr_` or `getitem_`. For the language's own structural
-  types it selects a child connection, and a key or an index may itself
-  be a connection.
+  types it selects a child connection. A dictionary's key and a list's
+  index may themselves be connections; a tuple's position and a member's
+  name are constants.
 
   1. `quote.bid` and `xs[2]` of a connection are
      `getattr_(quote, "bid")` and `getitem_(xs, 2)`; core's candidate
@@ -4255,7 +4258,9 @@ expression; group a constant expression that uses them as operand data.
   GEN-21b. **A read outside a list, and a read that fails.** A list of a
   fixed size has every position it will have, so an index outside it is
   an error: where it is compiled for a constant, and in the cycle for a
-  connection. A list that grows has no such error (GEN-21a).
+  connection. A structural list that grows has no such error (GEN-21a).
+  A value candidate that is lifted fails its node in a cycle where its
+  value read fails.
 
   1. A `list<V, N>` has every position it will have, so an index outside
      it is a failure: a constant one rejects where it is compiled, and a
@@ -4305,7 +4310,8 @@ expression; group a constant expression that uses them as operand data.
      the connection it had. A body that does not assign it leaves the
      place its connection.
   6. The candidate gives no result, as its operator declares none
-     (GEN-6, GEN-20).
+     (GEN-6, GEN-20): one that declares a result rejects where it is
+     declared (`impl.result`, GEN-6).
 
   Accepted illustration, a fragment; the parameter names of `setitem_`
   are proposed (GEN-27). Conformance planned:
@@ -4404,16 +4410,17 @@ expression; group a constant expression that uses them as operand data.
 
   `next.top.qty = qty` evaluates `qty` and then is `var top = next.top`,
   `top.qty = qty` and `next.top = top`: one read and two writes. Bounded
-  fragment, for a `Book` with `rows: list<Level>`:
+  fragment, for a `var book` that is a `Book` with `rows: list<Level>`:
   `book.rows[0].qty = price` evaluates `price` and then is
   `var rows = book.rows`, `var row = rows[0]`, `row.qty = price`,
   `rows[0] = row` and `book.rows = rows`: two reads and three writes,
   which leave `book` with that one child from `price` (EXPR-15).
 
   GEN-21f. **The candidates an assignment selects among.** An assignment
-  into a connection can only be answered by a temporal candidate. A
-  value candidate would have to change a value in place, and a graph has
-  none.
+  into a connection can only be answered by a temporal candidate: a
+  connection has no storage for a value candidate to change, and a value
+  candidate that marks a `var` is not lifted. A place that holds an
+  ordinary value binds the value candidate, in a graph too (GEN-20b).
 
   1. An assignment into a connection selects among the temporal
      candidates alone: a value candidate, which marks the parameter and
@@ -4423,7 +4430,7 @@ expression; group a constant expression that uses them as operand data.
      (`operator.no_candidate`).
   3. A call written by name, `setitem_(next, symbol, price)`, is the
      assignment `next[symbol] = price` and binds as it does, here and in
-     [value code](#terms): a statement, its first argument a place.
+     value code: a statement, its first argument a place.
 
   Accepted illustration, complete module:
 
@@ -4506,7 +4513,8 @@ expression; group a constant expression that uses them as operand data.
   `value.index_out_of_range`. With `at` ticking 5 and then 3, either
   gives six positions and then four. `rebid` gives nothing until `quote`
   and `price` are valid: a `Quote` is not constructed from `bid` alone.
-  Core's chapter carries these observations and the rest of them.
+  Core's chapter carries the full contract and the remaining
+  observations.
 - **GEN-22.** Proposed: the rejection of a candidate that declares a
   fixed parameter where its operator declares a pack (GEN-6a,
   condition 1) has the code `impl.pack`, in the category `operator`.
@@ -4670,7 +4678,8 @@ expression; group a constant expression that uses them as operand data.
      (`syntax.expected_token`).
 - **GEN-33.** Proposed: the rejection of a constant index outside a
   `list<V, N>`, or outside the payload of an `atomic<list<V, N>>`, read
-  (GEN-21b, conditions 1 and 3) or assigned (core's IDX-7), has the code
+  (EXPR-7; GEN-21b, conditions 1 and 3) or assigned (EXPR-3, GEN-20c;
+  core's IDX-7), whatever [option](#terms) the call gives, has the code
   `list.index`, in the category `type`. Its primary location is the
   index.
 
