@@ -141,41 +141,43 @@ expression; group a constant expression that uses them as operand data.
       assert same(1, 2) == 1
       assert either(1, "a") == 1
       assert widest(2, 5) == 5
+      assert widest(2.0, 5) == 5.0
   }
   ```
 
   The `T` of `widest` is one name in its parameters, its result, its
   `requires` and its body. `same(1, 2)` binds `T` as `i64`, and
-  `same(1, "a")` rejects: its two arguments give `T` two types.
+  `same(1, "a")` rejects: `T` is `i64`, and `"a"` does not fit it.
+  `widest(2.0, 5)` binds `T` as `f64`, and takes `5` as an `f64`.
   `either(1, "a")` binds `A` as `i64` and `B` as `str`, each on its own.
   `second` takes two lists of one size `N`, so sizes 2 and 3 reject. The
   `T` of `same` and the `T` of `second` are two parameters.
 
   1. Generic scope covers the whole declaration.
   2. Repeated parameters require equivalent types or one constant
-     (UNIT-13). GEN-2 says which argument decides one, and that an
-     argument that does not agree with it rejects (`type.mismatch`,
-     EXPR-5).
+     (UNIT-13).
   3. Differently named variables are independent.
   4. The table names the sub-rules for what the occurrences of one
-     parameter ask of it.
+     parameter ask of it, and for what follows where they do not agree.
 
   | Case | Rejects with | Sub-rule |
   | --- | --- | --- |
-  | What each place a type parameter stands in asks of it | `type.not_ordinary`, `delta.unsupported_shape` | GEN-1a |
+  | What each place a type parameter stands in asks of it | `type.not_ordinary`, `signal.position`, `ref.position`, `delta.unsupported_shape` | GEN-1a |
   | A type parameter that is only a result, and may be none | `type.mismatch` | GEN-1b |
+  | What decides a parameter, and a use that does not fit it | `type.mismatch`, `operator.no_candidate` | GEN-1c |
 
   GEN-1a. **What each place asks.** A type parameter may stand in places
-  of several kinds, and each kind asks something of the type. The type a
-  call binds it to must satisfy every one of them.
+  of several kinds, and each kind asks something of the type. A type
+  bound to it, by a call or by an application, must satisfy every one of
+  them.
 
   1. Occurrence requirements intersect.
   2. The table says what each kind of occurrence asks.
 
   | Occurrence | Asks | Rejects with |
   | --- | --- | --- |
-  | An ordinary position | An ordinary value type (FN-1, TYPE-12) | `type.not_ordinary` |
-  | A temporal position | Admits the temporal shapes (TYPE-9 to TYPE-12) | |
+  | An ordinary position: one where FN-1, TYPE-9, TYPE-11, TYPE-13, TYPE-14 or GEN-13 asks an ordinary value type, in a value function and in a temporal declaration or a struct alike | An ordinary value type (TYPE-12) | `type.not_ordinary` |
+  | A temporal position | Admits the temporal shapes, each where its rule places it (TYPE-9 to TYPE-12). A `signal` is the whole type of a temporal parameter or of its positional [pack](#terms), and stands nowhere else (GEN-7, I11). Neither a `signal` nor a window stands under `ref` (FN-16) | `signal.position`, `ref.position` |
   | Delta formation, `delta<T>` | Its own admitted domain (TYPE-16) | `delta.unsupported_shape` |
 
   Accepted illustration and deliberate rejection, complete module:
@@ -207,12 +209,13 @@ expression; group a constant expression that uses them as operand data.
   }
   ```
 
-  The `T` of `passed` stands in temporal positions alone, and is an
-  `atomic<Quote>` in `whole` and a `rolling_window<f64, 5>` in `window`.
+  The `T` of `passed` stands in temporal positions alone, a parameter
+  and a result, and is an `atomic<Quote>` in `whole` and a
+  `rolling_window<f64, 5>` in `window`.
   The `T` of `kept` stands in the ordinary positions of a value
   function: the result `rejected` declares makes it a window, which is
-  no value type. The `T` of `published` is a `dict<str, f64>`, which has
-  a delta.
+  no ordinary value type. The `T` of `published` is a `dict<str, f64>`,
+  which has a delta.
 
   GEN-1b. **A result that may be none.** A function may give no result.
   A type parameter that stands only for a result can follow it: given a
@@ -268,6 +271,88 @@ expression; group a constant expression that uses them as operand data.
   binds it as `i64`. `through(record, count)` binds it to none: the call
   gives no result and is a statement. `R` of `listed` also stands inside
   `list<R, 1>` and needs a type, so `record` does not fit.
+
+  GEN-1c. **What decides a parameter, and a use that does not fit.** One
+  use of a parameter decides what it is, and every other use is held to
+  that. A use that does not fit rejects the call or, for an
+  [operator](#terms), drops a [candidate](#terms).
+
+  1. What decides a parameter is GEN-2's, the first of these that says
+     what it is. For a call: the [generic arguments](#terms) it writes,
+     the type its place expects of the result, then its arguments in
+     declared order. For a struct's constructor: the struct type
+     expected, then its fields.
+  2. One later argument changes what an earlier argument decided: an
+     abstract struct that the type decided inherits from
+     [widens](#terms) the parameter to it. What the call writes, or
+     its place expects, is not widened (GEN-2).
+  3. Every other use is checked against what is so decided, as a value
+     is against its place (EXPR-5): a literal takes the type, and a
+     `T?` or a `result` is [read](#terms) for it (ERR-12, ERR-15).
+  4. For a function or a struct, a use that does not fit rejects
+     (`type.mismatch`).
+  5. For an operator, a candidate that an argument does not fit is not
+     admitted, and the call rejects as GEN-5 has it where none is left
+     (`operator.no_candidate`).
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.generic_decided
+
+  abstract struct Shape {
+      name: str
+  }
+
+  struct Round : Shape {
+      radius: f64
+  }
+
+  struct Pair<T> {
+      left: T
+      right: T
+  }
+
+  const fn same<T>(a: T, b: T) -> T => a
+
+  operator joined<T>(a: T, b: T) -> T
+
+  impl const fn joined(a: i64, b: i64) -> i64 => a + b
+
+  const fn named(round: Round, shape: Shape) -> str => same(round, shape).name
+
+  const fn narrowed(round: Round, shape: Shape) -> str {
+      # expect-error(type, "type.mismatch")
+      return same<Round>(round, shape).name
+  }
+
+  const fn paired() -> f64 {
+      # expect-error(type, "type.mismatch")
+      return Pair(left: 1.0, right: "a").left
+  }
+
+  const fn mixed() -> i64 {
+      # expect-error(operator, "operator.no_candidate")
+      return joined(1, "a")
+  }
+
+  test decided {
+      assert same<f64>(1, 2) == 1.0
+      let wide: f64 = same(1, 2)
+      assert wide == 1.0
+      assert same(1, 2) == 1
+      assert Pair(left: 1.0, right: 2).right == 2.0
+  }
+  ```
+
+  `same<f64>(1, 2)` is decided by what it writes, `wide` by the type its
+  place expects, and `same(1, 2)` by its first argument: an `i64`. In
+  `named`, `round` decides `T` as `Round` and `shape` widens it to
+  `Shape`. In `narrowed` the call writes `Round`, which is not widened,
+  so `shape` does not fit. `Pair`'s first field decides `T` as `f64`:
+  `2` is taken as one, and `"a"` does not fit. `joined(1, "a")` is a
+  call of an operator: its one candidate is not admitted, and none is
+  left.
 - **GEN-2.** Resolve every needed generic from actual inputs, requested output,
   or solvable equality. A generic struct application supplies all arguments or
   infers them from constructor fields and expected type. A type position, a
