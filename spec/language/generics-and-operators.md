@@ -4689,9 +4689,80 @@ expression; group a constant expression that uses them as operand data.
   is looked at, and an `i64` is no `f64`. In `open_place` the place
   `f64?` binds nothing, the arguments make `T` an `i64`, and that
   result does not fit.
-- **GEN-12.** Compare structural specificity (GEN-5, R6) component by component; a `ref`
-  mark adds no priority (FN-16), and a repeated variable counts once. A prior
-  binding constrains every later occurrence in declared parameter order.
+- **GEN-12.** Where two [candidates](#terms) take a call equally well,
+  R6 of GEN-5 prefers the one whose parameter types say more about the
+  arguments. This rule says how the two are compared, and in what order
+  a generic is bound while a call is matched.
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.specificity_compared
+
+  operator paired<A, B>(a: A, b: B) -> str
+
+  impl const fn paired<A, B>(a: A, b: B) -> str => "any"
+
+  impl const fn paired<B>(a: i64, b: B) -> str => "first i64"
+
+  impl const fn paired<T, const N: i64>(a: i64, b: list<T, N>) -> str => "sized"
+
+  impl const fn paired(a: i64, b: list<i64, 2>) -> str => "exact"
+
+  operator held<T>(value: T) -> str
+
+  impl fn held<T>(ref value: T) -> str {
+      when modified(value) { return "variable" }
+  }
+
+  impl fn held(value: f64) -> str {
+      when { return "f64" }
+  }
+
+  fn seen(price: f64) -> str => held(price)
+
+  fn counted(count: i64) -> str => held(count)
+
+  const fn same<T>(left: T, right: T) -> T => left
+
+  const fn later() -> i64 {
+      # expect-error(type, "type.mismatch")
+      let text = same(right: "a", left: 1)
+      return 1
+  }
+
+  test specificity_compared {
+      assert paired("a", "b") == "any"
+      assert paired(1, "b") == "first i64"
+      assert paired(1, ["a", "b"]) == "sized"
+      assert paired(1, [1, 2]) == "exact"
+      assert eval seen(price: [1.0]) == ["f64"]
+      assert eval counted(count: [1]) == ["variable"]
+      assert same(right: 1, left: 2.0) == 2.0
+  }
+  ```
+
+  Each candidate of `paired` is as specific as the one above it at `a`
+  and more specific at `b`, or more at `a` and as specific at `b`, so
+  each [outranks](#terms) those above it for a call all of them take.
+  `held(price)` selects the candidate for `f64`: it is the more
+  specific, and the `ref` of the other gives that one nothing.
+  `held(count)` has the other alone. In `same(right: 1, left: 2.0)`,
+  `left` is declared first and binds `T` as `f64`, whatever order the
+  call writes; in `later` it binds `T` as `i64`, and `"a"` does not fit
+  (GEN-2). Bounded fragment: candidates `flagged(ref value: f64)` and
+  `flagged(value: f64)` of one [operator](#terms) differ by the mark
+  alone, so neither outranks, and `flagged(price)` is ambiguous
+  (`operator.ambiguous`, GEN-5).
+
+  1. Compare structural specificity (GEN-5, R6) component by component:
+     the parameters one by one (GEN-5e), and the parts of a parameter's
+     type one by one.
+  2. A `ref` mark adds no priority (FN-16).
+  3. A repeated variable counts once.
+  4. A prior binding constrains every later occurrence in declared
+     parameter order. A later one that does not fit it rejects as GEN-2
+     has it (`type.mismatch`).
 - **GEN-13.** A generic parameter denotes a type, type pack, or compile-time
   ordinary value, never a temporal connection or current payload; a type
   parameter bound to none (GEN-1) denotes no result. Infer its
