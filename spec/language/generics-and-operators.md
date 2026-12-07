@@ -4535,15 +4535,160 @@ expression; group a constant expression that uses them as operand data.
   `requires S == Row || each T in field_types(S) { leaf(T) -> str }`
   rejects where it is declared: the `each` need not hold, and makes
   nothing known (condition 2).
-- **GEN-11.** No type holds a reference (TYPE-12), so argument inference
-  removes none: a generic binds from the type of the connection it is
-  given, at a `ref` parameter as at any other (FN-16). `ref low: T` given a
-  connection of `f64` binds T to `f64`, and so does `value: T` given a
-  `ref` result of `f64`, whose target that input observes (TIME-10). A
-  requested output binds a whole output variable as requested, or, where
-  it is nullable, as GEN-2 says. A structural projection is a call of
-  `getattr_` or `getitem_` (GEN-19, GEN-21), and binds the generics of
-  the candidate it selects as any call does (GEN-2).
+- **GEN-11.** A [generic parameter](#terms) is bound from the type of
+  what a call is given, and from the type asked of its result (GEN-2).
+  A `ref` mark changes nothing in that: it is a mode, and no part of a
+  type. Nor does a read by an index or a member: it is a call.
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.generic_references
+
+  struct Quote { bid: f64 }
+
+  fn pick<T>(flag: bool, ref low: T, ref high: T) -> ref T {
+      when modified(flag) {
+          if flag { return high }
+          return low
+      }
+  }
+
+  fn follow<T>(value: T) -> T {
+      when { return value }
+  }
+
+  fn picked(flag: bool, bid: f64, ask: f64) -> f64 {
+      let chosen = follow(pick(flag, bid, ask))
+      return chosen
+  }
+
+  fn first_of<T>(items: list<T, 3>) -> T {
+      let first = items[0]
+      return first
+  }
+
+  fn best(quote: Quote) -> f64 {
+      let bid = follow(quote.bid)
+      return bid
+  }
+
+  fn mixed(flag: bool, bid: f64, count: i64) -> f64 {
+      # expect-error(type, "type.mismatch")
+      let chosen = follow(pick(flag, bid, count))
+      return chosen
+  }
+
+  test generic_references {
+      assert eval picked(flag: [true], bid: [1.0], ask: [2.0]) == [2.0]
+      assert eval first_of(items: [[1.0, 2.0, 3.0]]) == [1.0]
+      assert eval best(quote: [Quote(bid: 3.0)]) == [3.0]
+  }
+  ```
+
+  Each `let` expects no type, so the arguments alone bind. `pick` binds
+  `T` as `f64` from `bid`, a [connection](#terms) of `f64` given to
+  `ref low: T`, and `follow` binds its `T` as `f64` from the `ref`
+  result of `pick`. In `mixed`, `count` is an `i64` and does not fit
+  that `T`. `items[0]` is a call of `getitem_` and `quote.bid` of
+  `getattr_`: each binds the generics of core's
+  [candidate](#terms) from the connection it reads.
+
+  1. No type holds a reference (TYPE-12), so argument inference removes
+     none.
+  2. A generic binds from the type of the connection it is given, at a
+     `ref` parameter as at any other (FN-16). An argument that does not
+     fit what is so bound rejects a function's call (`type.mismatch`).
+     At an [operator](#terms)'s call the candidate is not
+     [admitted](#terms), and the call rejects where none is left
+     (`operator.no_candidate`, GEN-2).
+  3. `ref low: T` given a connection of `f64` binds T to `f64`, and so
+     does `value: T` given a `ref` result of `f64`, whose target that
+     input observes (TIME-10).
+  4. A [requested output](#terms) binds a whole output variable as
+     requested, or, where it is nullable, as GEN-2 says (GEN-11a).
+  5. A structural projection is a call of `getattr_` or `getitem_`
+     (GEN-19, GEN-21), and binds the generics of the candidate it
+     selects as any call does (GEN-2). One of the language's own types
+     keeps EXPR-7's rejections (`type.mismatch`, `member.unknown`,
+     `tuple.index`); only one that selects among a program's candidates
+     rejects with `operator.no_candidate` (GEN-19).
+
+  GEN-11a. **A requested output.** Where a call's result is a type
+  parameter alone, `-> T`, what the call writes, and then what its
+  place asks of the result, can bind `T` before any argument is looked
+  at.
+
+  1. A whole output variable is a result that is a type parameter
+     alone, `-> T`, marked `ref` or not. A [generic argument](#terms)
+     the call writes for it binds it whole, nullable included:
+     `head<i64?>(values)` makes `T` an `i64?`.
+  2. Where the call writes none, a place that is not nullable binds `T`
+     to the type it expects.
+  3. Where the call writes none, a nullable place `U?` binds nothing
+     before the arguments. The arguments decide `T`, in declared
+     parameter order, or a `requires` binds it, by an equality or a
+     positive `any` (GEN-3, GEN-10).
+  4. A call that none of these resolves rejects (`generic.unresolved`,
+     GEN-2). A result so bound that does not fit its place rejects
+     (`type.mismatch`, EXPR-5), or, at an operator's call that no
+     candidate meets, with `operator.no_candidate` (GEN-5).
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.generic_requested_output
+
+  const fn head<T>(values: list<T>) -> T => values[0]
+
+  const fn required<T>(value: T?) -> T => value
+
+  const fn fixed<T>() -> T requires T == i64 => 7
+
+  const fn undecided() -> i64 {
+      # expect-error(type, "generic.unresolved")
+      let x: i64? = required(null)
+      return 1
+  }
+
+  const fn written_first() -> f64 {
+      # expect-error(type, "type.mismatch")
+      let real: f64 = head<i64>([1, 2])
+      return real
+  }
+
+  const fn open_place() -> i64 {
+      # expect-error(type, "type.mismatch")
+      let real: f64? = head([1, 2])
+      return 1
+  }
+
+  test requested_output {
+      let real: f64 = head([1, 2])
+      assert real == 1.0
+      let whole = head([1, 2])
+      assert whole == 1
+      let written = head<i64?>([1, 2])
+      assert written == 1
+      let held: i64? = head([1, 2])
+      assert held == 1
+      let bound: i64? = fixed()
+      assert bound == 7
+      let kept: i64? = head<i64>([1, 2])
+      assert kept == 1
+  }
+  ```
+
+  `real` asks an `f64` of `head`: `T` is `f64`, and the literals are
+  taken as `f64`. Nothing is asked for `whole`, so the arguments decide:
+  an `i64`. `written` is an `i64?`, as the call writes, and `kept`
+  writes `i64` in a nullable place. The nullable place of `held` leaves
+  `T` to the arguments, an `i64`, and that of `bound` to the `requires`
+  of `fixed`. In `undecided`, `null` says nothing of `T`, and nothing
+  else does. In `written_first` the call writes `i64` before its place
+  is looked at, and an `i64` is no `f64`. In `open_place` the place
+  `f64?` binds nothing, the arguments make `T` an `i64`, and that
+  result does not fit.
 - **GEN-12.** Compare structural specificity (GEN-5, R6) component by component; a `ref`
   mark adds no priority (FN-16), and a repeated variable counts once. A prior
   binding constrains every later occurrence in declared parameter order.
