@@ -409,14 +409,14 @@ expression; group a constant expression that uses them as operand data.
   | Case | Rejects with | Sub-rule |
   | --- | --- | --- |
   | A struct: its application and its constructor | `generic.argument_count`, `type.mismatch` | GEN-2a |
-  | A call: what decides a parameter, and in what order | `type.mismatch` | GEN-2b |
+  | A call: what decides a parameter, and in what order | `type.mismatch`; of an [operator](#terms), `operator.no_candidate` | GEN-2b |
   | A result that is a type parameter, in a nullable place | `generic.unresolved` | GEN-2c |
-  | The default of a generic value parameter | | GEN-2d |
+  | The default of a generic value parameter | `requires.unmet`; of an operator, `operator.no_candidate` | GEN-2d |
 
   GEN-2a. **A struct's generic arguments.** An application of a generic
-  struct writes every argument or none. Written as a type, it has
-  nothing to infer them from, and writes them, a value parameter that
-  has a default aside. Written as a constructor, it infers them from
+  struct writes every argument or none. What it writes decides them. A
+  type that writes none stands only where each parameter has a default
+  (GEN-10 for a pack). A constructor that writes none infers them, from
   the type expected and then from its fields.
 
   1. A generic struct application supplies all arguments or infers them
@@ -431,14 +431,15 @@ expression; group a constant expression that uses them as operand data.
      nothing says anything of takes its default: for
      `struct Window<const size: i64 = 3>`, `value: Window` is a
      `Window<3>`.
-  5. A constructor takes the arguments of the type expected when that
-     is the same struct.
+  5. A constructor that supplies none takes the arguments of the type
+     expected when that is the same struct.
   6. Otherwise it matches each field's type, part for part, with the
      type of the value the field is given: `T` is `i64` for
      `values: list<T>` given a `list<i64>`.
   7. The first field that says what a parameter is decides it, and the
-     others are checked against that: one that does not fit rejects
-     (`type.mismatch`, GEN-1c).
+     others are checked against that. Every field is checked against
+     what is decided, however it is decided: one that does not fit
+     rejects (`type.mismatch`, GEN-1c).
 
   Accepted illustration and deliberate rejections, complete module:
 
@@ -478,6 +479,18 @@ expression; group a constant expression that uses them as operand data.
       return Pair(first: 1, second: "a").first
   }
 
+  const fn expected() -> f64 {
+      # expect-error(type, "type.mismatch")
+      let real: Box<f64> = Box(value: "a")
+      return real.value
+  }
+
+  const fn written() -> i64 {
+      # expect-error(type, "type.mismatch")
+      let whole: Box<i64> = Box<f64>(value: 1)
+      return whole.value
+  }
+
   test struct_arguments {
       assert Box(value: 7).value == 7
       let real: Box<f64> = Box(value: 7)
@@ -491,17 +504,15 @@ expression; group a constant expression that uses them as operand data.
   ```
 
   `Box(value: 7)` is a `Box<i64>`, from its field, and for `real` a
-  `Box<f64>`, the type expected. `Listed(values: xs)` matches
-  `list<T>` with `list<i64>`. `Pair`'s first field decides `T`: as
-  `f64`, which `2` is taken as, and in `mixed` as `i64`, which `"a"`
-  does not fit. The `window` of `total` is a `Window<3>`. `Holder`
-  writes `Box` as a type, with no arguments, and `partial` writes one
-  of the two that `Keyed` takes.
+  `Box<f64>`, the type expected: in `expected`, `"a"` does not fit it.
+  `written` writes `f64` and makes a `Box<f64>`, which its place does
+  not take. `Pair`'s first field decides `T`: as `f64`, which `2` is
+  taken as, and in `mixed` as `i64`. The `window` of `total` is a
+  `Window<3>`.
 
   GEN-2b. **A call's generic arguments.** A call looks for each generic
   parameter of its callee in three places, in a fixed order. The first
-  that says what the parameter is decides it, and what follows is held
-  to that.
+  that says what it is decides it.
 
   1. A call resolves a generic of its callee from what it writes after
      the name (GEN-8), then from the type its place expects of the
@@ -510,13 +521,20 @@ expression; group a constant expression that uses them as operand data.
   2. The first of these that says what a parameter is decides it, and
      what follows is checked against that: an
      [integer literal](#terms) is taken as an `f64` so decided (EXPR-5),
-     and another argument of another type rejects (`type.mismatch`,
-     GEN-1c).
-  3. One later argument changes what an earlier argument decided: an
-     abstract struct that the type decided inherits from
-     [widens](#terms) the parameter to that struct, so the order of two
-     such arguments does not matter.
-  4. What the call writes, or its place expects, is not widened:
+     and another argument of another type rejects where it does not
+     fit.
+  3. What fits is EXPR-5's (GEN-1c): a `T?` or a `result`
+     [read](#terms) for a T, a T [widened](#terms) to a `T?` or to an
+     abstract struct already decided, a `list<V, N>` for a `list<V>`.
+  4. An argument that does not fit rejects a function's call
+     (`type.mismatch`). At an operator's call, the
+     [candidate](#terms) is not [admitted](#terms), and the call rejects
+     where none is left (`operator.no_candidate`, GEN-5).
+  5. One later argument changes what an earlier argument decided: an
+     abstract struct that the type decided inherits from widens the
+     parameter to that struct, so the order of two such arguments does
+     not matter.
+  6. What the call writes, or its place expects, is not widened:
      `same<Round>(round, shape)` rejects at `shape`.
 
   Accepted illustration and deliberate rejections, complete module:
@@ -549,6 +567,12 @@ expression; group a constant expression that uses them as operand data.
       return real
   }
 
+  const fn narrowed(round: Round, shape: Shape) -> str {
+      # expect-error(type, "type.mismatch")
+      let exact: Round = same(round, shape)
+      return exact.name
+  }
+
   test call_order {
       assert same(right: 1, left: 2.0) == 2.0
       let real: f64 = same(1, 2)
@@ -556,26 +580,32 @@ expression; group a constant expression that uses them as operand data.
       let round = Round(name: "a", radius: 1.0)
       assert first_name(round, round) == "a"
       assert second_name(round, round) == "a"
+      let held: i64? = 4
+      assert same(1, held) == 1
+      assert same(held, 1) == 4
   }
   ```
 
-  In `same(right: 1, left: 2.0)`, `left` is declared first and decides
-  `T` as `f64`, and `1` is taken as one. The place of `real` decides `T`
-  before either argument: both literals are taken as `f64`, and in
-  `placed` `count`, an `i64` that is no literal, does not fit. In
-  `text_first`, `"a"` decides `T` as `str`. `same(round, shape)` and
-  `same(shape, round)` both make `T` a `Shape`.
+  In `same(right: 1, left: 2.0)`, `left`, declared first, decides `T`
+  as `f64`, and `1` is taken as an `f64`. The place of `real` decides
+  `T` first: both literals are taken as `f64`, and in `placed` `count`,
+  no literal, does not fit. `same(round, shape)` and
+  `same(shape, round)` make `T` a `Shape`; `narrowed`'s place expects a
+  `Round`. `same(1, held)` reads `held`, and `same(held, 1)` is an
+  `i64?`.
 
   GEN-2c. **A result in a nullable place.** A place of type `U?` takes
   a `U` as well as a `U?`. So where a call's result is a type parameter
   alone, such a place does not decide the parameter: the arguments do,
-  or the call writes it.
+  or a `requires`, or the call writes it.
 
   1. A nullable place `U?` says of a result that is a type parameter and
      nothing more only that the parameter is `U` or `U?`.
   2. The arguments then decide it, in declared parameter order; where
-     they say nothing of it, the call writes it (GEN-8). One that
-     writes none there leaves it unresolved (`generic.unresolved`).
+     they say nothing of it, the call writes it (GEN-8). A `requires`
+     that binds it, by an equality or a positive `any` (GEN-3, GEN-10),
+     resolves it too; a call that none of these resolves rejects
+     (`generic.unresolved`).
   3. What the call writes is taken whole: `same<i64?>(1, 2)` is an
      `i64?`.
 
@@ -590,6 +620,8 @@ expression; group a constant expression that uses them as operand data.
       requires T in {i64, f64} => if a < b { b } else { a }
 
   const fn required<T>(value: T?) -> T => value
+
+  const fn fixed<T>() -> T requires T == i64 => 7
 
   const fn kept(a: i64, b: i64) -> i64? => same(a, b)
 
@@ -606,6 +638,8 @@ expression; group a constant expression that uses them as operand data.
       assert best(1, 2) == 2
       let whole = same<i64?>(1, 2)
       assert whole == 1
+      let bound: i64? = fixed()
+      assert bound == 7
   }
   ```
 
@@ -613,16 +647,16 @@ expression; group a constant expression that uses them as operand data.
   `i64?` place (TYPE-14). In `best` `T` is `i64` too, so its `requires`
   holds, as it would not of an `i64?`. `whole` is an `i64?`, as
   written. In `undecided` the place says only `i64` or `i64?`, and
-  `null` says nothing of `T`: `required<i64>(null)` writes it.
+  `null` says nothing of `T`: `required<i64>(null)` writes it. The
+  `requires` of `fixed` binds `T` for `bound`.
 
   GEN-2d. **Defaults.** A generic value parameter may declare a
   default. It is the last resort: taken only for a parameter that
   nothing else resolved, and all the defaults are taken together.
 
   1. A generic value parameter may have a default, a function's, a
-     [candidate](#terms)'s, a struct's, or an [operator](#terms)'s,
-     which it takes where a call or an application neither gives it nor
-     resolves it (GEN-8).
+     candidate's, a struct's, or an operator's, which it takes where a
+     call or an application neither gives it nor resolves it (GEN-8).
   2. Defaults are taken together and last of all: each parameter that
      what is written, the place, the arguments and what `requires`
      binds, by an equality or a positive `any` (GEN-3, GEN-10), leave
@@ -630,11 +664,14 @@ expression; group a constant expression that uses them as operand data.
   3. A default that names an earlier generic parameter is of what that
      parameter takes.
   4. `requires` may then bind another parameter from the defaults.
+     Where it does not hold of them, a function's call or a struct's
+     application rejects (`requires.unmet`, GEN-3), and an operator's
+     candidate is not admitted (GEN-5).
   5. So the order parameters are declared in never changes whether a
      call is admitted or what it resolves.
   6. A type parameter and a pack have none.
 
-  Accepted illustration, complete module:
+  Accepted illustration and deliberate rejection, complete module:
 
   ```hgl
   module examples.generic_defaults
@@ -644,6 +681,15 @@ expression; group a constant expression that uses them as operand data.
   const fn padded<const size: i64 = 2, const pad: i64 = size>(value: i64) -> i64 => size + pad
 
   const fn linked<const n: i64 = 3, const m: i64>(value: i64) -> i64 requires m == n + 1 => m
+
+  const fn pinned<const n: i64 = 4>() -> i64 requires n == 3 => n
+
+  const fn both<const n: i64 = 2, const m: i64 = 3>() -> i64 requires n == m => n
+
+  const fn disagreed() -> i64 {
+      # expect-error(constraint, "requires.unmet")
+      return both()
+  }
 
   const fn sized<T, const size: i64 = 3>(value: T) -> list<T, size> => [for i in 0..<size: value]
 
@@ -659,6 +705,8 @@ expression; group a constant expression that uses them as operand data.
       assert padded(0, size: 5) == 10
       assert padded(0, pad: 1) == 3
       assert linked(0) == 4
+      assert pinned() == 3
+      assert both<4>() == 4
       let three = sized(1.0)
       assert three[2] == 1.0
       let five: list<f64, 5> = sized(1.0)
@@ -671,9 +719,12 @@ expression; group a constant expression that uses them as operand data.
   `keep(xs)` takes the default, and `keep(xs, size: 5)` gives `size`.
   `padded(0)` takes both defaults, and `pad` is `size`: 2 and 2.
   Given `size: 5`, `pad` is 5 as well. `linked(0)` takes the default of
-  `n`, and its `requires` then binds `m` as 4. `three` is a
-  `list<f64, 3>`. The places of `five` and `wide` say what `size` is
-  before a default does, of a function as of an operator.
+  `n`, and its `requires` then binds `m` as 4. In `pinned()` the
+  `requires` resolves `n` as 3, so its default is not taken. `both<4>()`
+  writes `n`, and the `requires` binds `m`. `both()` takes both
+  defaults at once, 2 and 3, and its `requires` does not hold. `three`
+  is a `list<f64, 3>`. The places of `five` and `wide` say what `size`
+  is before a default does, of a function as of an operator.
 - **GEN-3.** `requires` may use type/category membership, equalities and
   inequalities, the
   membership of a constant in a set of constants, field/pack reflection, and
@@ -5429,10 +5480,11 @@ same(1, 2)
 let names: list<str> = repeat(3)
 ```
 
-T is `f64` as written; `f64` as the place expects, each literal widened;
+T is `f64` as written; `f64` as the place expects, each literal taken as
+an `f64`;
 `i64` from the `1`; and `str` as the place expects.
 `same(right: 1, left: 2.0)` is an `f64`: `left` is declared first and
-decides T, and the `1` is widened. Deliberate rejections: `same("a", 1)`,
+decides T, and the `1` is taken as an `f64`. Deliberate rejections: `same("a", 1)`,
 at the `1`;
 `let real: f64 = same(1, count)`, at `count`, which is no literal; and
 `let names = repeat(3)`, which leaves T unresolved (`generic.unresolved`).
