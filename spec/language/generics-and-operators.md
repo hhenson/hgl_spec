@@ -764,9 +764,18 @@ expression; group a constant expression that uses them as operand data.
 
   const fn zero<const k: f64>() -> bool requires k == 0.0 => true
 
+  operator pair<A, B>(a: A, b: B) -> i64 requires A == B
+
+  impl const fn pair<T>(a: i64, b: T) -> i64 => 1
+
   const fn text() -> str {
       # expect-error(constraint, "requires.unmet")
       return larger("a", "b")
+  }
+
+  const fn unpaired() -> i64 {
+      # expect-error(operator, "operator.no_candidate")
+      return pair(1, "a")
   }
 
   test requires_terms {
@@ -774,12 +783,16 @@ expression; group a constant expression that uses them as operand data.
       assert named(Quote(bid: 1.0)) == "named"
       assert named(Side.bid) == "named"
       assert zero<0.0>()
+      assert pair(1, 2) == 1
   }
   ```
 
   `larger` takes an `i64` or an `f64` and no other type, so
   `larger("a", "b")` rejects. `named` takes a struct or an enum.
-  `zero<0.0>()` holds an equality of two constants.
+  `zero<0.0>()` holds an equality of two constants. The `requires` of
+  the [operator](#terms) `pair` does not hold of an `i64` and a `str`,
+  so its [candidate](#terms) is not [admitted](#terms), and
+  `pair(1, "a")` has none.
 
   1. `requires` may use type/category [membership](#terms), equalities
      and inequalities, the membership of a constant in a set of
@@ -790,16 +803,18 @@ expression; group a constant expression that uses them as operand data.
   3. A call of a function whose `requires` does not hold with the
      [generic arguments](#terms) the call resolves is rejected, and so
      is an application of a struct whose `requires` does not hold with
-     its arguments (`requires.unmet`). A [candidate](#terms) whose
-     `requires` does not hold is not [admitted](#terms) (GEN-5, A6).
+     its arguments (`requires.unmet`). A candidate whose `requires`, or
+     whose operator's, does not hold is not admitted (GEN-5, A6), and a
+     call of the operator left with no candidate rejects
+     (`operator.no_candidate`).
   4. The table names the sub-rules, and the rules that hold what is
      proposed.
 
   | Case | Rejects with | Where |
   | --- | --- | --- |
-  | A category: `struct`, `abstract struct`, `enum` | `requires.unmet` | GEN-3a |
+  | A category: `struct`, `abstract struct`, `enum` | `requires.unmet`; of an operator, `operator.no_candidate` | GEN-3a |
   | What a membership authorizes in the body | `operator.no_candidate`, `type.mismatch` | GEN-3b |
-  | What a `requires` binds, and an equality of constants | `generic.unresolved`, `requires.unmet` | GEN-3c |
+  | What a `requires` binds, and an equality of constants | `generic.unresolved`, `requires.unmet`; of an operator, `operator.no_candidate` | GEN-3c |
   | `strip_null`, a type without its `?` | `type.not_a_type` | GEN-3d |
   | A membership that gives alternatives for a parameter's type | | Proposed: GEN-34, GEN-35 |
   | What `!=` is | | Proposed: GEN-36 |
@@ -928,13 +943,16 @@ expression; group a constant expression that uses them as operand data.
      generic that nothing else resolves stays unresolved
      (`generic.unresolved`, GEN-2).
   3. Solve bindings to a fixed point; reject unresolved/conflicting
-     dependencies.
+     dependencies. A generic that no equality can bind stays unresolved
+     (`generic.unresolved`). Bindings that conflict leave a `requires`
+     that does not hold, with the outcomes of GEN-3, condition 3.
   4. An equality of two constants there is the `==` a program evaluates,
      and not their sameness (UNIT-13): with `const k: f64`,
      `requires k == 0.0` holds where `k` is `-0.0`.
   5. What `!=` is there is proposed (GEN-36). That a membership which
-     gives alternatives supplies a type is proposed too (GEN-34,
-     GEN-35).
+     gives alternatives for a parameter's type supplies candidate types
+     for it is proposed too (GEN-34, GEN-35); an `any` that binds
+     through alternatives is agreed (GEN-10).
 
   Accepted illustration and deliberate rejections, complete module:
 
@@ -950,6 +968,8 @@ expression; group a constant expression that uses them as operand data.
   const fn split<T>() -> i64 requires T == i64 || T == f64 => 7
 
   const fn clash<T>() -> i64 requires T == i64 && T == f64 => 7
+
+  const fn same<A, B>() -> i64 requires A == B => 7
 
   const fn zero<const k: f64>() -> bool requires k == 0.0 => true
 
@@ -968,11 +988,17 @@ expression; group a constant expression that uses them as operand data.
       return clash()
   }
 
+  const fn unbound() -> i64 {
+      # expect-error(type, "generic.unresolved")
+      return same()
+  }
+
   test bindings {
       let seven = fixed()
       assert seven == 7
-      let lists: list<list<i64>> = nested()
-      assert lists == []
+      let lists = nested()
+      let checked: list<list<i64>> = lists
+      assert checked == []
       assert other<f64>() == 7
       assert split<f64>() == 7
       assert zero<0.0>()
@@ -980,10 +1006,12 @@ expression; group a constant expression that uses them as operand data.
   }
   ```
 
-  `fixed()` binds `T` as `i64`. `nested()` binds `B`, and then `A` as
-  `list<i64>`, whichever conjunct is written first. `other` and `split`
+  `fixed()` binds `T` as `i64`. `nested()`, in a `let` that expects no
+  type, binds `B`, and then `A` as `list<i64>`, whichever conjunct is
+  written first: `lists` is a `list<list<i64>>`. `other` and `split`
   bind nothing: written, `other<f64>()` and `split<f64>()` hold, and
-  left to the `requires` neither is resolved. `clash` binds `T` as
+  left to the `requires` neither is resolved. In `same()` neither `A`
+  nor `B` is known, so the equality binds neither. `clash` binds `T` as
   `i64`, and its second equality does not hold. `zero<-0.0>()` holds:
   `-0.0 == 0.0`.
 
