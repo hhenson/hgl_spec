@@ -2714,19 +2714,22 @@ expression; group a constant expression that uses them as operand data.
   2. `schemas(pack)` is a runtime-only borrowed schema view, not a
      storable value/result or general reflection facility.
   3. A quantifier that does not hold may make its `requires` not hold.
-     A call of a function whose `requires` does not hold rejects
-     (`requires.unmet`, GEN-3), and a [candidate](#terms) whose
-     `requires` does not hold is no candidate of the call (GEN-5).
+     A call of a function, or an application of a struct, whose
+     `requires` does not hold rejects (`requires.unmet`, GEN-3). A
+     [candidate](#terms) whose `requires` does not hold is not
+     [admitted](#terms) (GEN-5, A6), and a call of its
+     [operator](#terms) left with no candidate rejects
+     (`operator.no_candidate`).
 
   | Of a pack or a view | Rejects | Detail |
   | --- | --- | --- |
   | `each` and `any` over a view | | GEN-10a |
   | An `any` that binds a generic | | GEN-10b |
-  | How many arguments a pack takes | `pack.cardinality` | GEN-10c |
-  | A type pack among type arguments, as an [expansion](#terms) | `type.not_a_type`. Proposed code, GEN-28 | GEN-10d |
+  | How many arguments a pack takes | `pack.cardinality`; for a struct, `generic.argument_count` | GEN-10c |
+  | A type pack among type arguments, as an [expansion](#terms) | `generic.argument_count`, `type.not_a_type`. Proposed code, GEN-28 | GEN-10d |
   | The view `field_types(S)` and how it is written | `field_types.form`, `name.unknown`, `type.not_a_type` | GEN-10e |
   | `each` and `any` over a struct's fields | | GEN-10f |
-  | A struct that holds itself | Proposed code, GEN-24 | GEN-10g |
+  | A requirement that repeats through `field_types` | Proposed code, GEN-24, where a requirement on the way holds only with the repeat left out | GEN-10g |
   | What an `each` over fields makes known in a body | | GEN-10h |
 
   GEN-29 to GEN-32 are proposed, and say more of an expansion: among
@@ -2766,17 +2769,19 @@ expression; group a constant expression that uses them as operand data.
   not: an `any` over none does not hold. In `held`, `any` is followed by
   no name and `in`, and is the type (condition 3).
 
-  GEN-10b. **An `any` that binds a generic.** An `any` can do more than
-  test: where its body would fix a [generic parameter](#terms) that
-  nothing has resolved yet, the first element that fits decides it.
+  GEN-10b. **An `any` that binds a generic.** An `any` that stands as a
+  positive conjunct of its `requires`, under no `!` and no `||`, can do
+  more than test: where its body would fix a
+  [generic parameter](#terms) that nothing has resolved yet, the first
+  element that fits decides it.
 
   1. Where an `any` stands as a positive conjunct and its body is an
      equality that names an unresolved generic, the first element, in
      the pack's or the view's order, for which the equality can hold
      binds that generic (GEN-3), and what follows is checked against the
      binding.
-  2. Where the body is a [membership](#terms) of a type in a set of
-     types that each name the unresolved generic, the first element, in
+  2. Where the body of such an `any` is a [membership](#terms) of a type
+     in a set of types that each name the unresolved generic, the first element, in
      the pack's or the view's order, for which an alternative can hold
      binds it, the alternatives of that element taken in the order
      written, and what follows is checked against the binding.
@@ -2820,13 +2825,17 @@ expression; group a constant expression that uses them as operand data.
 
   1. A cardinality follows the pack it bounds, on a pack parameter or a
      generic pack parameter: `{n}`, `{n:*}`, and `{n:m}` mean exact,
-     minimum, and inclusive bounded arity, with m at least n.
+     minimum, and inclusive bounded arity, with m at least n. An upper
+     bound below the lower rejects, at the upper bound
+     (`pack.cardinality`).
   2. A call that gives a pack a number of arguments its cardinality does
      not admit rejects (`pack.cardinality`).
   3. A pack without one admits any number of arguments, none included.
   4. A generic struct takes an argument for each parameter that is no
      pack and, for its pack, as many as the pack admits; one whose only
-     parameter is a pack that admits none may be named bare.
+     parameter is a pack that admits none may be named bare. An
+     application that gives another number rejects, at the struct's name
+     (`generic.argument_count`, GEN-2).
 
   Accepted illustration and deliberate rejections, complete module:
 
@@ -2872,15 +2881,16 @@ expression; group a constant expression that uses them as operand data.
      before the pack's name, `Pair<...Ts>`, as a pack of values is given
      to a call (FN-19).
   2. Type arguments are the types of a `tuple` and the generic arguments
-     of a struct, of a call, and of a function or an [operator](#terms)
-     given with them and no call (FN-17).
+     of a struct, of a call, and of a function or an operator given with
+     them and no call (FN-17).
   3. An expansion stands for as many arguments as its pack holds, the
      pack's types in their order, among whatever other arguments the
      list writes.
   4. Where the number the pack holds is a range, the application rejects
      only when no length in it makes the whole list, the arguments
      written beside the expansion with the pack's types, one the struct
-     takes (GEN-7, D1, I10).
+     takes (GEN-7, D1, I10). It rejects then at the struct's name
+     (`generic.argument_count`).
   5. A type pack is no type (GEN-2). Outside an expansion its name is no
      type argument, so `Pair<Ts>` and `tuple<Ts>` reject, at the name.
      GEN-28 proposes the diagnostic code. Where one type is written it
@@ -2967,8 +2977,8 @@ expression; group a constant expression that uses them as operand data.
 
   GEN-10f. **`each` and `any` over a struct's fields.** The two
   quantifiers range over a struct's fields as over a pack. They are one
-  term of the `requires`, and it is the whole `requires` that admits or
-  drops a candidate.
+  term of the `requires` of a function, a struct or a candidate, and it
+  is the whole `requires` that decides.
 
   1. `each T in field_types(S) { ... }` checks every field's type, and
      holds for a struct that has no field, where an `any` does not.
@@ -3053,10 +3063,12 @@ expression; group a constant expression that uses them as operand data.
   `width(row)` of a `Row` is 5, the field binding N before its default
   is taken (GEN-2).
 
-  GEN-10g. **A struct that holds itself.** A requirement asked of every
-  field comes round again where a struct has a field of its own type.
-  The repeat holds there, so such a struct meets the requirement where
-  its other fields do.
+  GEN-10g. **A requirement that repeats through `field_types`.** A
+  requirement asked of every field can come round to itself, as where a
+  struct holds itself. With no negation on the way the repeat holds, so
+  such a struct meets the requirement where its other fields do. Under a
+  negation GEN-16e applies. Where a requirement on the way holds only
+  with the repeat left out, the program rejects.
 
   1. Where testing a named operator requirement comes, through this view
      and with no negation on the way, to the same requirement of the
@@ -3114,9 +3126,10 @@ expression; group a constant expression that uses them as operand data.
   the first and `b(i64, i64)` does not hold; left out, the first alone
   takes it and it holds (condition 2).
 
-  GEN-10h. **What an `each` makes known in a body.** Where a function
-  cannot be called unless its `each` holds, its body may loop over the
-  fields of a value and use on each what the `each` asks of it.
+  GEN-10h. **What an `each` makes known in a body.** Where a function or
+  a candidate cannot be called unless its `each` over `field_types(S)`
+  holds, its body may loop over the fields of a value of `S` and use on
+  each what the `each` asks of it.
 
   1. Where the whole `requires` cannot hold unless the `each` does, as
      where the `each` is a positive conjunct of it, a loop in the body
@@ -4405,14 +4418,16 @@ expression; group a constant expression that uses them as operand data.
   condition 1), and of one that leaves out a `const` or a `var` its
   operator states (GEN-6c, condition 1). The primary location of each
   is the candidate parameter's name.
-- **GEN-24.** Proposed: two rejections of a test of a requirement share
-  the code `requires.cycle`, in the category `constraint`: of one that
-  comes to a repeat with a negation on the way (GEN-16e, condition 1),
-  and of one where a requirement tested on the way to a repeat holds
-  with the candidate left out and does not hold with it counted
-  (GEN-16f, condition 2; through `field_types`, GEN-10g, condition 2).
-  The primary location of each is the call or the requirement that
-  began the whole test.
+- **GEN-24.** Proposed: three rejections of a test of a requirement
+  share the code `requires.cycle`, in the category `constraint`: of one
+  that comes to a repeat with a negation on the way (GEN-16e,
+  condition 1); of one where a requirement tested on the way to a repeat
+  holds with the candidate left out and does not hold with it counted
+  (GEN-16f, condition 2); and of one where a requirement tested on the
+  way to a repeat through `field_types` holds with the repeat left out
+  and does not hold with it counted (GEN-10g, condition 2). The primary
+  location of each is the call or the requirement that began the whole
+  test.
 - **GEN-25.** Proposed: a modifier stands before a type argument of an
   operator requirement (GEN-16g) and nowhere else: before an argument of
   a constraint predicate, `associative(var f)`, or before what is no
@@ -4428,16 +4443,18 @@ expression; group a constant expression that uses them as operand data.
   type argument outside an [expansion](#terms) (GEN-10d, condition 5)
   has the code `pack.unexpanded`, in the category `type`. Its primary
   location is the name.
-- **GEN-29.** Proposed: a call may write an [expansion](#terms) among
-  its [generic arguments](#terms), to give the callee's type pack the
+- **GEN-29.** Proposed: a call, or a function or an [operator](#terms)
+  given with its [generic arguments](#terms), may write an
+  [expansion](#terms) among them, to give the callee's type pack the
   types of the caller's.
 
   1. Among the generic arguments of a call, or of a function or an
      operator given with them, an expansion is written for the callee's
-     type pack alone: each generic parameter the callee declares before
-     its pack takes one argument that is no expansion, and an expansion
-     that stands for a parameter that is no type pack rejects where it
-     is written (`generic.argument_count`), at its `...`.
+     type pack alone: each [generic parameter](#terms) the callee
+     declares before its pack takes one argument that is no expansion,
+     and an expansion that stands for a parameter that is no type pack
+     rejects where it is written (`generic.argument_count`), at its
+     `...`.
   2. Such a list writes the callee's pack whole (GEN-8), the expansion's
      types among whatever others the list writes for it, whatever number
      the caller's pack holds: where that is none and the list writes no
@@ -4445,10 +4462,10 @@ expression; group a constant expression that uses them as operand data.
 
   GEN-29a. **Judged where the caller is declared.** Such a call is
   checked once, in the caller's body, for every pack the caller may be
-  given, and no instance checks it again.
+  given, and no [instance](#terms) checks it again.
 
   1. The call is judged where the body is declared (GEN-7, D1), and its
-     expansion gives an [instance](#terms) nothing more to judge.
+     expansion gives an instance nothing more to judge.
   2. The caller's pack stands there for types, and for a number of them,
      of which the `requires` and its cardinality say all that is known,
      as a type parameter stands for a type, and what the callee asks of
@@ -4463,8 +4480,9 @@ expression; group a constant expression that uses them as operand data.
      parenthesis (`pack.cardinality`).
   4. The only facts read for this check are the caller's declared
      cardinality and a positive conjunct equating `tuple<...Us>` with an
-     explicitly written tuple (GEN-3); any other `requires` condition,
-     an `each` included, supplies no pack number or element types here.
+     explicitly written tuple (GEN-3); any other `requires`
+     [condition](#terms), an `each` included, supplies no pack number or
+     element types here.
 
   Proposed illustration, bounded fragment:
 
@@ -4525,8 +4543,9 @@ expression; group a constant expression that uses them as operand data.
      resolves them for rejects (`generic.unresolved`, GEN-8).
 - **GEN-32.** Proposed: an [expansion](#terms) among type arguments
   gives a pack's types and none of its keys: for `kwargs: ...{Ks}` given
-  `size: 2, side: "bid"`, `tuple<...Ks>` is `tuple<i64, str>`. A pack
-  has its keys from a named pack or from a function type.
+  `size: 2, side: "bid"`, `tuple<...Ks>` is `tuple<i64, str>`. A
+  [named pack](#terms) or a function type gives a pack names for its
+  keys, and an entry with no name keeps its position as its key.
 
   1. An expansion among type arguments gives the pack's types in the
      pack's order and none of its keys (GEN-17), so of a pack that holds
@@ -5172,7 +5191,7 @@ types its pack holds. Deliberate rejections where the program is compiled
 length fits `Pair` (`generic.argument_count`). Conformance planned.
 
 Proposed illustration, complete module, a pattern and a pack that holds
-its entries under names (GEN-10, GEN-17):
+its entries under names (GEN-10, GEN-17, GEN-29 to GEN-32):
 
 ```hgl
 module examples.pack_patterns
