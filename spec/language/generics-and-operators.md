@@ -4368,8 +4368,10 @@ expression; group a constant expression that uses them as operand data.
      innermost first, until the graph's `var` is rebound.
   2. The order is GEN-20's: each key is evaluated once, in written
      order, then the value assigned, and then each level is read once,
-     outermost first, from the temporary of the level before it. The
-     write back uses those temporaries and keys and reads none again.
+     outermost first, from the temporary of the level before it. Each
+     temporary has the type its read gives, and is written back where it
+     was read from, at the same key. The write back uses those
+     temporaries and keys and reads none again.
   3. A compound assignment into such a place, `book.rows[1].qty += by`,
      evaluates its keys and reads its levels once as well: the read of
      the innermost place from its temporary is the left operand of `+`,
@@ -4409,12 +4411,38 @@ expression; group a constant expression that uses them as operand data.
   ```
 
   `next.top.qty = qty` evaluates `qty` and then is `var top = next.top`,
-  `top.qty = qty` and `next.top = top`: one read and two writes. Bounded
-  fragment, for a `var book` that is a `Book` with `rows: list<Level>`:
-  `book.rows[0].qty = price` evaluates `price` and then is
-  `var rows = book.rows`, `var row = rows[0]`, `row.qty = price`,
-  `rows[0] = row` and `book.rows = rows`: two reads and three writes,
-  which leave `book` with that one child from `price` (EXPR-15).
+  `top.qty = qty` and `next.top = top`: one read and two writes.
+
+  Accepted illustration, complete module, with the assignment written
+  out by hand:
+
+  ```hgl
+  module examples.composition_nested_keys
+
+  struct Level { qty: f64 }
+
+  fn requoted(books: dict<str, list<Level>>, symbol: str, at: i64, qty: f64) -> dict<str, list<Level>> {
+      var next = books
+      next[symbol][at].qty = qty
+      return next
+  }
+
+  fn by_hand(books: dict<str, list<Level>>, symbol: str, at: i64, qty: f64) -> dict<str, list<Level>> {
+      var next = books
+      var rows: list<Level> = next[symbol]
+      var row: Level = rows[at]
+      row.qty = qty
+      rows[at] = row
+      next[symbol] = rows
+      return next
+  }
+  ```
+
+  `by_hand` is what `requoted` does. The read of `next` at `symbol`
+  gives `rows`, a `list<Level>` connection, and `at` selects `row`, a
+  `Level`, in it. `row` is written back into the list `rows` at `at`,
+  and `rows` into the dictionary `next` at `symbol`: two reads and three
+  writes, which leave `next` with that one child from `qty` (EXPR-15).
 
   GEN-21f. **The candidates an assignment selects among.** An assignment
   into a connection can only be answered by a temporal candidate: a
@@ -4430,7 +4458,11 @@ expression; group a constant expression that uses them as operand data.
      (`operator.no_candidate`).
   3. A call written by name, `setitem_(next, symbol, price)`, is the
      assignment `next[symbol] = price` and binds as it does, here and in
-     value code: a statement, its first argument a place.
+     value code: a statement, its first argument a place. Either
+     spelling takes the same place (EXPR-3), and what the place holds
+     selects the candidate for both: the value candidate for an ordinary
+     value, in a graph too, and among the temporal ones for a
+     connection.
 
   Accepted illustration, complete module:
 
@@ -4448,14 +4480,28 @@ expression; group a constant expression that uses them as operand data.
       next[at] = price
       return next
   }
+
+  fn weighted(price: f64) -> f64 {
+      var weights = [1.0, 2.0]
+      weights[0] = 3.0
+      return price * weights[0]
+  }
+
+  test value_place {
+      assert eval weighted(price: [2.0]) == [6.0]
+  }
   ```
 
-  Each assignment selects core's temporal candidate for its type.
-  Deliberate rejection, bounded fragment: with a `Track` that declares
-  a value candidate of `setitem_` and no temporal one, `next[at] = price`
-  for a connection `next` of `Track` rejects (`operator.no_candidate`).
-  `setitem_(next, symbol, price)` in `marked` is the same assignment
-  (condition 3).
+  In `marked` and `placed` the place is a connection, and each
+  assignment selects core's temporal candidate for its type. In
+  `weighted` the place holds an ordinary list, so `weights[0] = 3.0`
+  binds core's value candidate, in a graph. Written by name,
+  `setitem_(next, symbol, price)` in `marked` and
+  `setitem_(weights, 0, 3.0)` in `weighted` are the same assignments and
+  bind the same candidates (condition 3). Deliberate rejection, bounded
+  fragment: with a `Track` that declares a value candidate of `setitem_`
+  and no temporal one, `next[at] = price` for a connection `next` of
+  `Track` rejects (`operator.no_candidate`).
 
   GEN-21g. **What core's write candidates leave in the place.** The
   language says that the place is rebound. What it is rebound to, for
