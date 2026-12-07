@@ -742,7 +742,7 @@ expression; group a constant expression that uses them as operand data.
   writes `n`, and the `requires` binds `m`. `both()` takes both
   defaults at once, 2 and 3, and its `requires` does not hold. `three`
   is a `list<f64, 3>`. The places of `five` and `wide` say what `size`
-  is before a default does.
+  is before a default does, of a function as of an operator.
 - **GEN-3.** `requires` may use type/category membership, equalities and
   inequalities, the
   membership of a constant in a set of constants, field/pack reflection, and
