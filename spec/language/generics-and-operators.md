@@ -5,8 +5,9 @@ operation domains belong to core and retain their own decision status.
 GEN-17, a function's parameters read as a named pack, is agreed, and so
 are the `any` of GEN-10, its binding through the alternatives of a
 membership included, GEN-3's `strip_null`, and the law predicates of
-GEN-18. Each sentence
-of GEN-3 that begins "Proposed:" is proposed.
+GEN-18. GEN-34 and GEN-35, of a membership that gives alternatives for
+a parameter's type, and GEN-36, what `!=` is in a `requires`, are
+proposed.
 GEN-22 and GEN-23, the codes of three rejections of GEN-6, are proposed.
 GEN-24, the code of two rejections of GEN-16 and one of GEN-10, and
 GEN-25, that a modifier stands nowhere else in a constraint call, are
@@ -743,68 +744,289 @@ expression; group a constant expression that uses them as operand data.
   defaults at once, 2 and 3, and its `requires` does not hold. `three`
   is a `list<f64, 3>`. The places of `five` and `wide` say what `size`
   is before a default does, of a function as of an operator.
-- **GEN-3.** `requires` may use type/category membership, equalities and
-  inequalities, the
-  membership of a constant in a set of constants, field/pack reflection, and
-  named operator requirements. It cannot inspect temporal values or call
-  arbitrary language functions. A category is written as `struct`,
-  `abstract struct`, or `enum`, after `in` and nowhere else:
-  `requires T in struct` holds for every concrete struct type (a struct
-  that is not abstract) and no other, `requires T in abstract struct`
-  holds for every abstract struct type and no other, and
-  `requires T in enum` for every enum type and no other. The two struct
-  categories are disjoint; a requirement for a struct of either kind
-  writes `T in struct || T in abstract struct`. A membership of a type parameter in a set
-  of types, `requires T in {i64, f64}`, authorizes in the body (GEN-7, D2) an
-  operation that each listed type has a candidate for, `a < b` there, and
-  a conversion or a function-type match that every listed type admits
-  (GEN-7, D4); each instance selects its own candidate (GEN-5; GEN-7, I1). One that a
-  listed type does not admit rejects at the declaration (GEN-7, D2, D4). A membership of a
-  generic value parameter, `requires M in {.fast, .slow}`, authorizes in
-  the body a call that gives M as an option (GEN-6) where each listed value
-  has a candidate that admits it (GEN-7, D2), and each instance selects its own (GEN-7, I1). A
-  positive conjunctive equality
-  may bind one unresolved generic from known data, and so may a positive
-  conjunctive `any` (GEN-10); under negation/disjunction
-  it only tests already-resolved data. `strip_null(T)` is a type a
-  `requires` reads: written where a type is written there, as `Ps[arg]`
-  is (GEN-17), and nowhere else, it reads a type that is resolved and
-  binds nothing. It is T without its outer `?`: `strip_null(i64?)` is
-  `i64`, `strip_null(str)` is `str`, and `strip_null(list<i64?>)` is
-  `list<i64?>`, a `?` within a part untouched. Where T is not yet
-  resolved the form supplies no type. Written elsewhere it is no type
-  (`type.not_a_type`). Proposed: where nothing else has
-  resolved a parameter's type, a membership that gives alternatives for
-  how its argument's type relates to it, `As[arg] in {Ps[arg], list<Ps[arg], N>}`,
-  standing as a positive conjunct or as the body of an `each` that does
-  (GEN-10), supplies candidate types for that parameter. Proposed: compare
-  alternatives as GEN-12 compares candidates, with a structure more specific
-  than a bare variable. Proposed: test alternatives against the argument,
-  known parameter and result types (GEN-2, FN-17), and shared bindings across
-  the call. Proposed: where a more specific choice contradicts those types,
-  consider the next most specific compatible choice. Proposed: a matching
-  alternative that gives no binding supplies no type by itself. Proposed:
-  the call must have a unique best compatible interpretation. Proposed:
-  equally specific or incomparable best interpretations with different
-  bindings or whole and member choices are ambiguous, regardless of
-  declaration order. Proposed: a `list<i64, 2>` argument first supplies `i64`
-  for `Ps[arg]`. Proposed: if a known type excludes that choice, the bare
-  alternative can supply `list<i64, 2>` instead. Proposed: an `i64` fits only
-  the bare alternative. Proposed: the types so resolved are those the call's
-  other arguments give the parameters of a function given bare (FN-17):
-  they select an operator's candidate, and a generic function takes its
-  generic arguments from them. Proposed: an alternative that names
-  `strip_null(Ps[arg])` supplies no type where `Ps[arg]` is not resolved,
-  so a function given bare, an operator or a generic function, resolves
-  through the alternatives that remain (FN-17). Solve bindings to a
-  fixed point; reject
-  unresolved/conflicting dependencies. A call of a function whose `requires`
-  does not hold with the generic arguments the call resolves is rejected,
-  and so is an application of a struct whose `requires` does not hold with
-  its arguments. An equality of two constants there is the `==` a program
-  evaluates, and not their sameness (UNIT-13): with `const k: f64`,
-  `requires k == 0.0` holds where `k` is `-0.0`. Proposed: `a != b` there
-  is `!(a == b)`, and binds nothing.
+- **GEN-3.** A `requires` says what must hold of a declaration's
+  [generic parameters](#terms) for a call or an application of it to be
+  taken. It is tested where the program is compiled, on types and
+  constants, and reads no value a program computes as it runs.
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.requires_terms
+
+  enum Side { bid, ask }
+
+  struct Quote { bid: f64 }
+
+  const fn larger<T>(a: T, b: T) -> T requires T in {i64, f64} => if a < b { b } else { a }
+
+  const fn named<T>(value: T) -> str requires T in struct || T in enum => "named"
+
+  const fn zero<const k: f64>() -> bool requires k == 0.0 => true
+
+  const fn text() -> str {
+      # expect-error(constraint, "requires.unmet")
+      return larger("a", "b")
+  }
+
+  test requires_terms {
+      assert larger(1, 2) == 2
+      assert named(Quote(bid: 1.0)) == "named"
+      assert named(Side.bid) == "named"
+      assert zero<0.0>()
+  }
+  ```
+
+  `larger` takes an `i64` or an `f64` and no other type, so
+  `larger("a", "b")` rejects. `named` takes a struct or an enum.
+  `zero<0.0>()` holds an equality of two constants.
+
+  1. `requires` may use type/category [membership](#terms), equalities
+     and inequalities, the membership of a constant in a set of
+     constants, field/pack reflection (GEN-10), and
+     [named operator requirements](#terms) (GEN-16).
+  2. It cannot inspect temporal values or call arbitrary language
+     functions.
+  3. A call of a function whose `requires` does not hold with the
+     [generic arguments](#terms) the call resolves is rejected, and so
+     is an application of a struct whose `requires` does not hold with
+     its arguments (`requires.unmet`). A [candidate](#terms) whose
+     `requires` does not hold is not [admitted](#terms) (GEN-5, A6).
+  4. The table names the sub-rules, and the rules that hold what is
+     proposed.
+
+  | Case | Rejects with | Where |
+  | --- | --- | --- |
+  | A category: `struct`, `abstract struct`, `enum` | `requires.unmet` | GEN-3a |
+  | What a membership authorizes in the body | `operator.no_candidate`, `type.mismatch` | GEN-3b |
+  | What a `requires` binds, and an equality of constants | `generic.unresolved`, `requires.unmet` | GEN-3c |
+  | `strip_null`, a type without its `?` | `type.not_a_type` | GEN-3d |
+  | A membership that gives alternatives for a parameter's type | | Proposed: GEN-34, GEN-35 |
+  | What `!=` is | | Proposed: GEN-36 |
+
+  GEN-3a. **A category.** A category names a kind of type, and no one
+  type: every concrete struct, every abstract struct, or every enum.
+
+  1. A category is written as `struct`, `abstract struct`, or `enum`,
+     after `in` and nowhere else.
+  2. `requires T in struct` holds for every concrete struct type (a
+     struct that is not abstract) and no other.
+  3. `requires T in abstract struct` holds for every abstract struct
+     type and no other.
+  4. `requires T in enum` holds for every enum type and no other.
+  5. The two struct categories are disjoint; a requirement for a struct
+     of either kind writes `T in struct || T in abstract struct`.
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.requires_categories
+
+  enum Side { bid, ask }
+
+  struct Quote { bid: f64 }
+
+  const fn concrete<T>(value: T) -> str requires T in struct => "struct"
+
+  const fn member<T>(value: T) -> str requires T in enum => "enum"
+
+  const fn number() -> str {
+      # expect-error(constraint, "requires.unmet")
+      return member(1)
+  }
+
+  const fn side() -> str {
+      # expect-error(constraint, "requires.unmet")
+      return concrete(Side.bid)
+  }
+
+  test categories {
+      assert concrete(Quote(bid: 1.0)) == "struct"
+      assert member(Side.bid) == "enum"
+  }
+  ```
+
+  A `Quote` is a concrete struct and `Side` an enum; an `i64` is no
+  enum, and an enum no struct. Bounded fragment, for
+  `abstract struct Shape`, a `Round` that inherits from it, and
+  `const fn parent<T>(value: T) -> str requires T in abstract struct`:
+  `parent(shape)` holds for a `shape` that is a `Shape`, and
+  `concrete(shape)` does not (`requires.unmet`); `parent(round)` does
+  not, and `concrete(round)` does.
+
+  GEN-3b. **What a membership authorizes.** A generic body may use an
+  operation only where every type its parameter can be has it. A
+  membership lists those types, or those values, so the body may use
+  what each of them has.
+
+  1. A membership of a type parameter in a set of types,
+     `requires T in {i64, f64}`, authorizes in the body (GEN-7, D2) an
+     operation that each listed type has a candidate for, `a < b` there,
+     and a conversion or a function-type match that every listed type
+     admits (GEN-7, D4).
+  2. Each [instance](#terms) selects its own candidate (GEN-5; GEN-7,
+     I1).
+  3. One that a listed type does not admit rejects at the declaration
+     (GEN-7, D2, D4): an operation with `operator.no_candidate`, a
+     conversion or a match with `type.mismatch`.
+  4. A membership of a generic value parameter,
+     `requires M in {.fast, .slow}`, authorizes in the body a call that
+     gives M as an [option](#terms) (GEN-6) where each listed value has
+     a candidate that admits it (GEN-7, D2), and each instance selects
+     its own (GEN-7, I1).
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.requires_membership
+
+  enum Mode { fast, slow, exact }
+
+  operator paced(value: i64) -> i64
+
+  impl const fn paced<const mode: Mode>(value: i64) -> i64 requires mode == .fast => value + 1
+
+  impl const fn paced<const mode: Mode>(value: i64) -> i64 requires mode == .slow => value + 2
+
+  const fn larger<T>(a: T, b: T) -> T requires T in {i64, f64} => if a < b { b } else { a }
+
+  const fn stepped<const M: Mode>(value: i64) -> i64 requires M in {.fast, .slow} => paced(value, mode: M)
+
+  const fn halved<T>(a: T) -> T requires T in {f64, str} {
+      # expect-error(operator, "operator.no_candidate")
+      return a / 2.0
+  }
+
+  const fn loose<const M: Mode>(value: i64) -> i64 requires M in {.fast, .exact} {
+      # expect-error(operator, "operator.no_candidate")
+      return paced(value, mode: M)
+  }
+
+  test membership {
+      assert larger(1, 2) == 2
+      assert larger(2.5, 1.5) == 2.5
+      assert stepped<.fast>(1) == 2
+      assert stepped(1, M: .slow) == 3
+  }
+  ```
+
+  `a < b` is authorized in `larger`, an `i64` and an `f64` each having a
+  candidate of `<`, and each instance selects its own. In `halved` a
+  `str` has no candidate of `/`, so the declaration rejects, whatever
+  it is called with. `stepped` may give `M` as the option `mode`: each
+  listed value has a candidate of `paced`. `loose` lists `.exact`,
+  which has none.
+
+  GEN-3c. **What a `requires` binds.** A `requires` tests what is
+  already resolved. An equality or an `any` that stands as a plain
+  conjunct may also resolve one generic parameter that nothing else
+  has.
+
+  1. A positive conjunctive equality may bind one unresolved generic
+     from known data, and so may a positive conjunctive `any` (GEN-10).
+  2. Under negation/disjunction it only tests already-resolved data: a
+     generic that nothing else resolves stays unresolved
+     (`generic.unresolved`, GEN-2).
+  3. Solve bindings to a fixed point; reject unresolved/conflicting
+     dependencies.
+  4. An equality of two constants there is the `==` a program evaluates,
+     and not their sameness (UNIT-13): with `const k: f64`,
+     `requires k == 0.0` holds where `k` is `-0.0`.
+  5. What `!=` is there is proposed (GEN-36). That a membership which
+     gives alternatives supplies a type is proposed too (GEN-34,
+     GEN-35).
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.requires_bindings
+
+  const fn fixed<T>() -> T requires T == i64 => 7
+
+  const fn nested<A, B>() -> list<A> requires A == list<B> && B == i64 => []
+
+  const fn other<T>() -> i64 requires !(T == i64) => 7
+
+  const fn split<T>() -> i64 requires T == i64 || T == f64 => 7
+
+  const fn clash<T>() -> i64 requires T == i64 && T == f64 => 7
+
+  const fn zero<const k: f64>() -> bool requires k == 0.0 => true
+
+  const fn negated() -> i64 {
+      # expect-error(type, "generic.unresolved")
+      return other()
+  }
+
+  const fn either() -> i64 {
+      # expect-error(type, "generic.unresolved")
+      return split()
+  }
+
+  const fn both() -> i64 {
+      # expect-error(constraint, "requires.unmet")
+      return clash()
+  }
+
+  test bindings {
+      let seven = fixed()
+      assert seven == 7
+      let lists: list<list<i64>> = nested()
+      assert lists == []
+      assert other<f64>() == 7
+      assert split<f64>() == 7
+      assert zero<0.0>()
+      assert zero<-0.0>()
+  }
+  ```
+
+  `fixed()` binds `T` as `i64`. `nested()` binds `B`, and then `A` as
+  `list<i64>`, whichever conjunct is written first. `other` and `split`
+  bind nothing: written, `other<f64>()` and `split<f64>()` hold, and
+  left to the `requires` neither is resolved. `clash` binds `T` as
+  `i64`, and its second equality does not hold. `zero<-0.0>()` holds:
+  `-0.0 == 0.0`.
+
+  GEN-3d. **`strip_null`.** `strip_null(T)` lets a `requires` speak of a
+  type without its `?`: of the `i64` in an `i64?`.
+
+  1. `strip_null(T)` is a type a `requires` reads: written where a type
+     is written there, as `Ps[arg]` is (GEN-17), and nowhere else, it
+     reads a type that is resolved and binds nothing.
+  2. It is T without its outer `?`: `strip_null(i64?)` is `i64`,
+     `strip_null(str)` is `str`, and `strip_null(list<i64?>)` is
+     `list<i64?>`, a `?` within a part untouched.
+  3. Where T is not yet resolved the form supplies no type.
+  4. Written elsewhere it is no type (`type.not_a_type`).
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.requires_strip_null
+
+  const fn numeric<T>(value: T) -> str requires strip_null(T) in {i64, f64} => "number"
+
+  const fn text() -> str {
+      # expect-error(constraint, "requires.unmet")
+      return numeric("a")
+  }
+
+  const fn local(value: i64) -> i64 {
+      # expect-error(type, "type.not_a_type")
+      let plain: strip_null(i64?) = value
+      return plain
+  }
+
+  test strip_null {
+      let held: i64? = 4
+      assert numeric(held) == "number"
+      assert numeric(1.5) == "number"
+  }
+  ```
+
+  `numeric(held)` holds: `strip_null(i64?)` is `i64`. `numeric(1.5)`
+  holds, an `f64` having no `?` to lose. A `str` is neither listed
+  type. In `local` the form stands outside a `requires`.
 - **GEN-4.** An operator has nominal identity `(module, name)`, or
   `(module, test, name)` where a named test declares it (TST-1), and owns public
   names/order, roles, generic relationships, and requirements, and the
@@ -5312,6 +5534,49 @@ expression; group a constant expression that uses them as operand data.
   core's IDX-7), whatever [option](#terms) the call gives, has the code
   `list.index`, in the category `type`. Its primary location is the
   index.
+- **GEN-34.** Proposed: a [membership](#terms) may give alternatives for
+  how an argument's type relates to its parameter's,
+  `As[arg] in {Ps[arg], list<Ps[arg], N>}`. Where nothing else has
+  resolved the parameter's type, the alternatives supply candidate
+  types for it, and the call takes its one best interpretation.
+
+  1. Where nothing else has resolved a parameter's type, a membership
+     that gives alternatives for how its argument's type relates to it,
+     `As[arg] in {Ps[arg], list<Ps[arg], N>}`, standing as a positive
+     conjunct or as the body of an `each` that does (GEN-10), supplies
+     candidate types for that parameter.
+  2. Alternatives are compared as GEN-12 compares
+     [candidates](#terms), with a
+     structure more specific than a bare variable.
+  3. Alternatives are tested against the argument, known parameter and
+     result types (GEN-2, FN-17), and shared bindings across the call.
+  4. Where a more specific choice contradicts those types, the next
+     most specific compatible choice is considered.
+  5. A matching alternative that gives no binding supplies no type by
+     itself.
+  6. The call must have a unique best compatible interpretation.
+  7. Equally specific or incomparable best interpretations with
+     different bindings or whole and member choices are ambiguous,
+     regardless of declaration order.
+
+  Proposed illustration, bounded fragment, for the membership above: a
+  `list<i64, 2>` argument first supplies `i64` for `Ps[arg]`. If a
+  known type excludes that choice, the bare alternative can supply
+  `list<i64, 2>` instead. An `i64` fits only the bare alternative.
+- **GEN-35.** Proposed: the types GEN-34 resolves are what a function
+  given bare is resolved by, an [operator](#terms) or a generic function
+  given with no types written (FN-17).
+
+  1. The types so resolved are those the call's other arguments give the
+     parameters of a function given bare (FN-17): they select an
+     operator's [candidate](#terms), and a generic function takes its
+     [generic arguments](#terms) from them.
+  2. An alternative that names `strip_null(Ps[arg])` supplies no type
+     where `Ps[arg]` is not resolved (GEN-3d), so a function given bare,
+     an operator or a generic function, resolves through the
+     alternatives that remain (FN-17).
+- **GEN-36.** Proposed: in a `requires`, `a != b` is `!(a == b)`, and
+  binds nothing.
 
 A symbol is the call of a core identity, and a chain of `&&` or of `||`
 one call: EXPR-19 and EXPR-20 say which. GEN-19 to GEN-21 say which
@@ -6201,14 +6466,14 @@ alternative: `xn` is a dictionary of the parameter's own type,
 argument is a dictionary of either listed type and the `any` holds for
 none (`requires.unmet`).
 
-Proposed illustration (GEN-3, FN-17), with `keyed` above, `prices` and
+Proposed illustration (GEN-34, GEN-35, FN-17), with `keyed` above, `prices` and
 `costs` connections of `dict<str, f64>`, and
 `operator total<L, R, O>(lhs: L, rhs: R) -> O` with a candidate over two
 `f64` returning `f64` and one over an `f64` and a `dict<str, f64>`
 returning `dict<str, f64>`:
 `keyed(total, prices, costs)` gives `total` bare, and `costs` fits the
 `each`'s alternatives; the two that name `strip_null(Ps[arg])` supply
-nothing, `Ps[arg]` being unresolved (GEN-3). Of the two that remain, the
+nothing, `Ps[arg]` being unresolved (GEN-35). Of the two that remain, the
 more specific, `dict<K, Ps[arg]>`, resolves the type of `rhs` as `f64`,
 and the call selects the candidate over two `f64`. In a place expecting
 `dict<str, dict<str, f64>>`, that
