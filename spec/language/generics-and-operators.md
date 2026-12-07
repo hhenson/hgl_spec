@@ -415,15 +415,16 @@ expression; group a constant expression that uses them as operand data.
 
   GEN-2a. **A struct's generic arguments.** An application of a generic
   struct writes every argument or none. What it writes decides them. A
-  type that writes none stands only where each parameter has a default
-  (GEN-10 for a pack). A constructor that writes none infers them, from
-  the type expected and then from its fields.
+  type that writes none stands only where each parameter has a default,
+  or where the struct's only parameter is a pack that admits none:
+  `Row`, for `struct Row<...Ts>` (GEN-10). A constructor that writes
+  none infers them: from the type expected, then from its fields.
 
   1. A generic struct application supplies all arguments or infers them
      from constructor fields and expected type.
   2. Partial applications and `_` struct arguments are not admitted: an
-     application that gives another number of arguments than the struct
-     takes rejects (`generic.argument_count`, GEN-10).
+     application that gives another number of arguments rejects
+     (`generic.argument_count`, GEN-10).
   3. A type position, a parent included, has nothing to infer from and
      supplies them: `value: Box` rejects where `Box(value: 7)` infers
      (`generic.argument_count`).
@@ -504,7 +505,7 @@ expression; group a constant expression that uses them as operand data.
   ```
 
   `Box(value: 7)` is a `Box<i64>`, from its field, and for `real` a
-  `Box<f64>`, the type expected: in `expected`, `"a"` does not fit it.
+  `Box<f64>`, the type expected: in `expected`, `"a"` does not fit.
   `written` writes `f64` and makes a `Box<f64>`, which its place does
   not take. `Pair`'s first field decides `T`: as `f64`, which `2` is
   taken as, and in `mixed` as `i64`. The `window` of `total` is a
