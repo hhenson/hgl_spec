@@ -5070,10 +5070,11 @@ expression; group a constant expression that uses them as operand data.
   whatever `x` is, so `grow<0>(3)` makes `grow<0>`, `grow<1>` and on
   without end, and rejects at that call, though a run of it would
   return 3.
-- **GEN-14.** A `<` written directly after a name may open
-  [generic arguments](#terms); a `<` set apart from it compares. This
-  rule says which it is, from how it is written and what the name is,
-  how the arguments inside are read, and where they close.
+- **GEN-14.** In an expression, a `<` written directly after a name
+  may open [generic arguments](#terms), and a `<` set apart from it
+  compares. This rule says which it is, from how it is written and
+  what the name is, how the arguments inside are read, and where they
+  close.
 
   Accepted illustration and deliberate rejections, complete module:
 
@@ -5110,9 +5111,8 @@ expression; group a constant expression that uses them as operand data.
   `limit` is a constant, so `limit < 3` compares. In `Box<i64>(...)`
   and `count<i64>(3)` the `<` directly follows a generic type and a
   generic function, and opens arguments. `count<3` is written the same
-  way, so its `<` opens arguments too, and `3` with nothing after it is
-  none: it is not read again as a comparison. Set apart, `count < 3`
-  would be one. `Box < 3` is set apart as well, but `Box` is a type's
+  way: its `<` opens arguments, `3` with nothing after it is none, and
+  it is not read again as a comparison. `Box < 3` compares a type's
   name, which `<` does not order.
 
   1. Retain `<...>` for generic arguments.
@@ -5120,14 +5120,18 @@ expression; group a constant expression that uses them as operand data.
      to a generic type, function, or [operator](#terms) in an
      expression, `<` opens generic arguments rather than a comparison.
      Directly following is with no whitespace, comment, line break or
-     line continuation between the name and the `<`. In an expression
-     a `<` that stands apart from the name before it is a comparison
-     (LEX-27).
+     line continuation between the two. LEX-27 asks it twice of a call
+     or a constructor: the `<` touches the name, and the `(` touches
+     the `>`. With a gap at either, `Box <i64>(value: 7)` or
+     `Box<i64> (value: 7)`, there is no application, and it rejects;
+     so does the type `Box <i64>`. In an expression a `<` that stands
+     apart from the name before it is a comparison (LEX-27).
   3. Reject an invalid application without comparison fallback
      (`generic.invalid_application`): a `<` that directly follows such
      a name and opens no arguments.
-  4. Ordinary `<` and `>` do not order type names. A generic type's
-     name before a `<`, though set apart, rejects the same way.
+  4. Ordinary `<` and `>` do not order type names. A comparison whose
+     left operand is a generic type's name, `Box < 3`, rejects the same
+     way (`generic.invalid_application`).
   5. The table names the sub-rules.
 
   | Case | Rejects with | Sub-rule |
