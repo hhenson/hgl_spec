@@ -822,12 +822,13 @@ and the `...` of a `value_tuple_member` stand for.
   delta: a size of 3 as the list arrives, null where one position
   changes, and 2, not -1, where the last is dropped.
 
-  TYPE-16f. **A list's delta: its positions.** A position in a delta is
-  counted from the start. One below zero, past a fixed list's bounds,
-  or in `updated` at or past a size the delta gives rejects where it
-  is [constant](#terms); otherwise the write that publishes it fails.
+  TYPE-16f. **A list's delta: its positions.** Positions count from
+  the start. One is outside the list below zero, past a fixed list's
+  bounds, or in `updated` at or past a size the delta gives. Where the
+  compiler sees that, the delta rejects; otherwise the write that
+  publishes it fails.
 
-  1. A position is constant where the sequence written for the
+  1. A position is [constant](#terms) where the sequence written for the
      property in the delta's constructor gives it as a compile-time
      constant (GEN-8, UNIT-13), whose value the compiler sees,
      `updated: [0: 5]`. Any other is made as the program runs,
