@@ -36,7 +36,7 @@ target build metadata is not.
 The hard reserved words are listed in [source text](source-text.md); LEX-9
 admits one as a member name.
 
-## Agreed rules
+## Rules
 
 - **UNIT-1.** A file names one module and optionally one part. An assembled
   module has one declaration scope, at most one unnamed file, and unique part
