@@ -6314,55 +6314,238 @@ expression; group a constant expression that uses them as operand data.
   for each case. In `either` the instance for `plus` selects the
   candidate for the law, and the instance for `add` the other.
 
-- **GEN-19.** Index and member syntax bind `getitem_` and
-  `getattr_` wherever a value or a connection is read by an index or a
-  member. `x[k]` is `getitem_(x, k)`. `x.name` is
-  `getattr_(x, "name")`, the member's name given as a `str` constant. Core
-  declares both identities and owns the candidates of the language's own
-  types; EXPR-7 and ERR-6 are those candidates' contract. The table says
-  which candidate each read calls, and which reads are none. A candidate declared for another type
-  gives that type the syntax, selected as any candidate is (GEN-5).
-  `getattr_(x, name)` written with a name that is a constant
-  (CTRL-15) is the read `x.name` and binds as that read does: of a
-  connection's field it is the structural projection. An
-  assignment into a place, `row[0] = 1` or `point.x = 1`, calls neither:
-  GEN-20 says what it binds. Nor does a place of the language's own
-  types that holds an ordinary value, given to a `var` parameter
-  (FN-15). A place that a program's candidate reads is read, as GEN-20
-  says, and so is a place in a connection, as GEN-21 says. An
-  implied member, `.buy`, and a qualified name are no projection.
+- **GEN-19.** Brackets and a dot read a part of a value or of a
+  [connection](#terms). Such a read is a call of an identity,
+  `getitem_` or `getattr_`, but for a child read in a hook, which is an
+  endpoint, and the language's own forms (GEN-19c). This rule says
+  which [candidate](#terms) each read calls, and how a program's own
+  type takes the syntax.
 
-  | Read | Binding |
-  | --- | --- |
-  | Of an ordinary value, wherever value code runs: a value function, a hook, a test, a constant expression, or a value fixed where a graph is built (FN-3) | The value candidate |
-  | An ordinary tuple's position; a field of an `error` | The value candidate, its index or name a constant |
-  | Atomic projection of a connection (EXPR-7) | The lifted call of the value candidate (FN-6) |
-  | A child of a structural connection by a key or an index that is itself a connection (GEN-21, TIME-10) | The temporal candidate, the key its input, or the value candidate lifted (FN-6) where the type declares no temporal one |
-  | Structural projection of a connection, in composition (EXPR-7) | The temporal candidate, or the value candidate lifted (FN-6) where the type declares no temporal one; core's selects the child connection and creates no node, but for an index of a list that grows which GEN-21 has followed as a connection is |
-  | In a hook, a child of a type with children, `parts[i]` or `quote.bid`, a `ref` parameter's child among them (ERR-14, TIME-9, FN-16) | No call: it is an endpoint, and ERR-14 says how its payload is read |
-  | A property of a capability (TIME-8), of a native type (NATIVE-6) or of a `delta<T>` (TYPE-16); `.value` and `.error` of a result (ERR-3) or of a capture (ERR-7) | No call: each is the language's own form, and takes no candidate |
-
-  Accepted illustration, a fragment; the parameter names are those core's
-  declarations give. Conformance planned:
+  Accepted illustration and deliberate rejections, complete module:
 
   ```hgl
-  struct Track { points: list<f64> }
+  module examples.index_and_member_reads
+
   struct Quote {
       bid: f64
       ask: f64
   }
 
-  impl const fn getitem_(container: Track, key: i64) -> f64 => container.points[key]
+  const fn third(values: list<f64>) -> f64 => values[2]
 
-  const fn third(values: list<f64>) -> f64 => values[2]   # core's candidate for a list
-  const fn first(track: Track) -> f64 => track[0]         # the candidate above
-  fn bid(quote: Quote) -> f64 => quote.bid                # structural: core's candidate, no node
-  const fn moved(track: Track) -> Track {
-      var next = track
-      next.points[0] = 0.0                                # a place: GEN-20
-      return next
+  const fn spread(quote: Quote) -> f64 => quote.ask - quote.bid
+
+  fn bid(quote: Quote) -> f64 => quote.bid
+
+  const fn missing(quote: Quote) -> f64 {
+      # expect-error(name, "member.unknown")
+      return quote.mid
+  }
+
+  const fn past(pair: tuple<i64, str>) -> str {
+      # expect-error(type, "tuple.index")
+      return pair[2]
+  }
+
+  test index_and_member_reads {
+      assert third([1.0, 2.0, 3.0]) == 3.0
+      assert spread(Quote(bid: 1.0, ask: 3.0)) == 2.0
+      assert eval bid(quote: [Quote(bid: 1.0, ask: 3.0)]) == [1.0]
   }
   ```
+
+  `values[2]` is `getitem_(values, 2)` and `quote.ask` is
+  `getattr_(quote, "ask")`: each calls core's candidate for an ordinary
+  value. In `bid` the member is read of a connection, and selects its
+  child. `quote.mid` names no field and `pair[2]` is past the tuple's
+  end: each rejects as EXPR-7 has it (condition 5).
+
+  1. Index and member syntax bind `getitem_` and `getattr_` wherever a
+     value or a connection is read by an index or a member.
+  2. `x[k]` is `getitem_(x, k)`.
+  3. `x.name` is `getattr_(x, "name")`, the member's name given as a
+     `str` constant.
+  4. Core declares both identities and owns the candidates of the
+     language's own types; EXPR-7 and ERR-6 are those candidates'
+     contract.
+  5. A candidate declared for another type gives that type the syntax,
+     selected as any candidate is (GEN-5): a read that none
+     [admits](#terms) rejects (`operator.no_candidate`). The language's
+     own types keep the narrower codes of EXPR-7 (`type.mismatch`,
+     `member.unknown`, `tuple.index`).
+  6. The tables say which candidate each read calls (GEN-19a), and
+     which reads are none (GEN-19c).
+
+  | Of a read | Detail |
+  | --- | --- |
+  | The candidate it calls, by what is read and where | GEN-19a |
+  | `getattr_` written with a name that is a constant | GEN-19b |
+  | What calls neither: a write, a place given to a `var` parameter, a hook's child, and the language's own forms | GEN-19c |
+
+  Accepted illustration of condition 5, a fragment; the parameter names
+  are those core's declarations give. Conformance planned:
+
+  ```hgl
+  struct Track { points: list<f64> }
+
+  impl const fn getitem_(container: Track, key: i64) -> f64 => container.points[key]
+
+  const fn first(track: Track) -> f64 => track[0]         # the candidate above
+  ```
+
+  GEN-19a. **The candidate a read calls.** Which candidate a read calls
+  turns on what is read, an ordinary value or a connection, and, of a
+  connection, on whether the read selects a child or computes from the
+  whole payload.
+
+  1. The table says which candidate each read calls.
+
+  | Read | Binding |
+  | --- | --- |
+  | Of an ordinary value, wherever value code runs: a value function, a hook, a test, a constant expression, or a value fixed where a graph is built (FN-3) | The [value candidate](#terms) |
+  | An ordinary tuple's position; a field of an `error` | The value candidate, its index or name a constant |
+  | Atomic projection of a connection (EXPR-7) | The [lifted](#terms) call of the value candidate (FN-6) |
+  | A child of a structural connection by a key or an index that is itself a connection (GEN-21, TIME-10) | The [temporal candidate](#terms), the key its input, or the value candidate lifted (FN-6) where the type declares no temporal one |
+  | Structural projection of a connection, in [composition](#terms) (EXPR-7) | The temporal candidate, or the value candidate lifted (FN-6) where the type declares no temporal one; core's selects the child connection and creates no node, but for an index of a list that grows which GEN-21 has followed as a connection is |
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.read_candidates
+
+  struct Quote {
+      bid: f64
+      ask: f64
+  }
+
+  const TABLE: list<i64> = [1, 2, 3]
+
+  const SECOND: i64 = TABLE[1]
+
+  const fn label(pair: tuple<i64, str>) -> str => pair[1]
+
+  fn scaled(price: f64, const weights: list<f64>) -> f64 => price * weights[0]
+
+  fn bid(quote: Quote) -> f64 => quote.bid
+
+  fn whole_bid(quote: atomic<Quote>) -> f64 => quote.bid
+
+  fn price_of(prices: dict<str, f64>, symbol: str) -> f64 => prices[symbol]
+
+  test read_candidates {
+      assert SECOND == 2
+      assert label((1, "a")) == "a"
+      assert eval scaled{weights: [2.0, 3.0]}(price: [1.5]) == [3.0]
+      assert eval bid(quote: [Quote(bid: 1.0, ask: 3.0)]) == [1.0]
+      assert eval whole_bid(quote: [Quote(bid: 1.0, ask: 3.0)]) == [1.0]
+      assert eval price_of(prices: [{"a": 2.0}], symbol: ["a"]) == [2.0]
+  }
+  ```
+
+  `TABLE[1]`, in a constant expression, `pair[1]`, a tuple's position,
+  and `weights[0]`, of a value fixed where the graph is built, read
+  ordinary values. `bid` is a structural projection: it selects the
+  child `bid` and makes no node. `whole_bid` reads the same member of an
+  `atomic<Quote>`, which has no children: an atomic projection, the
+  value candidate lifted. In `price_of` the key is itself a connection,
+  and an input of the candidate.
+
+  GEN-19b. **`getattr_` written with a constant name.** A loop over a
+  struct's fields has each field's name as a constant, and reads the
+  field by a written call. That call is the member read.
+
+  1. `getattr_(x, name)` written with a name that is a constant
+     (CTRL-15) is the read `x.name` and binds as that read does.
+  2. Of a structural connection's field it is the structural
+     projection.
+
+  Accepted illustration, a fragment, with `Quote` above. Conformance
+  planned:
+
+  ```hgl
+  const fn total(quote: Quote) -> f64 {
+      var sum = 0.0
+      for name in quote { sum += getattr_(quote, name) }
+      return sum
+  }
+  ```
+
+  In the [pass](#terms) where `name` is `"bid"`, the call is the read
+  `quote.bid`.
+
+  GEN-19c. **What calls neither.** A write calls neither `getitem_` nor
+  `getattr_`. Some reads call no candidate either: a hook's child,
+  which is an endpoint, and the language's own forms.
+
+  1. An assignment into a place, `row[0] = 1` or `point.x = 1`, calls
+     neither: GEN-20 says what it binds.
+  2. Nor does a place of the language's own types that holds an
+     ordinary value, given to a `var` parameter (FN-15).
+  3. A place that a program's candidate reads is read, as GEN-20 says,
+     and so is a place in a connection, as GEN-21 says.
+  4. An implied member, `.buy`, and a qualified name are no projection.
+  5. The table says which reads are none.
+
+  | Read | Binding |
+  | --- | --- |
+  | In a hook, a child of a type with children, `parts[i]` or `quote.bid`, a `ref` parameter's child among them (ERR-14, TIME-9, FN-16) | No call: it is an endpoint, and ERR-14 says how its payload is read |
+  | A property of a capability (TIME-8), of a native type (NATIVE-6) or of a `delta<T>` (TYPE-16); `.value` and `.error` of a result (ERR-3) or of a capture (ERR-7) | No call: each is the language's own form, and takes no candidate |
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.reads_without_a_call
+
+  enum Side { buy, sell }
+
+  struct Quote {
+      bid: f64
+      ask: f64
+  }
+
+  const fn bump(var n: i64) { n += 1 }
+
+  const fn moved(xs: list<i64>) -> list<i64> {
+      var next = xs
+      next[0] = 0
+      bump(next[1])
+      return next
+  }
+
+  const fn buy_side() -> Side => Side.buy
+
+  const fn is_buy(side: Side) -> bool => side == .buy
+
+  const fn price(prices: dict<str, f64>, key: str) -> f64 {
+      let found = get(prices, key)
+      if is_ok(found) { return found.value }
+      return 0.0
+  }
+
+  fn mid(quote: Quote) -> f64 {
+      when all_valid(quote) { return (quote.bid + quote.ask) / 2.0 }
+  }
+
+  fn stamped(value: f64) -> datetime {
+      inject clock
+      when modified(value) { return clock.evaluation_time }
+  }
+
+  test reads_without_a_call {
+      assert moved([5, 6]) == [0, 7]
+      assert is_buy(buy_side())
+      let prices: dict<str, f64> = ["a": 2.0]
+      assert price(prices, "a") == 2.0
+      assert eval mid(quote: [Quote(bid: 1.0, ask: 3.0)]) == [2.0]
+  }
+  ```
+
+  In `moved`, `next[0] = 0` is a write (GEN-20), and `next[1]` is given
+  to a `var` parameter as a place. `Side.buy` is a qualified name and
+  `.buy` an implied member. `found.value` is the result's own form. In
+  the hook of `mid`, `quote.bid` and `quote.ask` are endpoints, each
+  read where the sum requires its value. `clock.evaluation_time` is a
+  property of a capability.
 - **GEN-20.** An assignment into a place, `x[k] = v` or `x.name = v`,
   is a call of `setitem_` or `setattr_`, as a read is a call of
   `getitem_` or `getattr_` (GEN-19). The place may hold an ordinary
