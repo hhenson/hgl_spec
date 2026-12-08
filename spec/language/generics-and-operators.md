@@ -5316,9 +5316,74 @@ expression; group a constant expression that uses them as operand data.
   Deliberate rejection, bounded fragment: `flagged<limit > 1>()` closes
   its list after `limit`, and what is left is no application
   (GEN-14, condition 3).
-- **GEN-15.** Constraint negation binds before conjunction, which binds before
-  disjunction: `A || B && C` means `A || (B && C)`, for Boolean constraints
-  A, B, and C. Evaluate binding equalities under GEN-3's restrictions.
+- **GEN-15.** A `requires` joins its terms with `!`, `&&` and `||`.
+  This rule says how they group where no parentheses are written, and
+  that the grouping decides which equalities may bind.
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.constraint_precedence
+
+  const fn either<T>(value: T) -> str requires T == i64 || T == f64 && T == str => "either"
+
+  const fn grouped<T>(value: T) -> str requires (T == i64 || T == f64) && T == str => "grouped"
+
+  const fn other<T>(value: T) -> str requires !T in {i64} && T in {i64, f64} => "other"
+
+  const fn bound<T>() -> T requires T == i64 && T in {i64, f64} => 7
+
+  const fn loose<T>() -> i64 requires T == i64 || T == f64 && T == f64 => 7
+
+  const fn real() -> str {
+      # expect-error(constraint, "requires.unmet")
+      return either(1.5)
+  }
+
+  const fn whole() -> str {
+      # expect-error(constraint, "requires.unmet")
+      return grouped(1)
+  }
+
+  const fn text() -> str {
+      # expect-error(constraint, "requires.unmet")
+      return other("a")
+  }
+
+  const fn unbound() -> i64 {
+      # expect-error(type, "generic.unresolved")
+      return loose()
+  }
+
+  test constraint_precedence {
+      assert either(1) == "either"
+      assert other(1.5) == "other"
+      let seven = bound()
+      assert seven == 7
+      assert loose<i64>() == 7
+  }
+  ```
+
+  The `requires` of `either` is `T == i64 || (T == f64 && T == str)`:
+  it holds of an `i64`, and of an `f64` it does not, the second group
+  asking a `str` as well. `grouped` writes the other grouping, which no
+  type meets. In `other` the `!` takes `T in {i64}` alone: an `f64`
+  holds, and a `str`, no `i64` but not listed either, does not. The
+  equality of `bound` stands as a conjunct of the whole `requires`, and
+  binds `T`. Those of `loose` stand under `||`, so they only test:
+  `loose()` leaves `T` unresolved, and `loose<i64>()` holds.
+
+  1. Constraint negation binds before conjunction, which binds before
+     disjunction: `A || B && C` means `A || (B && C)`, for Boolean
+     constraints A, B, and C.
+  2. Evaluate binding equalities under GEN-3's restrictions: an
+     equality that the grouping leaves a positive conjunct may bind,
+     and one it puts under a negation or a disjunction only tests
+     (GEN-3c). A generic that none binds stays unresolved
+     (`generic.unresolved`).
+  3. A `requires` so grouped that does not hold has the outcomes of
+     GEN-3, condition 3: for a function's call or a struct's
+     application, `requires.unmet`.
 - **GEN-16.** A `requires` may hold a term written as a call,
   `label(T) -> str`. This rule says what such a term means: a
   [constraint predicate](#terms), which tests what is known where the
