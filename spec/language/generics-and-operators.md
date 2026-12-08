@@ -5129,9 +5129,9 @@ expression; group a constant expression that uses them as operand data.
   3. Reject an invalid application without comparison fallback
      (`generic.invalid_application`): a `<` that directly follows such
      a name and opens no arguments.
-  4. Ordinary `<` and `>` do not order type names. A comparison whose
-     left operand is a generic type's name, `Box < 3`, rejects the same
-     way (`generic.invalid_application`).
+  4. Ordinary `<` and `>` do not order type names. A `<` comparison
+     whose left operand is a generic type's name, `Box < 3`, rejects
+     the same way (`generic.invalid_application`).
   5. The table names the sub-rules.
 
   | Case | Rejects with | Sub-rule |
