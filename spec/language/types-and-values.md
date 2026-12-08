@@ -12,10 +12,10 @@ first uses it.
 
 | Term | Reading | Rule |
 | --- | --- | --- |
-| Ordinary value type | A type written with no `rolling_window`, `atomic` or `signal` at any depth. A dictionary's value and the argument of `delta` are any type | TYPE-12 |
+| Ordinary value type | A type written with no `rolling_window`, `atomic` or `signal` at any depth, but inside the argument of a `delta`, which is any type: `delta<atomic<list<i64>?>>` is an ordinary value type. A dictionary's value is any type too, and the dictionary is an ordinary value type only where its value is one | TYPE-12 |
 | Type of its own | Of a delta: a type the language has for that T alone, read by its properties, as a set's delta is. Other deltas are a type the language already has, as a scalar's, which is the scalar | TYPE-16 |
-| Optional | The delta of a nullable or of an `atomic<W?>`: a type of its own with the one property `value`, which holds what was published, a null among them | TYPE-16 |
-| Constant | Of a position a delta's constructor writes: given as a compile-time constant, whose value the compiler sees, `updated: [0: 5]` | TYPE-16 |
+| Optional | Of a delta: the delta of a nullable ordinary value type or of an `atomic<W?>`. It is a type of its own with the one property `value`, which holds what was published, a null among them | TYPE-16 |
+| Constant | Of an entry written in a property's sequence in a delta's constructor, a position, a key or a member: given as a compile-time constant, whose value the compiler sees, `updated: [0: 5]` | TYPE-16 |
 | Malformed | Of a delta: it names one member, key or position both as added or updated and as removed | TYPE-16 |
 
 ## Grammar
@@ -530,8 +530,8 @@ and the `...` of a `value_tuple_member` stand for.
   | --- | --- | --- |
   | A T whose delta is another type, or that has none | `delta.unsupported_shape` | TYPE-16a |
   | A delta that is a [type of its own](#terms) | | TYPE-16b |
-  | The properties of each such delta | | TYPE-16c |
-  | Its constructor | `delta.argument_name` | TYPE-16d |
+  | The properties of each such delta | `member.unknown` | TYPE-16c |
+  | Its constructor | `delta.argument_name`; `delta.duplicate_argument` | TYPE-16d |
   | A list's delta: its size | | TYPE-16e |
   | A list's delta: its positions | `delta.index_bounds`; `value.index_out_of_range` | TYPE-16f |
   | A published null | | TYPE-16g |
@@ -653,8 +653,10 @@ and the `...` of a `value_tuple_member` stand for.
      `value` is a `delta<W>?`, a `W?` too, as `delta<W>` is W.
   2. A list's and a dictionary's delta name their changes `updated`, and
      not `modified`, which is the endpoint operation.
+  3. A read of a name that is no property rejects (`member.unknown`,
+     EXPR-7).
 
-  Accepted illustration, complete module:
+  Accepted illustration and deliberate rejection, complete module:
 
   ```hgl
   module examples.delta_properties
@@ -662,6 +664,11 @@ and the `...` of a `value_tuple_member` stand for.
   struct Quote {
       bid: f64
       ask: f64
+  }
+
+  const fn changed(change: delta<list<i64>>) -> dict<i64, i64> {
+      # expect-error(name, "member.unknown")
+      return change.modified
   }
 
   test delta_properties {
@@ -680,8 +687,9 @@ and the `...` of a `value_tuple_member` stand for.
   }
   ```
 
-  `listed` changes position 0 to 4 and removes position 1, and its size
-  did not move. `quoted` changes `bid` alone: `ask` is null.
+  `listed` changes position 0 and removes position 1; its size did not
+  move. `quoted` changes `bid` alone. `changed` reads `modified`, no
+  property of a list's delta.
 
   TYPE-16d. **Constructing a delta.** A delta that is a type of its own
   is made by naming its properties. One that is another type is
@@ -693,15 +701,18 @@ and the `...` of a `value_tuple_member` stand for.
      `delta<dict<i64, i64>>(updated: [7: 10], removed: [9])`,
      `delta<Quote>(bid: 1.0)`, `delta<i64?>(value: 7)`,
      `delta<atomic<list<i64>?>>(value: [1, 2])`.
-  2. A property left out is empty, or null for a struct's field, a
+  2. An argument that names no property of the delta rejects
+     (`delta.argument_name`), and one given twice rejects
+     (`delta.duplicate_argument`).
+  3. A property left out is empty, or null for a struct's field, a
      nullable's or an atomic's `value`, and a list's `size_modified`.
-  3. A delta that is another type the language has (a scalar's, a
+  4. A delta that is another type the language has (a scalar's, a
      tuple's, a window's of a non-nullable V, or the delta of an
      `atomic<V>` with a non-nullable V, which is V) has no constructor:
      `delta<T>(...)` for such a T rejects (`delta.argument_name`), where
      it names a property and in the empty form alike, and the value is
      written as its type writes it, `3` or a tuple.
-  4. The delta of a window of a nullable V is written as TYPE-11 gives
+  5. The delta of a window of a nullable V is written as TYPE-11 gives
      it: `delta<f64?>(value: 3.0)` for a scalar V, and
      `delta<atomic<list<i64>?>>(value: [1, 2])` for a composite one.
 
@@ -713,6 +724,16 @@ and the `...` of a `value_tuple_member` stand for.
   struct Quote {
       bid: f64
       ask: f64
+  }
+
+  const fn unknown() -> delta<list<i64>> {
+      # expect-error(name, "delta.argument_name")
+      return delta<list<i64>>(modified: [0: 4])
+  }
+
+  const fn twice() -> delta<set<str>> {
+      # expect-error(name, "delta.duplicate_argument")
+      return delta<set<str>>(added: ["a"], added: ["b"])
   }
 
   const fn scalar() -> delta<i64> {
@@ -745,8 +766,9 @@ and the `...` of a `value_tuple_member` stand for.
   }
   ```
 
-  The three rejections are the constructor form of a delta that is no
-  type of its own: an `i64`, a `tuple<i64, str>` and a window's `i64`,
+  `unknown` names `modified`, no property of a list's delta, and `twice`
+  gives `added` twice. The other three rejections are the constructor
+  form of a delta that is no type of its own: an `i64`, a `tuple<i64, str>` and a window's `i64`,
   written `3` or `(1, "a")`. Deliberate rejection, bounded fragment:
   `delta<rolling_window<i64, 2>>(gone: 3)` rejects alike.
 
@@ -801,11 +823,11 @@ and the `...` of a `value_tuple_member` stand for.
   changes, and 2, not -1, where the last is dropped.
 
   TYPE-16f. **A list's delta: its positions.** A position in a delta is
-  counted from the start, and may lie outside the list. Where the
-  compiler sees the position the delta rejects; otherwise the write
-  that publishes it fails.
+  counted from the start. One below zero, past a fixed list's bounds,
+  or in `updated` at or past a size the delta gives rejects where it
+  is [constant](#terms); otherwise the write that publishes it fails.
 
-  1. A position is [constant](#terms) where the sequence written for the
+  1. A position is constant where the sequence written for the
      property in the delta's constructor gives it as a compile-time
      constant (GEN-8, UNIT-13), whose value the compiler sees,
      `updated: [0: 5]`. Any other is made as the program runs,
@@ -861,12 +883,11 @@ and the `...` of a `value_tuple_member` stand for.
   }
   ```
 
-  `past` and `below` write constant positions, and reject. In `placed`
-  the position is made as the program runs: 1 is written, and 2 and -1
-  fail the write.
+  `past` and `below` reject. In `placed`, made as the program runs, 1
+  is written, and 2 and -1 fail the write.
 
-  TYPE-16g. **A published null.** In a delta, null means that nothing
-  was published there. So a nullable's delta has to say apart a null
+  TYPE-16g. **A published null.** In a delta's place, null means that
+  nothing was published there. So a nullable's delta has to say apart a null
   that was published: it is its empty form.
 
   1. A nullable's delta is an optional, and so is that of an
