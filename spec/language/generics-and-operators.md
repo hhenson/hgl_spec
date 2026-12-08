@@ -6315,12 +6315,13 @@ expression; group a constant expression that uses them as operand data.
   candidate for the law, and the instance for `add` the other.
 
 - **GEN-19.** Brackets and a dot read a part of a value or of a
-  [connection](#terms). Each such read is a call of an identity,
-  `getitem_` or `getattr_`. This rule says which
-  [candidate](#terms) each read calls, which reads call none, and how a
-  program's own type takes the syntax.
+  [connection](#terms). Such a read is a call of an identity,
+  `getitem_` or `getattr_`, but for a child read in a hook, which is an
+  endpoint, and the language's own forms (GEN-19c). This rule says
+  which [candidate](#terms) each read calls, and how a program's own
+  type takes the syntax.
 
-  Accepted illustration, complete module:
+  Accepted illustration and deliberate rejections, complete module:
 
   ```hgl
   module examples.index_and_member_reads
@@ -6336,6 +6337,16 @@ expression; group a constant expression that uses them as operand data.
 
   fn bid(quote: Quote) -> f64 => quote.bid
 
+  const fn missing(quote: Quote) -> f64 {
+      # expect-error(name, "member.unknown")
+      return quote.mid
+  }
+
+  const fn past(pair: tuple<i64, str>) -> str {
+      # expect-error(type, "tuple.index")
+      return pair[2]
+  }
+
   test index_and_member_reads {
       assert third([1.0, 2.0, 3.0]) == 3.0
       assert spread(Quote(bid: 1.0, ask: 3.0)) == 2.0
@@ -6346,7 +6357,8 @@ expression; group a constant expression that uses them as operand data.
   `values[2]` is `getitem_(values, 2)` and `quote.ask` is
   `getattr_(quote, "ask")`: each calls core's candidate for an ordinary
   value. In `bid` the member is read of a connection, and selects its
-  child.
+  child. `quote.mid` names no field and `pair[2]` is past the tuple's
+  end: each rejects as EXPR-7 has it (condition 5).
 
   1. Index and member syntax bind `getitem_` and `getattr_` wherever a
      value or a connection is read by an index or a member.
@@ -6357,7 +6369,10 @@ expression; group a constant expression that uses them as operand data.
      language's own types; EXPR-7 and ERR-6 are those candidates'
      contract.
   5. A candidate declared for another type gives that type the syntax,
-     selected as any candidate is (GEN-5).
+     selected as any candidate is (GEN-5): a read that none
+     [admits](#terms) rejects (`operator.no_candidate`). The language's
+     own types keep the narrower codes of EXPR-7 (`type.mismatch`,
+     `member.unknown`, `tuple.index`).
   6. The tables say which candidate each read calls (GEN-19a), and
      which reads are none (GEN-19c).
 
@@ -6365,7 +6380,7 @@ expression; group a constant expression that uses them as operand data.
   | --- | --- |
   | The candidate it calls, by what is read and where | GEN-19a |
   | `getattr_` written with a name that is a constant | GEN-19b |
-  | What is no call: a write, a place given to a `var` parameter, and the language's own forms | GEN-19c |
+  | What calls neither: a write, a place given to a `var` parameter, a hook's child, and the language's own forms | GEN-19c |
 
   Accepted illustration of condition 5, a fragment; the parameter names
   are those core's declarations give. Conformance planned:
@@ -6441,7 +6456,8 @@ expression; group a constant expression that uses them as operand data.
 
   1. `getattr_(x, name)` written with a name that is a constant
      (CTRL-15) is the read `x.name` and binds as that read does.
-  2. Of a connection's field it is the structural projection.
+  2. Of a structural connection's field it is the structural
+     projection.
 
   Accepted illustration, a fragment, with `Quote` above. Conformance
   planned:
@@ -6457,8 +6473,9 @@ expression; group a constant expression that uses them as operand data.
   In the [pass](#terms) where `name` is `"bid"`, the call is the read
   `quote.bid`.
 
-  GEN-19c. **What is no call.** A write is not a read, and some reads
-  are the language's own forms, which no candidate takes.
+  GEN-19c. **What calls neither.** A write calls neither `getitem_` nor
+  `getattr_`. Some reads call no candidate either: a hook's child,
+  which is an endpoint, and the language's own forms.
 
   1. An assignment into a place, `row[0] = 1` or `point.x = 1`, calls
      neither: GEN-20 says what it binds.
