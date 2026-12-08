@@ -5991,11 +5991,11 @@ expression; group a constant expression that uses them as operand data.
 
   1. `arg_keys(Ps)` is the keys, in order.
   2. `Ps[arg]` is the type under one of them.
-  3. Both are read in a `requires` (GEN-3),
+  3. `Ps[arg]` is a type wherever one is written (`pack_member`),
+     `dict<K, Ps[arg]>` among them.
+  4. Both are read in a `requires` (GEN-3),
      `each arg in arg_keys(As) { As[arg] == Ps[arg] }`, and in a body
      where a `for` is unrolled (CTRL-15), `for arg in arg_keys(Ps)`.
-  4. `Ps[arg]` is a type wherever one is written there (`pack_member`),
-     `dict<K, Ps[arg]>` among them.
   5. A key the pack has not rejects (`pack.name`).
 
   Accepted illustration and deliberate rejections, complete module:
