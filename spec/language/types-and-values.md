@@ -4,6 +4,20 @@ Status: agreed type foundation, `delta<T>` (TYPE-16), `tenor` (TYPE-17) and
 a type as a value (TYPE-18) included, but for the sentence of TYPE-18 that
 begins "Proposed:". The storage extensions below are proposed.
 
+## Terms
+
+Each term means what the rule named beside it defines. An entry is a
+short reading of that rule and adds none. A rule links a term where it
+first uses it.
+
+| Term | Reading | Rule |
+| --- | --- | --- |
+| Ordinary value type | A type written with no `rolling_window`, `atomic` or `signal` at any depth, but inside the argument of a `delta`, which is any type: `delta<atomic<list<i64>?>>` is an ordinary value type. A dictionary's value is any type too, and the dictionary is an ordinary value type only where its value is one | TYPE-12 |
+| Type of its own | Of a delta: a type the language has for that T alone, read by its properties, as a set's delta is. Other deltas are a type the language already has, as a scalar's, which is the scalar | TYPE-16 |
+| Optional | Of a delta: the delta of a nullable ordinary value type or of an `atomic<W?>`. It is a type of its own with the one property `value`, which holds what was published, a null among them | TYPE-16 |
+| Constant | Of an entry written in a property's sequence in a delta's constructor, a position, a key or a member: given as a compile-time constant, whose value the compiler sees, `updated: [0: 5]` | TYPE-16 |
+| Malformed | Of a delta: it names one member, key or position both as added or updated and as removed | TYPE-16 |
+
 ## Grammar
 
 ```ebnf
@@ -462,124 +476,537 @@ and the `...` of a `value_tuple_member` stand for.
 - **TYPE-13.** Result and error envelopes are ordinary atomic values; their
   [tag/refinement rules](errors-and-diagnostics.md) govern payload access.
   Silence, invalidity, null absence, and an error outcome are distinct.
-- **TYPE-16.** `delta<T>` is the ordinary value type of what a temporal value
-  of T publishes in one cycle. The table gives it for each T. For most T it
-  is another type the language has: `delta<f64>` is `f64`, and
-  `delta<tuple<f64, i64>>` is `tuple<f64?, i64?>`, a tuple as any other. A
-  nullable's, an `atomic<W?>`'s, a list's, a set's, a dictionary's, and a
-  struct's delta is a type of its own, which keeps T whole in its identity:
-  `delta<dict<str, f64>>` and `delta<dict<str, i64>>` are two types, and
-  `delta<atomic<list<i64>?>>` and `delta<list<i64>?>` are two. Such a
-  delta is no T: a held complete value is not a delta, and neither
-  converts to the other. It is
-  atomic: it has properties, none is assigned, and as a temporal value it
-  publishes whole, so its own delta is itself. `delta<T>` is written
-  wherever an ordinary value type is: an annotation, a parameter or result
-  of a value function, a field, an element. In a generic declaration it
-  stays as written until T is known. A delta is a value like any other: it
-  is bound, stored, given as an argument, and returned. One that is a type
-  of its own is constructed by its properties, by name:
-  `delta<set<i64>>(added: [1, 2], removed: [3])`,
-  `delta<list<i64>>(updated: [0: 4], removed: [1])`,
-  `delta<dict<i64, i64>>(updated: [7: 10], removed: [9])`,
-  `delta<Quote>(bid: 1.0)`, `delta<i64?>(value: 7)`,
-  `delta<atomic<list<i64>?>>(value: [1, 2])`. A property left out is
-  empty, or null for a struct's field, a nullable's or an atomic's
-  `value`, and a list's `size_modified`. A delta that is another type the
-  language has (a scalar's, a tuple's, a window's of a non-nullable V, or
-  the delta of an `atomic<V>` with a non-nullable V, which is V) has no
-  constructor:
-  `delta<T>(...)` for such a T rejects (`delta.argument_name`), where it
-  names a property and in the empty form alike, and the value is written
-  as its type writes it, `3` or a tuple. The delta of a window of a
-  nullable V is written as TYPE-11 gives it: `delta<f64?>(value: 3.0)` for
-  a scalar V, and `delta<atomic<list<i64>?>>(value: [1, 2])` for a
-  composite one. A tuple's delta is an ordinary tuple, and is written as
-  one is. A list's and a dictionary's delta name their changes `updated`,
-  and not `modified`, which is the endpoint operation. A list's delta, for
-  `list<V>` and `list<V, N>` alike, has `updated`, each changed position
-  with its delta; `removed`, the positions that lost their value, so a fixed
-  list can say a position became invalid; and `size_modified`, set only
-  when the size moves up or down, to the new size, which tells growth and
-  shrinking apart from a position only becoming invalid. A delta written
-  with a smaller `size_modified` and no `removed` shrinks the list. A
-  negative `size_modified` written reduces the list by that count:
-  `size_modified: -1` drops its last position, and a count more than the
-  list holds leaves it empty, which is no failure. An `updated` entry
-  written at the position after a `list<V>`'s last, with no
-  `size_modified`, extends the list to hold it. One written further past
-  it extends the list as well, and the positions between hold no value and
-  are not valid (TIME-9, TIME-1): `updated: [3: 5]` on `[1, 2]` gives four
-  positions, the third not valid. A position is constant where the
-  sequence written for the property in the delta's constructor gives it
-  as a compile-time constant (GEN-8, UNIT-13), whose value the compiler
-  sees, `updated: [0: 5]`. Any other is made as the program runs,
-  `updated: [slot: reading]`. A `list<V, N>` keeps its
-  bounds: a constant entry past them rejects (`delta.index_bounds`), and
-  one in a delta made as the program runs fails the write that publishes
-  it, as an index outside a list does (EXPR-3). That write, and
-  each other write this rule fails for a position, has that index's
-  code, `value.index_out_of_range`. A delta's positions are
-  absolute: one below zero, in `updated` or `removed`, counts from no
-  end and is outside the list, a constant one rejecting
-  (`delta.index_bounds`) and one made as the program runs failing the
-  write. It is a position no list can hold, so in `removed` it is not
-  ignored as one that holds no value is (below). Counting from the end
-  is a list's index alone, `xs[-1]` read or assigned and the call of
-  `getitem_` or `setitem_` each binds (EXPR-3, EXPR-7). An `updated` entry at or
-  past the size that a `size_modified` written in the same delta gives
-  contradicts it: where the compiler sees both, a constant delta whose
-  size is no reduction, it rejects (`delta.index_bounds`), and elsewhere
-  the write that publishes it fails. The delta read gives the
-  new size where it moves, never a negative one, and on a shrink names the
-  tail positions it drops in `removed`. A nullable's delta is an
-  optional, and so is that of an `atomic<W?>`: it holds what was
-  published, a null among them, so that null in a delta's place always
-  means that nothing was published there, and a published null is its
-  empty form, `delta<i64?>()` or `delta<atomic<list<i64>?>>()`. In a
-  tuple's position or a struct's field, null leaves the position or the
-  field as it was, and `delta<i64?>()` sets it to null, as
-  `delta<atomic<list<i64>?>>()` does. A `delta<V>` is a value where a
-  `delta<V?>` is expected, as a T is where a `T?` is (TYPE-14). The
-  atomic's twin is a `delta<atomic<W>>`, which is W, where a
-  `delta<atomic<W?>>` is expected: `lines: [1, 2]` is
-  `delta<atomic<list<i64>?>>(value: [1, 2])`, and a list's or a
-  dictionary's `updated` entry takes it bare, the list's `[0: [1, 2]]`,
-  where null is no value of the delta as `[0: null]` is none of a
-  `delta<i64?>`. An atomic's delta is the same type wherever it stands, a
-  `delta_value` read of the atomic alone included.
-  A delta that names one member, key or position both as added or updated
-  and as removed is malformed. A constant one is rejected
-  (`delta.overlap`). A run
-  makes no check, and what it does with one is undefined. Two
-  keys, or two members, that a delta names are one where its collection
-  takes them as one, and not by their sameness as constants (UNIT-13).
-  A `removed` that
-  names a key a dictionary does not hold is ignored, and is no failure, as
-  one that names a member a set does not hold is. So is one that names a
-  position of a list that holds no value, never set or already removed.
-  Published, a delta that names no change, `delta<set<i64>>()` or one
-  whose every entry is so ignored, ticks only where it makes the value
-  valid (TIME-7).
+- **TYPE-16.** A temporal value publishes changes, and a hook or a
+  test often needs one change in its hands: what a set gained in a
+  cycle, or the one field of a struct that moved. `delta<T>` is the
+  type of that change, an ordinary value.
 
-| T | `delta<T>` |
-| --- | --- |
-| A scalar, an enum, a `result`, an `error`, a native type, a delta that is a type of its own | T itself |
-| `V?`, V an ordinary value type | A type of its own, an optional, with the property `value`, a `delta<V>?`: null for a published null (TYPE-15) |
-| `V?`, V no ordinary value type, as `rolling_window<f64, 5>?` | `delta<V>`: the `?` marks an argument or a field that may be left out (TYPE-14), and is no part of what is published |
-| `atomic<V>`, V not nullable | V: an atomic publishes whole |
-| `atomic<W?>`, W an ordinary value type | A type of its own, an optional, with the property `value`, a `W?`: the whole value published, null for a published null |
-| `rolling_window<V, Max, Min>` | V: the value that arrived; for a nullable V, `delta<atomic<V>>`, the optional of the row for `atomic<W?>` (`delta<V>` for a scalar V, by TYPE-9), so that a null that arrives is told from no change (TYPE-11) |
-| `list<V>`, `list<V, N>` | A type of its own, with the properties `updated`, a `dict<i64, delta<V>>` of each changed position with its delta, `removed`, a `set<i64>` of the positions that lost their value, and `size_modified`, an `i64?`: the new size where the size changed, else null, and as written a negative count to reduce it by |
-| `tuple<A, B>` | `tuple<delta<A>?, delta<B>?>`: each position's delta, null where it did not change |
-| `set<K>` | A type of its own, with the properties `added` and `removed`, each a `set<K>` |
-| `dict<K, V>` | A type of its own, with the properties `updated`, a `dict<K, delta<V>>` of each key added or changed with its delta, and `removed`, a `set<K>` |
-| A struct | A type of its own, with a property for each field `name: F`, of the same name and of type `delta<F>?`: null where the field did not change |
-| `signal` | None: `delta.unsupported_shape` |
-| `Type`, or a type that holds one | Proposed: none, `delta.unsupported_shape` (TYPE-18) |
+  Accepted illustration, complete module:
 
-A scalar W's `atomic<W?>` takes the row for `V?` (TYPE-9): its `value` is
-a `delta<W>?`, a `W?` too, as `delta<W>` is W.
+  ```hgl
+  module examples.deltas
+
+  export struct TimedValue<T> {
+      time: datetime
+      value: delta<T>
+  }
+
+  const fn arrived(change: delta<set<str>>) -> set<str> => change.added
+
+  const fn joined(name: str) -> delta<set<str>> => delta<set<str>>(added: [name])
+
+  fn arrivals(members: set<str>) -> atomic<set<str>> {
+      when { return arrived(delta_value(members)) }
+  }
+
+  fn relayed(members: set<str>) -> set<str> {
+      when { return delta_value(members) }
+  }
+
+  test deltas {
+      let ann: set<str> = ["ann"]
+      assert arrived(joined("ann")) == ann
+      assert eval relayed(members: [["ann"], delta<set<str>>(added: ["bob"])]) == [["ann"], ["ann", "bob"]]
+  }
+  ```
+
+  `TimedValue<f64>` has a `value: f64`, and `TimedValue<set<str>>` a
+  `value: delta<set<str>>`. `delta_value(members)` is the set's delta
+  for this cycle, given to `arrived` as any value is. `joined`
+  constructs a delta by its properties. `relayed` publishes the delta
+  it reads, as that change (TIME-7).
+
+  1. `delta<T>` is the [ordinary value type](#terms) of what a temporal
+     value of T publishes in one cycle.
+  2. The tables give it for each T (TYPE-16a, TYPE-16c).
+  3. `delta<T>` is written wherever an ordinary value type is: an
+     annotation, a parameter or result of a value function, a field, an
+     element.
+  4. In a generic declaration it stays as written until T is known.
+  5. A delta is a value like any other: it is bound, stored, given as an
+     argument, and returned.
+
+  | Of a delta | Rejects or fails | Detail |
+  | --- | --- | --- |
+  | A T whose delta is another type, or that has none | `delta.unsupported_shape` | TYPE-16a |
+  | A delta that is a [type of its own](#terms) | | TYPE-16b |
+  | The properties of each such delta | `member.unknown` | TYPE-16c |
+  | Its constructor | `delta.argument_name`; `delta.duplicate_argument` | TYPE-16d |
+  | A list's delta: its size | | TYPE-16e |
+  | A list's delta: its positions | `delta.index_bounds`; `value.index_out_of_range` | TYPE-16f |
+  | A published null | | TYPE-16g |
+  | A [malformed](#terms) delta, and a change that is ignored | `delta.overlap` | TYPE-16h |
+
+  TYPE-16a. **Where the delta is another type, or none.** For most T
+  the change is a value the language already has a type for, and
+  `delta<T>` is that type.
+
+  1. For most T it is another type the language has: `delta<f64>` is
+     `f64`, and `delta<tuple<f64, i64>>` is `tuple<f64?, i64?>`, a tuple
+     as any other.
+  2. A tuple's delta is an ordinary tuple, and is written as one is.
+  3. The table gives these, and the T that have no delta.
+
+  | T | `delta<T>` |
+  | --- | --- |
+  | A scalar, an enum, a `result`, an `error`, a native type, a delta that is a type of its own | T itself |
+  | `V?`, V no ordinary value type, as `rolling_window<f64, 5>?` | `delta<V>`: the `?` marks an argument or a field that may be left out (TYPE-14), and is no part of what is published |
+  | `atomic<V>`, V not nullable | V: an atomic publishes whole |
+  | `rolling_window<V, Max, Min>` | V: the value that arrived; for a nullable V, `delta<atomic<V>>`, the [optional](#terms) of the row for `atomic<W?>` (`delta<V>` for a scalar V, by TYPE-9), so that a null that arrives is told from no change (TYPE-11) |
+  | `tuple<A, B>` | `tuple<delta<A>?, delta<B>?>`: each position's delta, null where it did not change |
+  | `signal` | None: `delta.unsupported_shape` |
+  | `Type`, or a type that holds one | Proposed: none, `delta.unsupported_shape` (TYPE-18) |
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.delta_other_types
+
+  const fn nudged(change: delta<f64>) -> f64 => change + 1.0
+
+  const fn first(change: delta<tuple<f64, i64>>) -> f64? => change[0]
+
+  const fn whole(change: delta<atomic<list<i64>>>) -> list<i64> => change
+
+  const fn arrival(change: delta<rolling_window<i64, 2>>) -> i64 => change
+
+  # expect-error(shape, "delta.unsupported_shape")
+  const fn ticked(change: delta<signal>) -> i64 => 1
+
+  test delta_other_types {
+      assert nudged(1.0) == 2.0
+      assert first((1.0, null)) == 1.0
+      assert whole([1, 2]) == [1, 2]
+      assert arrival(3) == 3
+  }
+  ```
+
+  Each parameter's type is another type: an `f64`, a
+  `tuple<f64?, i64?>`, a `list<i64>` and an `i64`, and each call gives
+  a value of it. A `signal` has no delta.
+
+  TYPE-16b. **A delta that is a type of its own.** A collection's
+  change is no collection: it says what was added and what was removed.
+  Such a delta is a type the language has for that T alone.
+
+  1. A nullable's, an `atomic<W?>`'s, a list's, a set's, a dictionary's,
+     and a struct's delta is a type of its own, which keeps T whole in
+     its identity: `delta<dict<str, f64>>` and
+     `delta<dict<str, i64>>` are two types, and
+     `delta<atomic<list<i64>?>>` and `delta<list<i64>?>` are two.
+  2. Such a delta is no T: a held complete value is not a delta, and
+     neither converts to the other.
+  3. It is atomic: it has properties, none is assigned, and as a
+     temporal value it publishes whole, so its own delta is itself.
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.delta_own_types
+
+  const fn added(change: delta<set<str>>) -> set<str> => change.added
+
+  const fn same(change: delta<delta<set<str>>>) -> delta<set<str>> => change
+
+  const fn held(members: set<str>) -> delta<set<str>> {
+      # expect-error(type, "type.mismatch")
+      return members
+  }
+
+  const fn other(change: delta<dict<str, f64>>) -> delta<dict<str, i64>> {
+      # expect-error(type, "type.mismatch")
+      return change
+  }
+
+  const fn assigned(change: delta<set<str>>) -> delta<set<str>> {
+      var next = change
+      # expect-error(name, "binding.immutable")
+      next.added = []
+      return next
+  }
+
+  test delta_own_types {
+      let ann: set<str> = ["ann"]
+      assert added(same(delta<set<str>>(added: ["ann"]))) == ann
+  }
+  ```
+
+  `same` takes the delta of a set's delta, which is that delta. `held`
+  gives a set where its delta is expected, and `other` one dictionary's
+  delta where another's is: each is a value of another type
+  (`type.mismatch`, EXPR-5). `assigned` assigns a property
+  (`binding.immutable`, EXPR-3).
+
+  TYPE-16c. **The properties of each.** A delta that is a type of its
+  own is read by its properties. The table gives them for each T.
+
+  | T | `delta<T>` |
+  | --- | --- |
+  | `V?`, V an ordinary value type | A type of its own, an optional, with the property `value`, a `delta<V>?`: null for a published null (TYPE-15) |
+  | `atomic<W?>`, W an ordinary value type | A type of its own, an optional, with the property `value`, a `W?`: the whole value published, null for a published null |
+  | `list<V>`, `list<V, N>` | A type of its own, with the properties `updated`, a `dict<i64, delta<V>>` of each changed position with its delta, `removed`, a `set<i64>` of the positions that lost their value, and `size_modified`, an `i64?`: the new size where the size changed, else null, and as written a negative count to reduce it by |
+  | `set<K>` | A type of its own, with the properties `added` and `removed`, each a `set<K>` |
+  | `dict<K, V>` | A type of its own, with the properties `updated`, a `dict<K, delta<V>>` of each key added or changed with its delta, and `removed`, a `set<K>` |
+  | A struct | A type of its own, with a property for each field `name: F`, of the same name and of type `delta<F>?`: null where the field did not change |
+
+  1. A scalar W's `atomic<W?>` takes the row for `V?` (TYPE-9): its
+     `value` is a `delta<W>?`, a `W?` too, as `delta<W>` is W.
+  2. A list's and a dictionary's delta name their changes `updated`, and
+     not `modified`, which is the endpoint operation.
+  3. A read of a name that is no property rejects (`member.unknown`,
+     EXPR-7).
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.delta_properties
+
+  struct Quote {
+      bid: f64
+      ask: f64
+  }
+
+  const fn changed(change: delta<list<i64>>) -> dict<i64, i64> {
+      # expect-error(name, "member.unknown")
+      return change.modified
+  }
+
+  test delta_properties {
+      let listed = delta<list<i64>>(updated: [0: 4], removed: [1])
+      let gone: set<i64> = [1]
+      assert listed.updated == [0: 4]
+      assert listed.removed == gone
+      assert listed.size_modified == null
+      let keyed = delta<dict<str, i64>>(updated: ["a": 10], removed: ["b"])
+      assert keyed.updated == ["a": 10]
+      let quoted = delta<Quote>(bid: 1.0)
+      assert quoted.bid == 1.0
+      assert quoted.ask == null
+      assert delta<i64?>(value: 7).value == 7
+      assert delta<atomic<list<i64>?>>(value: [1, 2]).value == [1, 2]
+  }
+  ```
+
+  `listed` changes position 0 and removes position 1; its size did not
+  move. `quoted` changes `bid` alone. `changed` reads `modified`, no
+  property of a list's delta.
+
+  TYPE-16d. **Constructing a delta.** A delta that is a type of its own
+  is made by naming its properties. One that is another type is
+  written as that type's values are, and has no constructor.
+
+  1. One that is a type of its own is constructed by its properties, by
+     name: `delta<set<i64>>(added: [1, 2], removed: [3])`,
+     `delta<list<i64>>(updated: [0: 4], removed: [1])`,
+     `delta<dict<i64, i64>>(updated: [7: 10], removed: [9])`,
+     `delta<Quote>(bid: 1.0)`, `delta<i64?>(value: 7)`,
+     `delta<atomic<list<i64>?>>(value: [1, 2])`.
+  2. An argument that names no property of the delta rejects
+     (`delta.argument_name`), and one given twice rejects
+     (`delta.duplicate_argument`).
+  3. A property left out is empty, or null for a struct's field, a
+     nullable's or an atomic's `value`, and a list's `size_modified`.
+  4. A delta that is another type the language has (a scalar's, a
+     tuple's, a window's of a non-nullable V, or the delta of an
+     `atomic<V>` with a non-nullable V, which is V) has no constructor:
+     `delta<T>(...)` for such a T rejects (`delta.argument_name`), where
+     it names a property and in the empty form alike, and the value is
+     written as its type writes it, `3` or a tuple.
+  5. The delta of a window of a nullable V is written as TYPE-11 gives
+     it: `delta<f64?>(value: 3.0)` for a scalar V, and
+     `delta<atomic<list<i64>?>>(value: [1, 2])` for a composite one.
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.delta_constructors
+
+  struct Quote {
+      bid: f64
+      ask: f64
+  }
+
+  const fn unknown() -> delta<list<i64>> {
+      # expect-error(name, "delta.argument_name")
+      return delta<list<i64>>(modified: [0: 4])
+  }
+
+  const fn twice() -> delta<set<str>> {
+      # expect-error(name, "delta.duplicate_argument")
+      return delta<set<str>>(added: ["a"], added: ["b"])
+  }
+
+  const fn scalar() -> delta<i64> {
+      # expect-error(name, "delta.argument_name")
+      return delta<i64>(added: 3)
+  }
+
+  const fn whole() -> delta<atomic<tuple<i64, str>>> {
+      # expect-error(name, "delta.argument_name")
+      return delta<atomic<tuple<i64, str>>>(value: (1, "a"))
+  }
+
+  const fn window() -> delta<rolling_window<i64, 2>> {
+      # expect-error(name, "delta.argument_name")
+      return delta<rolling_window<i64, 2>>()
+  }
+
+  const fn written() -> delta<rolling_window<i64, 2>> => 3
+
+  const fn arrived() -> delta<rolling_window<f64?, 2>> => delta<f64?>(value: 3.0)
+
+  test delta_constructors {
+      let none: set<i64> = []
+      assert delta<set<i64>>(added: [1, 2]).removed == none
+      assert delta<list<i64>>(removed: [1]).size_modified == null
+      assert delta<Quote>(bid: 1.0).ask == null
+      assert delta<i64?>().value == null
+      assert written() == 3
+      assert arrived().value == 3.0
+  }
+  ```
+
+  `unknown` names `modified`, no property of a list's delta, and `twice`
+  gives `added` twice. The other three rejections are the constructor
+  form of a delta that is no type of its own: an `i64`, a `tuple<i64, str>` and a window's `i64`,
+  written `3` or `(1, "a")`. Deliberate rejection, bounded fragment:
+  `delta<rolling_window<i64, 2>>(gone: 3)` rejects alike.
+
+  TYPE-16e. **A list's delta: its size.** A list's delta says which
+  positions changed, which lost their value, and whether the list grew
+  or shrank.
+
+  1. A list's delta, for `list<V>` and `list<V, N>` alike, has
+     `updated`, each changed position with its delta; `removed`, the
+     positions that lost their value, so a fixed list can say a position
+     became invalid; and `size_modified`, set only when the size moves
+     up or down, to the new size, which tells growth and shrinking apart
+     from a position only becoming invalid.
+  2. A delta written with a smaller `size_modified` and no `removed`
+     shrinks the list.
+  3. A negative `size_modified` written reduces the list by that count:
+     `size_modified: -1` drops its last position, and a count more than
+     the list holds leaves it empty, which is no failure.
+  4. An `updated` entry written at the position after a `list<V>`'s
+     last, with no `size_modified`, extends the list to hold it.
+  5. One written further past it extends the list as well, and the
+     positions between hold no value and are not valid (TIME-9, TIME-1):
+     `updated: [3: 5]` on `[1, 2]` gives four positions, the third not
+     valid.
+  6. The delta read gives the new size where it moves, never a negative
+     one, and on a shrink names the tail positions it drops in
+     `removed`.
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.delta_list_size
+
+  fn held(values: list<i64>) -> list<i64> => values
+
+  fn resized(values: list<i64>) -> i64? {
+      when modified(values) { return delta_value(values).size_modified }
+  }
+
+  test delta_list_size {
+      assert eval held(values: [[1, 2], delta<list<i64>>(updated: [2: 5])]) == [[1, 2], [1, 2, 5]]
+      assert eval held(values: [[1, 2, 3], delta<list<i64>>(size_modified: 1)]) == [[1, 2, 3], [1]]
+      assert eval held(values: [[1, 2, 3], delta<list<i64>>(size_modified: -1)]) == [[1, 2, 3], [1, 2]]
+      assert eval held(values: [[1, 2], delta<list<i64>>(size_modified: -5)]) == [[1, 2], []]
+      assert eval resized(values: [[1, 2, 3], delta<list<i64>>(updated: [0: 9]), delta<list<i64>>(size_modified: -1)]) == [3, null, 2]
+  }
+  ```
+
+  The four evals of `held` extend the list by one, shrink it to one
+  position, drop its last and empty it. `resized` reads each cycle's
+  delta: a size of 3 as the list arrives, null where one position
+  changes, and 2, not -1, where the last is dropped.
+
+  TYPE-16f. **A list's delta: its positions.** Positions count from
+  the start. One is outside the list below zero, past a fixed list's
+  bounds, or in `updated` at or past a size the delta gives. Where the
+  compiler sees that, the delta rejects; otherwise the write that
+  publishes it fails.
+
+  1. A position is [constant](#terms) where the sequence written for the
+     property in the delta's constructor gives it as a compile-time
+     constant (GEN-8, UNIT-13), whose value the compiler sees,
+     `updated: [0: 5]`. Any other is made as the program runs,
+     `updated: [slot: reading]`.
+  2. A `list<V, N>` keeps its bounds: a constant entry past them rejects
+     (`delta.index_bounds`), and one in a delta made as the program runs
+     fails the write that publishes it, as an index outside a list does
+     (EXPR-3).
+  3. That write, and each other write this rule fails for a position,
+     has that index's code, `value.index_out_of_range`.
+  4. A delta's positions are absolute: one below zero, in `updated` or
+     `removed`, counts from no end and is outside the list, a constant
+     one rejecting (`delta.index_bounds`) and one made as the program
+     runs failing the write.
+  5. It is a position no list can hold, so in `removed` it is not
+     ignored as one that holds no value is (TYPE-16h).
+  6. Counting from the end is a list's index alone, `xs[-1]` read or
+     assigned and the call of `getitem_` or `setitem_` each binds
+     (EXPR-3, EXPR-7).
+  7. An `updated` entry at or past the size that a `size_modified`
+     written in the same delta gives contradicts it: where the compiler
+     sees both, a constant delta whose size is no reduction, it rejects
+     (`delta.index_bounds`), and elsewhere the write that publishes it
+     fails.
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.delta_list_positions
+
+  const fn past() -> delta<list<i64, 2>> {
+      # expect-error(type, "delta.index_bounds")
+      return delta<list<i64, 2>>(updated: [2: 5])
+  }
+
+  const fn below() -> delta<list<i64>> {
+      # expect-error(type, "delta.index_bounds")
+      return delta<list<i64>>(removed: [-1])
+  }
+
+  fn placed(slot: i64, reading: i64) -> list<i64, 2> {
+      when modified(reading) { return delta<list<i64, 2>>(updated: [slot: reading]) }
+  }
+
+  test delta_list_positions {
+      assert eval placed(slot: [1], reading: [5]) == [delta<list<i64, 2>>(updated: [1: 5])]
+      assert raises("value.index_out_of_range") {
+          let got = eval placed(slot: [2], reading: [5])
+      }
+      assert raises("value.index_out_of_range") {
+          let got = eval placed(slot: [-1], reading: [5])
+      }
+  }
+  ```
+
+  `past` and `below` reject. In `placed`, made as the program runs, 1
+  is written, and 2 and -1 fail the write.
+
+  TYPE-16g. **A published null.** In a delta's place, null means that
+  nothing was published there. So a nullable's delta has to say apart a null
+  that was published: it is its empty form.
+
+  1. A nullable's delta is an optional, and so is that of an
+     `atomic<W?>`: it holds what was published, a null among them, so
+     that null in a delta's place always means that nothing was
+     published there, and a published null is its empty form,
+     `delta<i64?>()` or `delta<atomic<list<i64>?>>()`.
+  2. In a tuple's position or a struct's field, null leaves the position
+     or the field as it was, and `delta<i64?>()` sets it to null, as
+     `delta<atomic<list<i64>?>>()` does.
+  3. A `delta<V>` is a value where a `delta<V?>` is expected, as a T is
+     where a `T?` is (TYPE-14).
+  4. The atomic's twin is a `delta<atomic<W>>`, which is W, where a
+     `delta<atomic<W?>>` is expected: `lines: [1, 2]` is
+     `delta<atomic<list<i64>?>>(value: [1, 2])`, and a list's or a
+     dictionary's `updated` entry takes it bare, the list's
+     `[0: [1, 2]]`, where null is no value of the delta as `[0: null]`
+     is none of a `delta<i64?>`.
+  5. An atomic's delta is the same type wherever it stands, a
+     `delta_value` read of the atomic alone included.
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.delta_published_null
+
+  struct Row {
+      count: i64?
+      label: str
+  }
+
+  struct Page {
+      lines: atomic<list<i64>?>
+      title: str
+  }
+
+  const fn cleared() -> delta<f64?> => delta<f64?>()
+
+  const fn counted() -> delta<i64?> => 7
+
+  const fn lines() -> delta<Page> => delta<Page>(lines: [1, 2])
+
+  const fn unset() -> delta<list<i64?>> {
+      # expect-error(type, "type.mismatch")
+      return delta<list<i64?>>(updated: [0: null])
+  }
+
+  fn rows(row: Row) -> Row => row
+
+  test delta_published_null {
+      assert cleared().value == null
+      assert counted().value == 7
+      assert lines().lines == delta<atomic<list<i64>?>>(value: [1, 2])
+      assert eval rows(row: [Row(count: 1, label: "a"), delta<Row>(label: "b"), delta<Row>(count: delta<i64?>())]) == [Row(count: 1, label: "a"), Row(count: 1, label: "b"), Row(count: null, label: "b")]
+  }
+  ```
+
+  `cleared` is the delta of an `f64?` that published a null. `counted`
+  gives a `delta<i64>`, an `i64`, where a `delta<i64?>` is expected. In
+  `rows`, `delta<Row>(label: "b")` leaves `count` as it was, and
+  `delta<Row>(count: delta<i64?>())` sets it to null. For `Page`,
+  `delta<Page>()` leaves `lines` as it was,
+  `delta<Page>(lines: delta<atomic<list<i64>?>>())` publishes a null,
+  and `delta<Page>(lines: [1, 2])` publishes `[1, 2]`; a list of them
+  publishes a null at a position,
+  `delta<list<atomic<list<i64>?>>>(updated: [0: delta<atomic<list<i64>?>>()])`.
+  `unset` rejects (`type.mismatch`, EXPR-5).
+
+  TYPE-16h. **A malformed delta, and a change that is ignored.** A
+  delta cannot both change and remove one thing. One that removes what
+  is not there is no error: that removal does nothing.
+
+  1. A delta that names one member, key or position both as added or
+     updated and as removed is malformed.
+  2. A constant one is rejected (`delta.overlap`).
+  3. A run makes no check, and what it does with one is undefined.
+  4. Two keys, or two members, that a delta names are one where its
+     collection takes them as one, and not by their sameness as
+     constants (UNIT-13).
+  5. A `removed` that names a key a dictionary does not hold is ignored,
+     and is no failure, as one that names a member a set does not hold
+     is.
+  6. So is one that names a position of a list that holds no value,
+     never set or already removed.
+  7. Published, a delta that names no change, `delta<set<i64>>()` or one
+     whose every entry is so ignored, ticks only where it makes the
+     value valid (TIME-7).
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.delta_malformed
+
+  const fn both() -> delta<set<str>> {
+      # expect-error(type, "delta.overlap")
+      return delta<set<str>>(added: ["a"], removed: ["a"])
+  }
+
+  const fn position() -> delta<list<i64>> {
+      # expect-error(type, "delta.overlap")
+      return delta<list<i64>>(updated: [0: 5], removed: [0])
+  }
+
+  fn members(names: set<str>) -> set<str> => names
+
+  fn held(values: list<i64>) -> list<i64> => values
+
+  test delta_malformed {
+      assert eval members(names: [["a"], delta<set<str>>(removed: ["z"])]) == [["a"], _]
+      assert eval members(names: [delta<set<str>>(), delta<set<str>>()]) == [[], _]
+      assert eval held(values: [[1, 2], delta<list<i64>>(removed: [1]), delta<list<i64>>(removed: [1])]) == [[1, 2], delta<list<i64>>(removed: [1]), _]
+  }
+  ```
+
+  `both` and `position` name one member and one position both ways.
+  Removing `"z"`, which the set does not hold, is no tick: `_`. The
+  first `delta<set<str>>()` makes the set valid and empty, and ticks;
+  the second does not. Removing position 1 a second time is ignored.
 
 Accepted illustration, complete module:
 
@@ -598,59 +1025,6 @@ fn quote(bid: f64, ask: f64) -> Quote {
 
 The result is a structural temporal Quote. `atomic<Quote>` instead denotes
 whole snapshots. Deliberate rejection: a concrete struct used as a parent.
-Conformance is planned.
-
-Accepted illustration of `delta<T>` (TYPE-16), complete module:
-
-```hgl
-module examples.deltas
-
-export struct TimedValue<T> {
-    time: datetime
-    value: delta<T>
-}
-
-struct Page {
-    lines: atomic<list<i64>?>
-    title: str
-}
-
-const fn arrived(change: delta<set<str>>) -> set<str> => change.added
-
-const fn joined(name: str) -> delta<set<str>> => delta<set<str>>(added: [name])
-
-const fn cleared() -> delta<f64?> => delta<f64?>()
-
-fn arrivals(members: set<str>) -> atomic<set<str>> {
-    when { return arrived(delta_value(members)) }
-}
-
-fn relayed(members: set<str>) -> set<str> {
-    when { return delta_value(members) }
-}
-```
-
-`TimedValue<f64>` has a `value: f64`, and `TimedValue<set<str>>` a
-`value: delta<set<str>>`. `delta_value(members)` is the set's delta for this
-cycle, given to `arrived` as any value is. `joined` constructs a delta by
-its properties: `removed`, left out, is empty. `cleared` is the delta of an
-`f64?` that published a null: its `value`, left out, is null. `Page`'s
-`lines` is an `atomic<list<i64>?>`: `delta<Page>()` leaves it as it was,
-`delta<Page>(lines: delta<atomic<list<i64>?>>())` publishes a null, and
-`delta<Page>(lines: [1, 2])` publishes `[1, 2]`, as
-`delta<atomic<list<i64>?>>(value: [1, 2])` does; a list of them publishes a
-null at a position,
-`delta<list<atomic<list<i64>?>>>(updated: [0: delta<atomic<list<i64>?>>()])`.
-`relayed` publishes the delta it reads, as that change (TIME-7).
-Deliberate source rejections:
-`delta<signal>` (`delta.unsupported_shape`); `change.added = []`, a property
-of a delta assigned (`binding.immutable`);
-`delta<set<str>>(added: ["a"], removed: ["a"])`, a malformed delta
-(`delta.overlap`); and `delta<i64>(added: 3)`,
-`delta<atomic<tuple<i64, str>>>(value: (1, "a"))`,
-`delta<rolling_window<i64, 2>>(gone: 3)` and
-`delta<rolling_window<i64, 2>>()`, the constructor form of a delta that is
-no type of its own, written `3` or `(1, "a")` (`delta.argument_name`).
 Conformance is planned.
 
 Accepted illustration, complete module, a window of a duration (TYPE-11):
