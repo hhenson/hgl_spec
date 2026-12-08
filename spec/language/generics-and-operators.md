@@ -5878,29 +5878,217 @@ expression; group a constant expression that uses them as operand data.
   rejection, bounded fragment: `impl const fn bump(value: f64, by: f64)`,
   which leaves out the `var` its operator states (GEN-6; GEN-23,
   proposed: `impl.parameter`).
-- **GEN-17.** In a function type (FN-17) a named pack stands for
-  the parameters the fixed ones leave: `f: fn(...{Ps}) -> R` binds `Ps` to
-  the parameters of the function given, each under its own name with its
-  type, in the order declared. A pack is read by its keys where the
-  program is compiled. An entry's key is its name, a constant `str`, or,
-  for an entry that has no name, its position, a constant `i64`: the
-  entries a function's own positional pack takes are at the positions
-  `0`, `1`, and on, each of that pack's element type, and those its own
-  named pack takes are under the names the call gives them (FN-8). `arg_keys(Ps)` is
-  the keys, in order, and `Ps[arg]` the type under one of them, a type
-  wherever one is written there (`pack_member`), `dict<K, Ps[arg]>` among
-  them. Both are read in a `requires` (GEN-3),
-  `each arg in arg_keys(As) { As[arg] == Ps[arg] }`, and in a body where a
-  `for` is unrolled (CTRL-15), `for arg in arg_keys(Ps)`. A key is
-  compared with a constant `str` or `i64` by `==` and `!=`, and one of the
-  other kind is not equal to it. `arg in arg_keys(As)` is whether the pack
-  has that key, a constant where the program is compiled: it is written
-  as a condition, at the tier of a comparison, its left is a name
-  that is a key, and it is no call of `in_` (EXPR-21). A key the pack
-  has not rejects (`pack.name`). Nothing of a
-  function is read but its parameters' names and types, its result type,
-  and the laws it declares (GEN-18), and nothing is read while the program
-  runs.
+- **GEN-17.** A declaration that takes a function can read that
+  function's parameters as a named pack, so that one declaration serves
+  functions of any parameters. It reads their names and types where the
+  program is compiled.
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.function_pack
+
+  const fn scaled(price: f64, factor: f64) -> f64 => price * factor
+
+  const fn labelled(key: str, price: f64) -> str => key
+
+  const fn applied<R, ...Ps, ...As>(f: const fn(...{Ps}) -> R, args: ...{As for f}) -> R
+      requires each arg in arg_keys(As) { As[arg] == Ps[arg] } => f(...args)
+
+  const fn order<R, ...Ps>(f: const fn(...{Ps}) -> R) -> str {
+      var out = ""
+      for arg in arg_keys(Ps) { out += arg + " " }
+      return out
+  }
+
+  const fn rest<R, ...Ps>(f: const fn(key: str, ...{Ps}) -> R) -> str {
+      var out = ""
+      for arg in arg_keys(Ps) { out += arg + " " }
+      return out
+  }
+
+  test function_pack {
+      assert applied(scaled, 2.0, factor: 3.0) == 6.0
+      assert applied(labelled, "a", 1.0) == "a"
+      assert order(scaled) == "price factor "
+      assert rest(labelled) == "price "
+  }
+  ```
+
+  `Ps` is a type pack among the [generic parameters](#terms). Given
+  `scaled` it is `price: f64` and `factor: f64`, in that order, and
+  given `labelled` it is `key: str` and `price: f64`: `applied` serves
+  both. It takes the arguments of a call of `f` in a [pack](#terms)
+  declared for `f` (FN-8), asks each to be of its parameter's type
+  (GEN-17b), and gives them on (FN-19). In `rest` the function type
+  writes `key` itself, so `Ps` is the one parameter left, `price`.
+
+  1. In a function type (FN-17) a named pack stands for the parameters
+     the fixed ones leave: `f: fn(...{Ps}) -> R` binds `Ps` to the
+     parameters of the function given, each under its own name with its
+     type, in the order declared.
+  2. A pack is read by its keys where the program is compiled. GEN-17a
+     says what a key is, GEN-17b how the keys and the types under them
+     are read, and GEN-17c how a pack is asked whether it has a key.
+  3. Nothing of a function is read but its parameters' names and types,
+     its result type, and the laws it declares (GEN-18), and nothing is
+     read while the program runs.
+
+  GEN-17a. **A pack's keys.** Each entry of a pack is read by its key:
+  its name, or its position where it has no name.
+
+  1. An entry's key is its name, a constant `str`, or, for an entry
+     that has no name, its position, a constant `i64`.
+  2. The entries a function's own positional pack takes are at the
+     positions `0`, `1`, and on, each of that pack's element type.
+  3. Those its own named pack takes are under the names the call gives
+     them (FN-8).
+  4. A key is compared with a constant `str` or `i64` by `==` and `!=`,
+     and one of the other kind is not equal to it.
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.function_pack_keys
+
+  const fn total(scale: f64, values: ...f64) -> f64 => scale
+
+  const fn tagged<...Fields>(named: ...{Fields}) -> i64 => 2
+
+  const fn kinds<R, ...Ps, ...As>(f: const fn(...{Ps}) -> R, args: ...{As for f}) -> str {
+      var out = ""
+      for arg in arg_keys(Ps) {
+          if arg == "scale" { out += "s" }
+          else if arg == 0 { out += "0" }
+          else if arg != 1 { out += "+" }
+          else { out += "1" }
+      }
+      return out
+  }
+
+  const fn labelled_by<R, ...Ps, ...As>(f: const fn(...{Ps}) -> R, args: ...{As for f}) -> bool
+      requires any arg in arg_keys(Ps) { arg == "label" } => true
+
+  test function_pack_keys {
+      assert kinds(total, 2.0, 3.0, 4.0, 5.0) == "s01+"
+      assert kinds(total, 2.0) == "s"
+      assert labelled_by(tagged, label: "a")
+  }
+  ```
+
+  In the first call `total`'s own pack takes `3.0`, `4.0` and `5.0`, so
+  `Ps` has `scale` under its name and three entries of `f64` at the
+  keys 0, 1 and 2. A position is not equal to `"scale"`, a key of the
+  other kind, so those three [passes](#terms) go on to the comparisons
+  with 0 and 1. In the second call the pack takes nothing and `Ps` has
+  the one key. `tagged`'s own named pack takes `label: "a"` under the
+  name the call gives, which the `any` finds (GEN-10).
+
+  GEN-17b. **The keys and the types under them.** `arg_keys(Ps)` is a
+  pack's keys and `Ps[arg]` the type under one. With them a declaration
+  says what each argument is to be, and writes a type from a
+  parameter's.
+
+  1. `arg_keys(Ps)` is the keys, in order.
+  2. `Ps[arg]` is the type under one of them.
+  3. `Ps[arg]` is a type wherever one is written (`pack_member`),
+     `dict<K, Ps[arg]>` among them.
+  4. Both are read in a `requires` (GEN-3),
+     `each arg in arg_keys(As) { As[arg] == Ps[arg] }`, and in a body
+     where a `for` is unrolled (CTRL-15), `for arg in arg_keys(Ps)`.
+  5. A key the pack has not rejects (`pack.name`).
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.function_pack_members
+
+  const fn scaled(price: f64, factor: f64 = 2.0) -> f64 => price * factor
+
+  const fn fits<R, ...Ps, ...As>(f: const fn(...{Ps}) -> R, args: ...{As for f}) -> bool
+      requires each arg in arg_keys(As) { As[arg] == Ps[arg] } => true
+
+  const fn every<R, ...Ps, ...As>(f: const fn(...{Ps}) -> R, args: ...{As for f}) -> bool
+      requires each arg in arg_keys(Ps) { As[arg] == Ps[arg] } => true
+
+  const fn slots<R, ...Ps>(f: const fn(...{Ps}) -> R) -> i64 {
+      var n = 0
+      for arg in arg_keys(Ps) {
+          let seen: dict<str, Ps[arg]> = {:}
+          if seen == ({:}) { n += 1 }
+      }
+      return n
+  }
+
+  const fn text() -> bool {
+      # expect-error(constraint, "requires.unmet")
+      return fits(scaled, "a")
+  }
+
+  const fn short() -> bool {
+      # expect-error(type, "pack.name")
+      return every(scaled, 1.0)
+  }
+
+  test function_pack_members {
+      assert fits(scaled, 1.0)
+      assert every(scaled, 1.0, 3.0)
+      assert slots(scaled) == 2
+  }
+  ```
+
+  `fits(scaled, 1.0)` holds: `As` has the one key `price`, and the type
+  under it is `f64` in `As` and in `Ps`. Given `"a"` the `requires`
+  does not hold, and the call rejects (`requires.unmet`, GEN-3).
+  `every` reads the keys of `Ps` instead. The call that leaves `factor`
+  to its default has no such key in `As` (FN-8), so `As[arg]` rejects
+  for that key (condition 5). `slots` writes a dictionary type from
+  each parameter's type, in a pass for each key.
+
+  GEN-17c. **Whether a pack has a key.** `arg in arg_keys(As)` asks
+  whether a pack has a key, so that a body treats a parameter the call
+  left out apart from one it gave.
+
+  1. `arg in arg_keys(As)` is whether the pack has that key, a constant
+     where the program is compiled.
+  2. It is written as a condition, at the tier of a comparison.
+  3. Its left is a name that is a key.
+  4. It is no call of `in_` (EXPR-21).
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.function_pack_has_key
+
+  const fn scaled(price: f64, factor: f64 = 2.0) -> f64 => price * factor
+
+  const fn given<R, ...Ps, ...As>(f: const fn(...{Ps}) -> R, args: ...{As for f}) -> str {
+      var out = ""
+      for arg in arg_keys(Ps) {
+          if arg in arg_keys(As) && arg != "price" { out += "g" } else { out += "-" }
+      }
+      return out
+  }
+
+  const fn takes<R, ...Ps, const key: str = "key">(f: const fn(...{Ps}) -> R) -> bool {
+      if key in arg_keys(Ps) { return true } else { return false }
+  }
+
+  test function_pack_has_key {
+      assert given(scaled, 1.0) == "--"
+      assert given(scaled, 1.0, 3.0) == "-g"
+      assert takes{key: "factor"}(scaled)
+      assert !takes(scaled)
+  }
+  ```
+
+  In `given` the condition is `(arg in arg_keys(As)) && (arg != "price")`,
+  the test standing where a comparison stands. The first call leaves
+  `factor` to its default, so `As` has no such key and the pass for
+  `factor` takes the `else`. The second gives it. In `takes` the left
+  is a generic value parameter that is a key: `scaled` has a parameter
+  `factor`, and none named `key`. Each `if` takes its branch where the
+  program is compiled (CTRL-16).
 - **GEN-18.** `associative(f)` and `commutative(f)`, of a parameter that
   takes a function (FN-17), are constraint predicates (GEN-16). Each holds
   where the function given is an operator whose property clauses declare
