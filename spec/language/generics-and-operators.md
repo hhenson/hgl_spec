@@ -1057,20 +1057,231 @@ expression; group a constant expression that uses them as operand data.
   `numeric(held)` holds: `strip_null(i64?)` is `i64`. `numeric(1.5)`
   holds, an `f64` having no `?` to lose. A `str` is neither listed
   type. In `local` the form stands outside a `requires`.
-- **GEN-4.** An operator has nominal identity `(module, name)`, or
-  `(module, test, name)` where a named test declares it (TST-1), and owns public
-  names/order, roles, generic relationships, and requirements, and the
-  defaults it declares: those of its own generic value parameters (GEN-8),
-  and those of its parameters, which a candidate that writes none may
-  take (GEN-6). An
-  `impl fn` is a temporal candidate of the operator it names and an
-  `impl const fn` a value candidate. Each binds that operator through local
-  declaration, selective import, or the prelude. An operator is neither
-  temporal nor value: the candidate a call selects is. No matching operator
-  is a declaration error. A plain fn is not a candidate. An operator is
-  private unless exported (UNIT-3): one that is not is called, and given
-  candidates, in its own module alone, and a candidate of an exported
-  operator may stand in any module that imports it.
+- **GEN-4.** An [operator](#terms) is a name with a signature and no
+  body. Its [candidates](#terms), each declared with `impl`, are the
+  implementations a call of it selects among. This rule says what an
+  operator is and owns, and what makes a declaration a candidate of it.
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.operator_identity
+
+  operator doubled<T>(value: T) -> T
+
+  impl const fn doubled(count: i64) -> i64 => count * 2
+
+  impl fn doubled(price: f64) -> f64 => price * 2.0
+
+  const fn twice(value: i64) -> i64 => doubled(value: value)
+
+  fn priced(price: f64) -> f64 => doubled(price)
+
+  const fn real() -> f64 {
+      # expect-error(operator, "operator.no_candidate")
+      return doubled(1.5)
+  }
+
+  test identity {
+      assert twice(21) == 42
+      assert eval priced(price: [1.5]) == [3.0]
+  }
+
+  test first {
+      operator tagged<T>(value: T) -> str
+      impl const fn tagged(value: i64) -> str => "first"
+      assert tagged(1) == "first"
+  }
+
+  test second {
+      operator tagged<T>(value: T) -> str
+      impl const fn tagged(value: i64) -> str => "second"
+      assert tagged(1) == "second"
+  }
+  ```
+
+  `doubled` is one operator, `(examples.operator_identity, doubled)`,
+  with a [value candidate](#terms) for an `i64` and a
+  [temporal candidate](#terms) for an `f64`. `twice` selects the first
+  and `priced` the second: the call is of a value or of a temporal
+  candidate, and the operator is neither. In
+  `real` no value candidate takes an `f64` (GEN-5). `twice` names
+  `value`, the operator's name, though the candidate writes `count`.
+  The tests `first` and `second` each declare a `tagged`: two operators
+  with nothing in common.
+
+  1. An operator has nominal identity `(module, name)`, or
+     `(module, test, name)` where a named test declares it (TST-1).
+  2. It owns public names/order, roles, generic relationships, and
+     requirements, and the defaults it declares: those of its own
+     generic value parameters (GEN-8), and those of its parameters,
+     which a candidate that writes none takes (GEN-6). GEN-4c says what
+     each means for a call.
+  3. An `impl fn` is a temporal candidate of the operator it names and
+     an `impl const fn` a value candidate.
+  4. An operator is neither temporal nor value: the candidate a call
+     selects is.
+  5. The table names the sub-rules.
+
+  | Case | Rejects with | Sub-rule |
+  | --- | --- | --- |
+  | The operator a candidate names | `impl.unknown_operator` | GEN-4a |
+  | Who sees an operator and its candidates | `import.private`, `impl.unknown_operator` | GEN-4b |
+  | What an operator owns: names and order, roles, defaults | | GEN-4c |
+
+  GEN-4a. **The operator a candidate names.** A candidate names its
+  operator, and that name must be an operator where the candidate
+  stands: one its enclosing test or its module declares, one its file
+  selectively imports, or one of the prelude.
+
+  1. Each binds that operator through local declaration, selective
+     import, or the prelude. A named test's operator is local to that
+     test alone (TST-1). A selective import binds in its own file, and
+     an alias import binds no operator's name (UNIT-2).
+  2. No matching operator is a declaration error
+     (`impl.unknown_operator`).
+  3. A plain fn is not a candidate.
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.operator_candidates
+
+  struct Money { amount: f64 }
+
+  operator doubled<T>(value: T) -> T
+
+  impl const fn doubled(value: i64) -> i64 => value * 2
+
+  impl const fn add_(lhs: Money, rhs: Money) -> Money => Money(amount: lhs.amount + rhs.amount)
+
+  const fn halved(value: f64) -> f64 => value / 2.0
+
+  # expect-error(operator, "impl.unknown_operator")
+  impl const fn tripled(value: i64) -> i64 => value * 3
+
+  # expect-error(operator, "impl.unknown_operator")
+  impl const fn halved(value: i64) -> i64 => value
+
+  # expect-error(operator, "impl.unknown_operator")
+  impl const fn tagged(value: str) -> str => "module"
+
+  test candidates {
+      assert doubled(2) == 4
+      assert (Money(amount: 1.0) + Money(amount: 2.0)).amount == 3.0
+  }
+
+  test local {
+      operator tagged<T>(value: T) -> str
+      impl const fn tagged(value: i64) -> str => "local"
+      assert tagged(1) == "local"
+  }
+  ```
+
+  The candidate of `doubled` binds the operator its module declares.
+  `add_` is an operator of the prelude, the call that `+` is (EXPR-19),
+  so its candidate for `Money` makes `+` add two of them. Nothing
+  declares an operator `tripled`. `halved` is a plain function and no
+  operator: it takes no candidate, and is none. `tagged` is the test
+  `local`'s: its candidate there binds it, and one at the module's
+  level does not.
+
+  GEN-4b. **Who sees an operator.** An operator is private to its
+  module unless it is exported. A candidate takes no `export`: it goes
+  where its operator goes.
+
+  1. An operator is private unless exported (UNIT-3).
+  2. One that is not is called, and given candidates, in its own module
+     alone.
+  3. A candidate of an exported operator may stand in any module that
+     imports it, in a file whose selective import binds it (GEN-4a).
+
+  Accepted illustration and deliberate rejections, two complete modules:
+
+  ```hgl
+  module examples.shapes
+
+  operator scaled_by<T>(value: T, factor: f64) -> T
+  impl const fn scaled_by(value: f64, factor: f64) -> f64 => value * factor
+  impl const fn scaled_by(value: i64, factor: f64) -> i64 => value
+
+  export operator area<S>(shape: S) -> f64
+  impl const fn area(side: f64) -> f64 => scaled_by(side, side)
+  ```
+
+  ```hgl
+  module examples.rooms
+
+  use examples.shapes::{area}
+  # expect-error(module, "import.private")
+  use examples.shapes::{scaled_by}
+
+  struct Room {
+      width: f64
+      depth: f64
+  }
+
+  impl const fn area(room: Room) -> f64 => room.width * room.depth
+
+  # expect-error(operator, "impl.unknown_operator")
+  impl const fn scaled_by(value: Room, factor: f64) -> Room => value
+
+  test rooms {
+      assert area(Room(width: 2.0, depth: 3.0)) == 6.0
+      assert area(shape: 2.0) == 4.0
+  }
+  ```
+
+  `scaled_by` is a helper: its two candidates are selected by type, which
+  no plain function offers, and nothing outside `examples.shapes` sees
+  it. So the import of it rejects, and the candidate written for it in
+  `examples.rooms` names no operator that module binds. `area` is
+  exported: `examples.rooms` imports it and adds a candidate, and a call
+  there selects among both modules' candidates.
+
+  GEN-4c. **What an operator owns.** A call is written against the
+  operator, whichever candidate it selects: by the operator's parameter
+  names and order, and with the operator's defaults where a candidate
+  writes none.
+
+  1. Names and order: a call gives the operator's parameters in its
+     order or by its names, whatever names a candidate writes for them.
+  2. Roles: each parameter's form and marks, a [pack](#terms), a
+     [configuration parameter](#terms), `const`, `var`, which every
+     candidate keeps (GEN-6). The temporal or value role is no part of
+     them: it is the candidate's (GEN-4, condition 4).
+  3. A generic value parameter's default is taken where a call neither
+     gives the parameter nor resolves it (GEN-8).
+  4. A parameter's default that a candidate writes is the candidate's.
+     A candidate that writes none takes the operator's, where its own
+     parameter admits that default (GEN-6).
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.operator_owns
+
+  operator scaled<T>(value: T, by: f64 = 2.0) -> f64
+
+  impl const fn scaled(amount: f64, factor: f64) -> f64 => amount * factor
+
+  impl const fn scaled(amount: i64, factor: f64 = 3.0) -> f64 => factor
+
+  test names {
+      assert scaled(value: 1.0, by: 4.0) == 4.0
+      assert scaled(by: 4.0, value: 1.0) == 4.0
+  }
+
+  test defaults {
+      assert scaled(1.0) == 2.0
+      assert scaled(1) == 3.0
+  }
+  ```
+
+  A call names `value` and `by`, the operator's names, though the
+  candidates write `amount` and `factor`. `scaled(1.0)` is 2.0: its
+  candidate writes no default and takes the operator's. `scaled(1)` is
+  3.0, its candidate's own.
 - **GEN-5.** A call of an [operator](#terms) selects exactly one of its
   [candidates](#terms). The steps below drop each candidate the call
   cannot use and rank the rest; the call selects the one that is left
@@ -3461,56 +3672,362 @@ expression; group a constant expression that uses them as operand data.
   `label<i64>`, in which `return text` does not fit. The call rejected
   is `relabel(7)`, written in the test, and the report names both
   instances and `shown(value)`, the call in the body.
-- **GEN-8.** `instantiate` requests candidates, not calls or exports. `_` there
-  retains a generic parameter. A call may supply its generic arguments as a
-  generic constructor does, `count<i64>(3)`. It may supply the first of them
-  and leave the rest to be resolved under GEN-2: with
-  `operator convert<T, V>(value: V) -> T`, `convert<f64>(count)` supplies T
-  and resolves V from `count`. A struct application supplies all or none
-  (GEN-2). A call rejects when it leaves a generic parameter unresolved.
-  The types a call writes for a type pack are the pack, whole: with
-  `const fn f<...Ts>(items: ...Ts) -> i64`, `f<i64>(1, true)` makes `Ts`
-  the one type `i64`, so its pack takes one argument and the second
-  rejects (`pack.cardinality`, GEN-10). A call that writes none leaves the
-  pack to its arguments: `f(1, true)` makes it `i64, bool`. A declaration
-  has one positional pack and one named pack at most (FN-8), as `*args`
-  and `**kwargs` are. The types a call writes are the positional pack's;
-  a named pack's types are never written, and come with its named
-  arguments: with `const fn g<...Ts, ...Fields>(items: ...Ts, named:
-  ...{Fields}) -> i64`, `g<i64, bool>(1, true, label: "a")` writes `Ts`
-  and resolves `Fields` as `label: str`.
-  A call may give a generic value parameter of its callee by name, among
-  its named arguments or in a symbol's configuration (EXPR-10):
-  `div_(a, b, zero: .error)`. A name binds the callee's generic value
-  parameter of that name, or else its parameter of that name. The value a
-  call gives a generic value parameter is a compile-time constant: a
-  literal, an enum member however it is written (TYPE-7), `Zero.nan` or
-  `.nan`, a constant (UNIT-13), a generic value parameter in scope, or a
-  constant expression of those. Any other rejects. A generic value parameter the call does not
-  give takes its default, when it has one, last of all and only where
-  resolution under GEN-2 and GEN-3 leaves it unresolved, whatever the
-  callee is, a function as an operator. An operator's, so resolved, takes
-  part in the output requested.
-  For
-  `operator window<T, const size: i64 = 3>(value: T) -> list<T, size>`,
-  `let xs = window<f64>(x)` requests a `list<f64, 3>`, and
-  `let ys: list<f64, 5> = window<f64>(x)` a `list<f64, 5>`; a
-  `const fn window` declared so gives the same two types.
-- **GEN-9.** Property clauses apply to explicit concrete domains. Missing
-  metadata gives no algebraic guarantee. Recorded laws are contracts, not
-  proofs authorizing reassociation across overflow or floating-point effects.
-  A domain that names a generic parameter is not concrete, and rejects
-  where it is declared (`property.domain`), as
-  `properties<T> { associative }` does on
-  `operator joined<T>(lhs: T, rhs: T) -> T`.
-  A clause gives its properties to each domain it names:
-  `properties<i64, f64> { associative }` declares the law for `i64` and
-  for `f64`. The identity it gives is a value of each of those types, and
-  one that is not rejects where it is declared (`type.mismatch`). A clause
-  that names a domain an earlier clause of the operator names rejects
-  where it is declared, and so do a domain that one clause names twice
-  and a property that one clause gives twice, each with the code
-  `property.duplicate`, at the later of the two.
+- **GEN-8.** A call may write [generic arguments](#terms) of its callee
+  itself, where GEN-2 would otherwise resolve them: types and values
+  after the name, `count<i64>(3)` and `window<f64, 5>(x)`, or a generic
+  value parameter by name, `ratio(a, b, zero: .error)`. This rule says
+  what it may write, and what is then left to resolution and to
+  defaults.
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.generic_arguments_written
+
+  const fn count<T>(n: i64) -> list<T> => []
+
+  operator recast<T, V>(value: V) -> T
+
+  impl const fn recast(value: i64) -> f64 => 0.0 + value
+
+  impl const fn recast(value: i64) -> str => "n"
+
+  const fn unwritten() -> i64 {
+      # expect-error(type, "generic.unresolved")
+      let values = count(3)
+      return 1
+  }
+
+  test written {
+      let values = count<i64>(3)
+      assert values == []
+      assert recast<f64>(2) == 2.0
+      assert recast<str>(2) == "n"
+  }
+  ```
+
+  `count<i64>(3)` writes `T`, which no argument says anything of, and
+  `count(3)` in a place that expects no type leaves it unresolved.
+  `recast<f64>(2)` writes `T`, the first of two, and `V` is resolved
+  from `2`: an `i64`.
+
+  1. A call may supply its generic arguments as a generic constructor
+     does, `count<i64>(3)`.
+  2. It may supply the first of them and leave the rest to be resolved
+     under GEN-2: with `operator recast<T, V>(value: V) -> T`,
+     `recast<f64>(count)` supplies T and resolves V from `count`.
+  3. A struct application supplies all or none
+     (`generic.argument_count`, GEN-2).
+  4. A call rejects when it leaves a [generic parameter](#terms)
+     unresolved (`generic.unresolved`).
+  5. The table names the sub-rules.
+
+  | Case | Rejects with | Sub-rule |
+  | --- | --- | --- |
+  | `instantiate` | | GEN-8a |
+  | The types a call writes for a type pack | `pack.cardinality` | GEN-8b |
+  | What a call gives a generic value parameter, after the name or by name | `generic.argument_constant` | GEN-8c |
+  | A generic value parameter the call does not give | | GEN-8d |
+
+  GEN-8a. **`instantiate`.** An `instantiate` declaration names a
+  generic declaration with generic arguments, and requests
+  [candidates](#terms) for them. It is no call, and exports nothing.
+
+  1. `instantiate` requests candidates, not calls or exports.
+  2. `_` there retains a generic parameter.
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.instantiate_requests
+
+  operator recast<T, V>(value: V) -> T
+
+  impl const fn recast<V>(value: V) -> str => "n"
+
+  operator window<T, const size: i64 = 3>(value: T) -> list<T, size>
+
+  impl const fn window<T, const size: i64>(value: T) -> list<T, size> => [for i in 0..<size: value]
+
+  instantiate recast<str, i64>, window<f64, _>
+
+  test requests {
+      assert recast<str>(2) == "n"
+  }
+  ```
+
+  `recast<str, i64>` writes both generic arguments. `window<f64, _>`
+  writes `T` and retains `size`. Neither is a call: the test's own call
+  of `recast` is one.
+
+  GEN-8b. **The types written for a pack.** A type pack stands for a
+  sequence of types, as many as its cardinality admits (GEN-10), and
+  for no one type. So the types a call writes for one are the whole of
+  it, and never a first part.
+
+  1. The types a call writes for a type pack are the pack, whole: with
+     `const fn f<...Ts>(items: ...Ts) -> i64`, `f<i64>(1, true)` makes
+     `Ts` the one type `i64`, so its [pack](#terms) takes one argument
+     and the second rejects (`pack.cardinality`, GEN-10).
+  2. A call that writes none leaves the pack to its arguments:
+     `f(1, true)` makes it `i64, bool`.
+  3. A declaration has one positional pack and one named pack at most
+     (FN-8), as `*args` and `**kwargs` are.
+  4. The types a call writes are the positional pack's; a named pack's
+     types are never written, and come with its named arguments: with
+     `const fn g<...Ts, ...Fields>(items: ...Ts, named: ...{Fields}) -> i64`,
+     `g<i64, bool>(1, true, label: "a")` writes `Ts` and resolves
+     `Fields` as `label: str`.
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.pack_types_written
+
+  const fn f<...Ts>(items: ...Ts) -> i64 => 1
+
+  const fn g<...Ts, ...Fields>(items: ...Ts, named: ...{Fields}) -> i64 => 2
+
+  const fn second() -> i64 {
+      # expect-error(type, "pack.cardinality")
+      return f<i64>(1, true)
+  }
+
+  test pack_types {
+      assert f(1, true) == 1
+      assert f<i64>(1) == 1
+      assert g<i64, bool>(1, true, label: "a") == 2
+  }
+  ```
+
+  `f(1, true)` makes `Ts` `i64, bool` from its arguments. `f<i64>(1)`
+  writes the whole pack, one type, so `f<i64>(1, true)` has an argument
+  too many. `g<i64, bool>(1, true, label: "a")` writes `Ts` alone, and
+  `Fields` comes with `label`.
+
+  GEN-8c. **What a call gives a generic value parameter.** A generic
+  value parameter is a constant of the callee. A call may write it
+  after the callee's name, as it writes a type, or give it by name, as
+  it gives an [option](#terms). Either way, what it gives must be known
+  where the program is compiled.
+
+  1. A call may give a generic value parameter of its callee by name,
+     among its named arguments or in a symbol's configuration (EXPR-10):
+     `div_(a, b, zero: .error)`.
+  2. A name binds the callee's generic value parameter of that name, or
+     else its parameter of that name.
+  3. The value a call gives a generic value parameter is a compile-time
+     constant: a literal, an enum member however it is written (TYPE-7),
+     `Zero.nan` or `.nan`, a constant (UNIT-13), a generic value
+     parameter in scope, or a constant expression of those.
+  4. Any other rejects, after the name or by name
+     (`generic.argument_constant`).
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.generic_value_given
+
+  enum Zero { ieee, nan, error }
+
+  const fallback: Zero = .nan
+
+  operator ratio(lhs: f64, rhs: f64) -> f64
+
+  impl const fn ratio<const zero: Zero = .ieee>(lhs: f64, rhs: f64) -> f64
+      requires zero in {.ieee, .nan} => lhs / rhs
+
+  impl const fn ratio<const zero: Zero>(lhs: f64, rhs: f64) -> f64
+      requires zero == .error => 0.0
+
+  const fn passed_on<const z: Zero>(lhs: f64, rhs: f64) -> f64
+      requires z in {.ieee, .error} => ratio(lhs, rhs, zero: z)
+
+  const fn sized<T, const size: i64 = 3>(value: T) -> list<T, size> => [for i in 0..<size: value]
+
+  const width: i64 = 4
+
+  const fn chosen(policy: Zero) -> f64 {
+      # expect-error(type, "generic.argument_constant")
+      return ratio(1.0, 2.0, zero: policy)
+  }
+
+  const fn measured(n: i64) -> f64 {
+      # expect-error(type, "generic.argument_constant")
+      return sized<f64, n>(1.0)[0]
+  }
+
+  test given {
+      assert ratio(1.0, 2.0, zero: .error) == 0.0
+      assert ratio(1.0, 2.0, zero: Zero.nan) == 0.5
+      assert ratio(1.0, 2.0, zero: fallback) == 0.5
+      assert passed_on(1.0, 2.0, z: .error) == 0.0
+      assert passed_on<.error>(1.0, 2.0) == 0.0
+      assert 1.0 /{zero: .ieee} 2.0 == 0.5
+      assert sized<f64, 5>(1.0)[4] == 1.0
+      assert sized<f64, width + 1>(1.0)[4] == 1.0
+      assert sized(1.0, size: width + 1)[4] == 1.0
+  }
+  ```
+
+  `zero` is given by name as an enum member, written `.error` and
+  `Zero.nan`, as the constant `fallback`, and in `passed_on` as `z`, a
+  generic value parameter in scope. `/{zero: .ieee}` gives it in a
+  symbol's configuration, to core's `div_`. `passed_on<.error>` and
+  `sized<f64, 5>` write the value after the name, and `width + 1` is a
+  constant expression in either place. `policy` and `n` are parameters,
+  not known where the program is compiled, and each rejects.
+
+  GEN-8d. **A generic value parameter the call does not give.** A
+  default is the last thing tried: what the call writes or gives by
+  name, its place, its arguments and what a `requires` binds come
+  first.
+
+  1. A generic value parameter the call does not give takes its default,
+     when it has one, last of all and only where resolution under GEN-2
+     and GEN-3 leaves it unresolved, whatever the callee is, a function
+     as an [operator](#terms).
+  2. An operator's, so resolved, takes part in the
+     [output requested](#terms).
+  3. For
+     `operator window<T, const size: i64 = 3>(value: T) -> list<T, size>`,
+     `let xs = window<f64>(x)` requests a `list<f64, 3>`, and
+     `let ys: list<f64, 5> = window<f64>(x)` a `list<f64, 5>`; a
+     `const fn window` declared so gives the same two types.
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.generic_value_default
+
+  operator window<T, const size: i64 = 3>(value: T) -> list<T, size>
+
+  impl const fn window<T, const size: i64>(value: T) -> list<T, size> => [for i in 0..<size: value]
+
+  const fn sized<T, const size: i64 = 3>(value: T) -> list<T, size> => [for i in 0..<size: value]
+
+  const fn pinned<const n: i64 = 4>() -> i64 requires n == 3 => n
+
+  test value_default {
+      let three = window<f64>(1.0)
+      assert three[2] == 1.0
+      let five: list<f64, 5> = window<f64>(1.0)
+      assert five[4] == 1.0
+      let also_three = sized<f64>(1.0)
+      assert also_three[2] == 1.0
+      let also_five: list<f64, 5> = sized<f64>(1.0)
+      assert also_five[4] == 1.0
+      assert sized(1.0, size: 2)[1] == 1.0
+      assert window<f64, 5>(1.0)[4] == 1.0
+      assert pinned() == 3
+  }
+  ```
+
+  Nothing says what `size` is for `three`, so it takes the default, and
+  the call requests a `list<f64, 3>`. The place of `five` says 5 before
+  the default is tried. `sized`, a function, gives the same two types.
+  `sized(1.0, size: 2)` gives `size` by name and `window<f64, 5>`
+  writes it. In `pinned()` the `requires` binds `n` as 3, so its default
+  of 4 is not taken.
+- **GEN-9.** A property clause records a law of an [operator](#terms),
+  `associative` or `commutative`, or its identity, for the types the
+  clause names. A [constraint predicate](#terms) reads the laws
+  recorded (GEN-18). The language does not check that a recorded law
+  holds: that is its author's word. It does check the clause itself,
+  the identity's type included (GEN-9a).
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.property_clauses
+
+  operator combined<T>(a: T, b: T) -> T
+      properties<i64, f64> { associative, commutative, identity = 0 }
+
+  impl const fn combined(a: i64, b: i64) -> i64 => a + b
+
+  impl const fn combined(a: f64, b: f64) -> f64 => a + b
+
+  impl const fn combined(a: str, b: str) -> str => a + b
+
+  const fn regrouped<T>(f: const fn(T, T) -> T, a: T, b: T, c: T) -> T
+      requires associative(f) => f(a, f(b, c))
+
+  const fn text() -> str {
+      # expect-error(constraint, "requires.unmet")
+      return regrouped(combined, "a", "b", "c")
+  }
+
+  test property_clauses {
+      assert regrouped(combined, 1, 2, 3) == 6
+      assert regrouped(combined, 1.0, 2.0, 3.0) == 6.0
+  }
+  ```
+
+  The clause declares both laws and the identity for `i64` and for
+  `f64`: the identity is `0`, and `0.0` (EXPR-5). `associative(f)`
+  holds of `combined` for those two types. `combined` has a
+  [candidate](#terms) for `str`, but no clause names `str`, so nothing
+  is known of it there and the predicate does not hold. For `f64` the
+  law is a contract and no proof: nothing checks it, and addition that
+  rounds does not keep it.
+
+  1. Property clauses apply to explicit concrete domains.
+  2. A clause gives its properties to each domain it names:
+     `properties<i64, f64> { associative }` declares the law for `i64`
+     and for `f64`.
+  3. The identity it gives is a value of each of those types.
+  4. Missing metadata gives no algebraic guarantee.
+  5. Recorded laws are contracts, not proofs authorizing reassociation
+     across overflow or floating-point effects.
+  6. The sub-rule says what a clause may not write.
+
+  | Case | Rejects with | Sub-rule |
+  | --- | --- | --- |
+  | A domain that is not concrete, an identity of another type, and what a clause says twice | `property.domain`, `type.mismatch`, `property.duplicate` | GEN-9a |
+
+  GEN-9a. **What a clause may not write.** Each of these rejects where
+  the operator is declared, whether or not anything reads the clause.
+
+  1. A domain that names a [generic parameter](#terms) is not concrete,
+     and rejects where it is declared (`property.domain`), as
+     `properties<T> { associative }` does on
+     `operator joined<T>(lhs: T, rhs: T) -> T`.
+  2. An identity that is no value of each type its clause names rejects
+     where it is declared (`type.mismatch`).
+  3. A clause that names a domain an earlier clause of the operator
+     names rejects where it is declared, and so do a domain that one
+     clause names twice and a property that one clause gives twice,
+     each with the code `property.duplicate`, at the later of the two.
+
+  Deliberate rejections, complete module:
+
+  ```hgl
+  module examples.property_clause_rejections
+
+  # expect-error(type, "type.mismatch")
+  operator named<T>(lhs: T, rhs: T) -> T properties<i64> { identity = "zero" }
+
+  # expect-error(type, "type.mismatch")
+  operator halved<T>(lhs: T, rhs: T) -> T properties<i64, f64> { identity = 0.5 }
+
+  # expect-error(operator, "property.duplicate")
+  operator again<T>(lhs: T, rhs: T) -> T properties<i64, f64> { associative } properties<f64> { commutative }
+
+  # expect-error(operator, "property.duplicate")
+  operator twice<T>(lhs: T, rhs: T) -> T properties<i64, i64> { associative }
+
+  # expect-error(operator, "property.duplicate")
+  operator doubled<T>(lhs: T, rhs: T) -> T properties<i64> { associative, associative }
+  ```
+
+  `"zero"` is no `i64`, and `0.5` is an `f64` but no `i64`, the first
+  type its clause names. `again` names `f64` in two clauses, `twice`
+  names `i64` twice in one, and `doubled` gives `associative` twice:
+  each is reported at the second. Bounded fragment: the domain `T` of
+  condition 1 names the generic parameter `T`, and so does `list<T>`
+  in `properties<list<T>> { associative }`. Neither is concrete, and
+  each rejects at the domain (`property.domain`).
 - **GEN-10.** A `requires` can ask something of every type in a pack, or
   of every field of a struct, without knowing how many there are. This
   rule gives the two quantifiers that do so, `each` and `any`, the views
@@ -4018,43 +4535,541 @@ expression; group a constant expression that uses them as operand data.
   `requires S == Row || each T in field_types(S) { leaf(T) -> str }`
   rejects where it is declared: the `each` need not hold, and makes
   nothing known (condition 2).
-- **GEN-11.** No type holds a reference (TYPE-12), so argument inference
-  removes none: a generic binds from the type of the connection it is
-  given, at a `ref` parameter as at any other (FN-16). `ref low: T` given a
-  connection of `f64` binds T to `f64`, and so does `value: T` given a
-  `ref` result of `f64`, whose target that input observes (TIME-10). A
-  requested output binds a whole output variable as requested, or, where
-  it is nullable, as GEN-2 says. A structural projection is a call of
-  `getattr_` or `getitem_` (GEN-19, GEN-21), and binds the generics of
-  the candidate it selects as any call does (GEN-2).
-- **GEN-12.** Compare structural specificity (GEN-5, R6) component by component; a `ref`
-  mark adds no priority (FN-16), and a repeated variable counts once. A prior
-  binding constrains every later occurrence in declared parameter order.
-- **GEN-13.** A generic parameter denotes a type, type pack, or compile-time
-  ordinary value, never a temporal connection or current payload; a type
-  parameter bound to none (GEN-1) denotes no result. Infer its
-  kind from signature positions and constraints: the type of a parameter, a
-  result, or a field, or a part of one, makes it a type; a size or a default
-  makes it a value; as an argument of a generic type it is what that type's
-  parameter is. An explicit `const N: V` declares a value parameter of
-  ordinary type V. `type(N) in {i64, f64}` constrains the ordinary type of a
-  value parameter N; `T in {i64, f64}` instead constrains a type parameter T.
-  `type(N)` is the type of N, a `Type` (TYPE-18), fixed where the program
-  is compiled: it reads no runtime payload. Reject conflicting kinds, and a struct's
-  parameter whose kind no field or constraint determines. A function whose
-  signature determines no kind for a parameter is accepted: a call supplies
-  the parameter, and one that does not rejects. Constraining N's type does
-  not resolve N's value. Generic arguments that are the same, each type
-  canonical and each value one constant (UNIT-13), make one type, or one
-  instance of a generic function; arguments that differ make another. For
-  `struct Scaled<const k: f64>`, `Scaled<1>` and `Scaled<1.0>` are one
-  type, and `Scaled<-0.0>` is not `Scaled<0.0>`. A call makes the
-  instance its generic arguments name, and that instance the ones its body
-  calls for, at any depth. Where the instances of one declaration never
-  end when the program is compiled, the program rejects, whatever a run of
-  it would do: an implementation has a bound on the instances of one
-  declaration, and rejects the program where they pass it, with the code
-  `generic.instance_limit`, at the call that makes the first of them.
+- **GEN-11.** A [generic parameter](#terms) is bound from the type of
+  what a call is given, and from the type asked of its result (GEN-2).
+  A `ref` mark changes nothing in that: it is a mode, and no part of a
+  type. Nor does a read by an index or a member: it is a call.
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.generic_references
+
+  struct Quote { bid: f64 }
+
+  fn pick<T>(flag: bool, ref low: T, ref high: T) -> ref T {
+      when modified(flag) {
+          if flag { return high }
+          return low
+      }
+  }
+
+  fn follow<T>(value: T) -> T {
+      when { return value }
+  }
+
+  fn picked(flag: bool, bid: f64, ask: f64) -> f64 {
+      let chosen = follow(pick(flag, bid, ask))
+      return chosen
+  }
+
+  fn first_of<T>(items: list<T, 3>) -> T {
+      let first = items[0]
+      return first
+  }
+
+  fn best(quote: Quote) -> f64 {
+      let bid = follow(quote.bid)
+      return bid
+  }
+
+  fn mixed(flag: bool, bid: f64, count: i64) -> f64 {
+      # expect-error(type, "type.mismatch")
+      let chosen = follow(pick(flag, bid, count))
+      return chosen
+  }
+
+  test generic_references {
+      assert eval picked(flag: [true], bid: [1.0], ask: [2.0]) == [2.0]
+      assert eval first_of(items: [[1.0, 2.0, 3.0]]) == [1.0]
+      assert eval best(quote: [Quote(bid: 3.0)]) == [3.0]
+  }
+  ```
+
+  Each `let` expects no type, so the arguments alone bind. `pick` binds
+  `T` as `f64` from `bid`, a [connection](#terms) of `f64` given to
+  `ref low: T`, and `follow` binds its `T` as `f64` from the `ref`
+  result of `pick`. In `mixed`, `count` is an `i64` and does not fit
+  that `T`. `items[0]` is a call of `getitem_` and `quote.bid` of
+  `getattr_`: each binds the generics of core's
+  [candidate](#terms) from the connection it reads.
+
+  1. No type holds a reference (TYPE-12), so argument inference removes
+     none.
+  2. A generic binds from the type of the connection it is given, at a
+     `ref` parameter as at any other (FN-16). An argument that does not
+     fit what is so bound rejects a function's call (`type.mismatch`).
+     At an [operator](#terms)'s call the candidate is not
+     [admitted](#terms), and the call rejects where none is left
+     (`operator.no_candidate`, GEN-2).
+  3. `ref low: T` given a connection of `f64` binds T to `f64`, and so
+     does `value: T` given a `ref` result of `f64`, whose target that
+     input observes (TIME-10).
+  4. A [requested output](#terms) binds a whole output variable as
+     requested, or, where it is nullable, as GEN-2 says (GEN-11a).
+  5. A structural projection is a call of `getattr_` or `getitem_`
+     (GEN-19, GEN-21), and binds the generics of the candidate it
+     selects as any call does (GEN-2). One of the language's own types
+     keeps EXPR-7's rejections (`type.mismatch`, `member.unknown`,
+     `tuple.index`); only one that selects among a program's candidates
+     rejects with `operator.no_candidate` (GEN-19).
+
+  GEN-11a. **A requested output.** Where a call's result is a type
+  parameter alone, `-> T`, what the call writes, and then what its
+  place asks of the result, can bind `T` before any argument is looked
+  at.
+
+  1. A whole output variable is a result that is a type parameter
+     alone, `-> T`, marked `ref` or not. A [generic argument](#terms)
+     the call writes for it binds it whole, nullable included:
+     `head<i64?>(values)` makes `T` an `i64?`.
+  2. Where the call writes none, a place that is not nullable binds `T`
+     to the type it expects.
+  3. Where the call writes none, a nullable place `U?` binds nothing
+     before the arguments. The arguments decide `T`, in declared
+     parameter order, or a `requires` binds it, by an equality or a
+     positive `any` (GEN-3, GEN-10).
+  4. A call that none of these resolves rejects (`generic.unresolved`,
+     GEN-2). A result so bound that does not fit its place rejects
+     (`type.mismatch`, EXPR-5), or, at an operator's call that no
+     candidate meets, with `operator.no_candidate` (GEN-5).
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.generic_requested_output
+
+  const fn head<T>(values: list<T>) -> T => values[0]
+
+  const fn required<T>(value: T?) -> T => value
+
+  const fn fixed<T>() -> T requires T == i64 => 7
+
+  const fn undecided() -> i64 {
+      # expect-error(type, "generic.unresolved")
+      let x: i64? = required(null)
+      return 1
+  }
+
+  const fn written_first() -> f64 {
+      # expect-error(type, "type.mismatch")
+      let real: f64 = head<i64>([1, 2])
+      return real
+  }
+
+  const fn open_place() -> i64 {
+      # expect-error(type, "type.mismatch")
+      let real: f64? = head([1, 2])
+      return 1
+  }
+
+  test requested_output {
+      let real: f64 = head([1, 2])
+      assert real == 1.0
+      let whole = head([1, 2])
+      assert whole == 1
+      let written = head<i64?>([1, 2])
+      assert written == 1
+      let held: i64? = head([1, 2])
+      assert held == 1
+      let bound: i64? = fixed()
+      assert bound == 7
+      let kept: i64? = head<i64>([1, 2])
+      assert kept == 1
+  }
+  ```
+
+  `real` asks an `f64` of `head`: `T` is `f64`, and the literals are
+  taken as `f64`. Nothing is asked for `whole`, so the arguments decide:
+  an `i64`. `written` is an `i64?`, as the call writes, and `kept`
+  writes `i64` in a nullable place. The nullable place of `held` leaves
+  `T` to the arguments, an `i64`, and that of `bound` to the `requires`
+  of `fixed`. In `undecided`, `null` says nothing of `T`, and nothing
+  else does. In `written_first` the call writes `i64` before its place
+  is looked at, and an `i64` is no `f64`. In `open_place` the place
+  `f64?` binds nothing, the arguments make `T` an `i64`, and that
+  result does not fit.
+- **GEN-12.** Where two [candidates](#terms) take a call equally well,
+  R6 of GEN-5 prefers the one whose parameter types say more about the
+  arguments. This rule says how the two are compared, and in what order
+  a generic is bound while a call is matched.
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.specificity_compared
+
+  operator held<T>(value: T) -> str
+
+  impl fn held<T>(ref value: T) -> str {
+      when modified(value) { return "variable" }
+  }
+
+  impl fn held(value: f64) -> str {
+      when { return "f64" }
+  }
+
+  fn seen(price: f64) -> str => held(price)
+
+  fn counted(count: i64) -> str => held(count)
+
+  const fn same<T>(left: T, right: T) -> T => left
+
+  operator matched<A, B>(a: A, b: B) -> str
+
+  impl const fn matched<T>(a: T, b: T) -> str => "same"
+
+  const fn later() -> i64 {
+      # expect-error(type, "type.mismatch")
+      let text = same(right: "a", left: 1)
+      return 1
+  }
+
+  const fn unmatched() -> str {
+      # expect-error(operator, "operator.no_candidate")
+      return matched(1, "a")
+  }
+
+  test specificity_compared {
+      assert eval seen(price: [1.0]) == ["f64"]
+      assert eval counted(count: [1]) == ["variable"]
+      assert same(right: 1, left: 2.0) == 2.0
+      assert matched(1, 2) == "same"
+  }
+  ```
+
+  `held(price)` selects the candidate for `f64`, the more specific:
+  the `ref` of the other gives that one nothing. `held(count)` has the
+  other alone. In `same(right: 1, left: 2.0)`, `left` is declared first
+  and binds `T` as `f64`, whatever order the call writes. In `later` it
+  binds `T` as `i64`, and `"a"` does not fit. In `unmatched` the one
+  candidate of `matched` is not [admitted](#terms) for the same reason,
+  and none is left. Bounded fragment: `flagged(ref value: f64)` and
+  `flagged(value: f64)` of one [operator](#terms) differ by the mark
+  alone, so neither [outranks](#terms), and `flagged(price)` is
+  ambiguous (`operator.ambiguous`, GEN-5).
+
+  1. Compare structural specificity (GEN-5, R6) component by component
+     (GEN-12a).
+  2. A `ref` mark adds no priority (FN-16).
+  3. A repeated variable counts once (GEN-12b).
+  4. A prior binding constrains every later occurrence in declared
+     parameter order. A later one that does not fit it rejects a
+     function's call (`type.mismatch`). At an operator's call the
+     candidate is not admitted, and the call rejects where none is
+     admitted (`operator.no_candidate`, GEN-2).
+
+  GEN-12a. **Component by component.** Two candidates are compared one
+  component at a time. To outrank, one must be at least as specific at
+  every component, and more specific at one.
+
+  1. The components are the parameters the operator declares, one by
+     one (GEN-5e), and the parts of a parameter's type, one by one.
+  2. A candidate outranks another where it is at least as specific at
+     every component and more specific at one.
+  3. Where each is more specific at a different component, neither
+     outranks (GEN-5e).
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.specificity_components
+
+  operator paired<A, B>(a: A, b: B) -> str
+
+  impl const fn paired<A, B>(a: A, b: B) -> str => "any"
+
+  impl const fn paired<B>(a: i64, b: B) -> str => "first i64"
+
+  impl const fn paired<T, const N: i64>(a: i64, b: list<T, N>) -> str => "sized"
+
+  impl const fn paired(a: i64, b: list<i64, 2>) -> str => "exact"
+
+  test specificity_components {
+      assert paired("a", "b") == "any"
+      assert paired(1, "b") == "first i64"
+      assert paired(1, ["a", "b"]) == "sized"
+      assert paired(1, [1, 2]) == "exact"
+  }
+  ```
+
+  The components of `paired` are its parameters `a` and `b`, and in `b`
+  the parts of a list: its element, and whether it has a fixed size
+  (GEN-5n). "first i64" is more specific than "any" at `a` and as
+  specific at `b`. "sized" is as specific as that at `a` and more at
+  `b`. "exact" is as specific as "sized" at `a` and at the size, both
+  lists being of a fixed size, and more at the element: `i64` over
+  `T`. So each outranks those before it for a call all of them take.
+  Bounded fragment: candidates for `tuple<i64, B>` and for
+  `tuple<A, i64>` are each more specific at one part of a `(1, 1)`.
+  Neither outranks, and the call is ambiguous (`operator.ambiguous`,
+  GEN-5).
+
+  GEN-12b. **A repeated variable.** A candidate that writes one
+  variable in two components asks that both be of one type. Beside a
+  candidate that is the same but for writing independent variables
+  there, it is the more specific.
+
+  1. A repeated variable counts once: its first occurrence binds it,
+     and each later one must fit that binding (GEN-12, condition 4).
+  2. Where two admitted candidates differ only in that one repeats a
+     variable where the other writes independent ones, and no other
+     rank step parts them, the candidate that repeats it is the more
+     specific, and is selected.
+
+  Accepted illustration, bounded fragment, with candidates
+  `rel<T>(a: T, b: T)` and `rel<A, B>(a: A, b: B)` of one operator:
+  `rel(1, 2)` selects the first. Once `a` binds `T`, `b` has to fit
+  that binding, so that candidate is more specific than the one with
+  independent variables. `rel(1, "x")` selects the second: the first is
+  not admitted, `"x"` not fitting the `T` that `1` bound.
+- **GEN-13.** A [generic parameter](#terms) stands for something fixed
+  where the program is compiled: a type, a type pack, or a value. This
+  rule says how its kind is told, what its value's type is, when two
+  sets of [generic arguments](#terms) make the same thing, and how many
+  [instances](#terms) one call may make.
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.generic_kinds
+
+  struct Box<T> { value: T }
+
+  struct Scaled<const k: f64> { value: f64 }
+
+  const fn width<T, N>(items: list<T, N>) -> i64 => N
+
+  const fn inner<const N: i64>() -> i64 => N
+
+  const fn outer<const N: i64>() -> i64 => inner<N + 1>()
+
+  test generic_kinds {
+      let three: list<i64, 3> = [1, 2, 3]
+      assert width(three) == 3
+      assert Box(value: 7).value == 7
+      let one: Scaled<1> = Scaled<1.0>(value: 2.0)
+      assert one.value == 2.0
+      assert outer<1>() == 2
+  }
+  ```
+
+  In `width`, `T` is a type and `N` a value, a list's size: each is
+  told by where it stands. `Scaled<1>` and `Scaled<1.0>` are one type,
+  so `one` takes the value constructed. `outer<1>()` makes the instance
+  `outer<1>`, and that one makes `inner<2>`.
+
+  1. A generic parameter denotes a type, type pack, or compile-time
+     ordinary value, never a temporal [connection](#terms) or current
+     payload.
+  2. A type parameter bound to none (GEN-1) denotes no result.
+  3. The table names the sub-rules.
+
+  | Case | Rejects with | Sub-rule |
+  | --- | --- | --- |
+  | The kind of a parameter: a type or a value | `generic.kind_conflict`, `generic.kind_unresolved`, `generic.unresolved` | GEN-13a |
+  | The type of a value parameter | `requires.unmet`, `generic.unresolved`; of an [operator](#terms), `operator.no_candidate` | GEN-13b |
+  | The same generic arguments, one type or one instance | `type.mismatch` | GEN-13c |
+  | The instances a call makes | `generic.instance_limit` | GEN-13d |
+
+  GEN-13a. **The kind of a parameter.** A parameter written with
+  neither `const` nor `...` is a type or a value by how its declaration
+  uses it. One that is used both ways, or by a struct in neither,
+  rejects.
+
+  1. Infer its kind from signature positions and constraints: the type
+     of a parameter, a result, or a field, or a part of one, makes it a
+     type; a size or a default makes it a value; as an argument of a
+     generic type it is what that type's parameter is.
+  2. An explicit `const N: V` declares a value parameter of ordinary
+     type V.
+  3. Reject conflicting kinds (`generic.kind_conflict`), and a struct's
+     parameter whose kind no field or constraint determines
+     (`generic.kind_unresolved`).
+  4. A function whose signature determines no kind for a parameter is
+     accepted: a call supplies the parameter, and one that does not
+     rejects (`generic.unresolved`).
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.generic_kind_inference
+
+  struct Box<T> { value: T }
+
+  struct Wrap<T> { inner: Box<T> }
+
+  struct Sized<N> { values: list<f64, N> }
+
+  # expect-error(type, "generic.kind_conflict")
+  struct Mixed<X> { values: list<X, X> }
+
+  # expect-error(type, "generic.kind_unresolved")
+  struct Unused<X> { value: i64 }
+
+  const fn typed<const N: f64>() -> f64 => N
+
+  const fn free<X>() -> i64 => 1
+
+  const fn unsupplied() -> i64 {
+      # expect-error(type, "generic.unresolved")
+      return free()
+  }
+
+  test kind_inference {
+      assert Wrap(inner: Box(value: 7)).inner.value == 7
+      let three: list<f64, 3> = [1.0, 2.0, 3.0]
+      assert Sized(values: three).values[2] == 3.0
+      assert typed<1>() == 1.0
+      assert free<i64>() == 1
+  }
+  ```
+
+  The `T` of `Wrap` is a type: it is the argument of `Box`, whose
+  parameter is one. The `N` of `Sized` is a size, a value. `X` is the
+  element and the size of one list in `Mixed`, and stands nowhere in
+  `Unused`. `free` uses `X` nowhere and is accepted: `free<i64>()`
+  supplies it, and `free()` does not. Bounded fragment: in
+  `const fn defaulted<X>(value: i64 = X) -> i64`, `X` is a default, and
+  so a value.
+
+  GEN-13b. **The type of a value parameter.** A value parameter has a
+  type as well as a value. A `requires` may ask something of that type,
+  which says nothing of the value.
+
+  1. `type(N) in {i64, f64}` constrains the ordinary type of a value
+     parameter N; `T in {i64, f64}` instead constrains a type parameter
+     T. A function's call or a struct's application that does not meet
+     it rejects (`requires.unmet`, GEN-3). A [candidate](#terms) that
+     does not is not [admitted](#terms) (GEN-5), and an operator's call
+     left with none rejects (`operator.no_candidate`).
+  2. `type(N)` is the type of N, a `Type` (TYPE-18), fixed where the
+     program is compiled: it reads no runtime payload.
+  3. Constraining N's type does not resolve N's value: a call where
+     nothing else resolves N leaves it unresolved
+     (`generic.unresolved`, GEN-2).
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.generic_value_type
+
+  const fn configuration<N>() -> bool requires type(N) in {i64, f64} => true
+
+  const fn text() -> bool {
+      # expect-error(constraint, "requires.unmet")
+      return configuration<"a">()
+  }
+
+  const fn unvalued() -> bool {
+      # expect-error(type, "generic.unresolved")
+      return configuration()
+  }
+
+  test value_type {
+      assert configuration<1>()
+      assert configuration<1.5>()
+  }
+  ```
+
+  `N` is a value: `type(N)` is asked of it, and a call writes it. `1`
+  is an `i64` and `1.5` an `f64`; `"a"` is a `str`, which the
+  `requires` does not list (GEN-3). `configuration()` writes no `N`,
+  nothing else resolves it, and the `requires` supplies none.
+
+  GEN-13c. **The same arguments, the same thing.** A generic type or
+  function written twice with the same arguments is one type, or one
+  instance. Constants are the same as UNIT-13 has them, however they
+  are written.
+
+  1. Generic arguments that are the same, each type canonical and each
+     value one constant (UNIT-13), make one type, or one instance of a
+     generic function; arguments that differ make another.
+  2. For `struct Scaled<const k: f64>`, `Scaled<1>` and `Scaled<1.0>`
+     are one type, and `Scaled<-0.0>` is not `Scaled<0.0>`: one given
+     where the other is expected is a value of another type
+     (`type.mismatch`, EXPR-5).
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.generic_identity
+
+  struct Scaled<const k: f64> { value: f64 }
+
+  const fn reciprocal<const k: f64>() -> f64 => 1.0 / k
+
+  const fn signed() -> f64 {
+      # expect-error(type, "type.mismatch")
+      let zero: Scaled<0.0> = Scaled<-0.0>(value: 1.0)
+      return zero.value
+  }
+
+  test identity {
+      let one: Scaled<1> = Scaled<1.0>(value: 2.0)
+      assert one.value == 2.0
+      assert reciprocal<1>() == reciprocal<1.0>()
+  }
+  ```
+
+  `1` and `1.0` are one `f64` constant, so `Scaled<1>` and
+  `Scaled<1.0>` are one type, and `reciprocal<1>` and
+  `reciprocal<1.0>` one instance. `-0.0` and `0.0` are two constants,
+  though they are equal (GEN-3): a `Scaled<-0.0>` is no `Scaled<0.0>`.
+
+  GEN-13d. **The instances a call makes.** One instance may call for
+  another. All of them are made where the program is compiled, so a
+  call that makes instances of one declaration without end is rejected
+  there.
+
+  1. A call makes the instance its generic arguments name, and that
+     instance the ones its body calls for, at any depth.
+  2. Where the instances of one declaration never end when the program
+     is compiled, the program rejects, whatever a run of it would do.
+  3. An implementation has a bound on the instances of one declaration,
+     and rejects the program where they pass it, with the code
+     `generic.instance_limit`, at the call that makes the first of
+     them.
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.generic_instances
+
+  const fn inner<const N: i64>() -> i64 => N
+
+  const fn middle<const N: i64>() -> i64 => inner<N + 1>()
+
+  const fn outer<const N: i64>() -> i64 => middle<N + 1>()
+
+  const fn turn<const N: i64>(steps: i64) -> i64 {
+      if steps <= 0 { return N }
+      return turn<(N + 1) % 4>(steps - 1)
+  }
+
+  const fn grow<const N: i64>(x: i64) -> i64 {
+      if x <= 0 { return N }
+      return grow<N + 1>(x - 1)
+  }
+
+  const fn grown() -> i64 {
+      # expect-error(type, "generic.instance_limit")
+      return grow<0>(3)
+  }
+
+  test instances {
+      assert outer<1>() == 3
+      assert turn<0>(6) == 2
+  }
+  ```
+
+  `outer<1>()` makes `outer<1>`, which calls for `middle<2>`, which
+  calls for `inner<3>`: three instances. `turn<0>` calls for `turn<1>`,
+  and so round to `turn<0>` again: four instances, each made once,
+  however long the calls go on. `grow<N>` calls for `grow<N + 1>`
+  whatever `x` is, so `grow<0>(3)` makes `grow<0>`, `grow<1>` and on
+  without end, and rejects at that call, though a run of it would
+  return 3.
 - **GEN-14.** Retain `<...>` for generic arguments. In a type position, or
   directly following (LEX-27) a name resolved to a generic type, function,
   or operator in an expression, `<` opens generic arguments rather than a
@@ -6332,41 +7347,6 @@ Deliberate rejection (GEN-6; GEN-22, proposed: `impl.pack`), given
 operator declares a pack, reported at `values`.
 `impl const fn first_of(values: ...i64{1}) -> i64`, a pack of one, is
 accepted.
-
-Accepted illustration, two modules, an operator that is exported and one
-that is not (GEN-4, UNIT-3):
-
-```hgl
-module examples.shapes
-
-operator scaled_by<T>(value: T, factor: f64) -> T
-impl const fn scaled_by(value: f64, factor: f64) -> f64 => value * factor
-impl const fn scaled_by(value: i64, factor: f64) -> i64 => value
-
-export operator area<S>(shape: S) -> f64
-impl const fn area(side: f64) -> f64 => scaled_by(side, side)
-```
-
-```hgl
-module examples.rooms
-
-use examples.shapes::{area}
-
-struct Room {
-    width: f64
-    depth: f64
-}
-
-impl const fn area(room: Room) -> f64 => room.width * room.depth
-```
-
-`scaled_by` is a helper: its two candidates are selected by type, which
-no plain function offers, and nothing outside `examples.shapes` sees it.
-`area` is exported, so `examples.rooms` imports it and adds a candidate.
-Deliberate rejections: `use examples.shapes::{scaled_by}` in another
-module (`import.private`); and, in `examples.rooms`,
-`impl const fn scaled_by(value: Room, factor: f64) -> Room`, which names
-no operator that module binds (`impl.unknown_operator`).
 
 Deliberate rejection (FN-8, `pack.duplicate`):
 `const fn either(a: ...i64{0:1}, b: ...i64{0:1}) -> i64`, a second
