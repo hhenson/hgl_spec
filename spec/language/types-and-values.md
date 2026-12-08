@@ -1,8 +1,9 @@
 # Types and values
 
 Status: agreed type foundation, `delta<T>` (TYPE-16), `tenor` (TYPE-17) and
-a type as a value (TYPE-18) included, but for the sentence of TYPE-18 that
-begins "Proposed:". The storage extensions below are proposed.
+a type as a value (TYPE-18) included. TYPE-19, that no connection carries
+a `Type`, is proposed. TYPE-20 to TYPE-23, the ordinary storage
+extensions, are proposed.
 
 ## Terms
 
@@ -356,10 +357,8 @@ and the `...` of a `value_tuple_member` stand for.
   dictionary. A `Type` has text, its canonical spelling, which core gives
   through `convert<str>` (FMT-5): `format("{}", type(values))` is
   `list<i64, 2>`.
-  Proposed: no connection carries a `Type`, alone or held in another
-  value, so a `Type` and a type that holds one have no delta (TYPE-16):
-  as an ordinary value a struct with a `Type` field is whole. And the
-  type of an `any` is `any`, whatever it holds.
+  The type of an `any` is `any`, whatever it holds. TYPE-19 proposes
+  that no connection carries a `Type`.
 
 ## Agreed temporal shapes
 
@@ -555,7 +554,7 @@ and the `...` of a `value_tuple_member` stand for.
   | `rolling_window<V, Max, Min>` | V: the value that arrived; for a nullable V, `delta<atomic<V>>`, the [optional](#terms) of the row for `atomic<W?>` (`delta<V>` for a scalar V, by TYPE-9), so that a null that arrives is told from no change (TYPE-11) |
   | `tuple<A, B>` | `tuple<delta<A>?, delta<B>?>`: each position's delta, null where it did not change |
   | `signal` | None: `delta.unsupported_shape` |
-  | `Type`, or a type that holds one | Proposed: none, `delta.unsupported_shape` (TYPE-18) |
+  | `Type`, or a type that holds one | Proposed, TYPE-19: none, `delta.unsupported_shape` |
 
   Accepted illustration and deliberate rejection, complete module:
 
@@ -1271,12 +1270,31 @@ admitted. The suffix admits only ordinary
 value types; applying it to `signal` there rejects under TYPE-12/14
 rather than creating a nullable endpoint handle.
 
+## Proposed connection restriction
+
+- **TYPE-19.** Proposed: no connection carries a `Type`, alone or held in
+  another value, so a `Type` and a type that holds one have no delta
+  (TYPE-16): `delta<T>` of such a T rejects (`delta.unsupported_shape`).
+  As an ordinary value a struct with a `Type` field is whole (TYPE-18).
+
+Proposed illustration, bounded fragments (TYPE-19), with
+`struct Described { kind: Type }`: `delta<Type>`, `delta<list<Type>>` and
+`delta<Described>` each reject (`delta.unsupported_shape`), and a
+temporal parameter `kind: Type` or `row: Described` is a connection this
+rule does not admit. `Described(kind: type(42))` is an ordinary value,
+whole.
+
 ## Proposed ordinary storage extensions
 
-Data formation grants no publication admission. Views/borrows do not outlive their supplying hook. Typed
-empty-list construction and retained end growth support replay/record storage.
 These storage proposals add no `mut` type qualifier. Explicit nullable value
 annotations follow TYPE-14/15 independently of these proposals.
+
+- **TYPE-20.** Proposed: data formation grants no publication admission.
+- **TYPE-21.** Proposed: views/borrows do not outlive their supplying hook.
+- **TYPE-22.** Proposed: typed empty-list construction supports
+  replay/record storage.
+- **TYPE-23.** Proposed: retained end growth supports replay/record
+  storage.
 
 ## Core boundary
 

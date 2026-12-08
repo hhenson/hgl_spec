@@ -3523,7 +3523,7 @@ expression; group a constant expression that uses them as operand data.
   2. It stays as written where it is declared and is the delta of the
      instance's type here (TYPE-16).
   3. A type that has none rejects: a `signal` and, proposed, a `Type` or
-     a type that holds one (TYPE-18).
+     a type that holds one (TYPE-19).
   4. A read of the delta of what the instance makes a window of a
      duration rejects where its place is neither a `result` nor a
      `delta<T>?` (TYPE-11): a place of `result<delta<T>, error>` or of
