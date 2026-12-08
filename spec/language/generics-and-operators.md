@@ -6117,6 +6117,10 @@ expression; group a constant expression that uses them as operand data.
   const fn swapped<T>(f: const fn(T, T) -> T, a: T, b: T) -> T
       requires commutative(f) => f(b, a)
 
+  operator paired<T>(f: const fn(T, T) -> T, a: T) -> T
+
+  impl const fn paired<T>(f: const fn(T, T) -> T, a: T) -> T requires associative(f) => f(a, a)
+
   const fn plain() -> i64 {
       # expect-error(constraint, "requires.unmet")
       return regrouped(add, 1, 2, 3)
@@ -6137,10 +6141,16 @@ expression; group a constant expression that uses them as operand data.
       return swapped(joined, "a", "b")
   }
 
+  const fn unadmitted() -> i64 {
+      # expect-error(operator, "operator.no_candidate")
+      return paired(add, 1)
+  }
+
   test law_predicates {
       assert regrouped(plus, 1, 2, 3) == 6
       assert swapped(plus, 1, 2) == 3
       assert regrouped(joined, "a", "b", "c") == "abc"
+      assert paired(plus, 2) == 4
   }
   ```
 
@@ -6150,8 +6160,10 @@ expression; group a constant expression that uses them as operand data.
   [candidate](#terms) there. `joined` declares the one law for `str`:
   `associative(f)` holds of it and `commutative(f)` does not. `add`
   gives what `plus` gives, but it is no [operator](#terms) and declares
-  no law, and neither does the anonymous function. A call whose `requires`
-  does not hold rejects (`requires.unmet`, GEN-3).
+  no law, and neither does the anonymous function. Those four calls
+  reject as a function's call does. `paired` is an operator whose one
+  candidate asks the law, so `paired(add, 1)` rejects as an operator's
+  call does (condition 4).
 
   1. `associative(f)` and `commutative(f)`, of a parameter that takes a
      function (FN-17), are [constraint predicates](#terms) (GEN-16).
@@ -6160,7 +6172,13 @@ expression; group a constant expression that uses them as operand data.
      function type (GEN-9).
   3. Each does not hold for any other function, an anonymous one
      included.
-  4. GEN-18a has a predicate as a default, and GEN-18b a predicate of a
+  4. A `requires` that does not hold for want of a law has the outcomes
+     of GEN-3, condition 3. A function's call rejects
+     (`requires.unmet`). A candidate whose `requires`, or whose
+     operator's, does not hold is not [admitted](#terms) (GEN-5, A6),
+     and an operator's call left with none rejects
+     (`operator.no_candidate`).
+  5. GEN-18a has a predicate as a default, and GEN-18b a predicate of a
      body's own parameter.
 
   GEN-18a. **A law as a default.** A declaration that has a way for
