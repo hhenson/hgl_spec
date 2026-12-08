@@ -6089,34 +6089,230 @@ expression; group a constant expression that uses them as operand data.
   is a generic value parameter that is a key: `scaled` has a parameter
   `factor`, and none named `key`. Each `if` takes its branch where the
   program is compiled (CTRL-16).
-- **GEN-18.** `associative(f)` and `commutative(f)`, of a parameter that
-  takes a function (FN-17), are constraint predicates (GEN-16). Each holds
-  where the function given is an operator whose property clauses declare
-  that law for the type its operands have in the function type (GEN-9),
-  and does not hold for any other function, an anonymous one included.
-  One may be the default of a generic value parameter of type `bool`,
-  `<const associative: bool = associative(f)>`: a call that does not give
-  the parameter takes what the predicate says of the function it gives,
-  and one that gives it, `fold{associative: true}(...)`, takes what it
-  gives. It is the one default that reads an argument (UNIT-8), which it
-  can because the function is known where the call is compiled.
-  Of a body's own parameter that takes a function, a predicate holds in
-  that body only where the declaration's `requires` states it: the body
-  knows nothing of the function given (FN-17) and is judged where it is
-  declared (GEN-7, D2, D3). So a function that gives its parameter on to a call
-  that requires a law states the law, `requires associative(f)`, and a
-  call of it with a function that has not the law rejects at that call. One
-  that states none and gives its parameter on to such a call rejects
-  where it is declared. A call of an operator rejects with
-  `operator.no_candidate` (GEN-7, D2), also where the operator
-  has a candidate for the law holding and one for it not holding:
-  between them they take every function and neither takes every one.
-  A call of a function whose own `requires` states the law rejects with
-  `requires.unmet` (GEN-7, D3). A function that takes either declares the law as its own
-  generic value parameter, `<const associative: bool = associative(f)>`,
-  with `requires associative in {true, false}`, and gives it on,
-  `fold{associative: associative}(f, a, b)`: each instance then selects
-  its own candidate (GEN-3; GEN-7, I1).
+- **GEN-18.** Some code is right only for a function that keeps a
+  law: regrouping the calls of an associative one, or swapping the
+  operands of a commutative one. `associative(f)` and `commutative(f)`
+  let a declaration ask that of a function it is given.
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.law_predicates
+
+  operator plus<T>(a: T, b: T) -> T properties<i64> { associative, commutative }
+
+  impl const fn plus(a: i64, b: i64) -> i64 => a + b
+
+  impl const fn plus(a: f64, b: f64) -> f64 => a + b
+
+  operator joined<T>(a: T, b: T) -> T properties<str> { associative }
+
+  impl const fn joined(a: str, b: str) -> str => a + b
+
+  const fn add(a: i64, b: i64) -> i64 => a + b
+
+  const fn regrouped<T>(f: const fn(T, T) -> T, a: T, b: T, c: T) -> T
+      requires associative(f) => f(a, f(b, c))
+
+  const fn swapped<T>(f: const fn(T, T) -> T, a: T, b: T) -> T
+      requires commutative(f) => f(b, a)
+
+  operator paired<T>(f: const fn(T, T) -> T, a: T) -> T
+
+  impl const fn paired<T>(f: const fn(T, T) -> T, a: T) -> T requires associative(f) => f(a, a)
+
+  const fn plain() -> i64 {
+      # expect-error(constraint, "requires.unmet")
+      return regrouped(add, 1, 2, 3)
+  }
+
+  const fn anonymous() -> i64 {
+      # expect-error(constraint, "requires.unmet")
+      return regrouped(fn(a, b) => a + b, 1, 2, 3)
+  }
+
+  const fn real() -> f64 {
+      # expect-error(constraint, "requires.unmet")
+      return regrouped(plus, 1.0, 2.0, 3.0)
+  }
+
+  const fn text() -> str {
+      # expect-error(constraint, "requires.unmet")
+      return swapped(joined, "a", "b")
+  }
+
+  const fn unadmitted() -> i64 {
+      # expect-error(operator, "operator.no_candidate")
+      return paired(add, 1)
+  }
+
+  test law_predicates {
+      assert regrouped(plus, 1, 2, 3) == 6
+      assert swapped(plus, 1, 2) == 3
+      assert regrouped(joined, "a", "b", "c") == "abc"
+      assert paired(plus, 2) == 4
+  }
+  ```
+
+  `plus` declares both laws for `i64`, so both predicates hold of it
+  where its operands are `i64`. Where they are `f64` no clause names
+  the type, and `associative(f)` does not hold, though `plus` has a
+  [candidate](#terms) there. `joined` declares the one law for `str`:
+  `associative(f)` holds of it and `commutative(f)` does not. `add`
+  gives what `plus` gives, but it is no [operator](#terms) and declares
+  no law, and neither does the anonymous function. Those four calls
+  reject as a function's call does. `paired` is an operator whose one
+  candidate asks the law, so `paired(add, 1)` rejects as an operator's
+  call does (condition 4).
+
+  1. `associative(f)` and `commutative(f)`, of a parameter that takes a
+     function (FN-17), are [constraint predicates](#terms) (GEN-16).
+  2. Each holds where the function given is an operator whose property
+     clauses declare that law for the type its operands have in the
+     function type (GEN-9).
+  3. Each does not hold for any other function, an anonymous one
+     included.
+  4. A `requires` that does not hold for want of a law has the outcomes
+     of GEN-3, condition 3. A function's call rejects
+     (`requires.unmet`). A candidate whose `requires`, or whose
+     operator's, does not hold is not [admitted](#terms) (GEN-5, A6),
+     and an operator's call left with none rejects
+     (`operator.no_candidate`).
+  5. GEN-18a has a predicate as a default, and GEN-18b a predicate of a
+     body's own parameter.
+
+  GEN-18a. **A law as a default.** A declaration that has a way for
+  either case takes the law as a generic value parameter whose default
+  is the predicate. A call then says nothing of the law, or gives it
+  itself.
+
+  1. A predicate may be the default of a generic value parameter of
+     type `bool`, `<const associative: bool = associative(f)>`.
+  2. A call that does not give the parameter takes what the predicate
+     says of the function it gives.
+  3. One that gives it, `fold{associative: true}(...)`, takes what it
+     gives.
+  4. It is the one default that reads an argument (UNIT-8), which it
+     can because the function is known where the call is compiled.
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.law_default
+
+  operator plus<T>(a: T, b: T) -> T properties<i64> { associative }
+
+  impl const fn plus(a: i64, b: i64) -> i64 => a + b
+
+  const fn add(a: i64, b: i64) -> i64 => a + b
+
+  operator fold<V, const associative: bool = associative(f)>(f: const fn(V, V) -> V, items: list<V>) -> str
+
+  impl const fn fold<V, const associative: bool = associative(f)>(f: const fn(V, V) -> V, items: list<V>) -> str
+      requires associative => "tree"
+
+  impl const fn fold<V, const associative: bool = associative(f)>(f: const fn(V, V) -> V, items: list<V>) -> str
+      requires !associative => "chain"
+
+  test law_default {
+      let xs: list<i64> = [1, 2, 3]
+      assert fold(plus, xs) == "tree"
+      assert fold(add, xs) == "chain"
+      assert fold(fn(a, b) => a - b, xs) == "chain"
+      assert fold{associative: true}(add, xs) == "tree"
+  }
+  ```
+
+  `fold` has a candidate for the law holding and one for it not
+  holding. The first three calls give no `associative`, so each takes
+  what the predicate says: true of `plus`, false of `add` and of the
+  anonymous function. The last gives it, and the candidate for the law
+  is selected for `add`: the caller answers for the law.
+
+  GEN-18b. **A law of the body's own parameter.** A body cannot know
+  the law of a function it has not seen. Its declaration states the
+  law, or takes it as a parameter of its own.
+
+  1. Of a body's own parameter that takes a function, a predicate holds
+     in that body only where the declaration's `requires` states it:
+     the body knows nothing of the function given (FN-17) and is judged
+     where it is declared (GEN-7, D2, D3).
+  2. So a function that gives its parameter on to a call that requires
+     a law states the law, `requires associative(f)`, and a call of it
+     with a function that has not the law rejects at that call.
+  3. One that states none and gives its parameter on to such a call
+     rejects where it is declared.
+
+     - A call of an operator rejects with `operator.no_candidate`
+       (GEN-7, D2), also where the operator has a candidate for the law
+       holding and one for it not holding: between them they take every
+       function and neither takes every one.
+     - A call of a function whose own `requires` states the law rejects
+       with `requires.unmet` (GEN-7, D3).
+
+  4. A function that takes either declares the law as its own generic
+     value parameter, `<const associative: bool = associative(f)>`,
+     with `requires associative in {true, false}`, and gives it on,
+     `fold{associative: associative}(f, a, b)`: each
+     [instance](#terms) then selects its own candidate (GEN-3; GEN-7,
+     I1).
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.law_passed_on
+
+  operator plus<T>(a: T, b: T) -> T properties<i64> { associative }
+
+  impl const fn plus(a: i64, b: i64) -> i64 => a + b
+
+  const fn add(a: i64, b: i64) -> i64 => a + b
+
+  const fn regrouped<T>(f: const fn(T, T) -> T, a: T, b: T, c: T) -> T
+      requires associative(f) => f(a, f(b, c))
+
+  operator fold<V, const associative: bool = associative(f)>(f: const fn(V, V) -> V, items: list<V>) -> str
+
+  impl const fn fold<V, const associative: bool = associative(f)>(f: const fn(V, V) -> V, items: list<V>) -> str
+      requires associative => "tree"
+
+  impl const fn fold<V, const associative: bool = associative(f)>(f: const fn(V, V) -> V, items: list<V>) -> str
+      requires !associative => "chain"
+
+  const fn stated<T>(f: const fn(T, T) -> T, a: T, b: T, c: T) -> T
+      requires associative(f) => regrouped(f, a, b, c)
+
+  const fn stated_fold<V>(f: const fn(V, V) -> V, items: list<V>) -> str
+      requires associative(f) => fold(f, items)
+
+  # expect-error(constraint, "requires.unmet")
+  const fn bare<T>(f: const fn(T, T) -> T, a: T, b: T, c: T) -> T => regrouped(f, a, b, c)
+
+  # expect-error(operator, "operator.no_candidate")
+  const fn bare_fold<V>(f: const fn(V, V) -> V, items: list<V>) -> str => fold(f, items)
+
+  const fn either<V, const associative: bool = associative(f)>(f: const fn(V, V) -> V, items: list<V>) -> str
+      requires associative in {true, false} => fold{associative: associative}(f, items)
+
+  const fn unlawful() -> i64 {
+      # expect-error(constraint, "requires.unmet")
+      return stated(add, 1, 2, 3)
+  }
+
+  test law_passed_on {
+      let xs: list<i64> = [1, 2, 3]
+      assert stated(plus, 1, 2, 3) == 6
+      assert stated_fold(plus, xs) == "tree"
+      assert either(plus, xs) == "tree"
+      assert either(add, xs) == "chain"
+  }
+  ```
+
+  `stated` and `stated_fold` state the law, and `stated(add, 1, 2, 3)`
+  rejects at that call. `bare` and `bare_fold` state none and reject
+  where they are declared, `bare_fold` though `fold` has a candidate
+  for each case. In `either` the instance for `plus` selects the
+  candidate for the law, and the instance for `add` the other.
 
 - **GEN-19.** Index and member syntax bind `getitem_` and
   `getattr_` wherever a value or a connection is read by an index or a
