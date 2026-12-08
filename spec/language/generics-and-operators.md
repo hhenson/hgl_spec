@@ -5316,9 +5316,135 @@ expression; group a constant expression that uses them as operand data.
   Deliberate rejection, bounded fragment: `flagged<limit > 1>()` closes
   its list after `limit`, and what is left is no application
   (GEN-14, condition 3).
-- **GEN-15.** Constraint negation binds before conjunction, which binds before
-  disjunction: `A || B && C` means `A || (B && C)`, for Boolean constraints
-  A, B, and C. Evaluate binding equalities under GEN-3's restrictions.
+- **GEN-15.** A `requires` joins its terms with `!`, `&&` and `||`.
+  This rule says how they group where no parentheses are written, and
+  that the grouping decides which equalities may bind. Parentheses
+  group as they are written.
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.constraint_precedence
+
+  const fn either<T>(value: T) -> str requires T == i64 || T == f64 && T == str => "either"
+
+  const fn grouped<T>(value: T) -> str requires (T == i64 || T == f64) && T == str => "grouped"
+
+  const fn other<T>(value: T) -> str requires !T in {i64} && T in {i64, f64} => "other"
+
+  operator classed<T>(value: T) -> str
+
+  impl const fn classed<T>(value: T) -> str requires T == i64 || T == f64 && T == str => "classed"
+
+  const fn real() -> str {
+      # expect-error(constraint, "requires.unmet")
+      return either(1.5)
+  }
+
+  const fn whole() -> str {
+      # expect-error(constraint, "requires.unmet")
+      return grouped(1)
+  }
+
+  const fn text() -> str {
+      # expect-error(constraint, "requires.unmet")
+      return other("a")
+  }
+
+  const fn unclassed() -> str {
+      # expect-error(operator, "operator.no_candidate")
+      return classed(1.5)
+  }
+
+  test constraint_precedence {
+      assert either(1) == "either"
+      assert other(1.5) == "other"
+      assert classed(1) == "classed"
+  }
+  ```
+
+  The `requires` of `either` is `T == i64 || (T == f64 && T == str)`:
+  it holds of an `i64`, and of an `f64` it does not, the second group
+  asking a `str` as well. `grouped` writes the other grouping in
+  parentheses, which no type meets. In `other` the `!` takes
+  `T in {i64}` alone: an `f64` holds, and a `str`, no `i64` but not
+  listed either, does not. The [candidate](#terms) of `classed` has
+  the `requires` of `either`: for an `f64` it is not
+  [admitted](#terms), and the call has no candidate.
+
+  1. Constraint negation binds before conjunction, which binds before
+     disjunction: `A || B && C` means `A || (B && C)`, for Boolean
+     constraints A, B, and C. Parentheses override that grouping.
+  2. Evaluate binding equalities under GEN-3's restrictions (GEN-15a).
+  3. A `requires` so grouped that does not hold has the outcomes of
+     GEN-3, condition 3. A function's call or a struct's application
+     rejects (`requires.unmet`). A candidate whose `requires`, or whose
+     [operator](#terms)'s, does not hold is not admitted (GEN-5, A6),
+     and an operator's call left with none rejects
+     (`operator.no_candidate`).
+
+  GEN-15a. **Which equalities bind.** An equality binds only where the
+  grouping leaves it under no `!` and no `||`. Anywhere else it tests
+  what is already resolved.
+
+  1. An equality under no `!` and no `||` may bind one unresolved
+     [generic parameter](#terms) from known data, solved to a fixed
+     point with the other positive conjuncts (GEN-3c).
+  2. An equality under a `!` or a `||` only tests, under a double
+     negation too. Where its parameter is already resolved, an equality
+     tests it and binds nothing.
+  3. Bindings that conflict make the `requires` not hold, with the
+     outcomes of GEN-15, condition 3.
+  4. A parameter the call needs that nothing resolves rejects
+     (`generic.unresolved`, GEN-2). Other sources resolve one as well:
+     a [generic argument](#terms) the call writes or names, its
+     arguments and its place, a positive conjunctive `any` (GEN-10),
+     and a value parameter's default.
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.constraint_bindings
+
+  const fn bound<T>() -> T requires T == i64 && T in {i64, f64} => 7
+
+  const fn loose<T>() -> i64 requires T == i64 || T == f64 && T == f64 => 7
+
+  const fn doubled<T>() -> i64 requires !!(T == i64) => 7
+
+  const fn sized<const n: i64 = 3>() -> i64 requires n == 3 || n == 4 => n
+
+  const fn unbound() -> i64 {
+      # expect-error(type, "generic.unresolved")
+      return loose()
+  }
+
+  const fn negated() -> i64 {
+      # expect-error(type, "generic.unresolved")
+      return doubled()
+  }
+
+  const fn written() -> f64 {
+      # expect-error(constraint, "requires.unmet")
+      return bound<f64>()
+  }
+
+  test constraint_bindings {
+      let seven = bound()
+      assert seven == 7
+      assert loose<i64>() == 7
+      assert doubled<i64>() == 7
+      assert sized() == 3
+  }
+  ```
+
+  The equality of `bound` is a conjunct of the whole `requires`, and
+  binds `T` as `i64`. Written, `bound<f64>()` resolves `T` first: the
+  equality tests it, and does not hold. Those of `loose` stand under
+  `||` and that of `doubled` under two `!`, so they only test:
+  `loose()` and `doubled()` leave `T` unresolved, and with `T` written
+  each holds. In `sized()` the equalities bind nothing either, and the
+  default resolves `n`.
 - **GEN-16.** A `requires` may hold a term written as a call,
   `label(T) -> str`. This rule says what such a term means: a
   [constraint predicate](#terms), which tests what is known where the
