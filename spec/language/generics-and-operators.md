@@ -5399,8 +5399,7 @@ expression; group a constant expression that uses them as operand data.
      (`generic.unresolved`, GEN-2). Other sources resolve one as well:
      a [generic argument](#terms) the call writes or names, its
      arguments and its place, a positive conjunctive `any` (GEN-10),
-     and a value parameter's default. A candidate's own parameter left
-     unresolved instead leaves that candidate not admitted (GEN-5).
+     and a value parameter's default.
 
   Accepted illustration and deliberate rejections, complete module:
 
