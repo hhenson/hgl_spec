@@ -488,7 +488,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | type | `result.propagation_type` | A result given where its T is expected whose E may not be raised there: in a function that gives a `result<U, E>`, another E; elsewhere, an E that is not `error` (ERR-5); or an `expect` of a value function that gives a `result<U, E>` whose E is not `error` (FN-20); the result, or the `expect` line |
 | phase | `capture.phase` | Non-temporal capture/context; call |
 | type | `capture.output_field` | Value requested from outputless capture; property |
-| shape | `delta.unsupported_shape` | `delta<T>` of a T that has no delta: a `signal`, or proposed a `Type` or a type that holds one (TYPE-16, TYPE-18); the application |
+| shape | `delta.unsupported_shape` | `delta<T>` of a T that has no delta: a `signal`, or proposed a `Type` or a type that holds one (TYPE-16, TYPE-19); the application |
 | name | `delta.argument_name` | Unknown delta field/argument, or the constructor form of a delta that is no type of its own (TYPE-16); name |
 | name | `delta.duplicate_argument` | Repeated delta argument; later name |
 | type | `delta.entry_type` | Wrong entry key/index/member type; entry |
