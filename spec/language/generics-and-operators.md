@@ -5070,21 +5070,188 @@ expression; group a constant expression that uses them as operand data.
   whatever `x` is, so `grow<0>(3)` makes `grow<0>`, `grow<1>` and on
   without end, and rejects at that call, though a run of it would
   return 3.
-- **GEN-14.** Retain `<...>` for generic arguments. In a type position, or
-  directly following (LEX-27) a name resolved to a generic type, function,
-  or operator in an expression, `<` opens generic arguments rather than a
-  comparison. Check each argument against the corresponding parameter kind;
-  shared name syntax is not a second interpretation. A lone name among the
-  arguments is a constant when it names a value. For the spelling `Type`
-  (TYPE-18), the parameter kind decides: a type parameter takes the
-  descriptor type, and a value parameter uses ordinary value lookup.
-  Where the call supplies the kind (GEN-13), use ordinary value lookup
-  first. If it finds no value named `Type`, the argument supplies the
-  descriptor type. Value arguments must satisfy GEN-8. Reject an invalid
-  application without comparison fallback.
-  Ordinary `<` and `>` do not order type names. At the current generic nesting
-  level, `>` closes the argument list; parenthesize a greater-than expression
-  used as a constant argument. Nested generic closers follow LEX-8.
+- **GEN-14.** A `<` after a name either opens
+  [generic arguments](#terms) or compares. This rule says which it is,
+  from what the name is, and how the arguments inside are read and
+  where they close.
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.generic_argument_syntax
+
+  struct Box<T> { value: T }
+
+  const limit: i64 = 2
+
+  const fn count<T>(n: i64) -> list<T> => []
+
+  const fn compared() -> bool {
+      # expect-error(type, "generic.invalid_application")
+      let less = Box < 3
+      return true
+  }
+
+  test generic_argument_syntax {
+      let small = limit < 3
+      assert small
+      assert Box<i64>(value: 7).value == 7
+      let values = count<i64>(3)
+      assert values == []
+  }
+  ```
+
+  `limit` is a constant, so `limit < 3` compares. `Box` is a generic
+  type and `count` a generic function, so the `<` directly after each
+  opens its arguments. `Box < 3` is not turned into a comparison: `<`
+  after `Box` must open arguments, and `< 3` opens none.
+
+  1. Retain `<...>` for generic arguments.
+  2. In a type position, or directly following (LEX-27) a name resolved
+     to a generic type, function, or [operator](#terms) in an
+     expression, `<` opens generic arguments rather than a comparison.
+  3. Reject an invalid application without comparison fallback
+     (`generic.invalid_application`).
+  4. Ordinary `<` and `>` do not order type names.
+  5. The table names the sub-rules.
+
+  | Case | Rejects with | Sub-rule |
+  | --- | --- | --- |
+  | What each argument is: a type or a value | `generic.argument_kind` | GEN-14a |
+  | The spelling `Type` as an argument | | GEN-14b |
+  | Where the argument list closes | | GEN-14c |
+
+  GEN-14a. **What each argument is.** An argument is a type or a value
+  as the [generic parameter](#terms) it is for is one or the other. The
+  way an argument is written does not decide it.
+
+  1. Check each argument against the corresponding parameter kind;
+     shared name syntax is not a second interpretation. One of the
+     other kind rejects (`generic.argument_kind`).
+  2. A lone name among the arguments is a constant when it names a
+     value.
+  3. Value arguments must satisfy GEN-8.
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.generic_argument_kinds
+
+  struct Box<T> { value: T }
+
+  const limit: i64 = 2
+
+  const fn count<T>(n: i64) -> list<T> => []
+
+  const fn sized<T, const size: i64 = 3>(value: T) -> list<T, size> => [for i in 0..<size: value]
+
+  const fn valued() -> i64 {
+      # expect-error(type, "generic.argument_kind")
+      return Box<3>(value: 7).value
+  }
+
+  const fn typed() -> f64 {
+      # expect-error(type, "generic.argument_kind")
+      return sized<f64, i64>(1.0)[0]
+  }
+
+  const fn named() -> i64 {
+      # expect-error(type, "generic.argument_kind")
+      let values = count<limit>(3)
+      return 1
+  }
+
+  test generic_argument_kinds {
+      assert sized<f64, limit>(1.0)[1] == 1.0
+      assert sized<f64, 2>(1.0)[1] == 1.0
+  }
+  ```
+
+  `size` is a value parameter: `limit`, a lone name that names a
+  constant, and `2` are values for it, and `i64` is a type. `T` is a
+  type parameter: `3` is a value, and so is `limit`, though a lone name
+  could be written the same for a type.
+
+  GEN-14b. **The spelling `Type`.** `Type` is the type of a type
+  (TYPE-18), and a value may be named `Type` as well. Which one an
+  argument written `Type` is follows the parameter's kind.
+
+  1. For the spelling `Type` (TYPE-18), the parameter kind decides: a
+     type parameter takes the descriptor type, and a value parameter
+     uses ordinary value lookup.
+  2. Where the call supplies the kind (GEN-13), use ordinary value
+     lookup first.
+  3. If it finds no value named `Type`, the argument supplies the
+     descriptor type.
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.generic_argument_type_spelling
+
+  const fn sized<T, const size: i64 = 3>(value: T) -> list<T, size> => [for i in 0..<size: value]
+
+  const fn empty<T>() -> list<T> => []
+
+  const fn free<X>() -> i64 => 1
+
+  test with_value {
+      const Type: i64 = 2
+      assert sized<f64, Type>(1.0)[1] == 1.0
+      let kinds: list<Type> = empty<Type>()
+      assert kinds == []
+      assert free<Type>() == 1
+  }
+
+  test without_value {
+      let kinds: list<Type> = empty<Type>()
+      assert kinds == []
+      assert free<Type>() == 1
+  }
+  ```
+
+  In `with_value` a constant is named `Type`. `size` is a value
+  parameter, so `sized<f64, Type>` looks the value up: 2. `T` of
+  `empty` is a type parameter, so `empty<Type>` takes the descriptor
+  type, whatever is named `Type`. The signature of `free` says nothing
+  of the kind of `X`, so the call supplies it: `free<Type>` finds the
+  value first in `with_value`, and in `without_value`, finding none,
+  supplies the descriptor type.
+
+  GEN-14c. **Where the argument list closes.** Inside generic
+  arguments a `>` closes the list, so a comparison written there needs
+  parentheses.
+
+  1. At the current generic nesting level, `>` closes the argument
+     list; parenthesize a greater-than expression used as a constant
+     argument.
+  2. Nested generic closers follow LEX-8.
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.generic_argument_closers
+
+  struct Box<T> { value: T }
+
+  const limit: i64 = 2
+
+  const fn flagged<const on: bool>() -> bool => on
+
+  test generic_argument_closers {
+      assert flagged<(limit > 1)>()
+      let nested: Box<Box<i64>> = Box(value: Box(value: 1))
+      assert nested.value.value == 1
+      let deep: list<list<i64>> = [[1]]
+      assert deep[0][0] == 1
+  }
+  ```
+
+  The parentheses keep `limit > 1` one argument. `Box<Box<i64>>` and
+  `list<list<i64>>` each close two lists with two `>`, which are two
+  tokens (LEX-8). Deliberate rejection, bounded fragment:
+  `flagged<limit > 1>()` closes its list after `limit`, and what is
+  left is no application (condition 3 of GEN-14).
 - **GEN-15.** Constraint negation binds before conjunction, which binds before
   disjunction: `A || B && C` means `A || (B && C)`, for Boolean constraints
   A, B, and C. Evaluate binding equalities under GEN-3's restrictions.
