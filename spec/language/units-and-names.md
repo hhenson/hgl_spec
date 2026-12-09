@@ -1,8 +1,8 @@
 # Units and names
 
 Status: agreed module, application, visibility, default-binding, lookup, and
-constant rules. The sentence of UNIT-10 that begins "Proposed:" is
-proposed.
+constant rules. UNIT-15, that no other declaration takes the name
+`scheduled`, is proposed.
 
 ## Grammar
 
@@ -36,7 +36,7 @@ target build metadata is not.
 The hard reserved words are listed in [source text](source-text.md); LEX-9
 admits one as a member name.
 
-## Agreed rules
+## Rules
 
 - **UNIT-1.** A file names one module and optionally one part. An assembled
   module has one declaration scope, at most one unnamed file, and unique part
@@ -125,9 +125,9 @@ admits one as a member name.
   reject as one before the declaration (`name.used_before_declaration`). Direct
   capability receivers select their capability operation; reserved activation
   forms are not shadowable identifiers. A function named for one,
-  `scheduled` (TIME-9), rejects where it is declared. Proposed: so does
-  any other declaration of that name, an operator, a struct, an enum or
-  a constant. Resolution grants no payload read
+  `scheduled` (TIME-9), rejects where it is declared. UNIT-15 proposes
+  the same of the other declarations of that name.
+  Resolution grants no payload read
   during composition and does not change default binding (UNIT-7). A name
   in a type position names a struct, an enum, a native type, or a generic
   parameter that is a type. The types of a signature see the declaration's
@@ -221,6 +221,9 @@ admits one as a member name.
   module's and no other application's. Its declarations are private: an application
   exports nothing, and no `use` names one. It declares the codes of its
   own failures as a module does, in one `errors` block (ERR-16).
+- **UNIT-15.** Proposed: any other declaration of the name `scheduled`
+  (TIME-9), an operator, a struct, an enum or a constant, rejects where
+  it is declared, as a function of that name does (UNIT-10).
 
 Accepted illustration, complete module:
 
@@ -265,6 +268,13 @@ for a declaration its file imports, or a parameter or a local named
 `scheduled`, takes a name that is not free to it (UNIT-12); and
 `const twice: i64 = twice + 1`, a constant
 whose value depends on itself (`constant.cycle`). Conformance is planned.
+
+Deliberate source rejection, a bounded fragment (UNIT-10):
+`const fn scheduled() -> i64 => 1`, a function named for an activation
+form, rejects where it is declared. Proposed illustration, bounded
+fragments (UNIT-15): `operator scheduled(value: i64) -> i64`,
+`struct scheduled { value: i64 }`, `enum scheduled { first, second }` and
+`const scheduled: i64 = 2` each reject where they are declared.
 
 Accepted illustration, a fragment of that module, a name used before a
 later local takes it (UNIT-10, UNIT-12):

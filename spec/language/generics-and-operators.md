@@ -3523,7 +3523,7 @@ expression; group a constant expression that uses them as operand data.
   2. It stays as written where it is declared and is the delta of the
      instance's type here (TYPE-16).
   3. A type that has none rejects: a `signal` and, proposed, a `Type` or
-     a type that holds one (TYPE-18).
+     a type that holds one (TYPE-19).
   4. A read of the delta of what the instance makes a window of a
      duration rejects where its place is neither a `result` nor a
      `delta<T>?` (TYPE-11): a place of `result<delta<T>, error>` or of
@@ -5070,24 +5070,381 @@ expression; group a constant expression that uses them as operand data.
   whatever `x` is, so `grow<0>(3)` makes `grow<0>`, `grow<1>` and on
   without end, and rejects at that call, though a run of it would
   return 3.
-- **GEN-14.** Retain `<...>` for generic arguments. In a type position, or
-  directly following (LEX-27) a name resolved to a generic type, function,
-  or operator in an expression, `<` opens generic arguments rather than a
-  comparison. Check each argument against the corresponding parameter kind;
-  shared name syntax is not a second interpretation. A lone name among the
-  arguments is a constant when it names a value. For the spelling `Type`
-  (TYPE-18), the parameter kind decides: a type parameter takes the
-  descriptor type, and a value parameter uses ordinary value lookup.
-  Where the call supplies the kind (GEN-13), use ordinary value lookup
-  first. If it finds no value named `Type`, the argument supplies the
-  descriptor type. Value arguments must satisfy GEN-8. Reject an invalid
-  application without comparison fallback.
-  Ordinary `<` and `>` do not order type names. At the current generic nesting
-  level, `>` closes the argument list; parenthesize a greater-than expression
-  used as a constant argument. Nested generic closers follow LEX-8.
-- **GEN-15.** Constraint negation binds before conjunction, which binds before
-  disjunction: `A || B && C` means `A || (B && C)`, for Boolean constraints
-  A, B, and C. Evaluate binding equalities under GEN-3's restrictions.
+- **GEN-14.** In an expression, a `<` written directly after a name
+  may open [generic arguments](#terms), and a `<` set apart from it
+  compares. This rule says which it is, from how it is written and
+  what the name is, how the arguments inside are read, and where they
+  close.
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.generic_argument_syntax
+
+  struct Box<T> { value: T }
+
+  const limit: i64 = 2
+
+  const fn count<T>(n: i64) -> list<T> => []
+
+  const fn unopened() -> bool {
+      # expect-error(type, "generic.invalid_application")
+      let less = count<3
+      return true
+  }
+
+  const fn ordered() -> bool {
+      # expect-error(type, "generic.invalid_application")
+      let less = Box < 3
+      return true
+  }
+
+  test generic_argument_syntax {
+      let small = limit < 3
+      assert small
+      assert Box<i64>(value: 7).value == 7
+      let values = count<i64>(3)
+      assert values == []
+  }
+  ```
+
+  `limit` is a constant, so `limit < 3` compares. In `Box<i64>(...)`
+  and `count<i64>(3)` the `<` directly follows a generic type and a
+  generic function, and opens arguments. `count<3` is written the same
+  way: its `<` opens arguments, `3` with nothing after it is none, and
+  it is not read again as a comparison. `Box < 3` compares a type's
+  name, which `<` does not order.
+
+  1. Retain `<...>` for generic arguments.
+  2. In a type position, or directly following (LEX-27) a name resolved
+     to a generic type, function, or [operator](#terms) in an
+     expression, `<` opens generic arguments rather than a comparison.
+     Directly following is with no whitespace, comment, line break or
+     line continuation between the two. LEX-27 asks it twice of a call
+     or a constructor: the `<` touches the name, and the `(` touches
+     the `>`. With a gap at either, `Box <i64>(value: 7)` or
+     `Box<i64> (value: 7)`, there is no application, and it rejects;
+     so does the type `Box <i64>`. In an expression a `<` that stands
+     apart from the name before it is a comparison (LEX-27).
+  3. Reject an invalid application without comparison fallback
+     (`generic.invalid_application`): a `<` that directly follows such
+     a name and opens no arguments.
+  4. Ordinary `<` and `>` do not order type names. A `<` comparison
+     whose left operand is a generic type's name, `Box < 3`, rejects
+     the same way (`generic.invalid_application`).
+  5. The table names the sub-rules.
+
+  | Case | Rejects with | Sub-rule |
+  | --- | --- | --- |
+  | What each argument is: a type or a value | `generic.argument_kind`, `generic.argument_constant` | GEN-14a |
+  | The spelling `Type` as an argument | `generic.argument_kind`, `generic.argument_constant` | GEN-14b |
+  | Where the argument list closes | | GEN-14c |
+
+  GEN-14a. **What each argument is.** An argument is a type, for a
+  type parameter or a type pack, or a value, for a value parameter:
+  the [generic parameter](#terms) decides. The way an argument is
+  written does not.
+
+  1. Check each argument against the corresponding parameter kind;
+     shared name syntax is not a second interpretation. One of the
+     other kind rejects (`generic.argument_kind`).
+  2. A lone name among the arguments is a constant when it names a
+     value.
+  3. Value arguments must satisfy GEN-8: each is a compile-time
+     constant, and one that is not rejects
+     (`generic.argument_constant`).
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.generic_argument_kinds
+
+  struct Box<T> { value: T }
+
+  struct Row<T, ...Ts> { first: T }
+
+  const limit: i64 = 2
+
+  const fn count<T>(n: i64) -> list<T> => []
+
+  const fn sized<T, const size: i64 = 3>(value: T) -> list<T, size> => [for i in 0..<size: value]
+
+  const fn valued() -> i64 {
+      # expect-error(type, "generic.argument_kind")
+      return Box<3>(value: 7).value
+  }
+
+  const fn typed() -> f64 {
+      # expect-error(type, "generic.argument_kind")
+      return sized<f64, i64>(1.0)[0]
+  }
+
+  const fn named() -> i64 {
+      # expect-error(type, "generic.argument_kind")
+      let values = count<limit>(3)
+      return 1
+  }
+
+  const fn packed() -> i64 {
+      # expect-error(type, "generic.argument_kind")
+      let row: Row<i64, 3> = Row(first: 1)
+      return 1
+  }
+
+  const fn runtime(n: i64) -> f64 {
+      # expect-error(type, "generic.argument_constant")
+      return sized<f64, n>(1.0)[0]
+  }
+
+  const fn rowed() -> i64 {
+      let row: Row<i64, str, bool> = Row(first: 1)
+      return row.first
+  }
+
+  test generic_argument_kinds {
+      assert sized<f64, limit>(1.0)[1] == 1.0
+      assert sized<f64, 2>(1.0)[1] == 1.0
+  }
+  ```
+
+  `size` is a value parameter: `limit`, a lone name that names a
+  constant, and `2` are values for it, and `i64` is a type. `n` is a
+  value too, but a parameter, not known where the program is compiled.
+  `T` of `Box` and of `count` is a type parameter: `3` is a value, and
+  in the call `count<limit>(3)` so is `limit`. The pack `Ts` of `Row`
+  takes types, `str` and `bool`, and no `3`.
+
+  GEN-14b. **The spelling `Type`.** `Type` is the type of a type
+  (TYPE-18), and a value may be named `Type` as well. What an argument
+  written `Type` is follows the parameter's kind. Where the declaration
+  leaves the kind to the call, a value named `Type` comes first.
+
+  1. For the spelling `Type` (TYPE-18), the parameter kind decides: a
+     type parameter takes the descriptor type, as a type pack does, and
+     a value parameter uses ordinary value lookup. Where that finds no
+     value, `Type` is the descriptor type, a type where a value is
+     asked, and rejects (`generic.argument_kind`).
+  2. Where the call supplies the kind (GEN-13), use ordinary value
+     lookup first.
+  3. If it finds no value named `Type`, the argument supplies the
+     descriptor type.
+  4. A value so found is held to GEN-8 as any value argument is: one
+     that is no compile-time constant rejects
+     (`generic.argument_constant`).
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.generic_argument_type_spelling
+
+  const fn sized<T, const size: i64 = 3>(value: T) -> list<T, size> => [for i in 0..<size: value]
+
+  const fn empty<T>() -> list<T> => []
+
+  const fn free<X>() -> i64 => 1
+
+  const fn local_value() -> i64 {
+      let Type = 2
+      let kinds: list<Type> = empty<Type>()
+      # expect-error(type, "generic.argument_constant")
+      return free<Type>()
+  }
+
+  const fn no_value() -> f64 {
+      # expect-error(type, "generic.argument_kind")
+      return sized<f64, Type>(1.0)[0]
+  }
+
+  test with_constant {
+      const Type: i64 = 2
+      assert sized<f64, Type>(1.0)[1] == 1.0
+      let kinds: list<Type> = empty<Type>()
+      assert kinds == []
+      assert free<Type>() == 1
+  }
+
+  test without_value {
+      let kinds: list<Type> = empty<Type>()
+      assert kinds == []
+      assert free<Type>() == 1
+  }
+  ```
+
+  `T` of `empty` is a type parameter, so `empty<Type>` takes the
+  descriptor type, whatever is named `Type`: in `local_value` too.
+  `size` is a value parameter: in `with_constant` it looks up the
+  constant, 2, and in `no_value` it finds none. The signature of `free`
+  says nothing of the kind of `X`, so the call supplies it. In
+  `local_value` it finds the local `Type` first, a value that is no
+  constant, and rejects. In `with_constant` it finds the constant. In
+  `without_value` it finds none, and supplies the descriptor type.
+
+  GEN-14c. **Where the argument list closes.** At the current generic
+  nesting level a `>` closes the argument list, so a greater-than
+  expression written there needs parentheses.
+
+  1. At the current generic nesting level, `>` closes the argument
+     list; parenthesize a greater-than expression used as a constant
+     argument.
+  2. Nested generic closers follow LEX-8: each is a separate `>` token,
+     and closes the list of its own level.
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.generic_argument_closers
+
+  struct Box<T> { value: T }
+
+  const limit: i64 = 2
+
+  const fn flagged<const on: bool>() -> bool => on
+
+  test generic_argument_closers {
+      assert flagged<(limit > 1)>()
+      assert flagged<limit >= 1>()
+      let nested: Box<Box<i64>> = Box(value: Box(value: 1))
+      assert nested.value.value == 1
+      let deep: list<list<i64>> = [[1]]
+      assert deep[0][0] == 1
+  }
+  ```
+
+  The parentheses keep `limit > 1` one argument. `>=` is one token and
+  closes nothing. In `Box<Box<i64>>` the first `>` closes the inner
+  list and the second the outer: two tokens, as in `list<list<i64>>`.
+  Deliberate rejection, bounded fragment: `flagged<limit > 1>()` closes
+  its list after `limit`, and what is left is no application
+  (GEN-14, condition 3).
+- **GEN-15.** A `requires` joins its terms with `!`, `&&` and `||`.
+  This rule says how they group where no parentheses are written, and
+  that the grouping decides which equalities may bind. Parentheses
+  group as they are written.
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.constraint_precedence
+
+  const fn either<T>(value: T) -> str requires T == i64 || T == f64 && T == str => "either"
+
+  const fn grouped<T>(value: T) -> str requires (T == i64 || T == f64) && T == str => "grouped"
+
+  const fn other<T>(value: T) -> str requires !T in {i64} && T in {i64, f64} => "other"
+
+  operator classed<T>(value: T) -> str
+
+  impl const fn classed<T>(value: T) -> str requires T == i64 || T == f64 && T == str => "classed"
+
+  const fn real() -> str {
+      # expect-error(constraint, "requires.unmet")
+      return either(1.5)
+  }
+
+  const fn whole() -> str {
+      # expect-error(constraint, "requires.unmet")
+      return grouped(1)
+  }
+
+  const fn text() -> str {
+      # expect-error(constraint, "requires.unmet")
+      return other("a")
+  }
+
+  const fn unclassed() -> str {
+      # expect-error(operator, "operator.no_candidate")
+      return classed(1.5)
+  }
+
+  test constraint_precedence {
+      assert either(1) == "either"
+      assert other(1.5) == "other"
+      assert classed(1) == "classed"
+  }
+  ```
+
+  The `requires` of `either` is `T == i64 || (T == f64 && T == str)`:
+  it holds of an `i64`, and of an `f64` it does not, the second group
+  asking a `str` as well. `grouped` writes the other grouping in
+  parentheses, which no type meets. In `other` the `!` takes
+  `T in {i64}` alone: an `f64` holds, and a `str`, no `i64` but not
+  listed either, does not. The [candidate](#terms) of `classed` has
+  the `requires` of `either`: for an `f64` it is not
+  [admitted](#terms), and the call has no candidate.
+
+  1. Constraint negation binds before conjunction, which binds before
+     disjunction: `A || B && C` means `A || (B && C)`, for Boolean
+     constraints A, B, and C. Parentheses override that grouping.
+  2. Evaluate binding equalities under GEN-3's restrictions (GEN-15a).
+  3. A `requires` so grouped that does not hold has the outcomes of
+     GEN-3, condition 3. A function's call or a struct's application
+     rejects (`requires.unmet`). A candidate whose `requires`, or whose
+     [operator](#terms)'s, does not hold is not admitted (GEN-5, A6),
+     and an operator's call left with none rejects
+     (`operator.no_candidate`).
+
+  GEN-15a. **Which equalities bind.** An equality binds only where the
+  grouping leaves it under no `!` and no `||`. Anywhere else it tests
+  what is already resolved.
+
+  1. An equality under no `!` and no `||` may bind one unresolved
+     [generic parameter](#terms) from known data, solved to a fixed
+     point with the other positive conjuncts (GEN-3c).
+  2. An equality under a `!` or a `||` only tests, under a double
+     negation too. Where its parameter is already resolved, an equality
+     tests it and binds nothing.
+  3. Bindings that conflict make the `requires` not hold, with the
+     outcomes of GEN-15, condition 3.
+  4. A parameter the call needs that nothing resolves rejects
+     (`generic.unresolved`, GEN-2). Other sources resolve one as well:
+     a [generic argument](#terms) the call writes or names, its
+     arguments and its place, a positive conjunctive `any` (GEN-10),
+     and a value parameter's default.
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.constraint_bindings
+
+  const fn bound<T>() -> T requires T == i64 && T in {i64, f64} => 7
+
+  const fn loose<T>() -> i64 requires T == i64 || T == f64 && T == f64 => 7
+
+  const fn doubled<T>() -> i64 requires !!(T == i64) => 7
+
+  const fn sized<const n: i64 = 3>() -> i64 requires n == 3 || n == 4 => n
+
+  const fn unbound() -> i64 {
+      # expect-error(type, "generic.unresolved")
+      return loose()
+  }
+
+  const fn negated() -> i64 {
+      # expect-error(type, "generic.unresolved")
+      return doubled()
+  }
+
+  const fn written() -> f64 {
+      # expect-error(constraint, "requires.unmet")
+      return bound<f64>()
+  }
+
+  test constraint_bindings {
+      let seven = bound()
+      assert seven == 7
+      assert loose<i64>() == 7
+      assert doubled<i64>() == 7
+      assert sized() == 3
+  }
+  ```
+
+  The equality of `bound` is a conjunct of the whole `requires`, and
+  binds `T` as `i64`. Written, `bound<f64>()` resolves `T` first: the
+  equality tests it, and does not hold. Those of `loose` stand under
+  `||` and that of `doubled` under two `!`, so they only test:
+  `loose()` and `doubled()` leave `T` unresolved, and with `T` written
+  each holds. In `sized()` the equalities bind nothing either, and the
+  default resolves `n`.
 - **GEN-16.** A `requires` may hold a term written as a call,
   `label(T) -> str`. This rule says what such a term means: a
   [constraint predicate](#terms), which tests what is known where the
@@ -5521,107 +5878,694 @@ expression; group a constant expression that uses them as operand data.
   rejection, bounded fragment: `impl const fn bump(value: f64, by: f64)`,
   which leaves out the `var` its operator states (GEN-6; GEN-23,
   proposed: `impl.parameter`).
-- **GEN-17.** In a function type (FN-17) a named pack stands for
-  the parameters the fixed ones leave: `f: fn(...{Ps}) -> R` binds `Ps` to
-  the parameters of the function given, each under its own name with its
-  type, in the order declared. A pack is read by its keys where the
-  program is compiled. An entry's key is its name, a constant `str`, or,
-  for an entry that has no name, its position, a constant `i64`: the
-  entries a function's own positional pack takes are at the positions
-  `0`, `1`, and on, each of that pack's element type, and those its own
-  named pack takes are under the names the call gives them (FN-8). `arg_keys(Ps)` is
-  the keys, in order, and `Ps[arg]` the type under one of them, a type
-  wherever one is written there (`pack_member`), `dict<K, Ps[arg]>` among
-  them. Both are read in a `requires` (GEN-3),
-  `each arg in arg_keys(As) { As[arg] == Ps[arg] }`, and in a body where a
-  `for` is unrolled (CTRL-15), `for arg in arg_keys(Ps)`. A key is
-  compared with a constant `str` or `i64` by `==` and `!=`, and one of the
-  other kind is not equal to it. `arg in arg_keys(As)` is whether the pack
-  has that key, a constant where the program is compiled: it is written
-  as a condition, at the tier of a comparison, its left is a name
-  that is a key, and it is no call of `in_` (EXPR-21). A key the pack
-  has not rejects (`pack.name`). Nothing of a
-  function is read but its parameters' names and types, its result type,
-  and the laws it declares (GEN-18), and nothing is read while the program
-  runs.
-- **GEN-18.** `associative(f)` and `commutative(f)`, of a parameter that
-  takes a function (FN-17), are constraint predicates (GEN-16). Each holds
-  where the function given is an operator whose property clauses declare
-  that law for the type its operands have in the function type (GEN-9),
-  and does not hold for any other function, an anonymous one included.
-  One may be the default of a generic value parameter of type `bool`,
-  `<const associative: bool = associative(f)>`: a call that does not give
-  the parameter takes what the predicate says of the function it gives,
-  and one that gives it, `fold{associative: true}(...)`, takes what it
-  gives. It is the one default that reads an argument (UNIT-8), which it
-  can because the function is known where the call is compiled.
-  Of a body's own parameter that takes a function, a predicate holds in
-  that body only where the declaration's `requires` states it: the body
-  knows nothing of the function given (FN-17) and is judged where it is
-  declared (GEN-7, D2, D3). So a function that gives its parameter on to a call
-  that requires a law states the law, `requires associative(f)`, and a
-  call of it with a function that has not the law rejects at that call. One
-  that states none and gives its parameter on to such a call rejects
-  where it is declared. A call of an operator rejects with
-  `operator.no_candidate` (GEN-7, D2), also where the operator
-  has a candidate for the law holding and one for it not holding:
-  between them they take every function and neither takes every one.
-  A call of a function whose own `requires` states the law rejects with
-  `requires.unmet` (GEN-7, D3). A function that takes either declares the law as its own
-  generic value parameter, `<const associative: bool = associative(f)>`,
-  with `requires associative in {true, false}`, and gives it on,
-  `fold{associative: associative}(f, a, b)`: each instance then selects
-  its own candidate (GEN-3; GEN-7, I1).
+- **GEN-17.** A declaration that takes a function can read that
+  function's parameters as a named pack, so that one declaration serves
+  functions of any parameters. It reads their names and types where the
+  program is compiled.
 
-- **GEN-19.** Index and member syntax bind `getitem_` and
-  `getattr_` wherever a value or a connection is read by an index or a
-  member. `x[k]` is `getitem_(x, k)`. `x.name` is
-  `getattr_(x, "name")`, the member's name given as a `str` constant. Core
-  declares both identities and owns the candidates of the language's own
-  types; EXPR-7 and ERR-6 are those candidates' contract. The table says
-  which candidate each read calls, and which reads are none. A candidate declared for another type
-  gives that type the syntax, selected as any candidate is (GEN-5).
-  `getattr_(x, name)` written with a name that is a constant
-  (CTRL-15) is the read `x.name` and binds as that read does: of a
-  connection's field it is the structural projection. An
-  assignment into a place, `row[0] = 1` or `point.x = 1`, calls neither:
-  GEN-20 says what it binds. Nor does a place of the language's own
-  types that holds an ordinary value, given to a `var` parameter
-  (FN-15). A place that a program's candidate reads is read, as GEN-20
-  says, and so is a place in a connection, as GEN-21 says. An
-  implied member, `.buy`, and a qualified name are no projection.
-
-  | Read | Binding |
-  | --- | --- |
-  | Of an ordinary value, wherever value code runs: a value function, a hook, a test, a constant expression, or a value fixed where a graph is built (FN-3) | The value candidate |
-  | An ordinary tuple's position; a field of an `error` | The value candidate, its index or name a constant |
-  | Atomic projection of a connection (EXPR-7) | The lifted call of the value candidate (FN-6) |
-  | A child of a structural connection by a key or an index that is itself a connection (GEN-21, TIME-10) | The temporal candidate, the key its input, or the value candidate lifted (FN-6) where the type declares no temporal one |
-  | Structural projection of a connection, in composition (EXPR-7) | The temporal candidate, or the value candidate lifted (FN-6) where the type declares no temporal one; core's selects the child connection and creates no node, but for an index of a list that grows which GEN-21 has followed as a connection is |
-  | In a hook, a child of a type with children, `parts[i]` or `quote.bid`, a `ref` parameter's child among them (ERR-14, TIME-9, FN-16) | No call: it is an endpoint, and ERR-14 says how its payload is read |
-  | A property of a capability (TIME-8), of a native type (NATIVE-6) or of a `delta<T>` (TYPE-16); `.value` and `.error` of a result (ERR-3) or of a capture (ERR-7) | No call: each is the language's own form, and takes no candidate |
-
-  Accepted illustration, a fragment; the parameter names are those core's
-  declarations give. Conformance planned:
+  Accepted illustration, complete module:
 
   ```hgl
-  struct Track { points: list<f64> }
+  module examples.function_pack
+
+  const fn scaled(price: f64, factor: f64) -> f64 => price * factor
+
+  const fn labelled(key: str, price: f64) -> str => key
+
+  const fn applied<R, ...Ps, ...As>(f: const fn(...{Ps}) -> R, args: ...{As for f}) -> R
+      requires each arg in arg_keys(As) { As[arg] == Ps[arg] } => f(...args)
+
+  const fn order<R, ...Ps>(f: const fn(...{Ps}) -> R) -> str {
+      var out = ""
+      for arg in arg_keys(Ps) { out += arg + " " }
+      return out
+  }
+
+  const fn rest<R, ...Ps>(f: const fn(key: str, ...{Ps}) -> R) -> str {
+      var out = ""
+      for arg in arg_keys(Ps) { out += arg + " " }
+      return out
+  }
+
+  test function_pack {
+      assert applied(scaled, 2.0, factor: 3.0) == 6.0
+      assert applied(labelled, "a", 1.0) == "a"
+      assert order(scaled) == "price factor "
+      assert rest(labelled) == "price "
+  }
+  ```
+
+  `Ps` is a type pack among the [generic parameters](#terms). Given
+  `scaled` it is `price: f64` and `factor: f64`, in that order, and
+  given `labelled` it is `key: str` and `price: f64`: `applied` serves
+  both. It takes the arguments of a call of `f` in a [pack](#terms)
+  declared for `f` (FN-8), asks each to be of its parameter's type
+  (GEN-17b), and gives them on (FN-19). In `rest` the function type
+  writes `key` itself, so `Ps` is the one parameter left, `price`.
+
+  1. In a function type (FN-17) a named pack stands for the parameters
+     the fixed ones leave: `f: fn(...{Ps}) -> R` binds `Ps` to the
+     parameters of the function given, each under its own name with its
+     type, in the order declared.
+  2. A pack is read by its keys where the program is compiled. GEN-17a
+     says what a key is, GEN-17b how the keys and the types under them
+     are read, and GEN-17c how a pack is asked whether it has a key.
+  3. Nothing of a function is read but its parameters' names and types,
+     its result type, and the laws it declares (GEN-18), and nothing is
+     read while the program runs.
+
+  GEN-17a. **A pack's keys.** Each entry of a pack is read by its key:
+  its name, or its position where it has no name.
+
+  1. An entry's key is its name, a constant `str`, or, for an entry
+     that has no name, its position, a constant `i64`.
+  2. The entries a function's own positional pack takes are at the
+     positions `0`, `1`, and on, each of that pack's element type.
+  3. Those its own named pack takes are under the names the call gives
+     them (FN-8).
+  4. A key is compared with a constant `str` or `i64` by `==` and `!=`,
+     and one of the other kind is not equal to it.
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.function_pack_keys
+
+  const fn total(scale: f64, values: ...f64) -> f64 => scale
+
+  const fn tagged<...Fields>(named: ...{Fields}) -> i64 => 2
+
+  const fn kinds<R, ...Ps, ...As>(f: const fn(...{Ps}) -> R, args: ...{As for f}) -> str {
+      var out = ""
+      for arg in arg_keys(Ps) {
+          if arg == "scale" { out += "s" }
+          else if arg == 0 { out += "0" }
+          else if arg != 1 { out += "+" }
+          else { out += "1" }
+      }
+      return out
+  }
+
+  const fn labelled_by<R, ...Ps, ...As>(f: const fn(...{Ps}) -> R, args: ...{As for f}) -> bool
+      requires any arg in arg_keys(Ps) { arg == "label" } => true
+
+  test function_pack_keys {
+      assert kinds(total, 2.0, 3.0, 4.0, 5.0) == "s01+"
+      assert kinds(total, 2.0) == "s"
+      assert labelled_by(tagged, label: "a")
+  }
+  ```
+
+  In the first call `total`'s own pack takes `3.0`, `4.0` and `5.0`, so
+  `Ps` has `scale` under its name and three entries of `f64` at the
+  keys 0, 1 and 2. A position is not equal to `"scale"`, a key of the
+  other kind, so those three [passes](#terms) go on to the comparisons
+  with 0 and 1. In the second call the pack takes nothing and `Ps` has
+  the one key. `tagged`'s own named pack takes `label: "a"` under the
+  name the call gives, which the `any` finds (GEN-10).
+
+  GEN-17b. **The keys and the types under them.** `arg_keys(Ps)` is a
+  pack's keys and `Ps[arg]` the type under one. With them a declaration
+  says what each argument is to be, and writes a type from a
+  parameter's.
+
+  1. `arg_keys(Ps)` is the keys, in order.
+  2. `Ps[arg]` is the type under one of them.
+  3. `Ps[arg]` is a type wherever one is written (`pack_member`),
+     `dict<K, Ps[arg]>` among them.
+  4. Both are read in a `requires` (GEN-3),
+     `each arg in arg_keys(As) { As[arg] == Ps[arg] }`, and in a body
+     where a `for` is unrolled (CTRL-15), `for arg in arg_keys(Ps)`.
+  5. A key the pack has not rejects (`pack.name`).
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.function_pack_members
+
+  const fn scaled(price: f64, factor: f64 = 2.0) -> f64 => price * factor
+
+  const fn fits<R, ...Ps, ...As>(f: const fn(...{Ps}) -> R, args: ...{As for f}) -> bool
+      requires each arg in arg_keys(As) { As[arg] == Ps[arg] } => true
+
+  const fn every<R, ...Ps, ...As>(f: const fn(...{Ps}) -> R, args: ...{As for f}) -> bool
+      requires each arg in arg_keys(Ps) { As[arg] == Ps[arg] } => true
+
+  const fn slots<R, ...Ps>(f: const fn(...{Ps}) -> R) -> i64 {
+      var n = 0
+      for arg in arg_keys(Ps) {
+          let seen: dict<str, Ps[arg]> = {:}
+          if seen == ({:}) { n += 1 }
+      }
+      return n
+  }
+
+  const fn text() -> bool {
+      # expect-error(constraint, "requires.unmet")
+      return fits(scaled, "a")
+  }
+
+  const fn short() -> bool {
+      # expect-error(type, "pack.name")
+      return every(scaled, 1.0)
+  }
+
+  test function_pack_members {
+      assert fits(scaled, 1.0)
+      assert every(scaled, 1.0, 3.0)
+      assert slots(scaled) == 2
+  }
+  ```
+
+  `fits(scaled, 1.0)` holds: `As` has the one key `price`, and the type
+  under it is `f64` in `As` and in `Ps`. Given `"a"` the `requires`
+  does not hold, and the call rejects (`requires.unmet`, GEN-3).
+  `every` reads the keys of `Ps` instead. The call that leaves `factor`
+  to its default has no such key in `As` (FN-8), so `As[arg]` rejects
+  for that key (condition 5). `slots` writes a dictionary type from
+  each parameter's type, in a pass for each key.
+
+  GEN-17c. **Whether a pack has a key.** `arg in arg_keys(As)` asks
+  whether a pack has a key, so that a body treats a parameter the call
+  left out apart from one it gave.
+
+  1. `arg in arg_keys(As)` yields a compile-time `bool`. It is `true`
+     if the key is present and `false` if it is absent.
+  2. The expression has comparison precedence. A function can return it
+     directly, and a `let` can bind it. In conditions, CTRL-16 governs
+     branch checking in `if` and GEN-3 governs `requires`.
+  3. The left operand must be a bound name denoting a constant `str`
+     or `i64` key (GEN-17a). The name in `arg_keys` must denote a pack
+     whose keys are known for that instance.
+  4. Membership bypasses `in_` (EXPR-21).
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.function_pack_has_key
+
+  const fn scaled(price: f64, factor: f64 = 2.0) -> f64 => price * factor
+
+  const fn given<R, ...Ps, ...As>(f: const fn(...{Ps}) -> R, args: ...{As for f}) -> str {
+      var out = ""
+      for arg in arg_keys(Ps) {
+          if arg in arg_keys(As) && arg != "price" { out += "g" } else { out += "-" }
+      }
+      return out
+  }
+
+  const fn takes<R, ...Ps, const key: str = "key">(f: const fn(...{Ps}) -> R) -> bool {
+      if key in arg_keys(Ps) { return true } else { return false }
+  }
+
+  const fn has_position<...Ps, const key: i64>(items: ...Ps) -> bool {
+      return key in arg_keys(Ps)
+  }
+
+  const fn binds_key<R, ...Ps, const key: str = "key">(f: const fn(...{Ps}) -> R) -> bool {
+      let present = key in arg_keys(Ps)
+      return present
+  }
+
+  test function_pack_has_key {
+      assert given(scaled, 1.0) == "--"
+      assert given(scaled, 1.0, 3.0) == "-g"
+      assert takes{key: "factor"}(scaled)
+      assert !takes(scaled)
+      assert has_position{key: 1}(3, 4)
+      assert !has_position{key: 1}(3)
+      assert binds_key{key: "factor"}(scaled)
+      assert !binds_key(scaled)
+  }
+  ```
+
+  In `given` the condition is `(arg in arg_keys(As)) && (arg != "price")`,
+  the test standing where a comparison stands. The first call leaves
+  `factor` to its default, so `As` has no such key and the pass for
+  `factor` takes the `else`. The second gives it. In `takes` the left
+  is a generic value parameter that is a key: `scaled` has a parameter
+  `factor`, and none named `key`. Each `if` takes its branch where the
+  program is compiled (CTRL-16). `has_position` returns `true` with two
+  items and `false` with one because position `1` is the second entry.
+  In `binds_key`, `present` has type `bool` and is `true` for `factor`
+  and `false` for `key`.
+- **GEN-18.** Some code is right only for a function that keeps a
+  law: regrouping the calls of an associative one, or swapping the
+  operands of a commutative one. `associative(f)` and `commutative(f)`
+  let a declaration ask that of a function it is given.
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.law_predicates
+
+  operator plus<T>(a: T, b: T) -> T properties<i64> { associative, commutative }
+
+  impl const fn plus(a: i64, b: i64) -> i64 => a + b
+
+  impl const fn plus(a: f64, b: f64) -> f64 => a + b
+
+  operator joined<T>(a: T, b: T) -> T properties<str> { associative }
+
+  impl const fn joined(a: str, b: str) -> str => a + b
+
+  const fn add(a: i64, b: i64) -> i64 => a + b
+
+  const fn regrouped<T>(f: const fn(T, T) -> T, a: T, b: T, c: T) -> T
+      requires associative(f) => f(a, f(b, c))
+
+  const fn swapped<T>(f: const fn(T, T) -> T, a: T, b: T) -> T
+      requires commutative(f) => f(b, a)
+
+  operator paired<T>(f: const fn(T, T) -> T, a: T) -> T
+
+  impl const fn paired<T>(f: const fn(T, T) -> T, a: T) -> T requires associative(f) => f(a, a)
+
+  const fn plain() -> i64 {
+      # expect-error(constraint, "requires.unmet")
+      return regrouped(add, 1, 2, 3)
+  }
+
+  const fn anonymous() -> i64 {
+      # expect-error(constraint, "requires.unmet")
+      return regrouped(fn(a, b) => a + b, 1, 2, 3)
+  }
+
+  const fn real() -> f64 {
+      # expect-error(constraint, "requires.unmet")
+      return regrouped(plus, 1.0, 2.0, 3.0)
+  }
+
+  const fn text() -> str {
+      # expect-error(constraint, "requires.unmet")
+      return swapped(joined, "a", "b")
+  }
+
+  const fn unadmitted() -> i64 {
+      # expect-error(operator, "operator.no_candidate")
+      return paired(add, 1)
+  }
+
+  test law_predicates {
+      assert regrouped(plus, 1, 2, 3) == 6
+      assert swapped(plus, 1, 2) == 3
+      assert regrouped(joined, "a", "b", "c") == "abc"
+      assert paired(plus, 2) == 4
+  }
+  ```
+
+  `plus` declares both laws for `i64`, so both predicates hold of it
+  where its operands are `i64`. Where they are `f64` no clause names
+  the type, and `associative(f)` does not hold, though `plus` has a
+  [candidate](#terms) there. `joined` declares the one law for `str`:
+  `associative(f)` holds of it and `commutative(f)` does not. `add`
+  gives what `plus` gives, but it is no [operator](#terms) and declares
+  no law, and neither does the anonymous function. Those four calls
+  reject as a function's call does. `paired` is an operator whose one
+  candidate asks the law, so `paired(add, 1)` rejects as an operator's
+  call does (condition 4).
+
+  1. `associative(f)` and `commutative(f)`, of a parameter that takes a
+     function (FN-17), are [constraint predicates](#terms) (GEN-16).
+  2. Each holds where the function given is an operator whose property
+     clauses declare that law for the type its operands have in the
+     function type (GEN-9).
+  3. Each does not hold for any other function, an anonymous one
+     included.
+  4. A `requires` that does not hold for want of a law has the outcomes
+     of GEN-3, condition 3. A function's call rejects
+     (`requires.unmet`). A candidate whose `requires`, or whose
+     operator's, does not hold is not [admitted](#terms) (GEN-5, A6),
+     and an operator's call left with none rejects
+     (`operator.no_candidate`).
+  5. GEN-18a has a predicate as a default, and GEN-18b a predicate of a
+     body's own parameter.
+
+  GEN-18a. **A law as a default.** A declaration that has a way for
+  either case takes the law as a generic value parameter whose default
+  is the predicate. A call then says nothing of the law, or gives it
+  itself.
+
+  1. A predicate may be the default of a generic value parameter of
+     type `bool`, `<const associative: bool = associative(f)>`.
+  2. A call that does not give the parameter takes what the predicate
+     says of the function it gives.
+  3. One that gives it, `fold{associative: true}(...)`, takes what it
+     gives.
+  4. It is the one default that reads an argument (UNIT-8), which it
+     can because the function is known where the call is compiled.
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.law_default
+
+  operator plus<T>(a: T, b: T) -> T properties<i64> { associative }
+
+  impl const fn plus(a: i64, b: i64) -> i64 => a + b
+
+  const fn add(a: i64, b: i64) -> i64 => a + b
+
+  operator fold<V, const associative: bool = associative(f)>(f: const fn(V, V) -> V, items: list<V>) -> str
+
+  impl const fn fold<V, const associative: bool = associative(f)>(f: const fn(V, V) -> V, items: list<V>) -> str
+      requires associative => "tree"
+
+  impl const fn fold<V, const associative: bool = associative(f)>(f: const fn(V, V) -> V, items: list<V>) -> str
+      requires !associative => "chain"
+
+  test law_default {
+      let xs: list<i64> = [1, 2, 3]
+      assert fold(plus, xs) == "tree"
+      assert fold(add, xs) == "chain"
+      assert fold(fn(a, b) => a - b, xs) == "chain"
+      assert fold{associative: true}(add, xs) == "tree"
+  }
+  ```
+
+  `fold` has a candidate for the law holding and one for it not
+  holding. The first three calls give no `associative`, so each takes
+  what the predicate says: true of `plus`, false of `add` and of the
+  anonymous function. The last gives it, and the candidate for the law
+  is selected for `add`: the caller answers for the law.
+
+  GEN-18b. **A law of the body's own parameter.** A body cannot know
+  the law of a function it has not seen. Its declaration states the
+  law, or takes it as a parameter of its own.
+
+  1. Of a body's own parameter that takes a function, a predicate holds
+     in that body only where the declaration's `requires` states it:
+     the body knows nothing of the function given (FN-17) and is judged
+     where it is declared (GEN-7, D2, D3).
+  2. So a function that gives its parameter on to a call that requires
+     a law states the law, `requires associative(f)`, and a call of it
+     with a function that has not the law rejects at that call.
+  3. One that states none and gives its parameter on to such a call
+     rejects where it is declared.
+
+     - A call of an operator rejects with `operator.no_candidate`
+       (GEN-7, D2), also where the operator has a candidate for the law
+       holding and one for it not holding: between them they take every
+       function and neither takes every one.
+     - A call of a function whose own `requires` states the law rejects
+       with `requires.unmet` (GEN-7, D3).
+
+  4. A function that takes either declares the law as its own generic
+     value parameter, `<const associative: bool = associative(f)>`,
+     with `requires associative in {true, false}`, and gives it on,
+     `fold{associative: associative}(f, a, b)`: each
+     [instance](#terms) then selects its own candidate (GEN-3; GEN-7,
+     I1).
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.law_passed_on
+
+  operator plus<T>(a: T, b: T) -> T properties<i64> { associative }
+
+  impl const fn plus(a: i64, b: i64) -> i64 => a + b
+
+  const fn add(a: i64, b: i64) -> i64 => a + b
+
+  const fn regrouped<T>(f: const fn(T, T) -> T, a: T, b: T, c: T) -> T
+      requires associative(f) => f(a, f(b, c))
+
+  operator fold<V, const associative: bool = associative(f)>(f: const fn(V, V) -> V, items: list<V>) -> str
+
+  impl const fn fold<V, const associative: bool = associative(f)>(f: const fn(V, V) -> V, items: list<V>) -> str
+      requires associative => "tree"
+
+  impl const fn fold<V, const associative: bool = associative(f)>(f: const fn(V, V) -> V, items: list<V>) -> str
+      requires !associative => "chain"
+
+  const fn stated<T>(f: const fn(T, T) -> T, a: T, b: T, c: T) -> T
+      requires associative(f) => regrouped(f, a, b, c)
+
+  const fn stated_fold<V>(f: const fn(V, V) -> V, items: list<V>) -> str
+      requires associative(f) => fold(f, items)
+
+  # expect-error(constraint, "requires.unmet")
+  const fn bare<T>(f: const fn(T, T) -> T, a: T, b: T, c: T) -> T => regrouped(f, a, b, c)
+
+  # expect-error(operator, "operator.no_candidate")
+  const fn bare_fold<V>(f: const fn(V, V) -> V, items: list<V>) -> str => fold(f, items)
+
+  const fn either<V, const associative: bool = associative(f)>(f: const fn(V, V) -> V, items: list<V>) -> str
+      requires associative in {true, false} => fold{associative: associative}(f, items)
+
+  const fn unlawful() -> i64 {
+      # expect-error(constraint, "requires.unmet")
+      return stated(add, 1, 2, 3)
+  }
+
+  test law_passed_on {
+      let xs: list<i64> = [1, 2, 3]
+      assert stated(plus, 1, 2, 3) == 6
+      assert stated_fold(plus, xs) == "tree"
+      assert either(plus, xs) == "tree"
+      assert either(add, xs) == "chain"
+  }
+  ```
+
+  `stated` and `stated_fold` state the law, and `stated(add, 1, 2, 3)`
+  rejects at that call. `bare` and `bare_fold` state none and reject
+  where they are declared, `bare_fold` though `fold` has a candidate
+  for each case. In `either` the instance for `plus` selects the
+  candidate for the law, and the instance for `add` the other.
+
+- **GEN-19.** Brackets and a dot read a part of a value or of a
+  [connection](#terms). Such a read is a call of an identity,
+  `getitem_` or `getattr_`, but for a child read in a hook, which is an
+  endpoint, and the language's own forms (GEN-19c). This rule says
+  which [candidate](#terms) each read calls, and how a program's own
+  type takes the syntax.
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.index_and_member_reads
+
   struct Quote {
       bid: f64
       ask: f64
   }
 
-  impl const fn getitem_(container: Track, key: i64) -> f64 => container.points[key]
+  const fn third(values: list<f64>) -> f64 => values[2]
 
-  const fn third(values: list<f64>) -> f64 => values[2]   # core's candidate for a list
-  const fn first(track: Track) -> f64 => track[0]         # the candidate above
-  fn bid(quote: Quote) -> f64 => quote.bid                # structural: core's candidate, no node
-  const fn moved(track: Track) -> Track {
-      var next = track
-      next.points[0] = 0.0                                # a place: GEN-20
-      return next
+  const fn spread(quote: Quote) -> f64 => quote.ask - quote.bid
+
+  fn bid(quote: Quote) -> f64 => quote.bid
+
+  const fn missing(quote: Quote) -> f64 {
+      # expect-error(name, "member.unknown")
+      return quote.mid
+  }
+
+  const fn past(pair: tuple<i64, str>) -> str {
+      # expect-error(type, "tuple.index")
+      return pair[2]
+  }
+
+  test index_and_member_reads {
+      assert third([1.0, 2.0, 3.0]) == 3.0
+      assert spread(Quote(bid: 1.0, ask: 3.0)) == 2.0
+      assert eval bid(quote: [Quote(bid: 1.0, ask: 3.0)]) == [1.0]
   }
   ```
+
+  `values[2]` is `getitem_(values, 2)` and `quote.ask` is
+  `getattr_(quote, "ask")`: each calls core's candidate for an ordinary
+  value. In `bid` the member is read of a connection, and selects its
+  child. `quote.mid` names no field and `pair[2]` is past the tuple's
+  end: each rejects as EXPR-7 has it (condition 5).
+
+  1. Index and member syntax bind `getitem_` and `getattr_` wherever a
+     value or a connection is read by an index or a member.
+  2. `x[k]` is `getitem_(x, k)`.
+  3. `x.name` is `getattr_(x, "name")`, the member's name given as a
+     `str` constant.
+  4. Core declares both identities and owns the candidates of the
+     language's own types; EXPR-7 and ERR-6 are those candidates'
+     contract.
+  5. A candidate declared for another type gives that type the syntax,
+     selected as any candidate is (GEN-5): a read that none
+     [admits](#terms) rejects (`operator.no_candidate`). The language's
+     own types keep the narrower codes of EXPR-7 (`type.mismatch`,
+     `member.unknown`, `tuple.index`).
+  6. The tables say which candidate each read calls (GEN-19a), and
+     which reads are none (GEN-19c).
+
+  | Of a read | Detail |
+  | --- | --- |
+  | The candidate it calls, by what is read and where | GEN-19a |
+  | `getattr_` written with a name that is a constant | GEN-19b |
+  | What calls neither: a write, a place given to a `var` parameter, a hook's child, and the language's own forms | GEN-19c |
+
+  Accepted illustration of condition 5, a fragment; the parameter names
+  are those core's declarations give. Conformance planned:
+
+  ```hgl
+  struct Track { points: list<f64> }
+
+  impl const fn getitem_(container: Track, key: i64) -> f64 => container.points[key]
+
+  const fn first(track: Track) -> f64 => track[0]         # the candidate above
+  ```
+
+  GEN-19a. **The candidate a read calls.** Which candidate a read calls
+  turns on what is read, an ordinary value or a connection, and, of a
+  connection, on whether the read selects a child or computes from the
+  whole payload.
+
+  1. The table says which candidate each read calls.
+
+  | Read | Binding |
+  | --- | --- |
+  | Of an ordinary value, wherever value code runs: a value function, a hook, a test, a constant expression, or a value fixed where a graph is built (FN-3) | The [value candidate](#terms) |
+  | An ordinary tuple's position; a field of an `error` | The value candidate, its index or name a constant |
+  | Atomic projection of a connection (EXPR-7) | The [lifted](#terms) call of the value candidate (FN-6) |
+  | A child of a structural connection by a key or an index that is itself a connection (GEN-21, TIME-10) | The [temporal candidate](#terms), the key its input, or the value candidate lifted (FN-6) where the type declares no temporal one |
+  | Structural projection of a connection, in [composition](#terms) (EXPR-7) | The temporal candidate, or the value candidate lifted (FN-6) where the type declares no temporal one; core's selects the child connection and creates no node, but for an index of a list that grows which GEN-21 has followed as a connection is |
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.read_candidates
+
+  struct Quote {
+      bid: f64
+      ask: f64
+  }
+
+  const TABLE: list<i64> = [1, 2, 3]
+
+  const SECOND: i64 = TABLE[1]
+
+  const fn label(pair: tuple<i64, str>) -> str => pair[1]
+
+  fn scaled(price: f64, const weights: list<f64>) -> f64 => price * weights[0]
+
+  fn bid(quote: Quote) -> f64 => quote.bid
+
+  fn whole_bid(quote: atomic<Quote>) -> f64 => quote.bid
+
+  fn price_of(prices: dict<str, f64>, symbol: str) -> f64 => prices[symbol]
+
+  test read_candidates {
+      assert SECOND == 2
+      assert label((1, "a")) == "a"
+      assert eval scaled{weights: [2.0, 3.0]}(price: [1.5]) == [3.0]
+      assert eval bid(quote: [Quote(bid: 1.0, ask: 3.0)]) == [1.0]
+      assert eval whole_bid(quote: [Quote(bid: 1.0, ask: 3.0)]) == [1.0]
+      assert eval price_of(prices: [{"a": 2.0}], symbol: ["a"]) == [2.0]
+  }
+  ```
+
+  `TABLE[1]`, in a constant expression, `pair[1]`, a tuple's position,
+  and `weights[0]`, of a value fixed where the graph is built, read
+  ordinary values. `bid` is a structural projection: it selects the
+  child `bid` and makes no node. `whole_bid` reads the same member of an
+  `atomic<Quote>`, which has no children: an atomic projection, the
+  value candidate lifted. In `price_of` the key is itself a connection,
+  and an input of the candidate.
+
+  GEN-19b. **`getattr_` written with a constant name.** A loop over a
+  struct's fields has each field's name as a constant, and reads the
+  field by a written call. That call is the member read.
+
+  1. `getattr_(x, name)` written with a name that is a constant
+     (CTRL-15) is the read `x.name` and binds as that read does.
+  2. Of a structural connection's field it is the structural
+     projection.
+
+  Accepted illustration, a fragment, with `Quote` above. Conformance
+  planned:
+
+  ```hgl
+  const fn total(quote: Quote) -> f64 {
+      var sum = 0.0
+      for name in quote { sum += getattr_(quote, name) }
+      return sum
+  }
+  ```
+
+  In the [pass](#terms) where `name` is `"bid"`, the call is the read
+  `quote.bid`.
+
+  GEN-19c. **What calls neither.** A write calls neither `getitem_` nor
+  `getattr_`. Some reads call no candidate either: a hook's child,
+  which is an endpoint, and the language's own forms.
+
+  1. An assignment into a place, `row[0] = 1` or `point.x = 1`, calls
+     neither: GEN-20 says what it binds.
+  2. Nor does a place of the language's own types that holds an
+     ordinary value, given to a `var` parameter (FN-15).
+  3. A place that a program's candidate reads is read, as GEN-20 says,
+     and so is a place in a connection, as GEN-21 says.
+  4. An implied member, `.buy`, and a qualified name are no projection.
+  5. The table says which reads are none.
+
+  | Read | Binding |
+  | --- | --- |
+  | In a hook, a child of a type with children, `parts[i]` or `quote.bid`, a `ref` parameter's child among them (ERR-14, TIME-9, FN-16) | No call: it is an endpoint, and ERR-14 says how its payload is read |
+  | A property of a capability (TIME-8), of a native type (NATIVE-6) or of a `delta<T>` (TYPE-16); `.value` and `.error` of a result (ERR-3) or of a capture (ERR-7) | No call: each is the language's own form, and takes no candidate |
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.reads_without_a_call
+
+  enum Side { buy, sell }
+
+  struct Quote {
+      bid: f64
+      ask: f64
+  }
+
+  const fn bump(var n: i64) { n += 1 }
+
+  const fn moved(xs: list<i64>) -> list<i64> {
+      var next = xs
+      next[0] = 0
+      bump(next[1])
+      return next
+  }
+
+  const fn buy_side() -> Side => Side.buy
+
+  const fn is_buy(side: Side) -> bool => side == .buy
+
+  const fn price(prices: dict<str, f64>, key: str) -> f64 {
+      let found = get(prices, key)
+      if is_ok(found) { return found.value }
+      return 0.0
+  }
+
+  fn mid(quote: Quote) -> f64 {
+      when all_valid(quote) { return (quote.bid + quote.ask) / 2.0 }
+  }
+
+  fn stamped(value: f64) -> datetime {
+      inject clock
+      when modified(value) { return clock.evaluation_time }
+  }
+
+  test reads_without_a_call {
+      assert moved([5, 6]) == [0, 7]
+      assert is_buy(buy_side())
+      let prices: dict<str, f64> = ["a": 2.0]
+      assert price(prices, "a") == 2.0
+      assert eval mid(quote: [Quote(bid: 1.0, ask: 3.0)]) == [2.0]
+  }
+  ```
+
+  In `moved`, `next[0] = 0` is a write (GEN-20), and `next[1]` is given
+  to a `var` parameter as a place. `Side.buy` is a qualified name and
+  `.buy` an implied member. `found.value` is the result's own form. In
+  the hook of `mid`, `quote.bid` and `quote.ask` are endpoints, each
+  read where the sum requires its value. `clock.evaluation_time` is a
+  property of a capability.
 - **GEN-20.** An assignment into a place, `x[k] = v` or `x.name = v`,
   is a call of `setitem_` or `setattr_`, as a read is a call of
   `getitem_` or `getattr_` (GEN-19). The place may hold an ordinary
