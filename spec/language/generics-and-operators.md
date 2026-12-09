@@ -6049,11 +6049,15 @@ expression; group a constant expression that uses them as operand data.
   whether a pack has a key, so that a body treats a parameter the call
   left out apart from one it gave.
 
-  1. `arg in arg_keys(As)` is whether the pack has that key, a constant
-     where the program is compiled.
-  2. It is written as a condition, at the tier of a comparison.
-  3. Its left is a name that is a key.
-  4. It is no call of `in_` (EXPR-21).
+  1. `arg in arg_keys(As)` yields a compile-time `bool`. It is `true`
+     if the key is present and `false` if it is absent.
+  2. The expression has comparison precedence. A function can return it
+     directly, and a `let` can bind it. In conditions, CTRL-16 governs
+     branch checking in `if` and GEN-3 governs `requires`.
+  3. The left operand must be a bound name denoting a constant `str`
+     or `i64` key (GEN-17a). The name in `arg_keys` must denote a pack
+     whose keys are known for that instance.
+  4. Membership bypasses `in_` (EXPR-21).
 
   Accepted illustration, complete module:
 
@@ -6074,11 +6078,24 @@ expression; group a constant expression that uses them as operand data.
       if key in arg_keys(Ps) { return true } else { return false }
   }
 
+  const fn has_position<...Ps, const key: i64>(items: ...Ps) -> bool {
+      return key in arg_keys(Ps)
+  }
+
+  const fn binds_key<R, ...Ps, const key: str = "key">(f: const fn(...{Ps}) -> R) -> bool {
+      let present = key in arg_keys(Ps)
+      return present
+  }
+
   test function_pack_has_key {
       assert given(scaled, 1.0) == "--"
       assert given(scaled, 1.0, 3.0) == "-g"
       assert takes{key: "factor"}(scaled)
       assert !takes(scaled)
+      assert has_position{key: 1}(3, 4)
+      assert !has_position{key: 1}(3)
+      assert binds_key{key: "factor"}(scaled)
+      assert !binds_key(scaled)
   }
   ```
 
@@ -6088,7 +6105,10 @@ expression; group a constant expression that uses them as operand data.
   `factor` takes the `else`. The second gives it. In `takes` the left
   is a generic value parameter that is a key: `scaled` has a parameter
   `factor`, and none named `key`. Each `if` takes its branch where the
-  program is compiled (CTRL-16).
+  program is compiled (CTRL-16). `has_position` returns `true` with two
+  items and `false` with one because position `1` is the second entry.
+  In `binds_key`, `present` has type `bool` and is `true` for `factor`
+  and `false` for `key`.
 - **GEN-18.** Some code is right only for a function that keeps a
   law: regrouping the calls of an associative one, or swapping the
   operands of a commutative one. `associative(f)` and `commutative(f)`
