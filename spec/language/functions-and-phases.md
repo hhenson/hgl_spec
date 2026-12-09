@@ -448,7 +448,11 @@ Local source/native declaration matching is defined in the native chapter.
   there, `fn(...Ts)`, rejects (`pack.function_type`). In the body the parameter is
   called as the function it was given, `f(a, b)`, and is given on to
   another parameter that takes a function; it is not read, stored, or
-  returned (`function.value`): `let g = f` rejects. The call gives its arguments by position, or by a name the
+  returned (`function.value`): `let g = f` rejects. When a pack declared
+  for a function (FN-8) supplies a whole function argument through
+  selection to its matched parameter in that function's call, the
+  selection passes on the function fixed at the call site. The receiving
+  parameter must take that function under this rule. The call gives its arguments by position, or by a name the
   function type writes: the body knows the template and nothing of the
   function given, so a name the type does not write names no parameter
   (`argument.unknown`).
