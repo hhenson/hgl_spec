@@ -956,6 +956,14 @@ and the `...` of a `value_tuple_member` stand for.
   `delta<list<atomic<list<i64>?>>>(updated: [0: delta<atomic<list<i64>?>>()])`.
   `unset` rejects (`type.mismatch`, EXPR-5).
 
+  For a `str` field, `delta<str>` resolves to `str` (TYPE-16a), so its
+  change slot has type `str?`. For a `str?` field, the slot has type
+  `delta<str?>?` (TYPE-16c). Outer `null` means no change, a present
+  `delta<str?>()` publishes null, and `delta<str?>(value: "a")`
+  publishes `"a"`. The nullable delta's `value` property has type
+  `delta<V>?`, here `str?`. In a composite `delta<atomic<W?>>` that
+  property holds the whole `W?` (TYPE-16c).
+
   TYPE-16h. **A malformed delta, and a change that is ignored.** A
   delta cannot both change and remove one thing. One that removes what
   is not there is no error: that removal does nothing.

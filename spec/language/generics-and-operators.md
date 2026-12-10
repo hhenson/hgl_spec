@@ -1547,6 +1547,13 @@ expression; group a constant expression that uses them as operand data.
   | From its parameter's type: a literal, a constructor, an enum member written `.member`, or a tuple or a collection written out, which the expected type contextualizes. An integer literal so fits an `f64` (R3) | EXPR-5, EXPR-8, EXPR-9, TYPE-5, TYPE-7 |
   | In composition, a connection given to a value candidate, as lifting passes it: its value, an `atomic<S>` as its S, a window as the list it reads as | FN-6, FN-11, FN-12, TYPE-9, TYPE-11 |
 
+  For a conversion to `str`, a candidate whose operand parameter resolves
+  to `delta<V?>` or `delta<atomic<W?>>` is eligible only if the operand
+  already has that delta type after TYPE-16 resolution. Determine the
+  operand's type before applying any context from that candidate. Widening
+  under TYPE-14 or [TYPE-16g](types-and-values.md#agreed-temporal-shapes)
+  must not create the delta for admission, even for a sole candidate.
+
   Accepted illustration and deliberate rejection, complete module:
 
   ```hgl
@@ -1584,6 +1591,52 @@ expression; group a constant expression that uses them as operand data.
   An `i64` fits `i64?` and a `Round` fits `Shape`, each widened. `1.5`
   fits as the `f64` it is, and `[1, 2]`, written out, from its
   parameter's type. A `str` fits no parameter here.
+
+  Accepted illustrations and deliberate source rejections, bounded value
+  fragments (GEN-5d, GEN-16). Assume the ordinary Core text candidates and
+  the two nullable-delta candidates from the [Core contract](#core-boundary),
+  which require member text for `delta<V>` and `W`, respectively.
+
+  ```hgl
+  const fn needs<D>(x: D) -> str requires convert(D) -> str => convert<str>(x)
+
+  const fn as_change(s: str) -> delta<str?> => s
+
+  const fn atomic_text(change: delta<atomic<list<i64>?>>) -> tuple<str, str> =>
+      (convert<str>(change), needs(change))
+  ```
+
+  | Operand `x` | Text from both `convert<str>(x)` and `needs(x)` |
+  | --- | --- |
+  | `delta<str?>(value: "a")` | `delta<str?>(value: "a")` |
+  | `delta<str?>()` | `delta<str?>()` |
+  | `delta<date?>()` | `delta<date?>()` |
+  | `delta<atomic<list<i64>?>>(value: [1, 2])` | `delta<atomic<list<i64>?>>(value: [1, 2])` |
+  | `delta<atomic<list<i64>?>>()` | `delta<atomic<list<i64>?>>()` |
+  | `as_change("a")` | `delta<str?>(value: "a")` |
+  | An `i64?` holding `7` | `7` |
+  | A `list<i64>?` holding `[1, 2]`, or `[1, 2]` written bare | `[1, 2]` |
+
+  The declared result of `as_change` widens `s`, and the declared
+  parameter of `atomic_text([1, 2])` widens the list. Both tuple positions
+  returned by `atomic_text([1, 2])` contain
+  `delta<atomic<list<i64>?>>(value: [1, 2])` as text. Both the `lines` field
+  of `delta<Page>` in TYPE-16g and the `updated` entry in
+  `delta<list<atomic<list<i64>?>>>(updated: [0: [1, 2]])` widen the list
+  to the same delta. The numeric and list text rows use their ordinary
+  candidates.
+
+  For each operand below, compilation rejects `convert<str>(x)` with
+  `operator.no_candidate` and `needs(x)` with `requires.unmet`.
+
+  | Operand `x` |
+  | --- |
+  | The literal `"a"`, a `str` parameter, or a `str?` parameter |
+  | A parameter declared `delta<str>` (resolves to `str`, TYPE-16a) |
+  | A `date?`, `time?`, `datetime?`, or `duration?` parameter, or a `null` bound to a variable of any of those types |
+
+  Both calls on `"a"` also reject with either nullable-delta candidate alone.
+  Conformance planned.
 
   GEN-5e. **How a rank step compares.** R5 and R6 compare two candidates
   one argument or one parameter at a time, and every other rank step
@@ -5613,7 +5666,8 @@ expression; group a constant expression that uses them as operand data.
      read: a candidate that takes a T answers no requirement of a `T?`
      (ERR-12) or of a `result<T, error>` (ERR-15), and one that takes
      either [whole](#terms) does.
-  2. An argument is widened as at a call (GEN-5).
+  2. An argument is widened as at a call (GEN-5). For
+     `convert(D) -> str`, GEN-5d tests the supplied operand type D.
   3. A result arrow is taken as written too. A requirement has no place
      for a result to take its form at: a candidate that gives a
      `result<R, error>` or an `R?` answers no requirement of `-> R`,
