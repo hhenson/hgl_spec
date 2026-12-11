@@ -134,11 +134,15 @@ chapter.
   top-level conjunct. Such a wake alone runs no other handler: one with no
   `modified` selector subscribes to every temporal input, and is run by an
   input's wake.
-  Where the node injects neither, or its `start` does not use the one it
-  injects, nothing wakes it: the node is dormant, and the selector is warned
-  of (`node.no_activation`, ERR-10). Any use in `start` counts; what a
-  function given the capability does with it is not followed. A node that is
-  dormant by design acknowledges the warning. `valid()`
+  A handler that subscribes to an input, and whose header has no
+  `scheduled()` alone or as a top-level conjunct, is run by an input's
+  wake with no wake of the scheduler or alarm due. Where the node injects
+  neither, or uses the one it injects neither in `start` nor in such a
+  handler, nothing wakes the handler of an empty selection: that handler
+  is dormant, and the selector is warned of (`node.no_activation`,
+  ERR-10). Any use in either place counts; what the use does, and what a
+  function given the capability does with it, is not followed. A node
+  that has a dormant handler by design acknowledges the warning. `valid()`
   requires all temporal inputs to be valid;
   `valid(a, b)` requires both named inputs, and similarly for more inputs.
   Omitting the validity selector requires all temporal inputs to be valid,
@@ -702,6 +706,12 @@ fn sampled(a: f64, const every: duration = 1s) -> f64 {
     }
 }
 
+fn later(a: f64, const after: duration = 1s) -> f64 {
+    inject scheduler
+    when modified(a) { schedule(scheduler, after) }
+    when modified([]) { return a }
+}
+
 @suppress_warning("node.no_activation")
 fn null_sink(a: f64) {
     when modified([]) { }
@@ -729,11 +739,19 @@ header selects it. In the body of a handler whose header is `scheduled()`,
 it is false at a wake where `a` has ticked. With `inject alarm` in
 place of `inject scheduler`, `sampled` publishes the same: `a` is passive,
 so a wake that lands with its tick is the alarm's, and runs the handler,
-which asks for the next (TIME-11). `null_sink`
+which asks for the next (TIME-11). `later` has no `start`: it asks for
+its wake in the handler `a` wakes, so its `modified([])` handler is not
+dormant, and nothing is warned of. A second after each tick of `a` it
+publishes the value `a` then holds, where `a` is still valid. With
+`scheduled()` in place of `modified(a)` it is warned of: that handler
+runs only at a wake already asked for, and nothing asks for the first.
+`null_sink`
 takes its input and does nothing with it: no input wakes it and it has no
-scheduler, so it is dormant, which is what it is for, and it acknowledges
-the warning. Without the annotation it is warned of (`node.no_activation`)
-and still accepted, as `sampled` would be with no `start`. Deliberate
+scheduler, so its handler is dormant, which is what it is for, and it
+acknowledges the warning. Without the annotation it is warned of
+(`node.no_activation`) and still accepted, as `sampled` would be with no
+`start`: its one use of the scheduler is then in the handler the wake
+would run. Deliberate
 rejections: in `while_a_valid`, `return a + b`, a read of `b` that neither
 the header requires nor a guard proves (`payload.unguarded`); in
 `latest_a`, `modified(a, b)` in place of `modified(a)`, which holds where
