@@ -8,8 +8,10 @@ The scope of a candidate a test declares (TST-1) is agreed. The error
 expectation contracts retain their status below, but for the line an
 annotation applies to where a declaration's documentation comment
 follows it (TST-12), for the line an error inside a text block or a
-comment is matched at (TST-13), and for the codes `assert raises` takes
-(TST-10), which are agreed.
+comment is matched at (TST-13), for the file that an annotated `module`
+line owns, left out of the surviving module and checked alongside it
+(TST-18), and for the codes `assert raises` takes (TST-10), which are
+agreed.
 
 ## Grammar
 
@@ -598,7 +600,8 @@ as an argument (TST-16).
   include the annotated line, a helper or test of an unnamed context owning
   its own lines. Reliable source boundaries are required: an item that shares
   a line with another item, a module line, or a context's brace owns no case.
-  Unnamed context/module headers cannot own a case, nor can a blank or
+  A file's module line owns the file (TST-18). An unnamed context's header
+  cannot own a case, nor can a blank or
   comment line. The file's last line, when no item's lines include it,
   belongs to the item that ends the file, if one does. So do the lines
   between the item's own and that one, where the end of the file cuts the
@@ -647,6 +650,16 @@ as an argument (TST-16).
   and supplies no conformance evidence. Report each selected case's identity,
   kind, and outcome;
   declaration-owned identities include original file and owner-start line.
+- **TST-18.** An annotation that applies to a file's `module` line (TST-12)
+  makes the file the owner of one rejection case. An application's
+  `application` line (UNIT-14) is a module line here and in TST-12. Every
+  line of the file is the owner's, and every annotation in the file belongs
+  to that case: no item of the file owns a case of its own. The file is left
+  out of the surviving module and checked alongside it (TST-13). Checked
+  so, an error that the diagnostic catalog locates in every such file but
+  one (UNIT-1, UNIT-14) is located in the owner's file, never in a
+  surviving one. The case is declaration-owned (TST-14), and the module
+  line is its owner-start line (TST-15).
 
 Proposed/reviewed rejection illustration, complete module:
 
@@ -714,6 +727,32 @@ comment opened on a line of its own under `fn open() {`, the annotations
 would stand before that line, which is `open`'s too. After a whole item,
 as in `const A: i64 = 1 /* never closed`, the comment is not inside the
 item, and its error is the surviving source's (TST-14).
+
+Accepted illustration, a module of two files that share a part name
+(TST-18, UNIT-1). One file:
+
+```hgl
+module examples.shared_part part curves
+
+export const FLAT: f64 = 0.0
+```
+
+The other:
+
+```hgl
+# expect-error(module, "module.duplicate_part")
+module examples.shared_part part curves
+
+export const STEEP: f64 = 1.0
+```
+
+The annotation applies to the second file's `module` line, so that file
+owns the case. The first file is the surviving module, and is accepted.
+The second is checked alongside it, and the error is located at its part
+name, whichever file's path sorts first. Annotated in both files, neither
+would survive, and each case would fail: checked alone alongside nothing
+that shares its part name, a file reports no duplicate. A second unnamed
+file is written the same way, with `module.duplicate_unnamed`.
 
 ## Core boundary
 
