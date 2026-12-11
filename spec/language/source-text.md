@@ -395,7 +395,7 @@ Deliberate rejection, parse phase: an unclosed string (LEX-2,
 break between them in each of LEX-15's forms. Ranges are zero-based,
 half-open byte ranges.
 
-```hgl
+```text
 "a\
 x
 ```
