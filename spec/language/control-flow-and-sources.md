@@ -2,7 +2,7 @@
 
 Status: agreed conditionals, switch design, and phase-dependent
 iteration, unrolled in composition where the graph is built. A sentence
-of CTRL-2, CTRL-7, or CTRL-15 that begins "Proposed:" is proposed.
+of CTRL-15 that begins "Proposed:" is proposed.
 CTRL-16 is agreed.
 Generator syntax and the shape of a source's body are agreed, as
 is the sentence of SOURCE-3 that begins "Agreed:"; the rest of the timing
@@ -46,8 +46,8 @@ CTRL-9 places the opening brace of an `if`, `for`, `switch`, `when`, or
   values do not recreate it. Producers composed outside the conditional keep
   their own lifetime. Selecting between pre-existing outputs is a different
   operation from controlling child execution. A branch started while the
-  program runs is the child a temporal `if` or `switch` selects. Proposed:
-  so is one core's mapping operators make for a member (CTRL-7). An input
+  program runs is the child a temporal `if` or `switch` selects. So
+  is one core's mapping operators make for a member (CTRL-7). An input
   of a node in such a branch, bound to an endpoint that is already valid,
   counts as modified in the
   cycle the branch starts, published in that cycle or not (TIME-3), and
@@ -71,12 +71,14 @@ CTRL-9 places the opening brace of an `if`, `for`, `switch`, `when`, or
   whole (TYPE-11): as its branch starts a window counts as modified and
   has no delta, a value arriving in that cycle or not, as where a value
   only leaves one of a duration (TYPE-11), and what it holds is read as
-  its value. A child that is a window, a dictionary's entry or a
-  struct's field, is so too, and its parent's delta has for it what it
-  has for a child that did not change (TYPE-16), as in a cycle in which
-  a value only leaves it: no entry in `updated`, and null for the field.
+  its value. A child that is a window, a dictionary's entry, a struct's
+  field, a tuple's position or a list's position, is so too, and its
+  parent's delta has for it what it has for a child that did not change
+  (TYPE-16), as in a cycle in which a value only leaves it: no entry in
+  `updated` for an entry or a list's position, and null for a field or a
+  tuple's position.
   The parent still counts as modified and has its delta, one that names
-  no change where every child is a window.
+  no child change where every child is a window.
 - **CTRL-3.** A consumed temporal if without else supplies a typed never-ticking
   branch, not a default scalar. It holds no value, so while it is selected
   the `if`'s value is not valid (CTRL-13). An outputless if has no
@@ -101,7 +103,7 @@ CTRL-9 places the opening brace of an `if`, `for`, `switch`, `when`, or
   (CTRL-15). Over ordinary wiring-time data it receives values; over a
   connection of a fixed-size list, child connections; over a struct, the
   names of its fields. No loop makes a child for each member of a
-  collection whose members change while the program runs. Proposed: core's
+  collection whose members change while the program runs. Core's
   mapping operators make such children, one per member key/index of a
   dictionary or a list: update keeps the child, removal stops it,
   reinsertion creates fresh state, a child created while the program runs

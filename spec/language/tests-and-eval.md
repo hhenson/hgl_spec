@@ -144,7 +144,9 @@ is written, the run's (RUN-6).
   trace that is bound and not written out (`type.mismatch`): a function
   wraps the target to give the signal such a connection. An optional
   signal takes the same trace, or is left out, or is written `null`,
-  which is omission (UNIT-8) and no trace.
+  which is omission (UNIT-8) and no trace; so is `null` written for an
+  optional parameter whose type is a `V?` of a V that is no ordinary value
+  type.
   `_` is no publication. A cell that is a delta naming no change is a
   tick only where it makes the value valid, as such a `return` is
   (TIME-7): given to a valid input it wakes no reader, and where the
@@ -160,19 +162,18 @@ is written, the run's (RUN-6).
   dense/timed style. Sparse expectations enumerate exactly the actual output
   ticks and times that the recording holds (TST-16): a tick of a window of
   a duration in which a value only leaves it has no delta, and no entry.
-- **TST-8.** Eval is a run (RUN-4) of an entry made for it: core's replay for
-  each temporal input, then the selected target, whose result is the entry's.
-  The run is a simulation (RUN-3) under its configuration (RUN-6): the
-  eval's own entries and, in an integration test that injects
-  `run_config`, the injected configuration's for the fields the eval does
-  not name. With no start given it runs from the earliest start, and with
-  no end until nothing is scheduled. Its output is
-  the eval's value. An outputless target has no
-  recording or comparable result. Its eval stands as a statement and has no
-  value: binding or comparing it rejects. Each invocation is a fresh run with
-  independent retained captures. An empty recording is valid; missing
-  recording or failure is never successful emptiness. Test imports/overloads
-  cannot replace core's replay or record.
+- **TST-8.** Eval is a run (RUN-4) of an entry made for it, in simulation
+  (RUN-3). Core's
+  [eval contract](https://github.com/hhenson/hgl_core/blob/main/spec/testing-and-eval.md)
+  says what that entry wires, what a run with no start or end given
+  covers, and that no import or overload replaces `replay` or `record`
+  (CEVAL-1); that each eval is a fresh run whose value is its output
+  (CEVAL-5); and when an eval fails or gives `[]` (CEVAL-6). The run's
+  configuration (RUN-6) is the eval's own entries and, in an integration
+  test that injects `run_config`, the injected configuration's for the
+  fields the eval does not name. An outputless target has no recording or
+  comparable result. Its eval stands as a statement and has no value:
+  binding or comparing it rejects.
 - **TST-9.** Scalar false/zero/empty values are present publications. A
   structural input cell is published as TST-5 has it: a T whole, which
   replaces what the input held, and a `delta<T>` as that change. Validate
@@ -180,21 +181,20 @@ is written, the run's (RUN-6).
   constructor failure retains its own code; it is not renamed as a profile error.
 
 - **TST-16.** A trace given to a `const fn` is an ordinary value there, the
-  output of the eval's run (RUN-1): for a result type T a
-  `list<tuple<datetime, delta<T>>>`, one tuple for each publication, in
-  time order. A tuple holds the instant of the publication and what the
-  target's result published then, a `delta<T>` (TYPE-16), which is T itself
-  for a scalar, V for an `atomic<V>` with a non-nullable V, and an
-  optional of its own for an `atomic<W?>`: a `list<tuple<datetime, i64>>`
-  for an `i64` result, and a
+  output of the eval's run (RUN-1), whose type and tuples core's
+  [execution contract](https://github.com/hhenson/hgl_core/blob/main/spec/execution.md)
+  gives (CRUN-8). For a result type T what a tuple holds is a `delta<T>`
+  (TYPE-16), which is T itself for a scalar, V for an `atomic<V>` with a
+  non-nullable V, and an optional of its own for an `atomic<W?>`: a
+  `list<tuple<datetime, i64>>` for an `i64` result, and a
   `list<tuple<datetime, delta<atomic<list<i64>?>>>>` for an
   `atomic<list<i64>?>` result, whose published null is
   `delta<atomic<list<i64>?>>()`. A T published whole is held as its delta
-  too, as `delta_value` reads it (TIME-9). Nothing published is no entry,
-  and a published null is the delta that holds one. Nor is a tick of a window
-  of a duration in which a value only leaves it, which has no delta
-  (TYPE-11): the trace holds the window's arrivals, and a dense one has
-  `_` there. The trace is an eval's,
+  too, as `delta_value` reads it (TIME-9), and a published null is the
+  delta that holds one. A tick of a window of a duration in which a value
+  only leaves it has no delta (TYPE-11), so no tuple (core's CEVAL-4): the
+  trace holds the window's arrivals, and a dense one has `_` there. The
+  trace is an eval's,
   bound or not. A sequence written where a `const fn` takes an argument
   is the list it is written as: `ticks([(@2026-01-01T00:00:00Z, 7)])`
   gives `ticks` one tuple. The parameter is written with that type, and
@@ -342,7 +342,12 @@ the module below, `eval on_tick(tick: [true, false])`,
 `let beats = eval from_beat(beat: [true])`, each a cell that is not
 `true` or a trace not written out, given to a signal (`type.mismatch`,
 TST-5), and `eval on_tick(tick: null)`, a `null` for a signal that is
-not optional (`type.mismatch`, TYPE-14); and
+not optional (`type.mismatch`, TYPE-14); for the `seen` and `scaled` of the
+module after it, `eval seen(value: null)`, where the temporal parameter
+takes a trace and `null` is no trace (`type.mismatch`, TST-5, TYPE-14: the
+place expects a trace, which is no `T?`), and `eval scaled(value: [1.0, 2.0],
+factor: 3.0)`, a value given to a temporal parameter where a trace is taken
+(`type.mismatch`, TST-5, EXPR-5); and
 `@timeout(5s)` before
 a `test` that is no integration test, and `@timeout(5)`, whose argument is no
 duration (`syntax.expected_token`); a declaration in a named test
@@ -381,6 +386,12 @@ fn on_opt(tick: signal = null) -> bool {
 
 fn from_beat(beat: bool) -> bool => on_tick(beat)
 
+fn use_w(bid: f64, w: rolling_window<f64, 5>?) -> bool {
+    when valid([]) {
+        return valid(w)
+    }
+}
+
 test a_signal_input {
     assert eval on_tick(tick: [true, _, true]) == [true, _, true]
     assert eval on_tick(tick: [0s: true, 2s: true]) == [0s: true, 2s: true]
@@ -393,6 +404,9 @@ test a_signal_input {
     assert eval on_opt(tick: null) == []
     assert eval from_beat(beat: [true, _, false]) == [true, _, true]
 }
+
+test window_null_in_eval { assert eval use_w(bid: [1.0], w: null) == [false] }
+test window_out_in_eval { assert eval use_w(bid: [1.0]) == [false] }
 ```
 
 Each `true` ticks the signal in its cycle and nothing is read of it: in
@@ -400,9 +414,47 @@ Each `true` ticks the signal in its cycle and nothing is read of it: in
 published again. A trace with no `true` never ticks, written `[]` or
 `[_, _]` (TST-6). Each entry of the pack takes a trace of its own. The
 optional signal takes one, and left out or written `null` it is never
-valid (UNIT-8). A `false` ticks a signal only through a connection, as
+valid (UNIT-8), as is the optional `rolling_window` input of `use_w`,
+which takes no trace here. A `false` ticks a signal only through a connection, as
 `from_beat` gives it one: written in the signal's own trace it rejects.
 Conformance source is planned, not supplied by this example.
+
+Accepted illustration, complete module, what is written in place of a value
+given to a temporal parameter (TST-5):
+
+```hgl
+module examples.trace_not_value
+
+fn seen(value: i64?) -> bool {
+    when modified(value) {
+        return value != null
+    }
+}
+
+fn scaled(value: f64, factor: f64 = 2.0) -> f64 {
+    when modified(value) {
+        return value * factor
+    }
+}
+
+fn wrap_null() -> bool => seen(value: null)
+
+test a_trace_in_place_of_a_value {
+    assert eval seen() == []
+    assert eval seen(value: [null]) == [false]
+    assert eval seen(value: [3]) == [true]
+    assert eval scaled(value: [1.0, 2.0]) == [2.0, 4.0]
+}
+```
+
+`eval seen(value: null)` and `eval scaled(value: [1.0, 2.0], factor: 3.0)`
+reject above: each gives a value where the parameter takes a trace. In their
+place, `seen()` leaves the input never valid, so nothing is published;
+`seen(value: [null])` publishes a null in the first cycle, a cell written
+`null` being a published null (TST-5); `scaled(value: [1.0, 2.0])` leaves
+`factor` its constant `2.0` (UNIT-8). For a constant that the graph gives
+the input, a function wraps the target as `wrap_null` does. Conformance
+source is planned, not supplied by this example.
 
 Accepted illustration, complete module, a tuple, a struct and a fixed
 list that have no child (TIME-7, TIME-9):

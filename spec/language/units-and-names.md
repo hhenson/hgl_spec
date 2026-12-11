@@ -84,7 +84,15 @@ admits one as a member name.
   a call binds that parameter to (TYPE-4), and of a `signal` input, which
   takes no other (TYPE-12). Either marks a temporal input optional: an omitted argument
   binds an input that is never valid. For an
-  optional signal input, writing `null` is equivalent to omission (TYPE-14). A
+  optional signal input, writing `null` is equivalent to omission (TYPE-14),
+  and so it is for any temporal parameter whose type is a `V?` of a V that
+  is no ordinary value type (TYPE-14, TYPE-16): `null` written is the
+  argument left out, as it is for a field (TYPE-5), and the input is never
+  valid. That holds whatever V publishes, a null of its own included: for
+  `atomic<list<i64>?>?` it is the `V?`'s null, and no constant, since the
+  `?` marks only an argument that may be left out (TYPE-16). Where the type
+  is a `T?` of an ordinary value type, `null` written is the constant null,
+  which the type publishes, valid from when the graph starts (FN-3). A
   parameter whose type is written `T?` needs no default to be omitted: it is
   taken to have a default of `null`, so an omitted value parameter is null
   and an omitted temporal input is never valid. A `var` parameter is the
@@ -254,6 +262,20 @@ it, is warned of (`name.hides_declaration`), and an `i64` parameter named
 `scale` has no warning. A local or a parameter of a function type named
 `seed` hides the module's function with the one warning
 `name.hides_function`.
+Accepted illustration, bounded fragment, executable conformance planned
+(UNIT-8):
+
+```text
+fn use_w(bid: f64, w: rolling_window<f64, 5>?) -> f64 => bid
+
+fn given_null(bid: f64) -> f64 => use_w(bid, w: null)
+fn left_out(bid: f64) -> f64 => use_w(bid)
+```
+
+`given_null` is `left_out`: `w` is never valid in both. For `x: f64?` in
+place of `w`, `x: null` is the constant null, valid from when the graph
+starts, and `x` left out is never valid.
+
 Deliberate source rejections: a default of `base` in place of `seed()` reads
 a formal argument (UNIT-7);
 `fn latest(price: f64 = null) -> f64`, `value: any = null`, and

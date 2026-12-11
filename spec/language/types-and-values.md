@@ -391,7 +391,7 @@ and the `...` of a `value_tuple_member` stand for.
   of a tick count holds the last Max: an arrival beyond them drops the
   oldest, and nothing else leaves it. In one of a duration, a value is held
   while its age is at most Max: one that arrived at t is held at t + Max
-  and leaves one smallest step later (RUN-3), whether or not a value
+  and leaves one smallest step later (core's CRUN-3), whether or not a value
   arrives then. The window ticks for that exit: it wakes the window's
   readers and satisfies `modified` as a publication does (TIME-3). A
   window takes at most one value a cycle, so each value leaves in a cycle
@@ -446,8 +446,7 @@ and the `...` of a `value_tuple_member` stand for.
   A read of it before the window is `all_valid` fails with
   `value.unset_read`, or gives an `err` of an `error` with that code where
   its place takes a `result<list<V>, error>`, as a child's read checked
-  when it runs does (ERR-14). A lifted helper is given it only once the
-  window is `all_valid`, whatever the parameter's default (FN-11, FN-12).
+  when it runs does (ERR-14). FN-11 says when a lifted helper is given it.
 - **TYPE-12.** `ref` is no type. It is a mode, written before a temporal
   parameter of a node and before the node's result, and the type is the T
   that follows it (FN-16). A type holds no reference: `ref<T>` is not
@@ -955,6 +954,14 @@ and the `...` of a `value_tuple_member` stand for.
   publishes a null at a position,
   `delta<list<atomic<list<i64>?>>>(updated: [0: delta<atomic<list<i64>?>>()])`.
   `unset` rejects (`type.mismatch`, EXPR-5).
+
+  For a `str` field, `delta<str>` resolves to `str` (TYPE-16a), so its
+  change slot has type `str?`. For a `str?` field, the slot has type
+  `delta<str?>?` (TYPE-16c). Outer `null` means no change, a present
+  `delta<str?>()` publishes null, and `delta<str?>(value: "a")`
+  publishes `"a"`. The nullable delta's `value` property has type
+  `delta<V>?`, here `str?`. In a composite `delta<atomic<W?>>` that
+  property holds the whole `W?` (TYPE-16c).
 
   TYPE-16h. **A malformed delta, and a change that is ignored.** A
   delta cannot both change and remove one thing. One that removes what

@@ -43,8 +43,7 @@ nowhere else (TST-17).
   Missing/unknown configuration and incompatible providers fail admission.
 - **RUN-3.** The word of a run statement is its mode: `eval` evaluates the
   call in simulation, and `run` runs it in real time, where it admits
-  outside events and its host may stop it before the configuration's end.
-  A run
+  outside events. A run
   statement is written only among the own statements of a test or of an
   application: `eval` in either, `run` in an application and in an
   integration test (TST-17). No function body writes one, a helper a test
@@ -60,7 +59,8 @@ nowhere else (TST-17).
   [execution contract](https://github.com/hhenson/hgl_core/blob/main/spec/execution.md)
   says what a run in each mode does: its bounds, what a start or an end
   left out means, and how a configuration gives its end, as an instant or
-  as a length from its start (CRUN-2); the earliest start and the smallest
+  as a length from its start, and a host's stop of a real-time run
+  (CRUN-2); the earliest start and the smallest
   step between two cycles (CRUN-3); and when a cycle runs, in simulation
   (CRUN-4) and in real time (CRUN-5). A source file does not read the host
   clock to choose its own semantics.

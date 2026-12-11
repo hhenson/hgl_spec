@@ -1,8 +1,7 @@
 # Functions and phases
 
 Status: agreed function roles, classification, defaults, lifting, and
-anonymous-function scope. The `ref` mode (FN-16) is agreed. The sentence
-of FN-9 that begins "Proposed:" is proposed. FN-17, a
+anonymous-function scope. The `ref` mode (FN-16) is agreed. FN-17, a
 parameter that takes a function, and the pack of FN-8 declared `for` one
 are agreed, but for each sentence of FN-17 that begins "Proposed:".
 FN-18, configuration parameters, is agreed, and so is FN-19, a pack as a
@@ -135,9 +134,9 @@ Local source/native declaration matching is defined in the native chapter.
   (FN-18) takes no temporal argument (EXPR-14). Any input notification activates
   the node; FN-11 defines admission and binding. Each admitted evaluation
   publishes its result, including an equal result. An outputless helper lifts
-  to a sink. A helper that marks a parameter `var` is not lifted, and
-  is not selected for a call with a connection argument (FN-15; GEN-5, A2). All-scalar calls execute
-  directly and invent no source timing. Ordinary validity is not `all_valid`.
+  to a sink. FN-15 excepts a helper that marks a parameter `var`.
+  All-scalar calls execute directly and invent no source timing. Ordinary
+  validity is not `all_valid`.
   In value code, a test's outside an `eval` or a `run` and an
   application's statements, nothing is lifted (TST-3, UNIT-14).
 - **FN-7.** A composition return selects a connection; a runtime return
@@ -215,7 +214,7 @@ Local source/native declaration matching is defined in the native chapter.
   of that graph starts, and is given no connection
   (`connection.as_constant`). A graph built while the run is under way, a
   child of a `switch` (CTRL-15), is built then, and its calls are
-  evaluated then. Proposed: so is one core's mapping operators make for a
+  evaluated then. So is one core's mapping operators make for a
   member (CTRL-7). A value
   function injects none. What it needs of one is its argument: a value the
   node reads from it, `clock.evaluation_time`, or the capability itself,
@@ -239,10 +238,11 @@ Local source/native declaration matching is defined in the native chapter.
   connection of `T?` given to a parameter of T is read as ERR-12 says: the
   lifted node fails in a cycle in which it publishes a null. A struct,
   a tuple, a fixed list or a window is supplied only where it is
-  `all_valid` as well, whatever its default or null contract (FN-12): one
+  `all_valid` as well, whatever its default or null contract: one
   that is valid and not all valid binds no fallback, its default included,
-  and the helper is not invoked. Fallback
-  changes admission/binding, not activation, and invents no input tick.
+  and the helper is not invoked. A window's value is not read before
+  that (TYPE-11). Fallback changes admission/binding, not activation, and
+  invents no input tick.
 - **FN-12.** Aggregate lifting passes the current ordinary aggregate value to
   one helper invocation, not separate elementwise invocations. The value is
   passed where it may be read whole (TIME-1). An unsized `list<T>` and a
@@ -250,11 +250,9 @@ Local source/native declaration matching is defined in the native chapter.
   recursive `all_valid` check. A position of an unsized list that holds no
   value is passed as TIME-1's table reads it, NaN for an `f64`; where the
   element type has no value for it, the invocation fails
-  (`value.unset_read`). A struct, a tuple and a fixed-size list need
-  `all_valid`, and an optional child that is not valid is passed as null.
-  A window is passed only where it is `all_valid`, whatever the
-  parameter's default (FN-11): its value is not read before (TYPE-11).
-  Unchanged
+  (`value.unset_read`). A struct, a tuple, a fixed-size list and a window
+  are passed where FN-11 supplies them, and an optional child that is
+  not valid is passed as null. Unchanged
   inputs supply retained values; they need not publish together.
 - **FN-13.** Each invocation observes a stable ordinary argument value or an
   admitted read-only view. Retained results must remain independent of later
@@ -310,16 +308,16 @@ Local source/native declaration matching is defined in the native chapter.
   other way: every candidate then marks it (GEN-6), so the operator has
   value candidates alone, but for the temporal candidates GEN-21 gives
   `setitem_` and `setattr_`. One the operator leaves unmarked a value
-  candidate may mark. The mark ranks no candidate, though a
-  value candidate that marks one is none for a call with a connection
-  argument (GEN-5, A2): a call of an operator is resolved as any other, and the candidate
+  candidate may mark. The mark ranks no candidate (GEN-5b says which it
+  excludes): a call of an operator is resolved as any other, and the candidate
   it resolves to says which of its arguments are places. A function or a
   candidate that declares one is not lifted (FN-6): a call of it stands in a
   value function, in a runtime hook, in a source's statements (SOURCE-1),
   in a test's value code (TST-3), or in composition where the place holds
   an ordinary value. No argument of such a call is a connection
   (`connection.as_constant`), an assignment into a connection that no
-  temporal candidate takes aside (`operator.no_candidate`, GEN-5), and the function is no target of an `eval`
+  temporal candidate takes aside (`operator.no_candidate`, GEN-5b,
+  GEN-21f), and the function is no target of an `eval`
   (`eval.target`). A temporal candidate of `setitem_` or `setattr_` is
   the exception to where such a call stands and to what it is given
   (GEN-21): its call stands in composition, the place it is given is a
@@ -328,10 +326,7 @@ Local source/native declaration matching is defined in the native chapter.
   an `atomic<S>` among them. In its body the parameter is a graph's `var`
   (EXPR-4), and the connection it denotes where the body ends is what
   the place is rebound to; GEN-21 says what a `return` gives. Such a candidate is a graph, no native one unless it is core's, and no node
-  (`parameter.var`). An assignment into a connection selects among the
-  temporal candidates alone, a value candidate is none where any
-  argument is a connection, and a temporal one none for a place that
-  holds an ordinary value (GEN-5, GEN-21).
+  (`parameter.var`).
 - **FN-16.** A node (FN-2, NATIVE-3) may mark a temporal parameter `ref`,
   `ref low: f64`, and its result, `-> ref f64`. The mark is a mode, as
   `var` is (FN-15), and no part of the type (TYPE-12): a caller and the
@@ -581,8 +576,9 @@ Local source/native declaration matching is defined in the native chapter.
   runs, as every line is. A native of core whose result core's
   specification fixes for its arguments, `>=` of two `i64` among them,
   is no such call. An optional temporal input that a call leaves out has no
-  such value: it is never valid, and a `null` written for a `signal`
-  input leaves it out too (UNIT-8). A line that reads it is evaluated
+  such value: it is never valid, and a `null` written for an input whose
+  type is a `V?` of a V that is no ordinary value type, or for an optional
+  `signal` input, leaves it out too (UNIT-8). A line that reads it is evaluated
   nowhere, and is passed over in every evaluation; a `null` given to an
   input of an ordinary `T?` is a constant (FN-3), and is checked. The
   first line, in the order written, whose condition is
