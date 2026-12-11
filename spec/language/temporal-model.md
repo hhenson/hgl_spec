@@ -329,7 +329,8 @@ chapter.
   and `passivate`. `removed_value` takes a window (TYPE-11), and nothing
   else.
   A type with children is one whose temporal form has children valid on
-  their own (TYPE-9): a list, a tuple, a struct and a dictionary. A set
+  their own (TYPE-9): a list, a tuple, a struct and a dictionary, and the
+  nullable of one, `Quote?`, whose children are its V's. A set
   has none: it is a collection, as a list and a dictionary are (TIME-7,
   TYPE-6), and no type with children. `valid` of a
   type with children is true where any element, field or entry is valid: work is
@@ -349,6 +350,12 @@ chapter.
   `order.note`, an optional child that is not valid is null, as it is in
   the whole value. A window is valid and all valid as TYPE-11
   has it.
+  The nullable of a type with children that holds a published null
+  (TYPE-9) is valid and all valid, though no child of it is valid: read
+  whole, it is that null. One that holds no null is valid and all valid
+  as its V is, and what TIME-1, FN-11 and FN-12 say of a struct, a tuple, a
+  list or a dictionary read whole or lifted, they say of the nullable of
+  one: a `Quote?` whose `bid` alone is valid is valid and not all valid.
   `all_valid` takes only a type with children or a window; another
   endpoint, a set's among them, is rejected (`endpoint.argument`). A hook gives a fixed endpoint parameter
   or an entry of a native endpoint pack (FN-8) a temporal input of its
@@ -553,6 +560,48 @@ need only `valid` to be read whole: a `dict<str, i64>` whose entry for
 `when { return label(order) }`, and a function of a `Quote` result with
 `when { return quote }`: whole reads that the default admission, `valid`
 alone, does not admit (`payload.unguarded`). Conformance planned.
+
+Accepted illustration, bounded fragment, the nullable of a type with
+children (TYPE-9, TIME-9):
+
+```hgl
+struct Quote {
+    bid: f64
+    ask: f64
+}
+
+const fn ask_or(quote: Quote?) -> f64 {
+    if quote == null { return -1.0 }
+    return quote.ask
+}
+
+fn asked(quote: Quote?) -> f64 => ask_or(quote)
+
+fn bid_seen(quote: Quote?) -> bool {
+    when modified(quote) { return valid(quote.bid) }
+}
+
+fn whole(quote: Quote?) -> bool {
+    when modified(quote) { return all_valid(quote) }
+}
+```
+
+Each is given
+`quote: [delta<Quote>(bid: 1.0), delta<Quote>(ask: 3.0), null, delta<Quote>(ask: 4.0), delta<Quote>(bid: 2.0)]`.
+
+| Cycle | `quote` holds | `bid_seen` | `whole` | `asked` |
+| --- | --- | --- | --- | --- |
+| 1 | `bid` alone | true | false | `_` |
+| 2 | `bid` and `ask` | true | true | 3.0 |
+| 3 | A null | false | true | -1.0 |
+| 4 | `ask` alone | false | false | `_` |
+| 5 | `bid` and `ask` | true | true | 4.0 |
+
+In the first cycle the `Quote?` is valid and not all valid, so `ask_or`
+is not invoked (FN-11). The null of the third is a whole value, and
+`ask_or` is given it. It leaves neither child valid, so the `ask` of the
+fourth cycle stands alone, and the `bid` of the second is not read
+again. Conformance planned.
 
 Accepted illustration, complete module, a node that publishes when the graph
 starts (TIME-7):

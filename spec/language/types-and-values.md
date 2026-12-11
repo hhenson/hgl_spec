@@ -372,6 +372,14 @@ and the `...` of a `value_tuple_member` stand for.
   non-composite S, `atomic<S>` normalizes to S before matching, recursively.
   A nullable is composite where its V is: `atomic<i64?>` normalizes to
   `i64?`, and `atomic<list<i64>?>` is kept.
+  A temporal `V?` of a composite V has V's temporal form, and may hold a
+  null in place of a V: `Quote?` has the children `bid` and `ask`, each valid on
+  its own, and publishes a `delta<Quote>` as a `Quote` does (TYPE-16),
+  where an `atomic<Quote?>` publishes whole. A null published to it
+  (TYPE-15) leaves it holding that null: no child of it is valid, and a
+  set has no member. A V or a `delta<V>` published after the null is
+  applied as to a V that is not valid, so a child it does not name stays
+  not valid. TIME-9 gives its validity.
 - **TYPE-10.** `list<T>` denotes a growing shape; fixed sizes are nonnegative
   integer constants. A generic value parameter declared with a type other
   than `i64` is no size; one declared with none is a size (GEN-13).
