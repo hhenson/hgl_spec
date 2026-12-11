@@ -6,11 +6,11 @@ agreed. EXPR-19, a symbol as the call of its identity, and EXPR-20, the
 Boolean forms and their chains, are agreed. EXPR-21, `x in c`, is agreed.
 EXPR-22, the code of a set's duplicate member, is proposed. EXPR-23 and
 EXPR-24, what a compound assignment on `out` rejects and how its place
-is read, are proposed. EXPR-25 to EXPR-30, the sparse-field rules of
+is read, are proposed. EXPR-25 to EXPR-31, the sparse-field rules of
 structural delta construction, are proposed: EXPR-25 their syntax,
 EXPR-26 what a key may be, EXPR-27 the shape entries keep, EXPR-28 what
-is checked and where, EXPR-29 omitted children, and EXPR-30 the order of
-construction and evaluation.
+is checked and where, EXPR-29 omitted children, EXPR-30 the order of
+construction and evaluation, and EXPR-31 that values stay independent.
 
 ## Grammar
 
@@ -806,7 +806,9 @@ delta_argument = member_name, ":", expression ;
 - **EXPR-29.** Proposed: in a delta's constructor, omitted children are
   sparse omissions, not ordinary unset required fields.
 - **EXPR-30.** Proposed: in a delta's constructor, construction and
-  payload evaluation follow written order and retain independent values.
+  payload evaluation follow written order.
+- **EXPR-31.** Proposed: in a delta's constructor, construction and
+  payload evaluation retain independent values.
 
 ## Core boundary
 
