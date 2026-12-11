@@ -239,7 +239,7 @@ Local source/native declaration matching is defined in the native chapter.
   connection of `T?` given to a parameter of T is read as ERR-12 says: the
   lifted node fails in a cycle in which it publishes a null. A struct,
   a tuple, a fixed list or a window is supplied only where it is
-  `all_valid` as well, whatever its default or null contract (FN-12): one
+  `all_valid` as well, whatever its default or null contract: one
   that is valid and not all valid binds no fallback, its default included,
   and the helper is not invoked. A window's value is not read before
   that (TYPE-11). Fallback changes admission/binding, not activation, and
@@ -251,9 +251,9 @@ Local source/native declaration matching is defined in the native chapter.
   recursive `all_valid` check. A position of an unsized list that holds no
   value is passed as TIME-1's table reads it, NaN for an `f64`; where the
   element type has no value for it, the invocation fails
-  (`value.unset_read`). The admission of a struct, a tuple, a fixed-size
-  list and a window is FN-11's; an optional child of one that is not
-  valid is passed as null. Unchanged
+  (`value.unset_read`). A struct, a tuple, a fixed-size list and a window
+  are passed where FN-11 supplies them, and an optional child that is
+  not valid is passed as null. Unchanged
   inputs supply retained values; they need not publish together.
 - **FN-13.** Each invocation observes a stable ordinary argument value or an
   admitted read-only view. Retained results must remain independent of later
