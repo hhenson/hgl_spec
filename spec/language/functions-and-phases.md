@@ -251,9 +251,9 @@ Local source/native declaration matching is defined in the native chapter.
   recursive `all_valid` check. A position of an unsized list that holds no
   value is passed as TIME-1's table reads it, NaN for an `f64`; where the
   element type has no value for it, the invocation fails
-  (`value.unset_read`). A struct, a tuple, a fixed-size list and a window
-  need `all_valid` (FN-11), and an optional child that is not valid is
-  passed as null. Unchanged
+  (`value.unset_read`). The admission of a struct, a tuple, a fixed-size
+  list and a window is FN-11's; an optional child of one that is not
+  valid is passed as null. Unchanged
   inputs supply retained values; they need not publish together.
 - **FN-13.** Each invocation observes a stable ordinary argument value or an
   admitted read-only view. Retained results must remain independent of later
