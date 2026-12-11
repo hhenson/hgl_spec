@@ -578,8 +578,9 @@ Local source/native declaration matching is defined in the native chapter.
   runs, as every line is. A native of core whose result core's
   specification fixes for its arguments, `>=` of two `i64` among them,
   is no such call. An optional temporal input that a call leaves out has no
-  such value: it is never valid, and a `null` written for a `signal`
-  input leaves it out too (UNIT-8). A line that reads it is evaluated
+  such value: it is never valid, and a `null` written for an input whose
+  type is a `V?` of a V that is no ordinary value type, or for an optional
+  `signal` input, leaves it out too (UNIT-8). A line that reads it is evaluated
   nowhere, and is passed over in every evaluation; a `null` given to an
   input of an ordinary `T?` is a constant (FN-3), and is checked. The
   first line, in the order written, whose condition is
