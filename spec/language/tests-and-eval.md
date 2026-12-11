@@ -9,9 +9,11 @@ expectation contracts retain their status below, but for the line an
 annotation applies to where a declaration's documentation comment
 follows it (TST-12), for the line an error inside a text block or a
 comment is matched at (TST-13), for the file that an annotated `module`
-line owns, left out of the surviving module and checked alongside it
-(TST-18), and for the codes `assert raises` takes (TST-10), which are
-agreed. TST-19, TST-20 and TST-21 are proposed.
+or `application` line owns, left out of the surviving module and checked
+alongside it (TST-18, TST-19), for where and how often a duplicate is
+reported for such a file (TST-20), for that case's kind and identity
+(TST-21), and for the codes `assert raises` takes (TST-10), which are
+agreed.
 
 ## Grammar
 
@@ -661,19 +663,19 @@ as an argument (TST-16).
   the file is that case's, an end-of-file error among them, whatever ends
   the file. TST-13 gives such an error to an item, to no item or to the
   surviving source only in a file that owns no case.
-- **TST-19.** Proposed: an application's `application` line (UNIT-14) is a
+- **TST-19.** An application's `application` line (UNIT-14) is a
   module line in TST-12 and TST-18. Annotated, it makes the application's
   file the owner of one case.
-- **TST-20.** Proposed: where a file that owns a case (TST-18) is checked
+- **TST-20.** Where a file that owns a case (TST-18) is checked
   alongside the surviving source, an error that the diagnostic catalog
   locates in every such file but one (`module.duplicate_unnamed`,
   `module.duplicate_part`, `application.duplicate_path`) is reported
   once, at its place in the owner's file, however many surviving files
   it collides with. No surviving file reports it: the surviving source is
   accepted without the owner, so none of its files is one too many.
-- **TST-21.** Proposed: a case that a file owns (TST-18) is
-  declaration-owned. It always runs (TST-14), and its identity is the file
-  and the line of its module line, the owner-start line (TST-15).
+- **TST-21.** A case that a file owns (TST-18) is declaration-owned. It
+  always runs (TST-14), and its identity is the file and the line of its
+  module line, the owner-start line (TST-15).
 
 Proposed/reviewed rejection illustration, complete module:
 
@@ -791,11 +793,11 @@ annotation stood before that line for `syntax.expected_token` (parse
 phase), the missing `}` at the end of the file would be the same case's
 second error, though an unnamed context ends the file.
 
-Proposed illustration, the same two files (TST-20). The error is located
+Accepted illustration, the same two files (TST-20). The error is located
 at the second file's part name, whichever file's path sorts first, and
 the first file reports none.
 
-Proposed illustration, an application whose path is a surviving module's
+Accepted illustration, an application whose path is a surviving module's
 (TST-19, TST-20, UNIT-14). The module `examples.two_parts` has two files,
 headed `module examples.two_parts part a` and
 `module examples.two_parts part b`. A third file:
