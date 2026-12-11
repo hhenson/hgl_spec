@@ -241,13 +241,20 @@ Local source/native declaration matching is defined in the native chapter.
   `all_valid` as well, whatever its default or null contract: one
   that is valid and not all valid binds no fallback, its default included,
   and the helper is not invoked. A window's value is not read before
-  that (TYPE-11). Fallback changes admission/binding, not activation, and
+  that (TYPE-11). So it is at every depth: while a child of the
+  argument, or a child of a child however deep, is a struct, a tuple, a
+  fixed list or a window that is valid and not all valid, the helper is
+  not invoked, whether that child is optional or not. A child here is a
+  field, a position, an element of an unsized list or an entry of a
+  dictionary. Fallback changes admission/binding, not activation, and
   invents no input tick.
 - **FN-12.** Aggregate lifting passes the current ordinary aggregate value to
   one helper invocation, not separate elementwise invocations. The value is
   passed where it may be read whole (TIME-1). An unsized `list<T>` and a
-  dictionary need `valid`; lifting adds no required size or
-  recursive `all_valid` check. A position of an unsized list that holds no
+  dictionary need `valid`; lifting adds no required size, and no element
+  or entry need be valid. One that is valid and not all valid, a
+  struct, a tuple, a fixed list or a window, holds the helper back
+  (FN-11). A position of an unsized list that holds no
   value is passed as TIME-1's table reads it, NaN for an `f64`; where the
   element type has no value for it, the invocation fails
   (`value.unset_read`). A struct, a tuple, a fixed-size list and a window
@@ -1222,6 +1229,56 @@ const fn nullable_echo(value: f64? = 2.0) -> f64? => value
 Nullability uses TYPE-14's `T?` syntax. It is independent of the function-level
 `const` marker. Core owns the [lifting observations](https://github.com/hhenson/hgl_core/blob/main/spec/value-function-lifting.md);
 executable conformance is planned.
+
+Accepted declaration fragments, bounded (FN-11), a child of a lifted
+argument that is valid and not all valid:
+
+```hgl
+struct Quote {
+    bid: f64
+    ask: f64
+}
+
+struct Sided {
+    bid: f64?
+    ask: f64?
+}
+
+const fn spread_of(key: str, quote: Quote) -> f64 => quote.ask - quote.bid
+const fn spread_pair(entry: tuple<str, Quote>) -> f64 =>
+    entry[1].ask - entry[1].bid
+const fn spread_a(quotes: dict<str, Quote>) -> f64 =>
+    quotes["a"].ask - quotes["a"].bid
+const fn bid_or(entry: tuple<str, Sided>) -> f64 {
+    let bid = entry[1].bid
+    if bid == null { return -1.0 }
+    return bid
+}
+
+fn direct(key: str, quote: Quote) -> f64 => spread_of(key, quote)
+fn paired(entry: tuple<str, Quote>) -> f64 => spread_pair(entry)
+fn keyed(quotes: dict<str, Quote>) -> f64 => spread_a(quotes)
+fn early(entry: tuple<str, Sided>) -> f64 => bid_or(entry)
+```
+
+Each row is an `eval` of one of them, a cell to a cycle:
+
+| Program | Given | Publishes |
+| --- | --- | --- |
+| `direct` | `key: ["a"]`, `quote: [delta<Quote>(bid: 1.0), delta<Quote>(ask: 3.0)]` | `[_, 2.0]` |
+| `paired` | `entry: [("a", delta<Quote>(bid: 1.0)), (null, delta<Quote>(ask: 3.0))]` | `[_, 2.0]` |
+| `keyed` | `quotes`, a `delta<dict<str, Quote>>` a cycle, with `updated` in turn `["a": delta<Quote>(bid: 1.0, ask: 3.0)]`, `["a": delta<Quote>(ask: 5.0), "b": delta<Quote>(bid: 7.0)]` and `["b": delta<Quote>(ask: 8.0)]` | `[2.0, _, 4.0]` |
+| `early` | `entry: [("a", delta<Sided>(ask: 3.0)), (null, delta<Sided>(bid: 1.0))]` | `[-1.0, 1.0]` |
+
+In its first cycle `direct` is given a `Quote` that is valid and not all
+valid, and its helper is not invoked. So it is in `paired`, where that
+`Quote` is the tuple's child: the tuple is all valid, its two positions
+being valid (TIME-9), and its child is not. `keyed` is held back in its
+second cycle by the entry `"b"`, which its helper never reads, and in
+its third is given the dictionary as it then is, `"a"` with the `ask`
+of the second. Both fields of `Sided` are optional, so one with either
+field is all valid: `early` is invoked in its first cycle, with `bid`
+null (FN-12). Conformance planned.
 
 Accepted FN-12 aggregate illustration, with a temporal unsized list supplied
 to this value helper:
