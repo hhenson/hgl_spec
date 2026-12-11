@@ -78,7 +78,7 @@ CTRL-9 places the opening brace of an `if`, `for`, `switch`, `when`, or
   `updated` for an entry or a list's position, and null for a field or a
   tuple's position.
   The parent still counts as modified and has its delta, one that names
-  no change where every child is a window.
+  no child change where every child is a window.
 - **CTRL-3.** A consumed temporal if without else supplies a typed never-ticking
   branch, not a default scalar. It holds no value, so while it is selected
   the `if`'s value is not valid (CTRL-13). An outputless if has no
