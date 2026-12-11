@@ -5176,8 +5176,6 @@ expression; group a constant expression that uses them as operand data.
 
   struct Row<T, ...Ts> { first: T }
 
-  struct Mixed<T, const n: i64, ...Ts> { first: T }
-
   const limit: i64 = 2
 
   const fn count<T>(n: i64) -> list<T> => []
@@ -5220,17 +5218,6 @@ expression; group a constant expression that uses them as operand data.
       return 1
   }
 
-  const fn ranged<const n: i64, ...Us{1:2}>(items: ...Us) -> bool {
-      # expect-error(type, "generic.argument_kind")
-      let row: Row<...Us, n>? = null
-      return true
-  }
-
-  const fn either<...Us{1:2}>(items: ...Us) -> bool {
-      let row: Mixed<...Us, limit>? = null
-      return true
-  }
-
   const fn packed() -> i64 {
       # expect-error(type, "generic.argument_kind")
       let row: Row<i64, 3> = Row(first: 1)
@@ -5259,11 +5246,34 @@ expression; group a constant expression that uses them as operand data.
   `T` of `Box` and of `count` is a type parameter: `3` is a value, and
   so is `limit`, in `count<limit>(3)`, in `Box<limit>` written as a
   type or a constructor, and in `instantiate` (condition 4). The pack
-  `Ts` of `Row` takes types, `str` and `bool`, and no `3`. In `ranged`
-  every length of `Us` puts `n` in `Ts`. In `either` a length of one
-  puts `limit` in the value parameter `n` of `Mixed`, so it is not
-  rejected there (condition 5). The operand of `list<limit>` is no
-  generic argument (condition 6).
+  `Ts` of `Row` takes types, `str` and `bool`, and no `3`. The operand
+  of `list<limit>` is no generic argument (condition 6).
+
+  Accepted illustration and deliberate rejection after a ranged pack,
+  bounded fragment, executable conformance planned:
+
+  ```text
+  struct Row<T, ...Ts> { first: T }
+
+  struct Mixed<T, const n: i64, ...Ts> { first: T }
+
+  const limit: i64 = 2
+
+  const fn ranged<const n: i64, ...Us{1:2}>(items: ...Us) -> bool {
+      # expect-error(type, "generic.argument_kind")
+      let row: Row<...Us, n>? = null
+      return true
+  }
+
+  const fn either<...Us{1:2}>(items: ...Us) -> bool {
+      let row: Mixed<...Us, limit>? = null
+      return true
+  }
+  ```
+
+  In `ranged` every length of `Us` puts `n` in `Ts`, and it rejects. In
+  `either` a length of one puts `limit` in the value parameter `n` of
+  `Mixed`, so the application is admitted (condition 5, GEN-10d).
 
   GEN-14b. **The spelling `Type`.** `Type` is the type of a type
   (TYPE-18), and a value may be named `Type` as well. What an argument
