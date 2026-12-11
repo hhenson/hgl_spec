@@ -411,17 +411,18 @@ expression; group a constant expression that uses them as operand data.
 
   | Case | Rejects with | Sub-rule |
   | --- | --- | --- |
-  | A struct: its application and its constructor | `generic.argument_count`, `type.mismatch` | GEN-2a |
+  | A struct's application: every argument or none | `generic.argument_count` | GEN-2a |
   | A call: what decides a parameter, and in what order | `type.mismatch`; of an [operator](#terms), `operator.no_candidate` | GEN-2b |
   | A result that is a type parameter, in a nullable place | `generic.unresolved` | GEN-2c |
   | The default of a generic value parameter | `requires.unmet`; of an operator, `operator.no_candidate` | GEN-2d |
+  | A struct's constructor that writes no arguments | `type.mismatch` | GEN-2e |
 
   GEN-2a. **A struct's generic arguments.** An application of a generic
   struct writes every argument or none. What it writes decides them. A
   type that writes none stands only where each parameter has a default,
   or where the struct's only parameter is a pack that admits none:
   `Row`, for `struct Row<...Ts>` (GEN-10). A constructor that writes
-  none infers them: from the type expected, then from its fields.
+  none infers them (GEN-2e).
 
   1. A generic struct application supplies all arguments or infers them
      from constructor fields and expected type.
@@ -437,15 +438,6 @@ expression; group a constant expression that uses them as operand data.
      nothing says anything of takes its default: for
      `struct Window<const size: i64 = 3>`, `value: Window` is a
      `Window<3>`.
-  5. A constructor that supplies none takes the arguments of the type
-     expected when that is the same struct.
-  6. Otherwise it matches each field's type, part for part, with the
-     type of the value the field is given: `T` is `i64` for
-     `values: list<T>` given a `list<i64>`.
-  7. The first field that says what a parameter is decides it, and the
-     others are checked against that. Every field is checked against
-     what is decided, however it is decided: one that does not fit
-     rejects (`type.mismatch`, GEN-1c).
 
   Accepted illustration and deliberate rejections, complete module:
 
@@ -455,13 +447,6 @@ expression; group a constant expression that uses them as operand data.
   struct Box<T> { value: T }
 
   struct Window<const size: i64 = 3> { values: list<f64, size> }
-
-  struct Pair<T> {
-      first: T
-      second: T
-  }
-
-  struct Listed<T> { values: list<T> }
 
   struct Keyed<K, V> {
       key: K
@@ -493,41 +478,17 @@ expression; group a constant expression that uses them as operand data.
       return Keyed<str>(key: "a", value: 1.0).value
   }
 
-  const fn mixed() -> i64 {
-      # expect-error(type, "type.mismatch")
-      return Pair(first: 1, second: "a").first
-  }
-
-  const fn expected() -> f64 {
-      # expect-error(type, "type.mismatch")
-      let real: Box<f64> = Box(value: "a")
-      return real.value
-  }
-
-  const fn written() -> i64 {
-      # expect-error(type, "type.mismatch")
-      let whole: Box<i64> = Box<f64>(value: 1)
-      return whole.value
-  }
-
   test struct_arguments {
       assert Box(value: 7).value == 7
-      let real: Box<f64> = Box(value: 7)
-      assert real.value == 7.0
-      let xs: list<i64> = [1, 2]
-      assert Listed(values: xs).values[0] == 1
-      assert Pair(first: 1.0, second: 2).second == 2.0
       let three: list<f64, 3> = [1.0, 2.0, 3.0]
       assert total(Window(values: three)) == 4.0
   }
   ```
 
-  `Box(value: 7)` is a `Box<i64>`, from its field, and for `real` a
-  `Box<f64>`, the type expected, which `"a"` does not fit. `written`
-  makes a `Box<f64>`, which its place does not take. `Pair`'s first field decides `T`: as `f64`, which `2` is
-  taken as, and in `mixed` as `i64`. The `window` of `total` is a
-  `Window<3>`. `Short` writes one of `Sized`'s two arguments, so the
-  default of `size` is not taken.
+  `Holder` writes `Box` in a type position, where nothing infers `T`.
+  The `window` of `total` is a `Window<3>`. `Short` writes one of
+  `Sized`'s two arguments, so the default of `size` is not taken, and
+  `partial` writes one of `Keyed`'s two.
 
   GEN-2b. **A call's generic arguments.** A call looks for each generic
   parameter of its callee in three places, in a fixed order. The first
@@ -670,8 +631,8 @@ expression; group a constant expression that uses them as operand data.
   `requires` of `fixed` binds `T` for `bound`.
 
   GEN-2d. **Defaults.** A generic value parameter may declare a
-  default. It is the last resort: taken only for a parameter that
-  nothing else resolved, and all the defaults are taken together.
+  default, the last resort: it is taken only where nothing else
+  resolved the parameter, and all defaults are taken together.
 
   1. A generic value parameter may have a default, a function's, a
      candidate's, a struct's, or an operator's, which it takes where a
@@ -738,14 +699,75 @@ expression; group a constant expression that uses them as operand data.
   ```
 
   `keep(xs)` takes the default, and `keep(xs, size: 5)` gives `size`.
-  `padded(0)` takes both defaults, and `pad` is `size`: 2 and 2.
-  Given `size: 5`, `pad` is 5 as well. `linked(0)` takes the default of
+  `padded(0)` takes both defaults, `pad` being `size`: 2 and 2, and 5
+  and 5 given `size: 5`. `linked(0)` takes the default of
   `n`, and its `requires` then binds `m` as 4. In `pinned()` the
   `requires` resolves `n` as 3, so its default is not taken. `both<4>()`
   writes `n`, and the `requires` binds `m`. `both()` takes both
-  defaults at once, 2 and 3, and its `requires` does not hold. `three`
-  is a `list<f64, 3>`. The places of `five` and `wide` say what `size`
-  is before a default does, of a function as of an operator.
+  defaults at once, 2 and 3, and its `requires` does not hold. The
+  places of `five` and `wide` say what `size` is before a default does,
+  of a function as of an operator.
+
+  GEN-2e. **A constructor that writes no arguments.** A constructor
+  that writes none infers them: from the type expected, then from its
+  fields.
+
+  1. A constructor that supplies none takes the arguments of the type
+     expected when that is the same struct.
+  2. Otherwise it matches each field's type, part for part, with the
+     type of the value the field is given: `T` is `i64` for
+     `values: list<T>` given a `list<i64>`.
+  3. The first field that says what a parameter is decides it, and the
+     others are checked against that. Every field is checked against
+     what is decided, however it is decided: one that does not fit
+     rejects (`type.mismatch`, GEN-1c).
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.generic_constructor_arguments
+
+  struct Box<T> { value: T }
+
+  struct Pair<T> {
+      first: T
+      second: T
+  }
+
+  struct Listed<T> { values: list<T> }
+
+  const fn mixed() -> i64 {
+      # expect-error(type, "type.mismatch")
+      return Pair(first: 1, second: "a").first
+  }
+
+  const fn expected() -> f64 {
+      # expect-error(type, "type.mismatch")
+      let real: Box<f64> = Box(value: "a")
+      return real.value
+  }
+
+  const fn written() -> i64 {
+      # expect-error(type, "type.mismatch")
+      let whole: Box<i64> = Box<f64>(value: 1)
+      return whole.value
+  }
+
+  test constructor_arguments {
+      assert Box(value: 7).value == 7
+      let real: Box<f64> = Box(value: 7)
+      assert real.value == 7.0
+      let xs: list<i64> = [1, 2]
+      assert Listed(values: xs).values[0] == 1
+      assert Pair(first: 1.0, second: 2).second == 2.0
+  }
+  ```
+
+  `Box(value: 7)` is a `Box<i64>`, from its field, and for `real` a
+  `Box<f64>`, the type expected, which `"a"` does not fit. `written`
+  makes a `Box<f64>`, which its place does not take. `Pair`'s first
+  field decides `T`: as `f64`, which `2` is taken as, and in `mixed` as
+  `i64`.
 - **GEN-3.** A `requires` says what must hold of a declaration's
   [generic parameters](#terms) for a call or an application of it to be
   taken. It is tested where the program is compiled, on types and
