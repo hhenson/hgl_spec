@@ -135,9 +135,9 @@ Local source/native declaration matching is defined in the native chapter.
   (FN-18) takes no temporal argument (EXPR-14). Any input notification activates
   the node; FN-11 defines admission and binding. Each admitted evaluation
   publishes its result, including an equal result. An outputless helper lifts
-  to a sink. A helper that marks a parameter `var` is not lifted, and
-  is not selected for a call with a connection argument (FN-15; GEN-5, A2). All-scalar calls execute
-  directly and invent no source timing. Ordinary validity is not `all_valid`.
+  to a sink. FN-15 excepts a helper that marks a parameter `var`.
+  All-scalar calls execute directly and invent no source timing. Ordinary
+  validity is not `all_valid`.
   In value code, a test's outside an `eval` or a `run` and an
   application's statements, nothing is lifted (TST-3, UNIT-14).
 - **FN-7.** A composition return selects a connection; a runtime return
@@ -310,16 +310,16 @@ Local source/native declaration matching is defined in the native chapter.
   other way: every candidate then marks it (GEN-6), so the operator has
   value candidates alone, but for the temporal candidates GEN-21 gives
   `setitem_` and `setattr_`. One the operator leaves unmarked a value
-  candidate may mark. The mark ranks no candidate, though a
-  value candidate that marks one is none for a call with a connection
-  argument (GEN-5, A2): a call of an operator is resolved as any other, and the candidate
+  candidate may mark. The mark ranks no candidate (GEN-5b says which it
+  excludes): a call of an operator is resolved as any other, and the candidate
   it resolves to says which of its arguments are places. A function or a
   candidate that declares one is not lifted (FN-6): a call of it stands in a
   value function, in a runtime hook, in a source's statements (SOURCE-1),
   in a test's value code (TST-3), or in composition where the place holds
   an ordinary value. No argument of such a call is a connection
   (`connection.as_constant`), an assignment into a connection that no
-  temporal candidate takes aside (`operator.no_candidate`, GEN-5), and the function is no target of an `eval`
+  temporal candidate takes aside (`operator.no_candidate`, GEN-5b,
+  GEN-21f), and the function is no target of an `eval`
   (`eval.target`). A temporal candidate of `setitem_` or `setattr_` is
   the exception to where such a call stands and to what it is given
   (GEN-21): its call stands in composition, the place it is given is a
@@ -328,10 +328,7 @@ Local source/native declaration matching is defined in the native chapter.
   an `atomic<S>` among them. In its body the parameter is a graph's `var`
   (EXPR-4), and the connection it denotes where the body ends is what
   the place is rebound to; GEN-21 says what a `return` gives. Such a candidate is a graph, no native one unless it is core's, and no node
-  (`parameter.var`). An assignment into a connection selects among the
-  temporal candidates alone, a value candidate is none where any
-  argument is a connection, and a temporal one none for a place that
-  holds an ordinary value (GEN-5, GEN-21).
+  (`parameter.var`).
 - **FN-16.** A node (FN-2, NATIVE-3) may mark a temporal parameter `ref`,
   `ref low: f64`, and its result, `-> ref f64`. The mark is a mode, as
   `var` is (FN-15), and no part of the type (TYPE-12): a caller and the
