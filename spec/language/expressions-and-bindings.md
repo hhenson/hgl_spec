@@ -4,6 +4,8 @@ Status: agreed expression/binding baseline. EXPR-16, a range, and EXPR-17,
 a list made by a loop, are agreed. EXPR-18, a compound assignment, is
 agreed. EXPR-19, a symbol as the call of its identity, and EXPR-20, the
 Boolean forms and their chains, are agreed. EXPR-21, `x in c`, is agreed.
+EXPR-33, a set and a dictionary written with connections as the calls of
+`make_set_` and `make_dict_`, is agreed.
 EXPR-22, the code of a set's duplicate member, is proposed. EXPR-23,
 EXPR-24 and EXPR-32, of a compound assignment on `out`, are proposed:
 EXPR-23 that a place with no endpoint of its own rejects, EXPR-24 how
@@ -296,14 +298,16 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   `signal` or of `signal?` rejects as a tuple's does: `[tick, tick]`
   (`signal.position`).
   In composition a set written out with an entry that is a connection,
-  `{bid, ask}`, or brackets where a set is expected, is lifted, as a
+  `{bid, ask}`, or brackets where a set is expected, is the call of
+  core's `make_set_` (EXPR-33). Core's candidate is lifted, as a
   value helper's call is (FN-6): its connections are the node's inputs,
   its ordinary entries configuration. Each evaluation, admitted as FN-11
   says, writes the set of the entries' values whole. Two entries of one
   value are one member. The set is published as its change from what the
   node holds (TIME-7): an evaluation whose entries make the set already
   held is no tick. A dictionary written out with a key that is a
-  connection, `[name: bid]`, is lifted the same way, and writes the
+  connection, `[name: bid]`, is the call of core's `make_dict_`
+  (EXPR-33), lifted the same way, and writes the
   dictionary whole when a key or a value ticks. A dictionary written out
   whose keys are all ordinary values, with a value that is a connection,
   is a connection of its dictionary by the rule of a struct's constructor
@@ -556,6 +560,8 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   | `==`, `!=`, `<`, `<=`, `>`, `>=` | `eq_`, `ne_`, `lt_`, `le_`, `gt_`, `ge_` |
   | `<=>` | `compare_`, the core full-comparison identity (EXPR-11) |
   | `x in c` | `in_` as EXPR-21 says |
+  | `{a, b}`, a set written out with an entry that is a connection | `make_set_` as EXPR-33 says |
+  | `[k: v]`, a dictionary written out with a key that is a connection | `make_dict_` as EXPR-33 says |
   | `+=`, `-=`, `*=`, `/=`, `//=`, `%=` | The compound identities of EXPR-18, each taking a `var` first |
   | `x[k]`, `x.name` | `getitem_`, `getattr_` as GEN-19 says |
   | `x[k] = v`, `x.name = v` | `setitem_`, `setattr_` as GEN-20 says |
@@ -654,6 +660,62 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
 - **EXPR-32.** Proposed: of a compound assignment whose place has `out`
   as its root (EXPR-18), an output that takes arrivals alone, a
   `rolling_window` (TIME-7), rejects.
+- **EXPR-33.** A set or a dictionary written out that EXPR-9 lifts is
+  the call of its identity, an operator of core, as a symbol is the call
+  of its own (EXPR-19), whatever binding of that name is in scope
+  (UNIT-12):
+
+  ```hgl
+  operator make_set_<T>(members: ...T) -> set<T>
+  operator make_dict_<K, V>(entries: ...tuple<K, V>) -> dict<K, V>
+  ```
+
+  A set written out with an entry that is a connection, `{bid, ask}`,
+  or brackets where a set is expected, is `make_set_(bid, ask)`: each
+  entry is one argument, in written order. A dictionary written out
+  with a key that is a connection, `[name: bid]`, is
+  `make_dict_((name, bid))`: each pair is one argument, the tuple of its
+  key and its value, as a pair in a list is (EXPR-9), in written order.
+  Its candidate is selected as any call's is, the type its place
+  expects requested (GEN-5).
+
+  Core owns one value candidate of each and no temporal one, so the
+  call is lifted (FN-6), as EXPR-9 says. `make_set_` gives
+  the set of its arguments: two equal arguments are one member.
+  `make_dict_` gives the dictionary of its pairs: of two pairs with one
+  key, the value written last is held. A pair with a connection is a
+  connection of its tuple (EXPR-8), supplied where FN-11 supplies a
+  tuple.
+
+  EXPR-9's rules of the written form hold for it and are not the
+  call's: an entry of another type than its place's rejects as a
+  sequence's does (`type.mismatch`), and so do two entries, or two keys,
+  that are the same constant. Each identity is a prelude name (UNIT-11)
+  that a program may call: `make_set_(1, 2, 1)` is the set `{1, 2}`.
+
+  A set or a dictionary with no entry that is a connection is EXPR-9's
+  ordinary value. A struct, a tuple, a list, and a dictionary whose keys
+  are all ordinary values make no node of the connections given
+  (TYPE-5, EXPR-8, EXPR-9).
+
+Accepted declaration fragments, bounded (EXPR-33), each the call its
+literal is:
+
+```hgl
+fn members(bid: i64, ask: i64) -> set<i64> => make_set_(bid, ask)
+fn named(name: str, bid: f64) -> dict<str, f64> => make_dict_((name, bid))
+fn mixed(name: str, bid: f64, ask: f64) -> dict<str, f64> =>
+    make_dict_(("bid", bid), (name, ask))
+```
+
+`members` is `{bid, ask}`, `named` is `[name: bid]` and `mixed` is
+`["bid": bid, name: ask]`. The types chapter has the first two's
+traces. `eval mixed(name: ["a", _, "bid"], bid: [1.0, _, _], ask: [_, 2.0, _])`
+is `[_, ["bid": 1.0, "a": 2.0], ["bid": 2.0]]`: nothing until `ask` is
+valid, and in the third cycle two pairs with one key, the later held.
+Called with values, `make_dict_(("a", 2.0), ("a", 1.0))` holds 1.0
+under `"a"`, where `["a": 2.0, "a": 1.0]` rejects
+(`dict.duplicate_key`). Conformance planned.
 
 Accepted illustration, complete module:
 

@@ -1250,7 +1250,7 @@ signal (`signal.position`), and `Box<i64>(value: tick)` and
 an `i64` (`type.mismatch`). Conformance is planned.
 
 Accepted declaration fragments, a set, a dictionary and an enum member
-made of connections (EXPR-9, TYPE-7):
+made of connections (EXPR-9, EXPR-33, TYPE-7):
 
 ```hgl
 enum Side { buy, sell }
@@ -1265,7 +1265,8 @@ const fn feed_name() -> str => "bid"
 fn fed(bid: f64) -> dict<str, f64> => [feed_name(): bid]
 ```
 
-`members` is lifted (FN-6): `eval members(bid: [1, _, 2], ask: [_, 1])`
+`members` is the call `make_set_(bid, ask)` (EXPR-33), lifted (FN-6):
+`eval members(bid: [1, _, 2], ask: [_, 1])`
 is `[_, [1], [1, 2]]`, nothing until both inputs are valid (FN-11), and
 in the second cycle one member for two entries of one value.
 `eval members(bid: [1, 2, 3], ask: [2, 1, _])` is `[[1, 2], _, [1, 3]]`:
@@ -1274,7 +1275,7 @@ its write is no tick (TIME-7). `keyed`
 makes no node: both keys are present from when the graph starts, and
 `keyed(bid, ask)["ask"]` is `ask`. So does `fed`, whose key is
 evaluated where the graph is built (FN-3): `"bid"` is present from
-when the graph starts. `named` is lifted:
+when the graph starts. `named` is `make_dict_((name, bid))`, lifted:
 `eval named(name: ["a", _, "b"], bid: [1.0, 2.0, _])` is
 `[["a": 1.0], ["a": 2.0], ["b": 2.0]]`. `side_of` is lifted:
 `eval side_of(n: [0, 1, 2])` publishes `Side.buy`, then `Side.sell`,
