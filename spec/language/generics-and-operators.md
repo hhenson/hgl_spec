@@ -6797,10 +6797,10 @@ expression; group a constant expression that uses them as operand data.
   where it is written. A few places are never assigned, and reject.
 
   1. Core declares both identities and owns the candidates of the
-     language's own types. The value ones' contract is EXPR-3, a list's
-     index being EXPR-7's: a dictionary's key, added where the
-     dictionary has it not, a tuple's constant position, and a struct's
-     field. GEN-21 gives the temporal ones'.
+     language's own types. The value ones' contract is EXPR-3: a list's
+     index (EXPR-7), a dictionary's key, added where the dictionary has
+     it not, a tuple's constant position, and a struct's field. GEN-21
+     gives the temporal ones'.
   2. A candidate declared for another type gives that type the syntax.
   3. The table says what each assignment is.
 
@@ -7161,16 +7161,18 @@ expression; group a constant expression that uses them as operand data.
   (condition 6).
 
   GEN-21b. **A read outside a list, and a read that fails.** A list of a
-  fixed size has every position it will have, so a connection's index
-  outside it is an error in the cycle (a constant's: EXPR-7). A
-  structural list that grows has no such error (GEN-21a).
+  fixed size has every position it will have, so an index that is a
+  connection and is outside it is an error in the cycle; a constant one
+  rejects where it is compiled (EXPR-7). A structural list that grows
+  has no such error (GEN-21a).
   A value candidate that is lifted fails its node in a cycle where its
   value read fails.
 
   1. An index that is a connection and is outside a `list<V, N>` fails
-     the read in that cycle with `value.index_out_of_range`: the node that reads fails, as
-     one in which a failure is raised in a `when` does, within whatever
-     `capture` bounds the graph the read stands in (ERR-7).
+     the read in that cycle with `value.index_out_of_range`: the node
+     that reads fails, as one in which a failure is raised in a `when`
+     does, within whatever `capture` bounds the graph the read stands in
+     (ERR-7).
   2. A value candidate lifted, for an atomic connection or for a type
      that declares no temporal candidate, is its value read in each
      cycle, and fails its node where that fails: an index outside the
@@ -7622,9 +7624,9 @@ expression; group a constant expression that uses them as operand data.
      (`syntax.expected_token`).
 - **GEN-33.** Proposed: the rejection of a constant index outside a
   `list<V, N>`, or outside the payload of an `atomic<list<V, N>>`, read
-  (EXPR-7) or assigned (EXPR-3, GEN-20c; core's IDX-7), whatever [option](#terms) the call gives, has the code
-  `list.index`, in the category `type`. Its primary location is the
-  index.
+  (EXPR-7) or assigned (EXPR-7; GEN-20c; core's IDX-7), whatever
+  [option](#terms) the call gives, has the code `list.index`, in the
+  category `type`. Its primary location is the index.
 - **GEN-34.** Proposed: a [membership](#terms) may give alternatives for
   how an argument's type relates to its parameter's,
   `As[arg] in {Ps[arg], list<Ps[arg], N>}`. Where nothing else has

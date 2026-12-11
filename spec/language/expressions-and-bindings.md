@@ -192,7 +192,7 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   it is compiled (GEN-33, proposed: `list.index`), whatever option the
   call gives and whether or not it is reached as the program runs; a
   branch that a constant `if` does not compose is not checked (CTRL-16).
-  For a connection's index, GEN-21b says where the read fails. A tuple's
+  Where the index is a connection, GEN-21b says where the read fails. A tuple's
   index is a constant from zero within its length, and none counts from
   the end: it selects the element's type.
 - **EXPR-8.** Ordinary tuples may contain runtime payload expressions.
