@@ -440,7 +440,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | type | `null.context_type` | `null` where nothing gives it a type (TYPE-14); the literal |
 | type | `sequence.context_type` | Sequence whose entries give no type, where none is expected (EXPR-9); the sequence |
 | type | `dict.duplicate_key` | Two keys of a dictionary written as pairs are the same constant (EXPR-9); the later key |
-| type | `set.duplicate_member` | Proposed: two entries of a set written out are the same constant (EXPR-9); the later entry |
+| type | `set.duplicate_member` | Proposed: two entries of a set written out are the same constant (EXPR-9, EXPR-22); the later entry |
 | type | `format.syntax` | Proposed: a format string of core's in which a brace opens no place and closes none (core's FMT-3); the brace |
 | type | `format.argument` | Proposed: a place of a format string of core's that has no argument: one that takes the next positional argument where none is left, or one that names no named argument (core's FMT-3), the evaluation time asked for in value code among them (core's FMT-9); the place |
 | type | `format.unused` | Proposed: an argument of a call with a format string of core's that no place takes (core's FMT-3); the argument |

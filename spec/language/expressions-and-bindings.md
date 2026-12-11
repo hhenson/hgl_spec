@@ -4,9 +4,11 @@ Status: agreed expression/binding baseline. EXPR-16, a range, and EXPR-17,
 a list made by a loop, are agreed. EXPR-18, a compound assignment, is
 agreed. EXPR-19, a symbol as the call of its identity, and EXPR-20, the
 Boolean forms and their chains, are agreed. EXPR-21, `x in c`, is agreed.
-EXPR-22, the code of a set's duplicate member, is proposed. EXPR-23 and
-EXPR-24, what a compound assignment on `out` rejects and how its place
-is read, are proposed. EXPR-25 to EXPR-31, the sparse-field rules of
+EXPR-22, the code of a set's duplicate member, is proposed. EXPR-23,
+EXPR-24 and EXPR-32, of a compound assignment on `out`, are proposed:
+EXPR-23 that a place with no endpoint of its own rejects, EXPR-24 how
+the place is read, and EXPR-32 that an output of arrivals alone
+rejects. EXPR-25 to EXPR-31, the sparse-field rules of
 structural delta construction, are proposed: EXPR-25 their syntax,
 EXPR-26 what a key may be, EXPR-27 the shape entries keep, EXPR-28 what
 is checked and where, EXPR-29 omitted children, EXPR-30 the order of
@@ -431,9 +433,9 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   output, and the identity's declaration marks it (GEN-6). Elsewhere than
   in a `when` it rejects, as a write of `out` does (`out.lifecycle`,
   TIME-7), and so does one on `out` of a `ref` result, which takes a
-  designation and no value (`binding.immutable`, FN-16). EXPR-23
-  proposes two more places that reject there, and EXPR-24 how the place
-  is read.
+  designation and no value (`binding.immutable`, FN-16). EXPR-23 and
+  EXPR-32 each propose one more place that rejects there, and EXPR-24
+  how the place is read.
   A compound assignment evaluates what its place names, an index among
   them, then its configuration entries in written order, then its right
   operand, each once, and then calls the candidate (EXPR-13), which reads
@@ -618,12 +620,14 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   constant reject with the code `set.duplicate_member` (EXPR-9).
 - **EXPR-23.** Proposed: of a compound assignment whose place has `out`
   as its root (EXPR-18), a place that is no endpoint of its own, a field
-  of an `atomic<S>` output, and an output that takes arrivals alone, a
-  `rolling_window` (TIME-7), reject.
+  of an `atomic<S>` output, rejects.
 - **EXPR-24.** Proposed: in a compound assignment whose place has `out`
   as its root (EXPR-18), the place is read (EXPR-3) as any read of `out`
   is: one no guard admits rejects (`payload.unguarded`), and one checked
   when it runs fails where the place is not valid (`value.unset_read`).
+- **EXPR-32.** Proposed: of a compound assignment whose place has `out`
+  as its root (EXPR-18), an output that takes arrivals alone, a
+  `rolling_window` (TIME-7), rejects.
 
 Accepted illustration, complete module:
 
