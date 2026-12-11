@@ -6,8 +6,11 @@ agreed. EXPR-19, a symbol as the call of its identity, and EXPR-20, the
 Boolean forms and their chains, are agreed. EXPR-21, `x in c`, is agreed.
 EXPR-22, the code of a set's duplicate member, is proposed. EXPR-23 and
 EXPR-24, what a compound assignment on `out` rejects and how its place
-is read, are proposed. EXPR-25, the sparse-field rules of structural
-delta construction, is proposed.
+is read, are proposed. EXPR-25 to EXPR-30, the sparse-field rules of
+structural delta construction, are proposed: EXPR-25 their syntax,
+EXPR-26 what a key may be, EXPR-27 the shape entries keep, EXPR-28 what
+is checked and where, EXPR-29 omitted children, and EXPR-30 the order of
+construction and evaluation.
 
 ## Grammar
 
@@ -787,16 +790,23 @@ delta_argument = member_name, ":", expression ;
 ```
 
 - **EXPR-25.** Proposed: sparse fields use the shared sequence-of-pairs
-  syntax, including empty brackets. A key, a member or a position is any expression of its
-  type. Entries retain exact originating shape. Names and key, member and
-  position types are checked where the constructor is compiled. So are
-  duplicate entries, overlaps and a list's positions, for the entries the
-  sequence gives as compile-time constants (TYPE-16). Of an entry made as
-  the program runs, a list's position alone is checked, where its delta is
-  published (TYPE-16). A key or a member has no check there: one given
-  twice is held as EXPR-9 says, and an overlap is as TYPE-16 says. Omitted
-  children are sparse omissions, not ordinary unset required fields. Construction
-  and payload evaluation follow written order and retain independent values.
+  syntax, including empty brackets.
+- **EXPR-26.** Proposed: in a sparse field (EXPR-25), a key, a member or
+  a position is any expression of its type.
+- **EXPR-27.** Proposed: the entries of a sparse field (EXPR-25) retain
+  exact originating shape.
+- **EXPR-28.** Proposed: in a delta's constructor, names and key, member
+  and position types are checked where the constructor is compiled. So
+  are duplicate entries, overlaps and a list's positions, for the entries
+  the sequence gives as compile-time constants (TYPE-16). Of an entry
+  made as the program runs, a list's position alone is checked, where
+  its delta is published (TYPE-16). A key or a member has no check
+  there: one given twice is held as EXPR-9 says, and an overlap is as
+  TYPE-16 says.
+- **EXPR-29.** Proposed: in a delta's constructor, omitted children are
+  sparse omissions, not ordinary unset required fields.
+- **EXPR-30.** Proposed: in a delta's constructor, construction and
+  payload evaluation follow written order and retain independent values.
 
 ## Core boundary
 
