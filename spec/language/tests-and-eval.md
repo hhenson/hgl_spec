@@ -162,19 +162,18 @@ is written, the run's (RUN-6).
   dense/timed style. Sparse expectations enumerate exactly the actual output
   ticks and times that the recording holds (TST-16): a tick of a window of
   a duration in which a value only leaves it has no delta, and no entry.
-- **TST-8.** Eval is a run (RUN-4) of an entry made for it: core's replay for
-  each temporal input, then the selected target, whose result is the entry's.
-  The run is a simulation (RUN-3) under its configuration (RUN-6): the
-  eval's own entries and, in an integration test that injects
-  `run_config`, the injected configuration's for the fields the eval does
-  not name. With no start given it runs from the earliest start, and with
-  no end until nothing is scheduled. Its output is
-  the eval's value. An outputless target has no
-  recording or comparable result. Its eval stands as a statement and has no
-  value: binding or comparing it rejects. Each invocation is a fresh run with
-  independent retained captures. An empty recording is valid; missing
-  recording or failure is never successful emptiness. Test imports/overloads
-  cannot replace core's replay or record.
+- **TST-8.** Eval is a run (RUN-4) of an entry made for it, in simulation
+  (RUN-3). Core's
+  [eval contract](https://github.com/hhenson/hgl_core/blob/main/spec/testing-and-eval.md)
+  says what that entry wires, what a run with no start or end given
+  covers, and that no import or overload replaces `replay` or `record`
+  (CEVAL-1); that each eval is a fresh run whose value is its output
+  (CEVAL-5); and when an eval fails or gives `[]` (CEVAL-6). The run's
+  configuration (RUN-6) is the eval's own entries and, in an integration
+  test that injects `run_config`, the injected configuration's for the
+  fields the eval does not name. An outputless target has no recording or
+  comparable result. Its eval stands as a statement and has no value:
+  binding or comparing it rejects.
 - **TST-9.** Scalar false/zero/empty values are present publications. A
   structural input cell is published as TST-5 has it: a T whole, which
   replaces what the input held, and a `delta<T>` as that change. Validate
@@ -182,21 +181,20 @@ is written, the run's (RUN-6).
   constructor failure retains its own code; it is not renamed as a profile error.
 
 - **TST-16.** A trace given to a `const fn` is an ordinary value there, the
-  output of the eval's run (RUN-1): for a result type T a
-  `list<tuple<datetime, delta<T>>>`, one tuple for each publication, in
-  time order. A tuple holds the instant of the publication and what the
-  target's result published then, a `delta<T>` (TYPE-16), which is T itself
-  for a scalar, V for an `atomic<V>` with a non-nullable V, and an
-  optional of its own for an `atomic<W?>`: a `list<tuple<datetime, i64>>`
-  for an `i64` result, and a
+  output of the eval's run (RUN-1), whose type and tuples core's
+  [execution contract](https://github.com/hhenson/hgl_core/blob/main/spec/execution.md)
+  gives (CRUN-8). For a result type T what a tuple holds is a `delta<T>`
+  (TYPE-16), which is T itself for a scalar, V for an `atomic<V>` with a
+  non-nullable V, and an optional of its own for an `atomic<W?>`: a
+  `list<tuple<datetime, i64>>` for an `i64` result, and a
   `list<tuple<datetime, delta<atomic<list<i64>?>>>>` for an
   `atomic<list<i64>?>` result, whose published null is
   `delta<atomic<list<i64>?>>()`. A T published whole is held as its delta
-  too, as `delta_value` reads it (TIME-9). Nothing published is no entry,
-  and a published null is the delta that holds one. Nor is a tick of a window
-  of a duration in which a value only leaves it, which has no delta
-  (TYPE-11): the trace holds the window's arrivals, and a dense one has
-  `_` there. The trace is an eval's,
+  too, as `delta_value` reads it (TIME-9), and a published null is the
+  delta that holds one. A tick of a window of a duration in which a value
+  only leaves it has no delta (TYPE-11), so no tuple (core's CEVAL-4): the
+  trace holds the window's arrivals, and a dense one has `_` there. The
+  trace is an eval's,
   bound or not. A sequence written where a `const fn` takes an argument
   is the list it is written as: `ticks([(@2026-01-01T00:00:00Z, 7)])`
   gives `ticks` one tuple. The parameter is written with that type, and

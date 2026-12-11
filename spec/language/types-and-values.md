@@ -391,7 +391,7 @@ and the `...` of a `value_tuple_member` stand for.
   of a tick count holds the last Max: an arrival beyond them drops the
   oldest, and nothing else leaves it. In one of a duration, a value is held
   while its age is at most Max: one that arrived at t is held at t + Max
-  and leaves one smallest step later (RUN-3), whether or not a value
+  and leaves one smallest step later (core's CRUN-3), whether or not a value
   arrives then. The window ticks for that exit: it wakes the window's
   readers and satisfies `modified` as a publication does (TIME-3). A
   window takes at most one value a cycle, so each value leaves in a cycle
