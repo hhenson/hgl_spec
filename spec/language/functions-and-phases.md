@@ -1,8 +1,7 @@
 # Functions and phases
 
 Status: agreed function roles, classification, defaults, lifting, and
-anonymous-function scope. The `ref` mode (FN-16) is agreed. The sentence
-of FN-9 that begins "Proposed:" is proposed. FN-17, a
+anonymous-function scope. The `ref` mode (FN-16) is agreed. FN-17, a
 parameter that takes a function, and the pack of FN-8 declared `for` one
 are agreed, but for each sentence of FN-17 that begins "Proposed:".
 FN-18, configuration parameters, is agreed, and so is FN-19, a pack as a
@@ -215,7 +214,7 @@ Local source/native declaration matching is defined in the native chapter.
   of that graph starts, and is given no connection
   (`connection.as_constant`). A graph built while the run is under way, a
   child of a `switch` (CTRL-15), is built then, and its calls are
-  evaluated then. Proposed: so is one core's mapping operators make for a
+  evaluated then. So is one core's mapping operators make for a
   member (CTRL-7). A value
   function injects none. What it needs of one is its argument: a value the
   node reads from it, `clock.evaluation_time`, or the capability itself,

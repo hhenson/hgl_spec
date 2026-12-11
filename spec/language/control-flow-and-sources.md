@@ -2,7 +2,7 @@
 
 Status: agreed conditionals, switch design, and phase-dependent
 iteration, unrolled in composition where the graph is built. A sentence
-of CTRL-2, CTRL-7, or CTRL-15 that begins "Proposed:" is proposed.
+of CTRL-15 that begins "Proposed:" is proposed.
 CTRL-16 is agreed.
 Generator syntax and the shape of a source's body are agreed, as
 is the sentence of SOURCE-3 that begins "Agreed:"; the rest of the timing
@@ -46,8 +46,8 @@ CTRL-9 places the opening brace of an `if`, `for`, `switch`, `when`, or
   values do not recreate it. Producers composed outside the conditional keep
   their own lifetime. Selecting between pre-existing outputs is a different
   operation from controlling child execution. A branch started while the
-  program runs is the child a temporal `if` or `switch` selects. Proposed:
-  so is one core's mapping operators make for a member (CTRL-7). An input
+  program runs is the child a temporal `if` or `switch` selects. So
+  is one core's mapping operators make for a member (CTRL-7). An input
   of a node in such a branch, bound to an endpoint that is already valid,
   counts as modified in the
   cycle the branch starts, published in that cycle or not (TIME-3), and
@@ -101,7 +101,7 @@ CTRL-9 places the opening brace of an `if`, `for`, `switch`, `when`, or
   (CTRL-15). Over ordinary wiring-time data it receives values; over a
   connection of a fixed-size list, child connections; over a struct, the
   names of its fields. No loop makes a child for each member of a
-  collection whose members change while the program runs. Proposed: core's
+  collection whose members change while the program runs. Core's
   mapping operators make such children, one per member key/index of a
   dictionary or a list: update keeps the child, removal stops it,
   reinsertion creates fresh state, a child created while the program runs
