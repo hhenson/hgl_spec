@@ -238,10 +238,11 @@ Local source/native declaration matching is defined in the native chapter.
   connection of `T?` given to a parameter of T is read as ERR-12 says: the
   lifted node fails in a cycle in which it publishes a null. A struct,
   a tuple, a fixed list or a window is supplied only where it is
-  `all_valid` as well, whatever its default or null contract (FN-12): one
+  `all_valid` as well, whatever its default or null contract: one
   that is valid and not all valid binds no fallback, its default included,
-  and the helper is not invoked. Fallback
-  changes admission/binding, not activation, and invents no input tick.
+  and the helper is not invoked. A window's value is not read before
+  that (TYPE-11). Fallback changes admission/binding, not activation, and
+  invents no input tick.
 - **FN-12.** Aggregate lifting passes the current ordinary aggregate value to
   one helper invocation, not separate elementwise invocations. The value is
   passed where it may be read whole (TIME-1). An unsized `list<T>` and a
@@ -249,11 +250,9 @@ Local source/native declaration matching is defined in the native chapter.
   recursive `all_valid` check. A position of an unsized list that holds no
   value is passed as TIME-1's table reads it, NaN for an `f64`; where the
   element type has no value for it, the invocation fails
-  (`value.unset_read`). A struct, a tuple and a fixed-size list need
-  `all_valid`, and an optional child that is not valid is passed as null.
-  A window is passed only where it is `all_valid`, whatever the
-  parameter's default (FN-11): its value is not read before (TYPE-11).
-  Unchanged
+  (`value.unset_read`). A struct, a tuple, a fixed-size list and a window
+  are passed where FN-11 supplies them, and an optional child that is
+  not valid is passed as null. Unchanged
   inputs supply retained values; they need not publish together.
 - **FN-13.** Each invocation observes a stable ordinary argument value or an
   admitted read-only view. Retained results must remain independent of later

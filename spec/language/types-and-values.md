@@ -446,8 +446,7 @@ and the `...` of a `value_tuple_member` stand for.
   A read of it before the window is `all_valid` fails with
   `value.unset_read`, or gives an `err` of an `error` with that code where
   its place takes a `result<list<V>, error>`, as a child's read checked
-  when it runs does (ERR-14). A lifted helper is given it only once the
-  window is `all_valid`, whatever the parameter's default (FN-11, FN-12).
+  when it runs does (ERR-14). FN-11 says when a lifted helper is given it.
 - **TYPE-12.** `ref` is no type. It is a mode, written before a temporal
   parameter of a node and before the node's result, and the type is the T
   that follows it (FN-16). A type holds no reference: `ref<T>` is not
