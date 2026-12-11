@@ -404,7 +404,7 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   assignment is a statement. It may carry configuration after its token,
   `count //={zero: .fail} step`, bound as a symbol's is (EXPR-10).
   In composition, where the place is a connection (EXPR-4), a compound
-  assignment selects no such candidate, since none is lifted (FN-15):
+  assignment selects no such candidate (FN-15):
   `a += b` there is `a = a + b`, the rebinding EXPR-15 gives, and its
   configuration is that of `+`. Into a place in a connection,
   `next[k] += v`, the read and the write are GEN-21's. Where the place holds an ordinary value

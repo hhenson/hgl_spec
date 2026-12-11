@@ -2468,10 +2468,8 @@ expression; group a constant expression that uses them as operand data.
      value candidate as `var` (FN-15).
   3. A value candidate may mark a parameter `var` (FN-15), and so may
      the operator's declaration: every candidate then marks it.
-  4. The mark ranks no candidate for a call, though a value candidate
-     that marks one is none for a call with a [connection](#terms)
-     argument, and a temporal one none for a place that holds an
-     ordinary value (GEN-5); a [requirement](#terms) may ask for it
+  4. The mark ranks no candidate for a call; GEN-5b says which
+     candidates it excludes. A [requirement](#terms) may ask for it
      (GEN-16).
   5. A native candidate may take a parameter its operator declares `var`
      of a type L as a `var` `endpoint<L>`, under the operator's name for
@@ -2814,11 +2812,11 @@ expression; group a constant expression that uses them as operand data.
      types stay resolvable: GEN-5 selects between them, by A1 where the
      call's setting takes value candidates alone and by R8 elsewhere.
   2. Where the arguments are temporal and the value candidate alone
-     admits the call, it is lifted (FN-6), but for one that marks a
-     parameter `var`, which takes no connection there (GEN-5, A2).
-  3. Nor does a temporal candidate of `setitem_` or `setattr_` take a
-     place that holds an ordinary value, whatever its other arguments
-     are (GEN-5, A2; GEN-21).
+     admits the call (GEN-5; GEN-5b for a `var` mark), it is lifted
+     (FN-6).
+  3. A temporal candidate of `setitem_` or `setattr_` takes no place
+     that holds an ordinary value, whatever its other arguments are
+     (GEN-5, A2; GEN-21).
   4. Scalar specialization may accept a constant where the contract
      admits temporal lifting; it cannot require temporal data for a
      declared const argument.
@@ -3235,10 +3233,8 @@ expression; group a constant expression that uses them as operand data.
   2. It is one the call's setting admits: a
      [value candidate](#terms) in a node's hook or a value function and,
      where a graph is built, a [temporal candidate](#terms) before a
-     value candidate that would be [lifted](#terms), no value candidate
-     that marks a parameter `var` where an argument is a
-     [connection](#terms), no temporal one that marks it for a place
-     that holds an ordinary value, and the value candidate for an
+     value candidate that would be [lifted](#terms), no candidate that a
+     `var` mark excludes (GEN-5b), and the value candidate for an
      all-scalar call.
   3. An assignment into a connection whose type has no temporal
      candidate rejects here (GEN-16, GEN-21).
@@ -7356,14 +7352,12 @@ expression; group a constant expression that uses them as operand data.
 
   GEN-21f. **The candidates an assignment selects among.** An assignment
   into a connection can only be answered by a temporal candidate: a
-  connection has no storage for a value candidate to change, and a value
-  candidate that marks a `var` is not lifted. A place that holds an
-  ordinary value binds the value candidate, in a graph too (GEN-20b).
+  connection has no storage for a value candidate to change. A place that
+  holds an ordinary value binds the value candidate, in a graph too
+  (GEN-20b).
 
   1. An assignment into a connection selects among the temporal
-     candidates alone: a value candidate, which marks the parameter and
-     is not lifted (FN-15), is none there, as a temporal one is for a
-     place that holds an ordinary value (GEN-5).
+     candidates alone (GEN-5b).
   2. So a type with no temporal candidate for a write on the way rejects
      (`operator.no_candidate`).
   3. A call written by name, `setitem_(next, symbol, price)`, is the
