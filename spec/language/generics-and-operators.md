@@ -20,7 +20,9 @@ values of its list option, and GEN-27, the parameter names of
 `setitem_` and `setattr_` in an illustration of GEN-20 or GEN-21, are
 proposed. GEN-21, the same identities in composition, is agreed.
 GEN-33, the code of the rejection of a constant index outside a
-fixed-size list, read or assigned, is proposed.
+fixed-size list, read or assigned, is proposed. GEN-37, the code of the
+rejection of a candidate of `getattr_` or `setattr_` declared for a
+struct or an `error`, is proposed.
 
 ## Terms
 
@@ -6504,7 +6506,16 @@ expression; group a constant expression that uses them as operand data.
      [admits](#terms) rejects (`operator.no_candidate`). The language's
      own types keep the narrower codes of EXPR-7 (`type.mismatch`,
      `member.unknown`, `tuple.index`).
-  6. The tables say which candidate each read calls (GEN-19a), and
+  6. A struct's fields, and an `error`'s, are all the members it has. A
+     member read of one binds core's candidate, whatever candidates are
+     declared, the written call (GEN-19b) and an atomic projection
+     (GEN-19a) included: a program's candidate is none for it, a
+     generic one too, and a name the type has not rejects
+     (`member.unknown`). A candidate of `getattr_` that writes a struct
+     or an `error` as its first parameter's type would never be
+     selected, and rejects where it is declared; GEN-37 proposes the
+     code.
+  7. The tables say which candidate each read calls (GEN-19a), and
      which reads are none (GEN-19c).
 
   | Of a read | Detail |
@@ -6523,6 +6534,26 @@ expression; group a constant expression that uses them as operand data.
 
   const fn first(track: Track) -> f64 => track[0]         # the candidate above
   ```
+
+  Accepted illustration and deliberate rejection of condition 6, a
+  fragment, with `Quote` above. Conformance planned:
+
+  ```hgl
+  enum Side { buy, sell }
+
+  impl const fn getattr_(value: Side, const name: str) -> bool => convert<str>(value) == name
+
+  const fn bought(side: Side) -> bool => side.buy         # the candidate above
+
+  impl const fn getattr_(value: Quote, const name: str) -> f64 => 0.0   # rejects where declared
+  ```
+
+  A value of `Side` has no member of its own, so `side.buy` selects the
+  program's candidate; `Side.buy` is a qualified name, and calls none
+  (GEN-19c). `Quote` is a struct, and the candidate for it rejects
+  where it is declared. Whatever candidates are declared, a generic one
+  among them, `quote.bid` and `getattr_(quote, "bid")` read the field,
+  and `quote.mid` rejects (`member.unknown`).
 
   GEN-19a. **The candidate a read calls.** Which candidate a read calls
   turns on what is read, an ordinary value or a connection, and, of a
@@ -6731,7 +6762,12 @@ expression; group a constant expression that uses them as operand data.
      an assignment that none [admits](#terms) rejects
      (`operator.no_candidate`).
      The language's own types keep the narrower codes of EXPR-3 and
-     EXPR-7.
+     EXPR-7. A struct's field is assigned by core's candidate alone,
+     as it is read (GEN-19, condition 6), and an `error`'s by none
+     (GEN-20b): a program's candidate of `setattr_` is none for either,
+     and one that writes a struct or an `error` as its first
+     parameter's type rejects where it is declared (GEN-37 proposes the
+     code).
   5. A place whose root is read-only, a `let`, a parameter that is not
      `var` or an iteration binding, rejects as EXPR-3 has it
      (`binding.immutable`).
@@ -6897,8 +6933,9 @@ expression; group a constant expression that uses them as operand data.
   `x[k] += v` is `x[k] = x[k] + v`.
 
   1. A compound assignment (EXPR-18) into a place of an ordinary value
-     that a candidate a program declares reads, `track[0] += 1.0` or
-     `track.level += 1.0`, reads it by the identity its read binds,
+     that a candidate a program declares reads, `track[0] += 1.0`, or a
+     member of a type that takes the dot from one (GEN-19), reads it by
+     the identity its read binds,
      `getitem_` or `getattr_`, applies the compound candidate to what it
      read, and writes the result by the matching `setitem_` or
      `setattr_`; a type that declares the read and not the write rejects
@@ -7670,6 +7707,11 @@ expression; group a constant expression that uses them as operand data.
      alternatives that remain (FN-17).
 - **GEN-36.** Proposed: in a `requires`, `a != b` is `!(a == b)`, and
   binds nothing.
+- **GEN-37.** Proposed: the rejection of a candidate of `getattr_` or of
+  `setattr_` that writes a struct or an `error` as its first parameter's
+  type (GEN-19, condition 6; GEN-20, condition 4) has the code
+  `impl.member`, in the category `operator`. Its primary location is
+  that parameter's type.
 
 A symbol is the call of a core identity, and a chain of `&&` or of `||`
 one call: EXPR-19 and EXPR-20 say which. GEN-19 to GEN-21 say which
