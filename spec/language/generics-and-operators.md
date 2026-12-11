@@ -5153,6 +5153,19 @@ expression; group a constant expression that uses them as operand data.
   3. Value arguments must satisfy GEN-8: each is a compile-time
      constant, and one that is not rejects
      (`generic.argument_constant`).
+  4. A lone name of a constant (UNIT-13) or of a generic value
+     parameter, other than `Type` (GEN-14b), rejects with
+     `generic.argument_kind` where every place it may take is a type
+     parameter's or a type pack's: in a call, a written type, a
+     constructor and `instantiate`. It does not reject there with
+     `type.not_a_type` (UNIT-10, GEN-13).
+  5. After an expansion of a type pack whose length is a range, the
+     places a name may take are those the lengths leave for it.
+     Condition 4 rejects it only where every one is a type's; otherwise
+     the pack's lengths decide (GEN-10d).
+  6. The first operand of the built-in `list` is a type by the
+     [grammar](types-and-values.md#grammar) and no generic argument:
+     `list<limit>` rejects with `type.not_a_type` (UNIT-10).
 
   Accepted illustration and deliberate rejections, complete module:
 
@@ -5163,9 +5176,14 @@ expression; group a constant expression that uses them as operand data.
 
   struct Row<T, ...Ts> { first: T }
 
+  struct Mixed<T, const n: i64, ...Ts> { first: T }
+
   const limit: i64 = 2
 
   const fn count<T>(n: i64) -> list<T> => []
+
+  # expect-error(type, "generic.argument_kind")
+  instantiate count<limit>
 
   const fn sized<T, const size: i64 = 3>(value: T) -> list<T, size> => [for i in 0..<size: value]
 
@@ -5183,6 +5201,34 @@ expression; group a constant expression that uses them as operand data.
       # expect-error(type, "generic.argument_kind")
       let values = count<limit>(3)
       return 1
+  }
+
+  const fn annotated() -> i64 {
+      # expect-error(type, "generic.argument_kind")
+      let box: Box<limit> = Box(value: 7)
+      return box.value
+  }
+
+  const fn constructed() -> i64 {
+      # expect-error(type, "generic.argument_kind")
+      return Box<limit>(value: 7).value
+  }
+
+  const fn listed() -> i64 {
+      # expect-error(type, "type.not_a_type")
+      let values: list<limit> = []
+      return 1
+  }
+
+  const fn ranged<const n: i64, ...Us{1:2}>(items: ...Us) -> bool {
+      # expect-error(type, "generic.argument_kind")
+      let row: Row<...Us, n>? = null
+      return true
+  }
+
+  const fn either<...Us{1:2}>(items: ...Us) -> bool {
+      let row: Mixed<...Us, limit>? = null
+      return true
   }
 
   const fn packed() -> i64 {
@@ -5211,8 +5257,13 @@ expression; group a constant expression that uses them as operand data.
   constant, and `2` are values for it, and `i64` is a type. `n` is a
   value too, but a parameter, not known where the program is compiled.
   `T` of `Box` and of `count` is a type parameter: `3` is a value, and
-  in the call `count<limit>(3)` so is `limit`. The pack `Ts` of `Row`
-  takes types, `str` and `bool`, and no `3`.
+  so is `limit`, in `count<limit>(3)`, in `Box<limit>` written as a
+  type or a constructor, and in `instantiate` (condition 4). The pack
+  `Ts` of `Row` takes types, `str` and `bool`, and no `3`. In `ranged`
+  every length of `Us` puts `n` in `Ts`. In `either` a length of one
+  puts `limit` in the value parameter `n` of `Mixed`, so it is not
+  rejected there (condition 5). The operand of `list<limit>` is no
+  generic argument (condition 6).
 
   GEN-14b. **The spelling `Type`.** `Type` is the type of a type
   (TYPE-18), and a value may be named `Type` as well. What an argument
