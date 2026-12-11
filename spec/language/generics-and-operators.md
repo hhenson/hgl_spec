@@ -7121,9 +7121,10 @@ expression; group a constant expression that uses them as operand data.
   2. An atomic projection is as GEN-19 has it, the lifted call of the
      value candidate, which computes from the whole payload and selects
      no child (EXPR-7).
-  3. A type a program declares has these forms in a graph by a temporal
-     candidate of its own, or, for a read, by its value candidate lifted
-     (FN-6).
+  3. Where a program's candidate gives a type the syntax (GEN-19,
+     GEN-20), the type has it in a graph by a temporal candidate of its
+     own, or, for a read, by its value candidate lifted (FN-6). A
+     struct's field is core's in a graph too (GEN-19, condition 6).
 
   | In composition | Rejects or fails | Detail |
   | --- | --- | --- |
