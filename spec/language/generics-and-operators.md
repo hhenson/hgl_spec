@@ -24,7 +24,8 @@ fixed-size list, read or assigned, is proposed. GEN-37, the code of the
 rejection of a candidate of `getattr_` or `setattr_` declared for a
 struct or an `error`, is proposed.
 GEN-38, the code of the rejection of a candidate of `getitem_` or
-`setitem_` declared for a list, a dictionary or a tuple, is proposed.
+`setitem_` declared outside core's mandatory module for a list, a
+dictionary or a tuple, is proposed.
 
 ## Terms
 
@@ -6752,20 +6753,29 @@ expression; group a constant expression that uses them as operand data.
      connection, structural or atomic, and by brackets or by the
      written call, `getitem_(rows, 0)`. Of a hook's child the read
      calls none (GEN-19c).
-  2. A key core's candidate does not take rejects as EXPR-7 has it
-     (`type.mismatch`, `tuple.index`): no candidate gives a list, a
-     dictionary or a tuple a key of another type.
-  3. A candidate of `getitem_` that writes a list, a dictionary or a
-     tuple as its first parameter's type would never be selected, and
-     rejects where it is declared, whatever its key's type; so does
-     one generic in the element, the key or the size. GEN-38 proposes
-     the code.
+  2. A key of a type core's candidate does not take rejects as EXPR-7
+     has it (`type.mismatch`): no candidate gives a list, a dictionary
+     or a tuple a key of another type. An index or a key of the right
+     type rejects or fails as its own rules have it, and this detail
+     changes none of them: a tuple's index that is a connection
+     (`connection.as_constant`, FN-3), one that is otherwise no
+     constant or is outside the tuple (`tuple.index`, EXPR-7), a
+     constant index outside a fixed-size list (GEN-33), and what
+     fails as the program runs (EXPR-7, ERR-6, GEN-21b).
+  3. A candidate of `getitem_` declared outside core's mandatory
+     module (UNIT-11) that writes a list, a dictionary or a tuple as
+     its first parameter's type would never be selected, and rejects
+     where it is declared, whatever its key's type; so does one
+     generic in the element, the key or the size. GEN-38 proposes the
+     code. Core's own candidates, which these reads bind (GEN-19,
+     condition 4), are core's to declare and do not reject: the same
+     declaration made in any other module does.
   4. A candidate whose first parameter's type is a type parameter alone
      is accepted, and is none for a list, a dictionary or a tuple.
-  5. The table has these declarations, beside one for a type a
-     program declares.
+  5. The table has these declarations, each made outside core's
+     mandatory module, beside one for a type a program declares.
 
-  | A candidate's first parameter | Declaration | What it is |
+  | First parameter of a candidate declared outside core's mandatory module | Declaration | What it is |
   | --- | --- | --- |
   | A list, a dictionary or a tuple, with a key core's candidate takes | `impl const fn getitem_(container: list<Row>, key: i64) -> Row` | Rejects where declared |
   | The same, with a key core's does not take | `impl const fn getitem_(container: list<Row>, key: str) -> Row` | Rejects where declared |
@@ -6855,10 +6865,11 @@ expression; group a constant expression that uses them as operand data.
      parameter's type rejects where it is declared (GEN-37 proposes the
      code). A list's element, a dictionary's entry and a tuple's
      position are assigned by core's candidate alone, as they are read
-     (GEN-19d): a program's candidate of `setitem_` is none for them,
-     whatever its key's type, and one that writes a list, a dictionary
-     or a tuple as its first parameter's type rejects where it is
-     declared (GEN-38 proposes the code).
+     (GEN-19d): a candidate of `setitem_` declared outside core's
+     mandatory module is none for them, whatever its key's type, and
+     one that writes a list, a dictionary or a tuple as its first
+     parameter's type rejects where it is declared (GEN-38 proposes
+     the code). Core's own candidates do not.
   5. A place whose root is read-only, a `let`, a parameter that is not
      `var` or an iteration binding, rejects as EXPR-3 has it
      (`binding.immutable`).
@@ -7806,10 +7817,11 @@ expression; group a constant expression that uses them as operand data.
   `impl.member`, in the category `operator`. Its primary location is
   that parameter's type.
 - **GEN-38.** Proposed: the rejection of a candidate of `getitem_` or of
-  `setitem_` that writes a list, a dictionary or a tuple as its first
-  parameter's type (GEN-19d; GEN-20, condition 4) has the code
-  `impl.index`, in the category `operator`. Its primary location is
-  that parameter's type.
+  `setitem_`, declared outside core's mandatory module, that writes a
+  list, a dictionary or a tuple as its first parameter's type (GEN-19d;
+  GEN-20, condition 4) has the code `impl.index`, in the category
+  `operator`. Its primary location is that parameter's type. Core's own
+  candidates for these types never have it.
 
 A symbol is the call of a core identity, and a chain of `&&` or of `||`
 one call: EXPR-19 and EXPR-20 say which. GEN-19 to GEN-21 say which

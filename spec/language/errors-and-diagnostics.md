@@ -352,7 +352,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | operator | `impl.pack` | Proposed: a candidate declares a fixed parameter where its operator declares a pack (GEN-6, GEN-22); the parameter's name |
 | operator | `impl.parameter` | Proposed: a candidate writes for a parameter a type that is not the one its operator declares, or leaves out a `const` or a `var` its operator states (GEN-6, GEN-23); the parameter's name |
 | operator | `impl.member` | Proposed: a candidate of `getattr_` or of `setattr_` writes a struct or an `error` as its first parameter's type (GEN-19, GEN-20, GEN-37); that parameter's type |
-| operator | `impl.index` | Proposed: a candidate of `getitem_` or of `setitem_` writes a list, a dictionary or a tuple as its first parameter's type (GEN-19, GEN-20, GEN-38); that parameter's type |
+| operator | `impl.index` | Proposed: a candidate of `getitem_` or of `setitem_` declared outside core's mandatory module writes a list, a dictionary or a tuple as its first parameter's type (GEN-19, GEN-20, GEN-38); that parameter's type |
 | operator | `impl.result` | Candidate's result is not the type its operator's declaration gives for the candidate's parameters, or is a result where it gives none (GEN-6); the result type |
 | operator | `impl.requires` | Candidate for types its operator's `requires` does not admit (GEN-6); the candidate's name |
 | operator | `impl.option_kind` | Candidate declares as a parameter an option that another candidate of its operator declares as a generic value parameter (GEN-6); the parameter's name |
