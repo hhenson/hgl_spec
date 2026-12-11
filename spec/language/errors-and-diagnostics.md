@@ -313,15 +313,15 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | parse | `date_time.invalid_zone` | Zone name violates LEX-12's source form, an empty component included; literal |
 | parse | `doc.unattached` | Documentation comment documents no declaration (SDOC-1); comment |
 | parse | `doc.repeated` | Documentation comment before the one a declaration has (SDOC-1); earlier comment |
-| module | `module.duplicate_unnamed` | Module has a second unnamed file (UNIT-1); module path of every unnamed file but one |
-| module | `module.duplicate_part` | Two files of a module share a part name (UNIT-1); part name in every such file but one |
+| module | `module.duplicate_unnamed` | Module has a second unnamed file (UNIT-1); module path of every unnamed file but one (TST-20 where a file owns a rejection case) |
+| module | `module.duplicate_part` | Two files of a module share a part name (UNIT-1); part name in every such file but one (TST-20 where a file owns a rejection case) |
 | module | `import.misplaced` | Import after a declaration of its file (UNIT-2); `use` |
 | module | `import.unknown_module` | No source declares the module (UNIT-2); module path |
 | name | `doc.unknown_key` | Proposed: a key of a documentation comment's `Args:` or `Type Args:` section names no parameter, or no generic parameter, of the declaration it documents (SDOC-3); the key |
 | name | `import.unknown_name` | Module declares no such name (UNIT-2); imported name |
 | module | `import.private` | Imported declaration is not public (UNIT-2, UNIT-3); imported name |
 | module | `import.cycle` | Modules import one another (UNIT-3); first import of the cycle |
-| module | `application.duplicate_path` | Application's path is also a module's or another application's (UNIT-14); the path in every such file but one |
+| module | `application.duplicate_path` | Application's path is also a module's or another application's (UNIT-14); the path in every such file but one (TST-20 where a file owns a rejection case) |
 | module | `application.import` | `use` names an application (UNIT-14); module path |
 | module | `application.export` | `export` in an application (UNIT-14); `export` |
 | module | `application.run_count` | Application with no run statement, or with a second (UNIT-14); the application's path, or the later statement |
@@ -351,6 +351,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | operator | `impl.unknown_operator` | Operator candidate names no operator (GEN-4); operator name |
 | operator | `impl.pack` | Proposed: a candidate declares a fixed parameter where its operator declares a pack (GEN-6, GEN-22); the parameter's name |
 | operator | `impl.parameter` | Proposed: a candidate writes for a parameter a type that is not the one its operator declares, or leaves out a `const` or a `var` its operator states (GEN-6, GEN-23); the parameter's name |
+| operator | `impl.member` | Proposed: a candidate of `getattr_` or of `setattr_` writes a struct or an `error` as its first parameter's type (GEN-19, GEN-20, GEN-37); that parameter's type |
 | operator | `impl.result` | Candidate's result is not the type its operator's declaration gives for the candidate's parameters, or is a result where it gives none (GEN-6); the result type |
 | operator | `impl.requires` | Candidate for types its operator's `requires` does not admit (GEN-6); the candidate's name |
 | operator | `impl.option_kind` | Candidate declares as a parameter an option that another candidate of its operator declares as a generic value parameter (GEN-6); the parameter's name |
@@ -408,7 +409,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | type | `switch.label_constant` | Proposed: a `switch` label that is no compile-time constant (CTRL-12, UNIT-13); the label |
 | type | `type.not_a_type` | Name in a type position is no type: a function, operator, local, generic value parameter, a type pack where one type is needed (UNIT-10, GEN-2, GEN-13), or the `strip_null` of a `requires` written elsewhere (GEN-3); name |
 | type | `type.not_ordinary` | `rolling_window`, `atomic` or `signal` where an ordinary value type is required, or under a `?` that is not on the whole type of an input or a field (TYPE-12, TYPE-14, FN-1); offending type |
-| type | `signal.position` | `signal` other than as the whole type of a function's temporal parameter (TYPE-12), or a connection of `signal` or of `signal?` given as an entry of a tuple or of a list written out where no other type is expected of that entry, or to a field whose type is a type parameter or the nullable of one that this connection decides (GEN-2), in an instance of a generic declaration too (EXPR-8, EXPR-9, TYPE-5; GEN-7, I11). A field whose parameter the constructor's written arguments, the type expected or another field decides has that type, and a signal given to it is `type.mismatch`; `signal`, or what is given |
+| type | `signal.position` | `signal` other than as the whole type of a function's temporal parameter (TYPE-12), or a connection of `signal` or of `signal?` given as an entry of a tuple, a list or a set written out, or as a key or a value of a dictionary written out, where no other type is expected of that entry, or to a field whose type is a type parameter or the nullable of one that this connection decides (GEN-2), in an instance of a generic declaration too (EXPR-8, EXPR-9, TYPE-5; GEN-7, I11). A field whose parameter the constructor's written arguments, the type expected or another field decides has that type, and a signal given to it is `type.mismatch`; `signal`, or what is given |
 | type | `endpoint.position` | Endpoint type outside a native value function's fixed endpoint parameter or endpoint pack (TYPE-12, FN-8); `endpoint` |
 | type | `nullable.key` | Set element or dictionary key has a `?` (TYPE-14); the nullable type |
 | type | `key.unstable` | Set element or dictionary key is an `f64`, or a type that holds one (TYPE-1); the type |
@@ -440,7 +441,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | type | `null.context_type` | `null` where nothing gives it a type (TYPE-14); the literal |
 | type | `sequence.context_type` | Sequence whose entries give no type, where none is expected (EXPR-9); the sequence |
 | type | `dict.duplicate_key` | Two keys of a dictionary written as pairs are the same constant (EXPR-9); the later key |
-| type | `set.duplicate_member` | Proposed: two entries of a set written out are the same constant (EXPR-9); the later entry |
+| type | `set.duplicate_member` | Proposed: two entries of a set written out are the same constant (EXPR-9, EXPR-22); the later entry |
 | type | `format.syntax` | Proposed: a format string of core's in which a brace opens no place and closes none (core's FMT-3); the brace |
 | type | `format.argument` | Proposed: a place of a format string of core's that has no argument: one that takes the next positional argument where none is left, or one that names no named argument (core's FMT-3), the evaluation time asked for in value code among them (core's FMT-9); the place |
 | type | `format.unused` | Proposed: an argument of a call with a format string of core's that no place takes (core's FMT-3); the argument |
@@ -466,7 +467,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | type | `for.sequence` | Proposed: `for` in a graph over a connection of a tuple, or over one of `list<T>`, `set<T>`, or `dict<K, V>`, whose members change while the program runs (CTRL-15); the sequence |
 | type | `struct.abstract` | Abstract struct constructed (TYPE-3); name |
 | type | `call.not_callable` | Call of a native type's name, which no call constructs (NATIVE-6); name |
-| name | `member.unknown` | Struct has no field, or enum no member, of the name, or of the constant number or name an enum is constructed from (EXPR-7, TYPE-7); name or constant |
+| name | `member.unknown` | Struct or `error` has no field, or enum no member, of the name, or of the constant number or name an enum is constructed from (EXPR-7, GEN-19, TYPE-7); name or constant |
 | operator | `operator.no_candidate` | Call of an operator, by symbol or by name, or an operator given where a function type is expected (FN-17), that no candidate admits (GEN-5), or, in a generic body, that its requirements make no candidate known to take (GEN-7, D2); the operator's symbol or name, where it is called or given |
 | operator | `operator.ambiguous` | Call of an operator that two most-specific candidates admit equally (GEN-5), or that one candidate admits by more than one choice of which results to take the value of, none taking fewer than the others (ERR-15); operator |
 | type | `default.order` | Parameter that may not be omitted follows one that may (UNIT-8); the later parameter |
@@ -570,7 +571,7 @@ warning_annotation = "@", "suppress_warning", "(", STRING_LITERAL, ")" ;
 ```
 
 - **ERR-10.** At a named function, `@suppress_warning("node.no_activation")`
-  acknowledges the dormant-node warning for that declaration. Other strings
+  acknowledges the dormant-handler warning for that declaration. Other strings
   are checked against the warning catalog: a string that is no code of
   the table below rejects, at the string (`warning.unknown`):
   `@suppress_warning("node.no_activations")`. Suppression
@@ -584,7 +585,7 @@ warning_annotation = "@", "suppress_warning", "(", STRING_LITERAL, ")" ;
 | --- | --- |
 | `name.hides_function` | A local, a parameter, or an iteration binding of a function type that takes the name of a function or an operator, which it hides in its scope (UNIT-12); the binding |
 | `name.hides_declaration` | A local, declared by `let`, `var`, `state`, `cache` or `inject`, that takes the name of a module declaration, one of the test scope among them, of a `use` of its file, or of the prelude, which it hides in its scope, where `name.hides_function` is not its warning (UNIT-12); the binding |
-| `node.no_activation` | The dormant-node warning: `modified([])` in a node that injects neither `scheduler` nor `alarm`, or whose `start` does not use the one it injects (TIME-3); the selector |
+| `node.no_activation` | The dormant-handler warning: `modified([])` in a node that injects neither `scheduler` nor `alarm`, or that uses the one it injects neither in `start` nor in a handler whose header subscribes to an input and has no `scheduled()` alone or as a top-level conjunct (TIME-3); the selector |
 | `operator.candidates_tie` | Two candidates of an operator that some call would match equally, with no other candidate the more specific for it (GEN-6); each of the two candidates |
 | `operator.sequence_reading` | An operator call selects one candidate after comparing the list reading of an inline sequence with its set or dictionary reading (GEN-5, EXPR-9); each literal taken as a list where an admitted combination took a set or a dictionary |
 | `statement.no_effect` | Expression statement that holds no call, assignment, or `return`, its value dropped; the expression |

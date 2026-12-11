@@ -298,7 +298,11 @@ and the `...` of a `value_tuple_member` stand for.
   `Side(1)` is the member whose number is 1, and `Side("buy")` the member of
   that exact name. Construction is checked: a constant that is no member's
   number or name rejects, and a value that is none fails where it is
-  evaluated, with the code `enum.no_member`. String conversion returns
+  evaluated, with the code `enum.no_member`. In composition, given a
+  connection, the call is lifted, as a value helper's call is (FN-6): a
+  node that publishes the member each time the connection ticks, and
+  fails with `enum.no_member` in a cycle in which it carries no member's
+  number or name. String conversion returns
   the member name. Numeric conversion, to the member's number and from
   it, is explicit. Core's
   [conversion contract](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md)
@@ -1244,6 +1248,44 @@ a `signal` or a `signal?`, and `OptBox(value: tick)` for
 signal (`signal.position`), and `Box<i64>(value: tick)` and
 `let b: Box<i64> = Box(value: tick)` give a signal to a field that is
 an `i64` (`type.mismatch`). Conformance is planned.
+
+Accepted declaration fragments, a set, a dictionary and an enum member
+made of connections (EXPR-9, EXPR-33, TYPE-7):
+
+```hgl
+enum Side { buy, sell }
+
+fn members(bid: i64, ask: i64) -> set<i64> => {bid, ask}
+fn keyed(bid: f64, ask: f64) -> dict<str, f64> => ["bid": bid, "ask": ask]
+fn named(name: str, bid: f64) -> dict<str, f64> => [name: bid]
+fn side_of(n: i64) -> Side => Side(n)
+
+const fn feed_name() -> str => "bid"
+
+fn fed(bid: f64) -> dict<str, f64> => [feed_name(): bid]
+```
+
+`members` is the call `make_set_(bid, ask)` (EXPR-33), lifted (FN-6):
+`eval members(bid: [1, _, 2], ask: [_, 1])`
+is `[_, [1], [1, 2]]`, nothing until both inputs are valid (FN-11), and
+in the second cycle one member for two entries of one value.
+`eval members(bid: [1, 2, 3], ask: [2, 1, _])` is `[[1, 2], _, [1, 3]]`:
+in the second cycle both entries tick and the set is the one held, so
+its write is no tick (TIME-7). `keyed`
+makes no node: both keys are present from when the graph starts, and
+`keyed(bid, ask)["ask"]` is `ask`. So does `fed`, whose key is
+evaluated where the graph is built (FN-3): `"bid"` is present from
+when the graph starts. `named` is `make_dict_((name, bid))`, lifted:
+`eval named(name: ["a", _, "b"], bid: [1.0, 2.0, _])` is
+`[["a": 1.0], ["a": 2.0], ["b": 2.0]]`. `side_of` is lifted:
+`eval side_of(n: [0, 1, 2])` publishes `Side.buy`, then `Side.sell`,
+and fails in the third cycle (`enum.no_member`).
+Deliberate source rejections:
+`fn held_keys(bid: f64, ask: f64) -> atomic<dict<str, f64>> => ["bid": bid, "ask": ask]`,
+a structural connection where an atomic one is expected
+(`type.mismatch`); and `{tick, tick}` and `["a": tick]` for a `tick`
+that is a `signal` or a `signal?` (`signal.position`). Conformance is
+planned.
 
 Accepted value-function fragment:
 

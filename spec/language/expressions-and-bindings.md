@@ -1,11 +1,20 @@
 # Expressions and bindings
 
-Status: agreed expression/binding baseline. The sparse-field rules of
-structural delta construction are proposed. EXPR-16, a range, and EXPR-17,
+Status: agreed expression/binding baseline. EXPR-16, a range, and EXPR-17,
 a list made by a loop, are agreed. EXPR-18, a compound assignment, is
-agreed, but for its sentences that begin "Proposed:". EXPR-19, a symbol
-as the call of its identity, and EXPR-20, the Boolean forms and their
-chains, are agreed. EXPR-21, `x in c`, is agreed.
+agreed. EXPR-19, a symbol as the call of its identity, and EXPR-20, the
+Boolean forms and their chains, are agreed. EXPR-21, `x in c`, is agreed.
+EXPR-33, a set and a dictionary written with connections as the calls of
+`make_set_` and `make_dict_`, is agreed.
+EXPR-22, the code of a set's duplicate member, is proposed. EXPR-23,
+EXPR-24 and EXPR-32, of a compound assignment on `out`, are proposed:
+EXPR-23 that a place with no endpoint of its own rejects, EXPR-24 how
+the place is read, and EXPR-32 that an output of arrivals alone
+rejects. EXPR-25 to EXPR-31, the sparse-field rules of
+structural delta construction, are proposed: EXPR-25 their syntax,
+EXPR-26 what a key may be, EXPR-27 the shape entries keep, EXPR-28 what
+is checked and where, EXPR-29 omitted children, EXPR-30 the order of
+construction and evaluation, and EXPR-31 that values stay independent.
 
 ## Grammar
 
@@ -274,9 +283,9 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   see that two keys are one, the value written last for a key is the one
   held: `[k: 1, "a": 2]`, for a parameter `k` that is `"a"`, holds 2 under
   `"a"`. Of entries that make a set, two that are the same constant reject
-  too, as what a slip of the hand writes: `[1, 2, 1]`. Proposed: with the
-  code `set.duplicate_member`. Where the compiler does not see that two
-  are one, the set holds the member once.
+  too, as what a slip of the hand writes: `[1, 2, 1]` (EXPR-22,
+  proposed: `set.duplicate_member`). Where the compiler does not see
+  that two are one, the set holds the member once.
   In composition a list written out with an entry that is a connection,
   `[bid, ask]`, is a connection of `list<T, N>`, N the number of its
   entries, by the rule of a struct's constructor so given (TYPE-5), as
@@ -288,6 +297,34 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   taken as its position's (EXPR-8). An entry that is a connection of
   `signal` or of `signal?` rejects as a tuple's does: `[tick, tick]`
   (`signal.position`).
+  In composition a set written out with an entry that is a connection,
+  `{bid, ask}`, or brackets where a set is expected, is the call of
+  core's `make_set_` (EXPR-33). Core's candidate is lifted, as a
+  value helper's call is (FN-6): its connections are the node's inputs,
+  its ordinary entries configuration. Each evaluation, admitted as FN-11
+  says, writes the set of the entries' values whole. Two entries of one
+  value are one member. The set is published as its change from what the
+  node holds (TIME-7): an evaluation whose entries make the set already
+  held is no tick. A dictionary written out with a key that is a
+  connection, `[name: bid]`, is the call of core's `make_dict_`
+  (EXPR-33), lifted the same way, and writes the
+  dictionary whole when a key or a value ticks. A dictionary written out
+  whose keys are all ordinary values, with a value that is a connection,
+  is a connection of its dictionary by the rule of a struct's constructor
+  so given (TYPE-5): no node is made. Its keys are constants,
+  `["bid": bid, "ask": ask]`, or values evaluated where the graph is
+  built, as an all-scalar call is (FN-3), `[feed_name(): bid]`. Each key
+  is present from when the graph starts, and its child is the connection
+  given, valid and ticking as it does, or the constant an ordinary value
+  is (FN-3). In either dictionary two keys of one value hold the value
+  written last, as above. Each value is taken as the value type its
+  place expects, as a list's entry is. Where an `atomic` of the
+  structural dictionary is expected it rejects (`type.mismatch`,
+  EXPR-5). In each of these an entry, a key or a value that is a
+  connection of `signal` or of `signal?` rejects as a list's entry does:
+  `{tick, tick}`, `["a": tick]` (`signal.position`). A set or a
+  dictionary with no entry that is a connection is an ordinary value
+  there, as anywhere.
 - **EXPR-10.** A symbol operator may carry named configuration immediately
   after its token: `a /{zero: .ieee} b`. The brace is the next token; spaces
   may stand between. Bind these arguments to the same core identity as the
@@ -426,12 +463,9 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   output, and the identity's declaration marks it (GEN-6). Elsewhere than
   in a `when` it rejects, as a write of `out` does (`out.lifecycle`,
   TIME-7), and so does one on `out` of a `ref` result, which takes a
-  designation and no value (`binding.immutable`, FN-16). Proposed: a
-  place that is no endpoint of its own, a field of an `atomic<S>` output,
-  and an output that takes arrivals alone, a `rolling_window` (TIME-7),
-  reject. Proposed: the place is read (EXPR-3) as any read of `out`
-  is: one no guard admits rejects (`payload.unguarded`), and one checked
-  when it runs fails where the place is not valid (`value.unset_read`).
+  designation and no value (`binding.immutable`, FN-16). EXPR-23 and
+  EXPR-32 each propose one more place that rejects there, and EXPR-24
+  how the place is read.
   A compound assignment evaluates what its place names, an index among
   them, then its configuration entries in written order, then its right
   operand, each once, and then calls the candidate (EXPR-13), which reads
@@ -526,6 +560,8 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   | `==`, `!=`, `<`, `<=`, `>`, `>=` | `eq_`, `ne_`, `lt_`, `le_`, `gt_`, `ge_` |
   | `<=>` | `compare_`, the core full-comparison identity (EXPR-11) |
   | `x in c` | `in_` as EXPR-21 says |
+  | `{a, b}`, a set written out with an entry that is a connection | `make_set_` as EXPR-33 says |
+  | `[k: v]`, a dictionary written out with a key that is a connection | `make_dict_` as EXPR-33 says |
   | `+=`, `-=`, `*=`, `/=`, `//=`, `%=` | The compound identities of EXPR-18, each taking a `var` first |
   | `x[k]`, `x.name` | `getitem_`, `getattr_` as GEN-19 says |
   | `x[k] = v`, `x.name = v` | `setitem_`, `setattr_` as GEN-20 says |
@@ -612,6 +648,96 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   which no candidate takes (`operator.no_candidate`); and, after the
   line `let found = day`, a line `in closed`, which begins a statement
   (LEX-5) and is none. Conformance planned.
+- **EXPR-22.** Proposed: two entries that make a set and are the same
+  constant reject with the code `set.duplicate_member` (EXPR-9).
+- **EXPR-23.** Proposed: of a compound assignment whose place has `out`
+  as its root (EXPR-18), a place that is no endpoint of its own, a field
+  of an `atomic<S>` output, rejects.
+- **EXPR-24.** Proposed: in a compound assignment whose place has `out`
+  as its root (EXPR-18), the place is read (EXPR-3) as any read of `out`
+  is: one no guard admits rejects (`payload.unguarded`), and one checked
+  when it runs fails where the place is not valid (`value.unset_read`).
+- **EXPR-32.** Proposed: of a compound assignment whose place has `out`
+  as its root (EXPR-18), an output that takes arrivals alone, a
+  `rolling_window` (TIME-7), rejects.
+- **EXPR-33.** A set or a dictionary written out that EXPR-9 lifts is
+  the call of its identity, an operator of core, as a symbol is the call
+  of its own (EXPR-19), whatever binding of that name is in scope
+  (UNIT-12):
+
+  ```hgl
+  operator make_set_<T>(members: ...T) -> set<T>
+  operator make_dict_<K, V>(entries: ...tuple<K, V>) -> dict<K, V>
+  ```
+
+  A set written out with an entry that is a connection, `{bid, ask}`,
+  or brackets where a set is expected, is `make_set_(bid, ask)`: each
+  entry is one argument, in written order. A dictionary written out
+  with a key that is a connection, `[name: bid]`, is
+  `make_dict_((name, bid))`: each pair is one argument, the tuple of its
+  key and its value, as a pair in a list is (EXPR-9), in written order.
+  Its candidate is selected as any call's is, the type its place
+  expects requested (GEN-5).
+
+  Core owns one value candidate of each and no temporal one. Where
+  GEN-5 selects core's, the call is lifted (FN-6), as EXPR-9 says. A
+  candidate that a program adds (GEN-4a) and GEN-5 selects gives the
+  form what it gives, as one of `add_` gives `+` (EXPR-19).
+
+  EXPR-9's rules of the written form hold for the form and are not the
+  call's: an entry of another type than its place's rejects
+  (`type.mismatch`), and so do two entries, or two keys, that are the
+  same constant. Lifted, a pair is supplied where its key and its value
+  would each be as arguments of their own (FN-11), not as their tuple.
+  Each identity is a prelude name (UNIT-11) that a program may call:
+  `make_set_(1, 2, 1)` is the set `{1, 2}`.
+
+  A set or a dictionary with no entry that is a connection is EXPR-9's
+  ordinary value. A struct, a tuple, a list, and a dictionary whose keys
+  are all ordinary values make no node of the connections given
+  (TYPE-5, EXPR-8, EXPR-9).
+
+Accepted declaration fragments, bounded (EXPR-33), each the call its
+literal is:
+
+```hgl
+fn members(bid: i64, ask: i64) -> set<i64> => make_set_(bid, ask)
+fn named(name: str, bid: f64) -> dict<str, f64> => make_dict_((name, bid))
+fn mixed(name: str, bid: f64, ask: f64) -> dict<str, f64> =>
+    make_dict_(("bid", bid), (name, ask))
+```
+
+`members` is `{bid, ask}`, `named` is `[name: bid]` and `mixed` is
+`["bid": bid, name: ask]`. The types chapter has the first two's
+traces. `eval mixed(name: ["a", _, "bid"], bid: [1.0, _, _], ask: [_, 2.0, _])`
+is `[_, ["bid": 1.0, "a": 2.0], ["bid": 2.0]]`: nothing until `ask` is
+valid, and in the third cycle two pairs with one key, the later held.
+Called with values, `make_dict_(("a", 2.0), ("a", 1.0))` holds 1.0
+under `"a"`, where `["a": 2.0, "a": 1.0]` rejects
+(`dict.duplicate_key`). Conformance planned.
+
+Accepted declaration fragment, bounded (EXPR-33), a pair whose value is
+a struct:
+
+```hgl
+struct Quote {
+    bid: f64
+    ask: f64
+}
+
+fn quoted(key: str, quote: Quote) -> dict<str, Quote> => [key: quote]
+```
+
+`eval quoted(key: ["a"], quote: [delta<Quote>(bid: 1.0), delta<Quote>(ask: 3.0)])`
+is `[_, ["a": Quote(bid: 1.0, ask: 3.0)]]`. In the first cycle `quote`
+is valid and not all valid, so nothing is written, as a lifted helper
+given `key` and `quote` as two arguments writes nothing (FN-11). The
+tuple of the two is all valid in that cycle, its two elements being
+valid (TIME-9), and that does not supply the pair. Where a program
+adds a candidate of `make_set_` for `i64` entries and GEN-5 selects
+it, `{bid, ask}` over two `i64` connections is that candidate's call,
+and `{name, other}` over two of `str` is still core's, lifted.
+Conformance planned.
 
 Accepted illustration, complete module:
 
@@ -777,17 +903,26 @@ delta_arguments = delta_argument, { ",", delta_argument }, [ "," ] ;
 delta_argument = member_name, ":", expression ;
 ```
 
-Proposed: sparse fields use the shared sequence-of-pairs syntax, including
-empty brackets. A key, a member or a position is any expression of its
-type. Entries retain exact originating shape. Names and key, member and
-position types are checked where the constructor is compiled. So are
-duplicate entries, overlaps and a list's positions, for the entries the
-sequence gives as compile-time constants (TYPE-16). Of an entry made as
-the program runs, a list's position alone is checked, where its delta is
-published (TYPE-16). A key or a member has no check there: one given
-twice is held as EXPR-9 says, and an overlap is as TYPE-16 says. Omitted
-children are sparse omissions, not ordinary unset required fields. Construction
-and payload evaluation follow written order and retain independent values.
+- **EXPR-25.** Proposed: sparse fields use the shared sequence-of-pairs
+  syntax, including empty brackets.
+- **EXPR-26.** Proposed: in a sparse field (EXPR-25), a key, a member or
+  a position is any expression of its type.
+- **EXPR-27.** Proposed: the entries of a sparse field (EXPR-25) retain
+  exact originating shape.
+- **EXPR-28.** Proposed: in a delta's constructor, names and key, member
+  and position types are checked where the constructor is compiled. So
+  are duplicate entries, overlaps and a list's positions, for the entries
+  the sequence gives as compile-time constants (TYPE-16). Of an entry
+  made as the program runs, a list's position alone is checked, where
+  its delta is published (TYPE-16). A key or a member has no check
+  there: one given twice is held as EXPR-9 says, and an overlap is as
+  TYPE-16 says.
+- **EXPR-29.** Proposed: in a delta's constructor, omitted children are
+  sparse omissions, not ordinary unset required fields.
+- **EXPR-30.** Proposed: in a delta's constructor, construction and
+  payload evaluation follow written order.
+- **EXPR-31.** Proposed: in a delta's constructor, construction and
+  payload evaluation retain independent values.
 
 ## Core boundary
 

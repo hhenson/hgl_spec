@@ -7,8 +7,13 @@ and that a case an integration test owns goes with its test (TST-14).
 The scope of a candidate a test declares (TST-1) is agreed. The error
 expectation contracts retain their status below, but for the line an
 annotation applies to where a declaration's documentation comment
-follows it (TST-12), and for the codes `assert raises` takes (TST-10),
-which are agreed.
+follows it (TST-12), for the line an error inside a text block or a
+comment is matched at (TST-13), for the file that an annotated `module`
+or `application` line owns, left out of the surviving module and checked
+alongside it (TST-18, TST-19), for where and how often a duplicate is
+reported for such a file (TST-20), for that case's kind and identity
+(TST-21), and for the codes `assert raises` takes (TST-10), which are
+agreed.
 
 ## Grammar
 
@@ -581,9 +586,10 @@ as an argument (TST-16).
 - **TST-12.** `# expect-error(category, "code")` is a standalone annotation: a
   line comment of the form `expect_error`, alone on its line. It applies to
   the next physical source line that is not itself an annotation, so several
-  may precede one line. Where that line begins, after any spaces or tabs,
-  with the documentation comment of a declaration (SDOC-1), the annotation
-  applies to the line the declaration begins on: it stands before the
+  may precede one line. Where the documentation comment of a declaration
+  (SDOC-1) begins on that line with only spaces, tabs or comments before
+  it, the annotation applies to the line the declaration begins on: it
+  stands before the
   comment and never between the comment and its declaration, where it
   would leave the comment unattached. A line comment that begins
   `expect-error` after `#`
@@ -597,9 +603,12 @@ as an argument (TST-16).
   include the annotated line, a helper or test of an unnamed context owning
   its own lines. Reliable source boundaries are required: an item that shares
   a line with another item, a module line, or a context's brace owns no case.
-  Unnamed context/module headers cannot own a case, nor can a blank or
+  A file's module line owns the file (TST-18). An unnamed context's header
+  cannot own a case, nor can a blank or
   comment line. The file's last line, when no item's lines include it,
-  belongs to the item that ends the file, if one does. An annotation that
+  belongs to the item that ends the file, if one does. So do the lines
+  between the item's own and that one, where the end of the file cuts the
+  item short (TST-13). An annotation that
   applies to a line with no owner is invalid metadata.
 - **TST-13.** Exclude all rejection owners from executable source. Check each
   selected owner independently alongside the surviving module; no stubs or
@@ -608,16 +617,25 @@ as an argument (TST-16).
   applies to (TST-12); every annotation must match once. A warning rejects
   nothing (ERR-1) and is not
   matched. Use the primary range's first character and the EOF position's line
-  for EOF errors. Notes/messages/order are not match keys. A lexical or syntax
+  for EOF errors. Where that character or position is inside a text block
+  (LEX-25) or a block or documentation comment (LEX-21), on a line after
+  the one it begins on, use the line it begins on: no annotation can
+  stand inside one. Where it is in the documentation comment of a
+  declaration, on whichever line, and an annotation before the line the
+  comment begins on applies to the declaration's line (TST-12), use the
+  declaration's line. The end of the file is inside a text
+  block or comment that it leaves unclosed.
+  Notes/messages/order are not match keys. A lexical or syntax
   error belongs to the owner it is inside: within the owner's text, or
   directly after its last token for something missing there. An end-of-file
   error belongs to the item that ends the file, and to no item when an
   unnamed context or text that fits no declaration ends it. Every other
   lexical or syntax error is the surviving source's (TST-14). Text that fits
-  no declaration, after an item on its line, is not inside the item; comments
-  after an item that the end of the file cuts short are. Every other error
-  that checking an owner alongside the surviving module reports is that
-  case's, wherever it is located.
+  no declaration, after an item on its line, is not inside the item, and
+  neither is a comment after a whole item, closed or not; comments after
+  an item that is itself cut short by the end of the file are. Every other
+  error that checking an owner alongside the surviving module reports is
+  that case's, wherever it is located.
 - **TST-14.** Invalid metadata, ambiguous boundaries, or surviving-source errors
   prevent execution. A rejection mismatch fails that case while other valid
   cases continue. Named selectors include rejection tests; declaration-owned
@@ -636,6 +654,28 @@ as an argument (TST-16).
   and supplies no conformance evidence. Report each selected case's identity,
   kind, and outcome;
   declaration-owned identities include original file and owner-start line.
+- **TST-18.** An annotation that applies to a file's `module` line (TST-12)
+  makes the file the owner of one rejection case. Every
+  line of the file is the owner's, and every annotation in the file belongs
+  to that case: no item of the file owns a case of its own. The file is left
+  out of the surviving module and checked alongside it (TST-13). The
+  file's whole text is the owner's, so every lexical or syntax error in
+  the file is that case's, an end-of-file error among them, whatever ends
+  the file. TST-13 gives such an error to an item, to no item or to the
+  surviving source only in a file that owns no case.
+- **TST-19.** An application's `application` line (UNIT-14) is a
+  module line in TST-12 and TST-18. Annotated, it makes the application's
+  file the owner of one case.
+- **TST-20.** Where a file that owns a case (TST-18) is checked
+  alongside the surviving source, an error that the diagnostic catalog
+  locates in every such file but one (`module.duplicate_unnamed`,
+  `module.duplicate_part`, `application.duplicate_path`) is reported
+  once, at its place in the owner's file, however many surviving files
+  it collides with. No surviving file reports it: the surviving source is
+  accepted without the owner, so none of its files is one too many.
+- **TST-21.** A case that a file owns (TST-18) is declaration-owned. It
+  always runs (TST-14), and its identity is the file and the line of its
+  module line, the owner-start line (TST-15).
 
 Proposed/reviewed rejection illustration, complete module:
 
@@ -664,6 +704,118 @@ The annotation applies to the constant's line, where the failure is
 reported, and the constant owns the case. Written between the comment and the
 constant, the annotation is a comment there: the documentation comment is
 unattached (`doc.unattached`, SDOC-1).
+
+Proposed/reviewed illustration, declaration fragment of a module, a
+documentation comment that follows another comment on its line (TST-12,
+TST-13). The code is a proposed row of the catalog (SDOC-3, name phase):
+
+```hgl
+# expect-error(name, "doc.unknown_key")
+/* note */ /** Summary.
+Args:
+    typo: Input.
+*/
+fn f(value: i64) -> i64 => value
+```
+
+Only a comment stands before the documentation comment on its line, so
+the annotation applies to the `fn` line, not to the line it stands
+before. The error is reported at `typo`, inside the documentation
+comment, and is matched at the `fn` line too: `f` owns the case. Written
+directly before `fn`, the annotation would leave the comment unattached.
+
+Accepted illustration, declaration fragment of a module, an error on a
+line inside a text block (TST-13). The block is malformed (LEX-25, parse
+phase), so the source is shown as text:
+
+```text
+# expect-error(parse, "string.malformed_text_block")
+const UNDER_INDENTED: str = """
+    first
+  under
+    """
+```
+
+The error is reported on the `under` line, which is indented less than
+the closing delimiter. An annotation written there would be the block's
+text. The error is matched at the line the block begins on, and the
+constant owns the case.
+
+Accepted illustration, the end of a file, an unclosed comment (TST-12,
+TST-13). The function is the file's last item, and a line break follows
+its line:
+
+```text
+# expect-error(parse, "comment.unclosed")
+# expect-error(parse, "syntax.expected_token")
+fn open() { /* never closed
+```
+
+The comment is unclosed where it opens (LEX-2), and the function's `}` is
+missing at the end of the file, on the line after. The end of the file is
+inside the comment, so that error is matched at the line the comment
+begins on. The end of the file cuts `open` short, and `open` owns both
+errors.
+
+Proposed/reviewed illustration, the same file (TST-12, TST-13). Had the
+comment opened on a line of its own under `fn open() {`, the annotations
+would stand before that line, which is `open`'s too. After a whole item,
+as in `const A: i64 = 1 /* never closed`, the comment is not inside the
+item, and its error is the surviving source's (TST-14).
+
+Accepted illustration, a module of two files that share a part name
+(TST-18, UNIT-1). One file:
+
+```hgl
+module examples.shared_part part curves
+
+export const FLAT: f64 = 0.0
+```
+
+The other:
+
+```hgl
+# expect-error(module, "module.duplicate_part")
+module examples.shared_part part curves
+
+export const STEEP: f64 = 1.0
+```
+
+The annotation applies to the second file's `module` line, so that file
+owns the case. The first file is the surviving module, and is accepted.
+The second is checked alongside it, and the duplicate is that case's
+error. Annotated in both files, neither
+would survive, and each case would fail: checked alone alongside nothing
+that shares its part name, a file reports no duplicate. A second unnamed
+file is written the same way, with `module.duplicate_unnamed`. Had the
+second file ended in `test {` with no line break after it, and a second
+annotation stood before that line for `syntax.expected_token` (parse
+phase), the missing `}` at the end of the file would be the same case's
+second error, though an unnamed context ends the file.
+
+Accepted illustration, the same two files (TST-20). The error is located
+at the second file's part name, whichever file's path sorts first, and
+the first file reports none.
+
+Accepted illustration, an application whose path is a surviving module's
+(TST-19, TST-20, UNIT-14). The module `examples.two_parts` has two files,
+headed `module examples.two_parts part a` and
+`module examples.two_parts part b`. A third file:
+
+```hgl
+# expect-error(module, "application.duplicate_path")
+application examples.two_parts
+
+fn started() -> i64 => 1
+
+run started()
+```
+
+The annotation applies to the `application` line, so the file owns the
+case, and the two-part module survives. Checked alongside it, the file
+reports one error, at its own path. Neither surviving file reports one,
+though with no owner the catalog locates the error in two of the three
+files.
 
 ## Core boundary
 

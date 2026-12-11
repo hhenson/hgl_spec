@@ -20,7 +20,9 @@ values of its list option, and GEN-27, the parameter names of
 `setitem_` and `setattr_` in an illustration of GEN-20 or GEN-21, are
 proposed. GEN-21, the same identities in composition, is agreed.
 GEN-33, the code of the rejection of a constant index outside a
-fixed-size list, read or assigned, is proposed.
+fixed-size list, read or assigned, is proposed. GEN-37, the code of the
+rejection of a candidate of `getattr_` or `setattr_` declared for a
+struct or an `error`, is proposed.
 
 ## Terms
 
@@ -409,17 +411,18 @@ expression; group a constant expression that uses them as operand data.
 
   | Case | Rejects with | Sub-rule |
   | --- | --- | --- |
-  | A struct: its application and its constructor | `generic.argument_count`, `type.mismatch` | GEN-2a |
+  | A struct's application: every argument or none | `generic.argument_count` | GEN-2a |
   | A call: what decides a parameter, and in what order | `type.mismatch`; of an [operator](#terms), `operator.no_candidate` | GEN-2b |
   | A result that is a type parameter, in a nullable place | `generic.unresolved` | GEN-2c |
   | The default of a generic value parameter | `requires.unmet`; of an operator, `operator.no_candidate` | GEN-2d |
+  | A struct's constructor that writes no arguments | `type.mismatch` | GEN-2e |
 
   GEN-2a. **A struct's generic arguments.** An application of a generic
   struct writes every argument or none. What it writes decides them. A
   type that writes none stands only where each parameter has a default,
   or where the struct's only parameter is a pack that admits none:
   `Row`, for `struct Row<...Ts>` (GEN-10). A constructor that writes
-  none infers them: from the type expected, then from its fields.
+  none infers them (GEN-2e).
 
   1. A generic struct application supplies all arguments or infers them
      from constructor fields and expected type.
@@ -435,15 +438,6 @@ expression; group a constant expression that uses them as operand data.
      nothing says anything of takes its default: for
      `struct Window<const size: i64 = 3>`, `value: Window` is a
      `Window<3>`.
-  5. A constructor that supplies none takes the arguments of the type
-     expected when that is the same struct.
-  6. Otherwise it matches each field's type, part for part, with the
-     type of the value the field is given: `T` is `i64` for
-     `values: list<T>` given a `list<i64>`.
-  7. The first field that says what a parameter is decides it, and the
-     others are checked against that. Every field is checked against
-     what is decided, however it is decided: one that does not fit
-     rejects (`type.mismatch`, GEN-1c).
 
   Accepted illustration and deliberate rejections, complete module:
 
@@ -453,13 +447,6 @@ expression; group a constant expression that uses them as operand data.
   struct Box<T> { value: T }
 
   struct Window<const size: i64 = 3> { values: list<f64, size> }
-
-  struct Pair<T> {
-      first: T
-      second: T
-  }
-
-  struct Listed<T> { values: list<T> }
 
   struct Keyed<K, V> {
       key: K
@@ -491,41 +478,17 @@ expression; group a constant expression that uses them as operand data.
       return Keyed<str>(key: "a", value: 1.0).value
   }
 
-  const fn mixed() -> i64 {
-      # expect-error(type, "type.mismatch")
-      return Pair(first: 1, second: "a").first
-  }
-
-  const fn expected() -> f64 {
-      # expect-error(type, "type.mismatch")
-      let real: Box<f64> = Box(value: "a")
-      return real.value
-  }
-
-  const fn written() -> i64 {
-      # expect-error(type, "type.mismatch")
-      let whole: Box<i64> = Box<f64>(value: 1)
-      return whole.value
-  }
-
   test struct_arguments {
       assert Box(value: 7).value == 7
-      let real: Box<f64> = Box(value: 7)
-      assert real.value == 7.0
-      let xs: list<i64> = [1, 2]
-      assert Listed(values: xs).values[0] == 1
-      assert Pair(first: 1.0, second: 2).second == 2.0
       let three: list<f64, 3> = [1.0, 2.0, 3.0]
       assert total(Window(values: three)) == 4.0
   }
   ```
 
-  `Box(value: 7)` is a `Box<i64>`, from its field, and for `real` a
-  `Box<f64>`, the type expected, which `"a"` does not fit. `written`
-  makes a `Box<f64>`, which its place does not take. `Pair`'s first field decides `T`: as `f64`, which `2` is
-  taken as, and in `mixed` as `i64`. The `window` of `total` is a
-  `Window<3>`. `Short` writes one of `Sized`'s two arguments, so the
-  default of `size` is not taken.
+  `Holder` writes `Box` in a type position, where nothing infers `T`.
+  The `window` of `total` is a `Window<3>`. `Short` writes one of
+  `Sized`'s two arguments, so the default of `size` is not taken, and
+  `partial` writes one of `Keyed`'s two.
 
   GEN-2b. **A call's generic arguments.** A call looks for each generic
   parameter of its callee in three places, in a fixed order. The first
@@ -668,8 +631,8 @@ expression; group a constant expression that uses them as operand data.
   `requires` of `fixed` binds `T` for `bound`.
 
   GEN-2d. **Defaults.** A generic value parameter may declare a
-  default. It is the last resort: taken only for a parameter that
-  nothing else resolved, and all the defaults are taken together.
+  default, the last resort: it is taken only where nothing else
+  resolved the parameter, and all defaults are taken together.
 
   1. A generic value parameter may have a default, a function's, a
      candidate's, a struct's, or an operator's, which it takes where a
@@ -736,14 +699,75 @@ expression; group a constant expression that uses them as operand data.
   ```
 
   `keep(xs)` takes the default, and `keep(xs, size: 5)` gives `size`.
-  `padded(0)` takes both defaults, and `pad` is `size`: 2 and 2.
-  Given `size: 5`, `pad` is 5 as well. `linked(0)` takes the default of
+  `padded(0)` takes both defaults, `pad` being `size`: 2 and 2, and 5
+  and 5 given `size: 5`. `linked(0)` takes the default of
   `n`, and its `requires` then binds `m` as 4. In `pinned()` the
   `requires` resolves `n` as 3, so its default is not taken. `both<4>()`
   writes `n`, and the `requires` binds `m`. `both()` takes both
-  defaults at once, 2 and 3, and its `requires` does not hold. `three`
-  is a `list<f64, 3>`. The places of `five` and `wide` say what `size`
-  is before a default does, of a function as of an operator.
+  defaults at once, 2 and 3, and its `requires` does not hold. The
+  places of `five` and `wide` say what `size` is before a default does,
+  of a function as of an operator.
+
+  GEN-2e. **A constructor that writes no arguments.** A constructor
+  that writes none infers them: from the type expected, then from its
+  fields.
+
+  1. A constructor that supplies none takes the arguments of the type
+     expected when that is the same struct.
+  2. Otherwise it matches each field's type, part for part, with the
+     type of the value the field is given: `T` is `i64` for
+     `values: list<T>` given a `list<i64>`.
+  3. The first field that says what a parameter is decides it, and the
+     others are checked against that. Every field is checked against
+     what is decided, however it is decided: one that does not fit
+     rejects (`type.mismatch`, GEN-1c).
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.generic_constructor_arguments
+
+  struct Box<T> { value: T }
+
+  struct Pair<T> {
+      first: T
+      second: T
+  }
+
+  struct Listed<T> { values: list<T> }
+
+  const fn mixed() -> i64 {
+      # expect-error(type, "type.mismatch")
+      return Pair(first: 1, second: "a").first
+  }
+
+  const fn expected() -> f64 {
+      # expect-error(type, "type.mismatch")
+      let real: Box<f64> = Box(value: "a")
+      return real.value
+  }
+
+  const fn written() -> i64 {
+      # expect-error(type, "type.mismatch")
+      let whole: Box<i64> = Box<f64>(value: 1)
+      return whole.value
+  }
+
+  test constructor_arguments {
+      assert Box(value: 7).value == 7
+      let real: Box<f64> = Box(value: 7)
+      assert real.value == 7.0
+      let xs: list<i64> = [1, 2]
+      assert Listed(values: xs).values[0] == 1
+      assert Pair(first: 1.0, second: 2).second == 2.0
+  }
+  ```
+
+  `Box(value: 7)` is a `Box<i64>`, from its field, and for `real` a
+  `Box<f64>`, the type expected, which `"a"` does not fit. `written`
+  makes a `Box<f64>`, which its place does not take. `Pair`'s first
+  field decides `T`: as `f64`, which `2` is taken as, and in `mixed` as
+  `i64`.
 - **GEN-3.** A `requires` says what must hold of a declaration's
   [generic parameters](#terms) for a call or an application of it to be
   taken. It is tested where the program is compiled, on types and
@@ -3650,8 +3674,9 @@ expression; group a constant expression that uses them as operand data.
      with `?` or without: the body is judged as the same body written
      with `signal` is, wherever a `signal` is no part of another type
      (TYPE-12, TYPE-14).
-  2. That is: a connection of that type as an entry of a tuple or of a
-     list written out (EXPR-8, EXPR-9), or given to a field whose type
+  2. That is: a connection of that type as an entry of a tuple, a list
+     or a set written out, or as a key or a value of a dictionary
+     written out (EXPR-8, EXPR-9), or given to a field whose type
      is a type parameter or the nullable of one that this connection
      decides (TYPE-5, GEN-2); and a type the body writes with the
      parameter that is none for a `signal`, `tuple<T, f64>`, `Box<T>` or
@@ -6504,7 +6529,16 @@ expression; group a constant expression that uses them as operand data.
      [admits](#terms) rejects (`operator.no_candidate`). The language's
      own types keep the narrower codes of EXPR-7 (`type.mismatch`,
      `member.unknown`, `tuple.index`).
-  6. The tables say which candidate each read calls (GEN-19a), and
+  6. A struct's fields, and an `error`'s, are all the members it has.
+     No candidate a program declares takes a member read of one, a
+     generic one too: whatever is declared, the read binds core's
+     candidate as GEN-19a has it, the written call (GEN-19b) and an
+     atomic projection included, or, of a hook's child, calls none
+     (GEN-19c). A name the type has not rejects (`member.unknown`). A
+     candidate of `getattr_` that writes a struct or an `error` as its
+     first parameter's type would never be selected, and rejects where
+     it is declared; GEN-37 proposes the code.
+  7. The tables say which candidate each read calls (GEN-19a), and
      which reads are none (GEN-19c).
 
   | Of a read | Detail |
@@ -6523,6 +6557,26 @@ expression; group a constant expression that uses them as operand data.
 
   const fn first(track: Track) -> f64 => track[0]         # the candidate above
   ```
+
+  Accepted illustration and deliberate rejection of condition 6, a
+  fragment, with `Quote` above. Conformance planned:
+
+  ```hgl
+  enum Side { buy, sell }
+
+  impl const fn getattr_(value: Side, const name: str) -> bool => convert<str>(value) == name
+
+  const fn bought(side: Side) -> bool => side.buy         # the candidate above
+
+  impl const fn getattr_(value: Quote, const name: str) -> f64 => 0.0   # rejects where declared
+  ```
+
+  A value of `Side` has no member of its own, so `side.buy` selects the
+  program's candidate; `Side.buy` is a qualified name, and calls none
+  (GEN-19c). `Quote` is a struct, and the candidate for it rejects
+  where it is declared. Whatever candidates are declared, a generic one
+  among them, `quote.bid` and `getattr_(quote, "bid")` read the field,
+  and `quote.mid` rejects (`member.unknown`).
 
   GEN-19a. **The candidate a read calls.** Which candidate a read calls
   turns on what is read, an ordinary value or a connection, and, of a
@@ -6731,7 +6785,12 @@ expression; group a constant expression that uses them as operand data.
      an assignment that none [admits](#terms) rejects
      (`operator.no_candidate`).
      The language's own types keep the narrower codes of EXPR-3 and
-     EXPR-7.
+     EXPR-7. A struct's field is assigned by core's candidate alone,
+     as it is read (GEN-19, condition 6), and an `error`'s by none
+     (GEN-20b): a program's candidate of `setattr_` is none for either,
+     and one that writes a struct or an `error` as its first
+     parameter's type rejects where it is declared (GEN-37 proposes the
+     code).
   5. A place whose root is read-only, a `let`, a parameter that is not
      `var` or an iteration binding, rejects as EXPR-3 has it
      (`binding.immutable`).
@@ -6897,8 +6956,9 @@ expression; group a constant expression that uses them as operand data.
   `x[k] += v` is `x[k] = x[k] + v`.
 
   1. A compound assignment (EXPR-18) into a place of an ordinary value
-     that a candidate a program declares reads, `track[0] += 1.0` or
-     `track.level += 1.0`, reads it by the identity its read binds,
+     that a candidate a program declares reads, `track[0] += 1.0`, or a
+     member of a type that takes the dot from one (GEN-19), reads it by
+     the identity its read binds,
      `getitem_` or `getattr_`, applies the compound candidate to what it
      read, and writes the result by the matching `setitem_` or
      `setattr_`; a type that declares the read and not the write rejects
@@ -7084,9 +7144,10 @@ expression; group a constant expression that uses them as operand data.
   2. An atomic projection is as GEN-19 has it, the lifted call of the
      value candidate, which computes from the whole payload and selects
      no child (EXPR-7).
-  3. A type a program declares has these forms in a graph by a temporal
-     candidate of its own, or, for a read, by its value candidate lifted
-     (FN-6).
+  3. Where a program's candidate gives a type the syntax (GEN-19,
+     GEN-20), the type has it in a graph by a temporal candidate of its
+     own, or, for a read, by its value candidate lifted (FN-6). A
+     struct's field is core's in a graph too (GEN-19, condition 6).
 
   | In composition | Rejects or fails | Detail |
   | --- | --- | --- |
@@ -7670,6 +7731,11 @@ expression; group a constant expression that uses them as operand data.
      alternatives that remain (FN-17).
 - **GEN-36.** Proposed: in a `requires`, `a != b` is `!(a == b)`, and
   binds nothing.
+- **GEN-37.** Proposed: the rejection of a candidate of `getattr_` or of
+  `setattr_` that writes a struct or an `error` as its first parameter's
+  type (GEN-19, condition 6; GEN-20, condition 4) has the code
+  `impl.member`, in the category `operator`. Its primary location is
+  that parameter's type.
 
 A symbol is the call of a core identity, and a chain of `&&` or of `||`
 one call: EXPR-19 and EXPR-20 say which. GEN-19 to GEN-21 say which
