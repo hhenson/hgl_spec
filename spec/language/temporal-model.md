@@ -352,7 +352,18 @@ chapter.
   has it.
   The nullable of a type with children that holds a published null
   (TYPE-9) is valid and all valid, though no child of it is valid: read
-  whole, it is that null. One that holds no null is valid and all valid
+  whole, it is that null. A value required of a child of it (ERR-14),
+  `quote.ask` or `rows[i]`, is read through the nullable: the `Quote?` is
+  read where a `Quote` is expected, and the null fails that read with
+  `value.null` (ERR-12), whatever its place expects. No child is reached:
+  the read is none of a child that is not valid (TIME-1) and takes none
+  of ERR-14's forms. `all_valid(quote)` admits the read and proves no
+  `Quote`. A test of `quote` against null proves one on the paths ERR-12
+  follows it along, and the read there does not fail; nor does one under
+  `valid(quote.ask)`, since no child of a held null is valid. Given to
+  `valid` or passed on as a connection, the child is an endpoint that is
+  not valid, and nothing is read (TIME-1).
+  One that holds no null is valid and all valid
   as its V is, and what TIME-1, FN-11 and FN-12 say of a struct, a tuple, a
   list or a dictionary read whole or lifted, they say of the nullable of
   one: a `Quote?` whose `bid` alone is valid is valid and not all valid.
@@ -584,6 +595,17 @@ fn bid_seen(quote: Quote?) -> bool {
 fn whole(quote: Quote?) -> bool {
     when modified(quote) { return all_valid(quote) }
 }
+
+fn ask_read(quote: Quote?) -> f64 {
+    when all_valid(quote) { return quote.ask }
+}
+
+fn ask_tested(quote: Quote?) -> f64 {
+    when all_valid(quote) {
+        if quote == null { return -1.0 }
+        return quote.ask
+    }
+}
 ```
 
 Each is given
@@ -601,7 +623,17 @@ In the first cycle the `Quote?` is valid and not all valid, so `ask_or`
 is not invoked (FN-11). The null of the third is a whole value, and
 `ask_or` is given it. It leaves neither child valid, so the `ask` of the
 fourth cycle stands alone, and the `bid` of the second is not read
-again. Conformance planned.
+again.
+
+The header of `ask_read` and of `ask_tested`, `all_valid(quote)`, is
+true in the second, third and fifth cycles. `ask_read` publishes 3.0 and
+then, in the third cycle, reads `ask` through the null: its node fails
+with `value.null`, as `ask_or` without its test would, and not with
+`value.unset_read`. A `let ask: f64? = quote.ask` there fails the same
+way: null is no form of this read. `ask_tested` publishes
+`[_, 3.0, -1.0, _, 4.0]`, as `asked` does: after its test `quote` is a
+`Quote`. `bid_seen` gives `quote.bid` to `valid`, which reads nothing,
+and publishes false in the third cycle. Conformance planned.
 
 Accepted illustration, complete module, a node that publishes when the graph
 starts (TIME-7):

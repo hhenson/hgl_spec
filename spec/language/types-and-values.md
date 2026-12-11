@@ -379,7 +379,8 @@ and the `...` of a `value_tuple_member` stand for.
   (TYPE-15) leaves it holding that null: no child of it is valid, and a
   set has no member. A V or a `delta<V>` published after the null is
   applied as to a V that is not valid, so a child it does not name stays
-  not valid. TIME-9 gives its validity.
+  not valid. TIME-9 gives its validity, and the read of a child of one
+  that holds a null.
 - **TYPE-10.** `list<T>` denotes a growing shape; fixed sizes are nonnegative
   integer constants. A generic value parameter declared with a type other
   than `i64` is no size; one declared with none is a size (GEN-13).
