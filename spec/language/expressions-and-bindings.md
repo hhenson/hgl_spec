@@ -1,11 +1,13 @@
 # Expressions and bindings
 
-Status: agreed expression/binding baseline. The sparse-field rules of
-structural delta construction are proposed. EXPR-16, a range, and EXPR-17,
+Status: agreed expression/binding baseline. EXPR-16, a range, and EXPR-17,
 a list made by a loop, are agreed. EXPR-18, a compound assignment, is
-agreed, but for its sentences that begin "Proposed:". EXPR-19, a symbol
-as the call of its identity, and EXPR-20, the Boolean forms and their
-chains, are agreed. EXPR-21, `x in c`, is agreed.
+agreed. EXPR-19, a symbol as the call of its identity, and EXPR-20, the
+Boolean forms and their chains, are agreed. EXPR-21, `x in c`, is agreed.
+EXPR-22, the code of a set's duplicate member, is proposed. EXPR-23 and
+EXPR-24, what a compound assignment on `out` rejects and how its place
+is read, are proposed. EXPR-25, the sparse-field rules of structural
+delta construction, is proposed.
 
 ## Grammar
 
@@ -274,9 +276,9 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   see that two keys are one, the value written last for a key is the one
   held: `[k: 1, "a": 2]`, for a parameter `k` that is `"a"`, holds 2 under
   `"a"`. Of entries that make a set, two that are the same constant reject
-  too, as what a slip of the hand writes: `[1, 2, 1]`. Proposed: with the
-  code `set.duplicate_member`. Where the compiler does not see that two
-  are one, the set holds the member once.
+  too, as what a slip of the hand writes: `[1, 2, 1]` (EXPR-22,
+  proposed: `set.duplicate_member`). Where the compiler does not see
+  that two are one, the set holds the member once.
   In composition a list written out with an entry that is a connection,
   `[bid, ask]`, is a connection of `list<T, N>`, N the number of its
   entries, by the rule of a struct's constructor so given (TYPE-5), as
@@ -426,12 +428,9 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   output, and the identity's declaration marks it (GEN-6). Elsewhere than
   in a `when` it rejects, as a write of `out` does (`out.lifecycle`,
   TIME-7), and so does one on `out` of a `ref` result, which takes a
-  designation and no value (`binding.immutable`, FN-16). Proposed: a
-  place that is no endpoint of its own, a field of an `atomic<S>` output,
-  and an output that takes arrivals alone, a `rolling_window` (TIME-7),
-  reject. Proposed: the place is read (EXPR-3) as any read of `out`
-  is: one no guard admits rejects (`payload.unguarded`), and one checked
-  when it runs fails where the place is not valid (`value.unset_read`).
+  designation and no value (`binding.immutable`, FN-16). EXPR-23
+  proposes two more places that reject there, and EXPR-24 how the place
+  is read.
   A compound assignment evaluates what its place names, an index among
   them, then its configuration entries in written order, then its right
   operand, each once, and then calls the candidate (EXPR-13), which reads
@@ -612,6 +611,16 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   which no candidate takes (`operator.no_candidate`); and, after the
   line `let found = day`, a line `in closed`, which begins a statement
   (LEX-5) and is none. Conformance planned.
+- **EXPR-22.** Proposed: two entries that make a set and are the same
+  constant reject with the code `set.duplicate_member` (EXPR-9).
+- **EXPR-23.** Proposed: of a compound assignment whose place has `out`
+  as its root (EXPR-18), a place that is no endpoint of its own, a field
+  of an `atomic<S>` output, and an output that takes arrivals alone, a
+  `rolling_window` (TIME-7), reject.
+- **EXPR-24.** Proposed: in a compound assignment whose place has `out`
+  as its root (EXPR-18), the place is read (EXPR-3) as any read of `out`
+  is: one no guard admits rejects (`payload.unguarded`), and one checked
+  when it runs fails where the place is not valid (`value.unset_read`).
 
 Accepted illustration, complete module:
 
@@ -777,17 +786,17 @@ delta_arguments = delta_argument, { ",", delta_argument }, [ "," ] ;
 delta_argument = member_name, ":", expression ;
 ```
 
-Proposed: sparse fields use the shared sequence-of-pairs syntax, including
-empty brackets. A key, a member or a position is any expression of its
-type. Entries retain exact originating shape. Names and key, member and
-position types are checked where the constructor is compiled. So are
-duplicate entries, overlaps and a list's positions, for the entries the
-sequence gives as compile-time constants (TYPE-16). Of an entry made as
-the program runs, a list's position alone is checked, where its delta is
-published (TYPE-16). A key or a member has no check there: one given
-twice is held as EXPR-9 says, and an overlap is as TYPE-16 says. Omitted
-children are sparse omissions, not ordinary unset required fields. Construction
-and payload evaluation follow written order and retain independent values.
+- **EXPR-25.** Proposed: sparse fields use the shared sequence-of-pairs
+  syntax, including empty brackets. A key, a member or a position is any expression of its
+  type. Entries retain exact originating shape. Names and key, member and
+  position types are checked where the constructor is compiled. So are
+  duplicate entries, overlaps and a list's positions, for the entries the
+  sequence gives as compile-time constants (TYPE-16). Of an entry made as
+  the program runs, a list's position alone is checked, where its delta is
+  published (TYPE-16). A key or a member has no check there: one given
+  twice is held as EXPR-9 says, and an overlap is as TYPE-16 says. Omitted
+  children are sparse omissions, not ordinary unset required fields. Construction
+  and payload evaluation follow written order and retain independent values.
 
 ## Core boundary
 
