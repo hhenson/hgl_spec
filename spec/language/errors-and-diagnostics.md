@@ -313,15 +313,15 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | parse | `date_time.invalid_zone` | Zone name violates LEX-12's source form, an empty component included; literal |
 | parse | `doc.unattached` | Documentation comment documents no declaration (SDOC-1); comment |
 | parse | `doc.repeated` | Documentation comment before the one a declaration has (SDOC-1); earlier comment |
-| module | `module.duplicate_unnamed` | Module has a second unnamed file (UNIT-1); module path of every unnamed file but one |
-| module | `module.duplicate_part` | Two files of a module share a part name (UNIT-1); part name in every such file but one |
+| module | `module.duplicate_unnamed` | Module has a second unnamed file (UNIT-1); module path of every unnamed file but one (TST-20 where a file owns a rejection case) |
+| module | `module.duplicate_part` | Two files of a module share a part name (UNIT-1); part name in every such file but one (TST-20 where a file owns a rejection case) |
 | module | `import.misplaced` | Import after a declaration of its file (UNIT-2); `use` |
 | module | `import.unknown_module` | No source declares the module (UNIT-2); module path |
 | name | `doc.unknown_key` | Proposed: a key of a documentation comment's `Args:` or `Type Args:` section names no parameter, or no generic parameter, of the declaration it documents (SDOC-3); the key |
 | name | `import.unknown_name` | Module declares no such name (UNIT-2); imported name |
 | module | `import.private` | Imported declaration is not public (UNIT-2, UNIT-3); imported name |
 | module | `import.cycle` | Modules import one another (UNIT-3); first import of the cycle |
-| module | `application.duplicate_path` | Application's path is also a module's or another application's (UNIT-14); the path in every such file but one |
+| module | `application.duplicate_path` | Application's path is also a module's or another application's (UNIT-14); the path in every such file but one (TST-20 where a file owns a rejection case) |
 | module | `application.import` | `use` names an application (UNIT-14); module path |
 | module | `application.export` | `export` in an application (UNIT-14); `export` |
 | module | `application.run_count` | Application with no run statement, or with a second (UNIT-14); the application's path, or the later statement |
