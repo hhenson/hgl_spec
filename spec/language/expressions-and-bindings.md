@@ -291,24 +291,29 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   In composition a set written out with an entry that is a connection,
   `{bid, ask}`, or brackets where a set is expected, is lifted, as a
   value helper's call is (FN-6): its connections are the node's inputs,
-  its ordinary entries configuration, and it publishes the set of the
-  entries' values when an entry ticks, admitted as FN-11 says. Two
-  entries of one value are one member. A dictionary written out with a
-  key that is a connection, `[name: bid]`, is lifted the same way, and
-  publishes the dictionary when a key or a value ticks; two keys of one
-  value hold the value written last, as above. A dictionary written out
-  whose keys are all constants, with a value that is a connection,
-  `["bid": bid, "ask": ask]`, is a connection of its dictionary by the
-  rule of a struct's constructor so given (TYPE-5): no node is made;
-  each key is present from when the graph starts, and its child is the
-  connection given, valid and ticking as it does, or the constant an
-  ordinary value is (FN-3). Each value is taken as the value type its
-  place expects, as a list's entry is, and where an `atomic` of the
-  dictionary is expected it rejects (`type.mismatch`, EXPR-5). In each
-  of these an entry, a key or a value that is a connection of `signal`
-  or of `signal?` rejects as a list's entry does: `{tick, tick}`,
-  `["a": tick]` (`signal.position`). A set or a dictionary with no
-  entry that is a connection is an ordinary value there, as anywhere.
+  its ordinary entries configuration. Each evaluation, admitted as FN-11
+  says, writes the set of the entries' values whole. Two entries of one
+  value are one member. The set is published as its change from what the
+  node holds (TIME-7): an evaluation whose entries make the set already
+  held is no tick. A dictionary written out with a key that is a
+  connection, `[name: bid]`, is lifted the same way, and writes the
+  dictionary whole when a key or a value ticks. A dictionary written out
+  whose keys are all ordinary values, with a value that is a connection,
+  is a connection of its dictionary by the rule of a struct's constructor
+  so given (TYPE-5): no node is made. Its keys are constants,
+  `["bid": bid, "ask": ask]`, or values evaluated where the graph is
+  built, as an all-scalar call is (FN-3), `[feed_name(): bid]`. Each key
+  is present from when the graph starts, and its child is the connection
+  given, valid and ticking as it does, or the constant an ordinary value
+  is (FN-3). In either dictionary two keys of one value hold the value
+  written last, as above. Each value is taken as the value type its
+  place expects, as a list's entry is. Where an `atomic` of the
+  structural dictionary is expected it rejects (`type.mismatch`,
+  EXPR-5). In each of these an entry, a key or a value that is a
+  connection of `signal` or of `signal?` rejects as a list's entry does:
+  `{tick, tick}`, `["a": tick]` (`signal.position`). A set or a
+  dictionary with no entry that is a connection is an ordinary value
+  there, as anywhere.
 - **EXPR-10.** A symbol operator may carry named configuration immediately
   after its token: `a /{zero: .ieee} b`. The brace is the next token; spaces
   may stand between. Bind these arguments to the same core identity as the
