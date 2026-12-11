@@ -679,19 +679,18 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   Its candidate is selected as any call's is, the type its place
   expects requested (GEN-5).
 
-  Core owns one value candidate of each and no temporal one, so the
-  call is lifted (FN-6), as EXPR-9 says. `make_set_` gives
-  the set of its arguments: two equal arguments are one member.
-  `make_dict_` gives the dictionary of its pairs: of two pairs with one
-  key, the value written last is held. A pair with a connection is a
-  connection of its tuple (EXPR-8), supplied where FN-11 supplies a
-  tuple.
+  Core owns one value candidate of each and no temporal one. Where
+  GEN-5 selects core's, the call is lifted (FN-6), as EXPR-9 says. A
+  candidate that a program adds (GEN-4a) and GEN-5 selects gives the
+  form what it gives, as one of `add_` gives `+` (EXPR-19).
 
-  EXPR-9's rules of the written form hold for it and are not the
-  call's: an entry of another type than its place's rejects as a
-  sequence's does (`type.mismatch`), and so do two entries, or two keys,
-  that are the same constant. Each identity is a prelude name (UNIT-11)
-  that a program may call: `make_set_(1, 2, 1)` is the set `{1, 2}`.
+  EXPR-9's rules of the written form hold for the form and are not the
+  call's: an entry of another type than its place's rejects
+  (`type.mismatch`), and so do two entries, or two keys, that are the
+  same constant. Lifted, a pair is supplied where its key and its value
+  would each be as arguments of their own (FN-11), not as their tuple.
+  Each identity is a prelude name (UNIT-11) that a program may call:
+  `make_set_(1, 2, 1)` is the set `{1, 2}`.
 
   A set or a dictionary with no entry that is a connection is EXPR-9's
   ordinary value. A struct, a tuple, a list, and a dictionary whose keys
@@ -716,6 +715,29 @@ valid, and in the third cycle two pairs with one key, the later held.
 Called with values, `make_dict_(("a", 2.0), ("a", 1.0))` holds 1.0
 under `"a"`, where `["a": 2.0, "a": 1.0]` rejects
 (`dict.duplicate_key`). Conformance planned.
+
+Accepted declaration fragment, bounded (EXPR-33), a pair whose value is
+a struct:
+
+```hgl
+struct Quote {
+    bid: f64
+    ask: f64
+}
+
+fn quoted(key: str, quote: Quote) -> dict<str, Quote> => [key: quote]
+```
+
+`eval quoted(key: ["a"], quote: [delta<Quote>(bid: 1.0), delta<Quote>(ask: 3.0)])`
+is `[_, ["a": Quote(bid: 1.0, ask: 3.0)]]`. In the first cycle `quote`
+is valid and not all valid, so nothing is written, as a lifted helper
+given `key` and `quote` as two arguments writes nothing (FN-11). The
+tuple of the two is all valid in that cycle, its two elements being
+valid (TIME-9), and that does not supply the pair. Where a program
+adds a candidate of `make_set_` for `i64` entries and GEN-5 selects
+it, `{bid, ask}` over two `i64` connections is that candidate's call,
+and `{name, other}` over two of `str` is still core's, lifted.
+Conformance planned.
 
 Accepted illustration, complete module:
 
