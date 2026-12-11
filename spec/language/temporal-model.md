@@ -134,15 +134,18 @@ chapter.
   top-level conjunct. Such a wake alone runs no other handler: one with no
   `modified` selector subscribes to every temporal input, and is run by an
   input's wake.
-  A handler that subscribes to an input, and whose header has no
-  `scheduled()` alone or as a top-level conjunct, is run by an input's
-  wake with no wake of the scheduler or alarm due. Where the node injects
-  neither, or uses the one it injects neither in `start` nor in such a
-  handler, nothing wakes the handler of an empty selection: that handler
-  is dormant, and the selector is warned of (`node.no_activation`,
-  ERR-10). Any use in either place counts; what the use does, and what a
-  function given the capability does with it, is not followed. A node
-  that has a dormant handler by design acknowledges the warning. `valid()`
+  Where the node injects neither, or uses the one it injects neither in
+  `start` nor in a handler whose header subscribes to an input and has no
+  `scheduled()` alone or as a top-level conjunct, nothing wakes the
+  handler of an empty selection: that handler is dormant, and the selector
+  is warned of (`node.no_activation`, ERR-10). An input's wake checks such
+  a header with no wake of the scheduler or alarm due, so a use under it
+  can ask for the first. The header's selectors alone are read. The
+  handler's admission, the rest of its condition and an earlier handler's
+  `return` decide whether its body runs, and are not followed; nor is what
+  the use does, or what a function given the capability does with it. Any
+  use in either place counts. A node that has a dormant handler by design
+  acknowledges the warning. `valid()`
   requires all temporal inputs to be valid;
   `valid(a, b)` requires both named inputs, and similarly for more inputs.
   Omitting the validity selector requires all temporal inputs to be valid,
@@ -745,6 +748,9 @@ dormant, and nothing is warned of. A second after each tick of `a` it
 publishes the value `a` then holds, where `a` is still valid. With
 `scheduled()` in place of `modified(a)` it is warned of: that handler
 runs only at a wake already asked for, and nothing asks for the first.
+With `modified(a) && false` there it is not warned of, though that body
+never runs and the handler is dormant: the header's selectors alone are
+read.
 `null_sink`
 takes its input and does nothing with it: no input wakes it and it has no
 scheduler, so its handler is dormant, which is what it is for, and it
