@@ -342,7 +342,12 @@ the module below, `eval on_tick(tick: [true, false])`,
 `let beats = eval from_beat(beat: [true])`, each a cell that is not
 `true` or a trace not written out, given to a signal (`type.mismatch`,
 TST-5), and `eval on_tick(tick: null)`, a `null` for a signal that is
-not optional (`type.mismatch`, TYPE-14); and
+not optional (`type.mismatch`, TYPE-14); for the `seen` and `scaled` of the
+module after it, `eval seen(value: null)`, where the temporal parameter
+takes a trace and `null` is no trace (`type.mismatch`, TST-5, TYPE-14: the
+place expects a trace, which is no `T?`), and `eval scaled(value: [1.0, 2.0],
+factor: 3.0)`, a value given to a temporal parameter where a trace is taken
+(`type.mismatch`, TST-5, EXPR-5); and
 `@timeout(5s)` before
 a `test` that is no integration test, and `@timeout(5)`, whose argument is no
 duration (`syntax.expected_token`); a declaration in a named test
@@ -403,6 +408,43 @@ optional signal takes one, and left out or written `null` it is never
 valid (UNIT-8). A `false` ticks a signal only through a connection, as
 `from_beat` gives it one: written in the signal's own trace it rejects.
 Conformance source is planned, not supplied by this example.
+
+Accepted illustration, complete module, what is written in place of a value
+given to a temporal parameter (TST-5):
+
+```hgl
+module examples.trace_not_value
+
+fn seen(value: i64?) -> bool {
+    when modified(value) {
+        return value != null
+    }
+}
+
+fn scaled(value: f64, factor: f64 = 2.0) -> f64 {
+    when modified(value) {
+        return value * factor
+    }
+}
+
+fn wrap_null() -> bool => seen(value: null)
+
+test a_trace_in_place_of_a_value {
+    assert eval seen() == []
+    assert eval seen(value: [null]) == [false]
+    assert eval seen(value: [3]) == [true]
+    assert eval scaled(value: [1.0, 2.0]) == [2.0, 4.0]
+}
+```
+
+`eval seen(value: null)` and `eval scaled(value: [1.0, 2.0], factor: 3.0)`
+reject above: each gives a value where the parameter takes a trace. In their
+place, `seen()` leaves the input never valid, so nothing is published;
+`seen(value: [null])` publishes a null in the first cycle, a cell written
+`null` being a published null (TST-5); `scaled(value: [1.0, 2.0])` leaves
+`factor` its constant `2.0` (UNIT-8). For a constant that the graph gives
+the input, a function wraps the target as `wrap_null` does. Conformance
+source is planned, not supplied by this example.
 
 Accepted illustration, complete module, a tuple, a struct and a fixed
 list that have no child (TIME-7, TIME-9):
