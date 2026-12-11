@@ -39,10 +39,8 @@ chapter.
 
 - **TIME-1.** A temporal endpoint has validity, modification at the current
   evaluation time, retained data, and publication-delta observations. Silence
-  is not a value. An equal publication may still be a new tick; a delta
-  that names no change, or a collection given whole that changes nothing,
-  where the value is valid, is none (TIME-7). A
-  payload read requires
+  is not a value. An equal publication may still be a new tick; TIME-7
+  gives which publications are none. A payload read requires
   admission/readability; metadata may observe an invalid endpoint.
   A child of a type with children (TIME-9), an element, a field or an entry, is an
   endpoint whether or not it is valid: `parts[1]` is given to `valid` and
