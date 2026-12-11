@@ -11,7 +11,7 @@ follows it (TST-12), for the line an error inside a text block or a
 comment is matched at (TST-13), for the file that an annotated `module`
 line owns, left out of the surviving module and checked alongside it
 (TST-18), and for the codes `assert raises` takes (TST-10), which are
-agreed.
+agreed. TST-19, TST-20 and TST-21 are proposed.
 
 ## Grammar
 
@@ -653,15 +653,27 @@ as an argument (TST-16).
   kind, and outcome;
   declaration-owned identities include original file and owner-start line.
 - **TST-18.** An annotation that applies to a file's `module` line (TST-12)
-  makes the file the owner of one rejection case. An application's
-  `application` line (UNIT-14) is a module line here and in TST-12. Every
+  makes the file the owner of one rejection case. Every
   line of the file is the owner's, and every annotation in the file belongs
   to that case: no item of the file owns a case of its own. The file is left
-  out of the surviving module and checked alongside it (TST-13). Checked
-  so, an error that the diagnostic catalog locates in every such file but
-  one (UNIT-1, UNIT-14) is located in the owner's file, never in a
-  surviving one. The case is declaration-owned (TST-14), and the module
-  line is its owner-start line (TST-15).
+  out of the surviving module and checked alongside it (TST-13). The
+  file's whole text is the owner's, so every lexical or syntax error in
+  the file is that case's, an end-of-file error among them, whatever ends
+  the file. TST-13 gives such an error to an item, to no item or to the
+  surviving source only in a file that owns no case.
+- **TST-19.** Proposed: an application's `application` line (UNIT-14) is a
+  module line in TST-12 and TST-18. Annotated, it makes the application's
+  file the owner of one case.
+- **TST-20.** Proposed: where a file that owns a case (TST-18) is checked
+  alongside the surviving source, an error that the diagnostic catalog
+  locates in every such file but one (`module.duplicate_unnamed`,
+  `module.duplicate_part`, `application.duplicate_path`) is reported
+  once, at its place in the owner's file, however many surviving files
+  it collides with. No surviving file reports it: the surviving source is
+  accepted without the owner, so none of its files is one too many.
+- **TST-21.** Proposed: a case that a file owns (TST-18) is
+  declaration-owned. It always runs (TST-14), and its identity is the file
+  and the line of its module line, the owner-start line (TST-15).
 
 Proposed/reviewed rejection illustration, complete module:
 
@@ -769,11 +781,39 @@ export const STEEP: f64 = 1.0
 
 The annotation applies to the second file's `module` line, so that file
 owns the case. The first file is the surviving module, and is accepted.
-The second is checked alongside it, and the error is located at its part
-name, whichever file's path sorts first. Annotated in both files, neither
+The second is checked alongside it, and the duplicate is that case's
+error. Annotated in both files, neither
 would survive, and each case would fail: checked alone alongside nothing
 that shares its part name, a file reports no duplicate. A second unnamed
-file is written the same way, with `module.duplicate_unnamed`.
+file is written the same way, with `module.duplicate_unnamed`. Had the
+second file ended in `test {` with no line break after it, and a second
+annotation stood before that line for `syntax.expected_token` (parse
+phase), the missing `}` at the end of the file would be the same case's
+second error, though an unnamed context ends the file.
+
+Proposed illustration, the same two files (TST-20). The error is located
+at the second file's part name, whichever file's path sorts first, and
+the first file reports none.
+
+Proposed illustration, an application whose path is a surviving module's
+(TST-19, TST-20, UNIT-14). The module `examples.two_parts` has two files,
+headed `module examples.two_parts part a` and
+`module examples.two_parts part b`. A third file:
+
+```hgl
+# expect-error(module, "application.duplicate_path")
+application examples.two_parts
+
+fn started() -> i64 => 1
+
+run started()
+```
+
+The annotation applies to the `application` line, so the file owns the
+case, and the two-part module survives. Checked alongside it, the file
+reports one error, at its own path. Neither surviving file reports one,
+though with no owner the catalog locates the error in two of the three
+files.
 
 ## Core boundary
 
