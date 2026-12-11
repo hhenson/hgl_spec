@@ -3652,8 +3652,9 @@ expression; group a constant expression that uses them as operand data.
      with `?` or without: the body is judged as the same body written
      with `signal` is, wherever a `signal` is no part of another type
      (TYPE-12, TYPE-14).
-  2. That is: a connection of that type as an entry of a tuple or of a
-     list written out (EXPR-8, EXPR-9), or given to a field whose type
+  2. That is: a connection of that type as an entry of a tuple, a list
+     or a set written out, or as a key or a value of a dictionary
+     written out (EXPR-8, EXPR-9), or given to a field whose type
      is a type parameter or the nullable of one that this connection
      decides (TYPE-5, GEN-2); and a type the body writes with the
      parameter that is none for a `signal`, `tuple<T, f64>`, `Box<T>` or
