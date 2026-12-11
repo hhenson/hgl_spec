@@ -7,8 +7,9 @@ and that a case an integration test owns goes with its test (TST-14).
 The scope of a candidate a test declares (TST-1) is agreed. The error
 expectation contracts retain their status below, but for the line an
 annotation applies to where a declaration's documentation comment
-follows it (TST-12), and for the codes `assert raises` takes (TST-10),
-which are agreed.
+follows it (TST-12), for the line an error inside a text block or a
+comment is matched at (TST-13), and for the codes `assert raises` takes
+(TST-10), which are agreed.
 
 ## Grammar
 
@@ -581,9 +582,10 @@ as an argument (TST-16).
 - **TST-12.** `# expect-error(category, "code")` is a standalone annotation: a
   line comment of the form `expect_error`, alone on its line. It applies to
   the next physical source line that is not itself an annotation, so several
-  may precede one line. Where that line begins, after any spaces or tabs,
-  with the documentation comment of a declaration (SDOC-1), the annotation
-  applies to the line the declaration begins on: it stands before the
+  may precede one line. Where the documentation comment of a declaration
+  (SDOC-1) begins on that line with only spaces, tabs or comments before
+  it, the annotation applies to the line the declaration begins on: it
+  stands before the
   comment and never between the comment and its declaration, where it
   would leave the comment unattached. A line comment that begins
   `expect-error` after `#`
@@ -599,7 +601,9 @@ as an argument (TST-16).
   a line with another item, a module line, or a context's brace owns no case.
   Unnamed context/module headers cannot own a case, nor can a blank or
   comment line. The file's last line, when no item's lines include it,
-  belongs to the item that ends the file, if one does. An annotation that
+  belongs to the item that ends the file, if one does. So do the lines
+  between the item's own and that one, where the end of the file cuts the
+  item short (TST-13). An annotation that
   applies to a line with no owner is invalid metadata.
 - **TST-13.** Exclude all rejection owners from executable source. Check each
   selected owner independently alongside the surviving module; no stubs or
@@ -608,16 +612,25 @@ as an argument (TST-16).
   applies to (TST-12); every annotation must match once. A warning rejects
   nothing (ERR-1) and is not
   matched. Use the primary range's first character and the EOF position's line
-  for EOF errors. Notes/messages/order are not match keys. A lexical or syntax
+  for EOF errors. Where that character or position is inside a text block
+  (LEX-25) or a block or documentation comment (LEX-21), on a line after
+  the one it begins on, use the line it begins on: no annotation can
+  stand inside one. Where it is in the documentation comment of a
+  declaration, on whichever line, and an annotation before the line the
+  comment begins on applies to the declaration's line (TST-12), use the
+  declaration's line. The end of the file is inside a text
+  block or comment that it leaves unclosed.
+  Notes/messages/order are not match keys. A lexical or syntax
   error belongs to the owner it is inside: within the owner's text, or
   directly after its last token for something missing there. An end-of-file
   error belongs to the item that ends the file, and to no item when an
   unnamed context or text that fits no declaration ends it. Every other
   lexical or syntax error is the surviving source's (TST-14). Text that fits
-  no declaration, after an item on its line, is not inside the item; comments
-  after an item that the end of the file cuts short are. Every other error
-  that checking an owner alongside the surviving module reports is that
-  case's, wherever it is located.
+  no declaration, after an item on its line, is not inside the item, and
+  neither is a comment after a whole item, closed or not; comments after
+  an item that is itself cut short by the end of the file are. Every other
+  error that checking an owner alongside the surviving module reports is
+  that case's, wherever it is located.
 - **TST-14.** Invalid metadata, ambiguous boundaries, or surviving-source errors
   prevent execution. A rejection mismatch fails that case while other valid
   cases continue. Named selectors include rejection tests; declaration-owned
@@ -664,6 +677,64 @@ The annotation applies to the constant's line, where the failure is
 reported, and the constant owns the case. Written between the comment and the
 constant, the annotation is a comment there: the documentation comment is
 unattached (`doc.unattached`, SDOC-1).
+
+Proposed/reviewed illustration, declaration fragment of a module, a
+documentation comment that follows another comment on its line (TST-12,
+TST-13). The code is a proposed row of the catalog (SDOC-3, name phase):
+
+```hgl
+# expect-error(name, "doc.unknown_key")
+/* note */ /** Summary.
+Args:
+    typo: Input.
+*/
+fn f(value: i64) -> i64 => value
+```
+
+Only a comment stands before the documentation comment on its line, so
+the annotation applies to the `fn` line, not to the line it stands
+before. The error is reported at `typo`, inside the documentation
+comment, and is matched at the `fn` line too: `f` owns the case. Written
+directly before `fn`, the annotation would leave the comment unattached.
+
+Accepted illustration, declaration fragment of a module, an error on a
+line inside a text block (TST-13). The block is malformed (LEX-25, parse
+phase), so the source is shown as text:
+
+```text
+# expect-error(parse, "string.malformed_text_block")
+const UNDER_INDENTED: str = """
+    first
+  under
+    """
+```
+
+The error is reported on the `under` line, which is indented less than
+the closing delimiter. An annotation written there would be the block's
+text. The error is matched at the line the block begins on, and the
+constant owns the case.
+
+Accepted illustration, the end of a file, an unclosed comment (TST-12,
+TST-13). The function is the file's last item, and a line break follows
+its line:
+
+```text
+# expect-error(parse, "comment.unclosed")
+# expect-error(parse, "syntax.expected_token")
+fn open() { /* never closed
+```
+
+The comment is unclosed where it opens (LEX-2), and the function's `}` is
+missing at the end of the file, on the line after. The end of the file is
+inside the comment, so that error is matched at the line the comment
+begins on. The end of the file cuts `open` short, and `open` owns both
+errors.
+
+Proposed/reviewed illustration, the same file (TST-12, TST-13). Had the
+comment opened on a line of its own under `fn open() {`, the annotations
+would stand before that line, which is `open`'s too. After a whole item,
+as in `const A: i64 = 1 /* never closed`, the comment is not inside the
+item, and its error is the surviving source's (TST-14).
 
 ## Core boundary
 
