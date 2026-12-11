@@ -117,16 +117,10 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   constant index. A key the dictionary has not is added; given to a `var`
   parameter in value code, the entry of such a key fails the call
   instead (FN-15). A
-  list's index below zero counts from the end: for a list of size n,
-  `row[-1]` is its last position and `row[-n]` its first. An index
-  outside the list, at or past n or below -n, fails where it is
-  evaluated, with code `value.index_out_of_range`: an assignment grows
-  no ordinary list, and GEN-21 says what one into a connection does. An option of `setitem_`, which its call by name gives, makes
-  the assignment write nothing there instead (GEN-20). A constant index
-  outside a `list<T, N>` does not run: it rejects where it is compiled,
-  whatever option the call gives and whether or not it is reached as
-  the program runs (EXPR-7); a branch that a constant `if` does not
-  compose is not checked (CTRL-16).
+  list's index is EXPR-7's: an assignment grows no ordinary list, and
+  GEN-21 says what one into a connection does. An option of `setitem_`, which its call by name gives, makes
+  the assignment write nothing when the write would otherwise fail
+  (GEN-20).
   A set has no place to assign. A compound assignment reads the place,
   `total.count += 1`, after its right operand is evaluated, and binds as
   EXPR-18 says. `+=` on a `var` of type `str` appends to it
@@ -187,11 +181,18 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   `ref quote: atomic<Quote>`, reads its payload and rejects (FN-16).
   Brackets read an element of a
   list or a tuple by an `i64` index, and the value a dictionary has for a
-  key. A list's index below zero counts from the end, and an index
-  outside an ordinary list fails the read with code
-  `value.index_out_of_range`, as each does in an assignment (EXPR-3). A
-  constant index outside a `list<T, N>`, read or assigned, rejects
-  where it is compiled (GEN-21). A tuple's
+  key. A list's index, read or assigned (EXPR-3), below zero counts from
+  the end: for a list of size n > 0, `row[-1]` is its last position and
+  `row[-n]` its first. An index outside an ordinary list, at or past n or
+  below -n, fails where it is evaluated, with code
+  `value.index_out_of_range`; in an assignment, `setitem_`'s option under
+  which a failing write writes nothing instead (GEN-20c) leaves the row
+  as it was. A constant index outside a `list<T, N>` or
+  the payload of an `atomic<list<T, N>>` does not run: it rejects where
+  it is compiled (GEN-33, proposed: `list.index`), whatever option the
+  call gives and whether or not it is reached as the program runs; a
+  branch that a constant `if` does not compose is not checked (CTRL-16).
+  Where the index is a connection, GEN-21b says where the read fails. A tuple's
   index is a constant from zero within its length, and none counts from
   the end: it selects the element's type.
 - **EXPR-8.** Ordinary tuples may contain runtime payload expressions.
@@ -404,7 +405,7 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   assignment is a statement. It may carry configuration after its token,
   `count //={zero: .fail} step`, bound as a symbol's is (EXPR-10).
   In composition, where the place is a connection (EXPR-4), a compound
-  assignment selects no such candidate (FN-15):
+  assignment selects no such candidate (FN-15, GEN-5b):
   `a += b` there is `a = a + b`, the rebinding EXPR-15 gives, and its
   configuration is that of `+`. Into a place in a connection,
   `next[k] += v`, the read and the write are GEN-21's. Where the place holds an ordinary value

@@ -2812,8 +2812,8 @@ expression; group a constant expression that uses them as operand data.
      types stay resolvable: GEN-5 selects between them, by A1 where the
      call's setting takes value candidates alone and by R8 elsewhere.
   2. Where the arguments are temporal and the value candidate alone
-     admits the call (GEN-5; GEN-5b for a `var` mark), it is lifted
-     (FN-6).
+     admits the call (GEN-5), it is lifted (FN-6). GEN-5b excepts one
+     that marks a parameter `var`.
   3. A temporal candidate of `setitem_` or `setattr_` takes no place
      that holds an ordinary value, whatever its other arguments are
      (GEN-5, A2; GEN-21).
@@ -2994,7 +2994,7 @@ expression; group a constant expression that uses them as operand data.
   | I2 | What the selected candidate asks of the call (FN-15, FN-20) | The code the call written out would have | GEN-7f |
   | I3 | The type the selected candidate gives, and each use the body makes of it | The code the body written out would have | GEN-7g |
   | I4 | A body that gives no result, a type parameter being bound to none (GEN-1) | `type.mismatch` | GEN-7h |
-  | I5 | A constant index of a fixed-size list, where a generic value parameter decides the size or the index (GEN-21) | The code GEN-33 proposes: `list.index` | GEN-7i |
+  | I5 | A constant index of a fixed-size list, where a generic value parameter decides the size or the index (EXPR-7) | The code GEN-33 proposes: `list.index` | GEN-7i |
   | I6 | What a generic argument unrolls or selects (CTRL-15, CTRL-16) | The code the [pass](#terms), the branch or the call written out would have | GEN-7j |
   | I7 | The instances a call makes, within the implementation's bound (GEN-13) | `generic.instance_limit` | GEN-7k |
   | I8 | Every other rule that rejects for the value of a constant, where a generic argument decides it (UNIT-13) | The code the rule gives | GEN-7l |
@@ -3408,7 +3408,7 @@ expression; group a constant expression that uses them as operand data.
   within the size is known only where both are, in the instance.
 
   1. I5 judges a constant index of a `list<V, N>` or of an
-     `atomic<list<V, N>>` (EXPR-7, GEN-21), where the size or the index
+     `atomic<list<V, N>>` (EXPR-7), where the size or the index
      is a generic value parameter or is worked out from one, so that the
      two are known together only here.
 
@@ -3427,7 +3427,7 @@ expression; group a constant expression that uses them as operand data.
 
   `head` is accepted where declared (GEN-7a, condition 2). Deliberate
   rejection, bounded fragment: `head(none)` for a `none` that is a
-  `list<i64, 0>` rejects at that call (GEN-21; GEN-33, proposed:
+  `list<i64, 0>` rejects at that call (EXPR-7; GEN-33, proposed:
   `list.index`).
 
   GEN-7j. **What a generic argument unrolls or selects (I6).** A loop
@@ -6798,10 +6798,9 @@ expression; group a constant expression that uses them as operand data.
 
   1. Core declares both identities and owns the candidates of the
      language's own types. The value ones' contract is EXPR-3: a list's
-     index within its size, counted from the end where it is below zero,
-     a dictionary's key, added where the dictionary has it not, a
-     tuple's constant position, and a struct's field. GEN-21 gives the
-     temporal ones'.
+     index (EXPR-7), a dictionary's key, added where the dictionary has
+     it not, a tuple's constant position, and a struct's field. GEN-21
+     gives the temporal ones'.
   2. A candidate declared for another type gives that type the syntax.
   3. The table says what each assignment is.
 
@@ -6859,13 +6858,13 @@ expression; group a constant expression that uses them as operand data.
   `next[-1] = 9`, for a list of three, assigns its last element.
 
   GEN-20c. **A list write that would fail.** Into an ordinary list, a
-  write at an index outside the list fails (EXPR-3). GEN-21 says which
+  write at an index outside the list fails (EXPR-7). GEN-21 says which
   writes into a connection's list fail: a structural list that grows,
   `list<V>`, is extended at or past its end, under the option too, where
   a fixed-size one, `list<V, N>`, fails there. Core's list candidates
   take an option under which a write that would fail does nothing
   instead. A constant index outside a fixed-size list still rejects
-  where it is compiled.
+  where it is compiled (EXPR-7).
 
   1. Core's candidates of `setitem_` for a list, the value one and the
      temporal ones, for a structural list and for an atomic one
@@ -7162,25 +7161,22 @@ expression; group a constant expression that uses them as operand data.
   (condition 6).
 
   GEN-21b. **A read outside a list, and a read that fails.** A list of a
-  fixed size has every position it will have, so an index outside it is
-  an error: where it is compiled for a constant, and in the cycle for a
-  connection. A structural list that grows has no such error (GEN-21a).
+  fixed size has every position it will have, so an index that is a
+  connection and is outside it is an error in the cycle; a constant one
+  rejects where it is compiled (EXPR-7). A structural list that grows
+  has no such error (GEN-21a).
   A value candidate that is lifted fails its node in a cycle where its
   value read fails.
 
-  1. A `list<V, N>` has every position it will have, so an index outside
-     it is a failure: a constant one rejects where it is compiled, and a
-     connection that is outside it fails the read in that cycle with
-     `value.index_out_of_range`: the node that reads fails, as one in
-     which a failure is raised in a `when` does, within whatever
-     `capture` bounds the graph the read stands in (ERR-7). GEN-33
-     proposes the code of the rejection.
+  1. An index that is a connection and is outside a `list<V, N>` fails
+     the read in that cycle with `value.index_out_of_range`: the node
+     that reads fails, as one in which a failure is raised in a `when`
+     does, within whatever `capture` bounds the graph the read stands in
+     (ERR-7).
   2. A value candidate lifted, for an atomic connection or for a type
      that declares no temporal candidate, is its value read in each
      cycle, and fails its node where that fails: an index outside the
      list, or a key the dictionary has not (EXPR-7, ERR-6).
-  3. A constant index outside an `atomic<list<T, N>>` rejects where it
-     is compiled, as one outside a `list<T, N>` does and with its code.
 
   Accepted illustration, bounded fragment, with `xs` a connection of
   `list<f64, 3>` and `i` one of `i64`: `xs[1]` and `xs[i]` are accepted.
@@ -7628,10 +7624,9 @@ expression; group a constant expression that uses them as operand data.
      (`syntax.expected_token`).
 - **GEN-33.** Proposed: the rejection of a constant index outside a
   `list<V, N>`, or outside the payload of an `atomic<list<V, N>>`, read
-  (EXPR-7; GEN-21b, conditions 1 and 3) or assigned (EXPR-3, GEN-20c;
-  core's IDX-7), whatever [option](#terms) the call gives, has the code
-  `list.index`, in the category `type`. Its primary location is the
-  index.
+  (EXPR-7) or assigned (EXPR-7; GEN-20c; core's IDX-7), whatever
+  [option](#terms) the call gives, has the code `list.index`, in the
+  category `type`. Its primary location is the index.
 - **GEN-34.** Proposed: a [membership](#terms) may give alternatives for
   how an argument's type relates to its parameter's,
   `As[arg] in {Ps[arg], list<Ps[arg], N>}`. Where nothing else has
@@ -7766,7 +7761,7 @@ declarations of one row stand together.
 | I2 | `through` and `bump`, below | `through(3)` rejects at that call (`binding.immutable`) |
 | I3 | `inferred` and `first_of`, below | `inferred(3)` rejects at that call (`type.mismatch`); `first_of(5)` is 5 and `first_of("s")` is 1 |
 | I4 | `fn through<R>(f: fn(i64) -> R, a: i64) -> R { return f(a) }`, given a `record` that gives none | `through(record, count)` rejects at that call (`type.mismatch`); with the body `=> f(a)` it is a statement |
-| I5 | `fn head<T, N>(xs: list<T, N>) -> T => xs[0]` | Accepted where declared; rejects at a call that gives a `list<i64, 0>` (GEN-21; GEN-33, proposed: `list.index`) |
+| I5 | `fn head<T, N>(xs: list<T, N>) -> T => xs[0]` | Accepted where declared; rejects at a call that gives a `list<i64, 0>` (EXPR-7; GEN-33, proposed: `list.index`) |
 | I6 | `tagged` and `labelled` of FN-19's fragments ([functions](functions-and-phases.md)), and `fn numbered(key: i64, price: f64) -> f64 => price`, with `price` a connection of `f64` | `tagged(labelled, price)` is accepted. `tagged(numbered, price)` rejects at that call (`type.mismatch`): in its instance the pass for `key` gives a `str`, and `f(...given)` gives it to a parameter that is an `i64` |
 | I7 | `climb`, below | `climb<0>(3)` rejects (`generic.instance_limit`) |
 | I8 | `pick`, below | `pick` is accepted where declared, and so is `pick<2>(v)`. `pick<1>(v)` rejects at that call (`switch.duplicate_label`), the report naming the instance `pick<1>` and the label `K` |
