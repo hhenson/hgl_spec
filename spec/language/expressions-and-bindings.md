@@ -687,8 +687,8 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   EXPR-9's rules of the written form hold for the form and are not the
   call's: an entry of another type than its place's rejects
   (`type.mismatch`), and so do two entries, or two keys, that are the
-  same constant. Lifted, a pair is supplied where its key and its value
-  would each be as arguments of their own (FN-11), not as their tuple.
+  same constant. Lifted, a pair is supplied as its tuple is (FN-11):
+  where its key and its value would each be as arguments of their own.
   Each identity is a prelude name (UNIT-11) that a program may call:
   `make_set_(1, 2, 1)` is the set `{1, 2}`.
 
@@ -733,7 +733,8 @@ is `[_, ["a": Quote(bid: 1.0, ask: 3.0)]]`. In the first cycle `quote`
 is valid and not all valid, so nothing is written, as a lifted helper
 given `key` and `quote` as two arguments writes nothing (FN-11). The
 tuple of the two is all valid in that cycle, its two elements being
-valid (TIME-9), and that does not supply the pair. Where a program
+valid (TIME-9), and is not supplied while `quote`, its child, is not
+all valid (FN-11). Where a program
 adds a candidate of `make_set_` for `i64` entries and GEN-5 selects
 it, `{bid, ask}` over two `i64` connections is that candidate's call,
 and `{name, other}` over two of `str` is still core's, lifted.
