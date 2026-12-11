@@ -314,6 +314,7 @@ chapter.
   A node is warned of once each time it starts, at its first dropped
   wake, and the warning names the node and the time the wake was asked
   for; where it had more, their count is logged when the node stops.
+  A wake cancelled or replaced before it is due wakes nothing (core's CAP-4).
   Core's capability contract has the rest of what a wake is.
 - **TIME-9.** `endpoint<T>` is the type of the endpoint of a temporal value
   of T, for a function that takes the endpoint and not its payload
