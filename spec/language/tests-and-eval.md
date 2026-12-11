@@ -584,9 +584,10 @@ as an argument (TST-16).
 - **TST-12.** `# expect-error(category, "code")` is a standalone annotation: a
   line comment of the form `expect_error`, alone on its line. It applies to
   the next physical source line that is not itself an annotation, so several
-  may precede one line. Where that line begins, after any spaces or tabs,
-  with the documentation comment of a declaration (SDOC-1), the annotation
-  applies to the line the declaration begins on: it stands before the
+  may precede one line. Where the documentation comment of a declaration
+  (SDOC-1) begins on that line with only spaces, tabs or comments before
+  it, the annotation applies to the line the declaration begins on: it
+  stands before the
   comment and never between the comment and its declaration, where it
   would leave the comment unattached. A line comment that begins
   `expect-error` after `#`
@@ -616,10 +617,11 @@ as an argument (TST-16).
   matched. Use the primary range's first character and the EOF position's line
   for EOF errors. Where that character or position is inside a text block
   (LEX-25) or a block or documentation comment (LEX-21), on a line after
-  the one it begins on, use the line it begins on, or, for the
-  documentation comment of a declaration, the line the declaration begins
-  on, where an annotation written before the comment applies (TST-12): no
-  annotation can stand inside one. The end of the file is inside a text
+  the one it begins on, use the line it begins on: no annotation can
+  stand inside one. Where it is in the documentation comment of a
+  declaration, on whichever line, and an annotation before the line the
+  comment begins on applies to the declaration's line (TST-12), use the
+  declaration's line. The end of the file is inside a text
   block or comment that it leaves unclosed.
   Notes/messages/order are not match keys. A lexical or syntax
   error belongs to the owner it is inside: within the owner's text, or
@@ -688,6 +690,25 @@ The annotation applies to the constant's line, where the failure is
 reported, and the constant owns the case. Written between the comment and the
 constant, the annotation is a comment there: the documentation comment is
 unattached (`doc.unattached`, SDOC-1).
+
+Proposed/reviewed illustration, declaration fragment of a module, a
+documentation comment that follows another comment on its line (TST-12,
+TST-13). The code is a proposed row of the catalog (SDOC-3, name phase):
+
+```hgl
+# expect-error(name, "doc.unknown_key")
+/* note */ /** Summary.
+Args:
+    typo: Input.
+*/
+fn f(value: i64) -> i64 => value
+```
+
+Only a comment stands before the documentation comment on its line, so
+the annotation applies to the `fn` line, not to the line it stands
+before. The error is reported at `typo`, inside the documentation
+comment, and is matched at the `fn` line too: `f` owns the case. Written
+directly before `fn`, the annotation would leave the comment unattached.
 
 Accepted illustration, declaration fragment of a module, an error on a
 line inside a text block (TST-13). The block is malformed (LEX-25, parse
