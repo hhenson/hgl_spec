@@ -129,6 +129,8 @@ endpoint delta error
   `case`, `default`, `in`, `each`, `without`, `unbounded`, `properties`,
   `associative`, `commutative`, `identity`, `suppress_warning`, and
   `timeout`;
+  `arg_keys`, as the pack's keys written `arg_keys(Ps)` after `in` (GEN-17),
+  and `strip_null`, as the type `strip_null(T)` in a `requires` (GEN-3d);
   the capability names (TIME-8); and the result forms `ok`, `err`, `is_ok`,
   `is_err`, and `capture` (ERR-13). Each acquires its special meaning only in
   its defined positions. A contextual spelling is not globally reserved.
@@ -139,6 +141,18 @@ endpoint delta error
   (`syntax.expected_token`); a conversion is written `convert<str>(value)` or
   `convert<bytes>(value)`. `delta<T>(...)` is the constructor TYPE-16
   gives.
+
+  Accepted illustration, fragment: outside their positions `strip_null`
+  and `arg_keys` are ordinary names, a function and a local:
+
+  ```hgl
+  fn strip_null(x: i64) -> i64 => x
+
+  fn count(n: i64) -> i64 {
+      let arg_keys = n + 1
+      return strip_null(arg_keys)
+  }
+  ```
 
 ## Temporal literals
 
