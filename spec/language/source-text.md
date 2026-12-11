@@ -95,7 +95,11 @@ A lone `_` is classified as a placeholder token, not an identifier.
   the line feed directly after it are one line break, not two. The three forms
   are equivalent in every rule: ending a line comment, bounding a string,
   significant newlines, and counting physical lines. A source may mix them;
-  none is preferred.
+  none is preferred. An ordinary string with no closing quote on its line
+  ends before the line break: a `\` directly before the break belongs to the
+  string, and the break stays a newline of its own, under LEX-5, from which
+  recovery resumes. The string is still unclosed (LEX-2). Breaks in a text
+  block are LEX-25's.
 
 Hard reserved words:
 
@@ -288,8 +292,9 @@ PUNCTUATION = "..." | "..<" | "<=>" | "//="
   them, is a line continuation. It separates tokens as whitespace does, and
   its line break is not a line break: the next line continues the current
   one whatever it begins with (LEX-5). No comment follows the `\` on its
-  line. Outside a string literal or comment, any other `\` begins no token
-  (LEX-16).
+  line. A continuation stands between tokens, never inside one: a `\` that
+  an unclosed ordinary string holds continues nothing (LEX-15). Outside a
+  string literal or comment, any other `\` begins no token (LEX-16).
 - **LEX-27.** An opening bracket directly follows what it applies to: no
   whitespace, comment, line break, or line continuation stands between
   them. This holds for the `(` of a call or a parameter list, the `[` of an
@@ -383,6 +388,24 @@ a blank line between `let half = sum /` and `2.0`, and one between
 `larger`'s `requires` and its `{` (LEX-5); `\` followed on
 its line by a comment or by any token (LEX-26); `f (x)`, `x [i]`,
 `fn f <T>(x: T)`, `list <i64>`, and `...T {2}` (LEX-27).
+Conformance is planned.
+
+Deliberate rejection, parse phase: an unclosed string (LEX-2,
+`string.unclosed`). The ASCII source is the two lines below, with one line
+break between them in each of LEX-15's forms. Ranges are zero-based,
+half-open byte ranges.
+
+```text
+"a\
+x
+```
+
+| Line break | Unclosed string | Newline | Identifier `x` |
+| --- | --- | --- | --- |
+| LF | `[0,3)` | `[3,4)` | `[4,5)` |
+| CR | `[0,3)` | `[3,4)` | `[4,5)` |
+| CRLF | `[0,3)` | `[3,5)` | `[5,6)` |
+
 Conformance is planned.
 
 ## Core boundary
