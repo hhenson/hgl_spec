@@ -71,10 +71,12 @@ CTRL-9 places the opening brace of an `if`, `for`, `switch`, `when`, or
   whole (TYPE-11): as its branch starts a window counts as modified and
   has no delta, a value arriving in that cycle or not, as where a value
   only leaves one of a duration (TYPE-11), and what it holds is read as
-  its value. A child that is a window, a dictionary's entry or a
-  struct's field, is so too, and its parent's delta has for it what it
-  has for a child that did not change (TYPE-16), as in a cycle in which
-  a value only leaves it: no entry in `updated`, and null for the field.
+  its value. A child that is a window, a dictionary's entry, a struct's
+  field, a tuple's position or a list's position, is so too, and its
+  parent's delta has for it what it has for a child that did not change
+  (TYPE-16), as in a cycle in which a value only leaves it: no entry in
+  `updated` for an entry or a list's position, and null for a field or a
+  tuple's position.
   The parent still counts as modified and has its delta, one that names
   no change where every child is a window.
 - **CTRL-3.** A consumed temporal if without else supplies a typed never-ticking
