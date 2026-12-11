@@ -144,7 +144,9 @@ is written, the run's (RUN-6).
   trace that is bound and not written out (`type.mismatch`): a function
   wraps the target to give the signal such a connection. An optional
   signal takes the same trace, or is left out, or is written `null`,
-  which is omission (UNIT-8) and no trace.
+  which is omission (UNIT-8) and no trace; so is `null` written for an
+  optional parameter whose type is a `V?` of a V that is no ordinary value
+  type.
   `_` is no publication. A cell that is a delta naming no change is a
   tick only where it makes the value valid, as such a `return` is
   (TIME-7): given to a valid input it wakes no reader, and where the
@@ -381,6 +383,12 @@ fn on_opt(tick: signal = null) -> bool {
 
 fn from_beat(beat: bool) -> bool => on_tick(beat)
 
+fn use_w(bid: f64, w: rolling_window<f64, 5>?) -> bool {
+    when valid([]) {
+        return valid(w)
+    }
+}
+
 test a_signal_input {
     assert eval on_tick(tick: [true, _, true]) == [true, _, true]
     assert eval on_tick(tick: [0s: true, 2s: true]) == [0s: true, 2s: true]
@@ -393,6 +401,9 @@ test a_signal_input {
     assert eval on_opt(tick: null) == []
     assert eval from_beat(beat: [true, _, false]) == [true, _, true]
 }
+
+test window_null_in_eval { assert eval use_w(bid: [1.0], w: null) == [false] }
+test window_out_in_eval { assert eval use_w(bid: [1.0]) == [false] }
 ```
 
 Each `true` ticks the signal in its cycle and nothing is read of it: in
@@ -400,7 +411,8 @@ Each `true` ticks the signal in its cycle and nothing is read of it: in
 published again. A trace with no `true` never ticks, written `[]` or
 `[_, _]` (TST-6). Each entry of the pack takes a trace of its own. The
 optional signal takes one, and left out or written `null` it is never
-valid (UNIT-8). A `false` ticks a signal only through a connection, as
+valid (UNIT-8), as is the optional `rolling_window` input of `use_w`,
+which takes no trace here. A `false` ticks a signal only through a connection, as
 `from_beat` gives it one: written in the signal's own trace it rejects.
 Conformance source is planned, not supplied by this example.
 
