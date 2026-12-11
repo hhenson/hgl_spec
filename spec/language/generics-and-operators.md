@@ -6506,15 +6506,15 @@ expression; group a constant expression that uses them as operand data.
      [admits](#terms) rejects (`operator.no_candidate`). The language's
      own types keep the narrower codes of EXPR-7 (`type.mismatch`,
      `member.unknown`, `tuple.index`).
-  6. A struct's fields, and an `error`'s, are all the members it has. A
-     member read of one binds core's candidate, whatever candidates are
-     declared, the written call (GEN-19b) and an atomic projection
-     (GEN-19a) included: a program's candidate is none for it, a
-     generic one too, and a name the type has not rejects
-     (`member.unknown`). A candidate of `getattr_` that writes a struct
-     or an `error` as its first parameter's type would never be
-     selected, and rejects where it is declared; GEN-37 proposes the
-     code.
+  6. A struct's fields, and an `error`'s, are all the members it has.
+     No candidate a program declares takes a member read of one, a
+     generic one too: whatever is declared, the read binds core's
+     candidate as GEN-19a has it, the written call (GEN-19b) and an
+     atomic projection included, or, of a hook's child, calls none
+     (GEN-19c). A name the type has not rejects (`member.unknown`). A
+     candidate of `getattr_` that writes a struct or an `error` as its
+     first parameter's type would never be selected, and rejects where
+     it is declared; GEN-37 proposes the code.
   7. The tables say which candidate each read calls (GEN-19a), and
      which reads are none (GEN-19c).
 
