@@ -192,7 +192,7 @@ let px_b = quotes{path: "venue.b"}("ABC")
   one cycle, in arrival order; the rest stay pending for the next cycle
   (and count against `bind{max_pending: …}`). With no `max_burst`, a burst
   takes all that is pending. `max_pending` bounds how much can accumulate;
-  `max_burst` bounds how much one cycle processes, and must be less than
+  `max_burst` bounds how much one cycle processes, and must be at most
   the channel binding's `max_pending`: admission fails otherwise, since both
   are known then.
 - **SVC-17.** Owner: a channel reports its status, as a core enum that the
