@@ -27,7 +27,7 @@ proposed.
 GEN-38, the code of the rejection of a candidate of `getitem_` or
 `setitem_` declared outside core's mandatory module for a list, a
 dictionary or a tuple, is proposed. Each is the code for the `T?` or
-the `result` of such a type too (GEN-19e).
+the `result` of its own types too (GEN-19e).
 
 ## Terms
 
@@ -6550,8 +6550,9 @@ expression; group a constant expression that uses them as operand data.
      that brackets read of one. No candidate a program declares takes
      an index read of a list, a dictionary or a tuple, whatever its
      key's type (GEN-19d).
-  8. The `T?` or the `result` of one of these types changes no
-     binding: the read is of the T (GEN-19e).
+  8. A dot on the `T?` or the `result` of a struct or an `error`, and
+     brackets on that of a list, a dictionary or a tuple, read the T
+     (GEN-19e).
   9. The tables say which candidate each read calls (GEN-19a), and
      which reads are none (GEN-19c).
 
@@ -6758,7 +6759,11 @@ expression; group a constant expression that uses them as operand data.
   illustration, which declares `size` alone: `handle.other` rejects
   (`member.unknown`), and so does `getattr_(handle, "other")`, with
   `impl const fn getattr_<C>(value: C, const name: str) -> i64 => 0`
-  declared or not.
+  declared or not. Deliberate rejection, a declaration made outside
+  core's mandatory module:
+  `impl const fn getattr_(value: Handle, const name: str) -> i64 => 0`
+  rejects where it is declared, whether or not any read follows
+  (condition 5; GEN-37 proposes the code).
 
   GEN-19d. **Brackets of a list, a dictionary and a tuple.** Core's
   candidates read a list by an `i64` index, a dictionary by a key of
@@ -6826,29 +6831,38 @@ expression; group a constant expression that uses them as operand data.
   declared. `rows["a"]` rejects (`type.mismatch`).
 
   GEN-19e. **Through a `T?` or a `result`.** A null has no member and
-  no element, and a failure has neither. So where the operand is the
-  `T?` or the `result<T, error>` of a type whose dot or brackets are the
-  language's, the read is of the T, and no declaration of a program's
-  changes it.
+  no element, and a failure has neither. So a dot or brackets on the
+  `T?` or the `result<T, E>` of a type whose dot or brackets are the
+  language's read the T, and no declaration of a program's changes
+  that.
 
-  1. A member read of the `T?` or the `result<T, error>` of a struct, an
-     `error` or a native type, and an index read of that of a list, a
-     dictionary or a tuple, is the read of the T. It binds, or calls
-     none, as condition 6, GEN-19c and GEN-19d have it for the T,
-     whatever candidates are declared. That holds through several of
-     the two, a `result<list<i64>?, error>`. `.value` and `.error` stay
-     the result's own (GEN-19c).
-  2. What [reads](#terms) the operand, and what a null or a failure
-     then is, is ERR-12's and ERR-15's, and TIME-9's for a connection
-     of a `T?`: this detail changes none of it.
-  3. A candidate whose first parameter's type is a type parameter alone
+  1. A member read of the `T?` or the `result<T, E>` of a struct, an
+     `error` or a native type, by the dot or by `getattr_` written with
+     a constant name (GEN-19b), is the member read of the T. An index
+     read by brackets of the `T?` or the `result<T, E>` of a list, a
+     dictionary or a tuple is the index read of the T. Each binds, or
+     calls none, as condition 6, GEN-19c and GEN-19d have it for the T,
+     whatever candidates are declared.
+  2. E is any type, and the two nest: a `result<list<i64>?, str>`.
+     `.value` and `.error` stay the result's own (GEN-19c).
+  3. What [reads](#terms) the operand, and what a null or a failure
+     then is, is ERR-12's and ERR-15's, TIME-9's for a connection of a
+     `T?`, and ERR-5's for where a failure of an E is raised and where
+     the read rejects (`result.propagation_type`): this detail changes
+     none of it.
+  4. A candidate whose first parameter's type is a type parameter alone
      is none for such a read, as it is none for the T, though it would
      take the operand [whole](#terms) (GEN-5f, GEN-5k).
-  4. A candidate of `getattr_` or of `getitem_` declared outside core's
-     mandatory module that writes such a `T?` or `result` as its first
-     parameter's type would never be selected, and rejects where it is
-     declared, as one that writes the T does (GEN-37 and GEN-38 propose
-     the codes).
+  5. `getitem_` called by name with such an operand,
+     `getitem_(maybe, 0)`, is no read by brackets: GEN-5 selects its
+     candidate, as any call's.
+  6. A candidate of `getattr_` declared outside core's mandatory module
+     that writes the `T?` or the `result<T, E>` of a struct, an `error`
+     or a native type as its first parameter's type rejects where it is
+     declared, as one that writes the T does (GEN-37 proposes the
+     code). So does a candidate of `getitem_` that writes that of a
+     list, a dictionary or a tuple (GEN-38 proposes the code). This
+     detail rejects neither for the other's types.
 
   Accepted illustration, complete module:
 
@@ -6892,7 +6906,14 @@ expression; group a constant expression that uses them as operand data.
   `maybe[0]` reads the list's first element and fails on a null,
   `maybe.bid` reads the field, and `parsed(text)[0]` reads the element
   of a success, where `first("")` raises the failure. In `live_bid` the
-  member selects the child `bid`, as it does of a `Quote`.
+  member selects the child `bid`, as it does of a `Quote`. Bounded
+  fragment, with these declarations: `getitem_(rows, 0)`, written by
+  name for a `rows` that is a `list<i64>?`, is no read by brackets
+  (condition 5). GEN-5 selects the generic candidate, which takes
+  `rows` whole (R4), and the call gives 0. With
+  `r` a `result<list<i64>, str>`, `r[0]` reads the list's element in a
+  function that gives a `result<i64, str>`, and rejects in one that
+  gives an `i64` (`result.propagation_type`, ERR-5).
 
   Deliberate rejections, a fragment, with `Quote` above and `Row` of
   GEN-19d. Conformance planned:
@@ -6973,10 +6994,11 @@ expression; group a constant expression that uses them as operand data.
      them, whatever its key's type, and one that writes a list, a
      dictionary or a tuple as its first parameter's type rejects where
      it is declared (GEN-38 proposes the code). So does a candidate of
-     `setattr_` that writes a native type there (GEN-19c), and one of
-     either identity that writes the `T?` or the `result` of one of
-     these types (GEN-19e). Core's own candidates of either identity do
-     not reject.
+     `setattr_` that writes there a native type (GEN-19c), or the `T?`
+     or the `result` of a struct, an `error` or a native type, and one
+     of `setitem_` that writes the `T?` or the `result` of a list, a
+     dictionary or a tuple, as GEN-19e has it of the read identities.
+     Core's own candidates of either identity do not reject.
   5. A place whose root is read-only, a `let`, a parameter that is not
      `var` or an iteration binding, rejects as EXPR-3 has it
      (`binding.immutable`).
