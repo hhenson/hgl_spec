@@ -285,8 +285,9 @@ CTRL-9 places the opening brace of an `if`, `for`, `switch`, `when`, or
   passes, their order and what each binds stay as they were, and after the
   loop the place holds what the body gave it. This holds in a value
   function (CTRL-12), in a hook over a `state` as over any other value
-  (CTRL-8), in a composition loop over an ordinary value (CTRL-15), and in
-  a loop form (EXPR-17). A range's bounds are held likewise (EXPR-16).
+  (CTRL-8), in a composition loop over an ordinary value (CTRL-15), in a
+  loop form (EXPR-17), and in a source's `for` (SOURCE-1). A range's
+  bounds are held likewise (EXPR-16).
   Over a connection, a composition loop's passes are over the connection
   the expression gave: a body that rebinds the `var` it read rebinds the
   `var` and no pass (EXPR-15).
@@ -634,7 +635,8 @@ proposed, but for the sentences of SOURCE-2 and SOURCE-3 that begin
   nothing else; the block is `{ ... }`, a `while`, or a `for`. Its
   statements may use `const` configuration, `if`, `while`, and `for`. A
   `let` there holds a working value and is evaluated again on each pass of
-  a loop; a source declares no `var`. A source has no `when`. A source
+  a loop, and a `for` evaluates the expression after `in` once
+  (CTRL-17); a source declares no `var`. A source has no `when`. A source
   declares a result, which is what it exists to publish: one with no
   result arrow rejects. Proposed: with the code `source.result`. `stop`, where
   present, always runs when the node ends, whatever state the generator is
