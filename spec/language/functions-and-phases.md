@@ -3,10 +3,29 @@
 Status: agreed function roles, classification, defaults, lifting, and
 anonymous-function scope. The `ref` mode (FN-16) is agreed. FN-17, a
 parameter that takes a function, and the pack of FN-8 declared `for` one
-are agreed, but for each sentence of FN-17 that begins "Proposed:".
-FN-18, configuration parameters, is agreed, and so is FN-19, a pack as a
-value. The native endpoint packs of FN-8 are agreed. FN-20, what a
-declaration expects of a call, is agreed.
+are agreed. FN-18, configuration parameters, is agreed, and so is FN-19,
+a pack as a value. The native endpoint packs of FN-8 are agreed. FN-20,
+what a declaration expects of a call, is agreed. FN-21, that a parameter
+a function type writes is a plain one, is proposed. FN-22 and FN-23, how
+the alternatives of a `requires` (GEN-34) resolve against a function
+type, are proposed.
+
+## Terms
+
+Each term means what the rule named beside it defines. An entry is a
+short reading of that rule and adds none. A rule links a term where it
+first uses it.
+
+| Term | Reading | Rule |
+| --- | --- | --- |
+| Lifted | Of a value function or a value candidate called in composition with a temporal argument: it becomes a node, and its temporal arguments the node's inputs | FN-6 |
+| Pack | A parameter that captures the arguments the fixed parameters leave. A positional pack captures those given by position, all of one type, `values: ...i64`, or each of its own, `items: ...Ts`. A named pack captures those given by name, `named: ...{Fields}`, or those a call of a function parameter takes, `args: ...{As for f}` | FN-8 |
+| Type pack | A generic parameter written `...Ts`: a sequence of types. A pack written of one, `items: ...Ts` or `named: ...{Fields}`, binds it to the types of what it captures | GEN-1, FN-8 |
+| Key | What an entry of a pack is read by: its name, a constant `str`, or, for an entry that has no name, its position, a constant `i64` | GEN-17, FN-8 |
+| Function type | The type of a parameter that takes a function, written as a declaration's signature is: `fn(f64) -> f64` takes a function composed where a graph is built, and `const fn(f64) -> f64` a value function | FN-17 |
+| Template | A function type, read as the signature the function given must fit: its parameter types in order, the names it writes, and its result | FN-17 |
+| Bare | Of a generic function or an operator given to a parameter that takes a function: its name alone, `scale`, with no generic arguments written | FN-17 |
+| Pass | One turn of a loop that is unrolled where the program is compiled, a statement or a loop form: its body, or its expression, is taken once for each key, field, element or number the loop is over | CTRL-15, CTRL-16, EXPR-17, FN-19 |
 
 ## Grammar
 
@@ -158,52 +177,358 @@ Local source/native declaration matching is defined in the native chapter.
   functions obtain their parameter/result context, and their kind, from
   their accepting form, which a parameter of a function type is (FN-17);
   inference does not create a general callable value type.
-- **FN-8.** Packs capture, in order, the arguments the fixed parameters leave.
-  `...T` captures the positional ones: all of type T, or each of its own type
-  when T is a declared type pack. An ordinary named pack `...{Fields}`
-  captures each entry under its source name, where `Fields` is a type pack among the generic
-  parameters of the same declaration, named bare. Packs have no defaults,
-  cannot be const, and follow all fixed parameters. A declaration has at
-  most one positional pack and at most one named pack: a second of either
-  kind rejects (`pack.duplicate`), since nothing would say which of the
-  two an argument is for. Cardinality and
-  reflection follow the generic chapter.
-  A native value function may borrow endpoints in either pack. For an
-  ordinary payload type T, `args: ...endpoint<T>` takes positional
-  endpoints of T. For a type pack As of the declaration,
-  `args: ...endpoint<As>` takes one endpoint per position and binds As
-  to their payload types in order. For a type pack Ks of the declaration,
-  `kwargs: ...{endpoint<Ks>}` binds Ks to each named endpoint's payload
-  type under its original name, in argument order. `As[k]` or `Ks[k]`
-  thus names the payload type at key `k` (GEN-17). Each borrow has the
-  lifetime of this call (TIME-9). The same matching and cardinality
-  rules apply, including when the other pack takes ordinary values or
-  there are fixed parameters. An empty capture binds an empty type pack
-  wherever its cardinality admits zero.
-  A named pack may be declared for a parameter that takes a
-  function (FN-17), `args: ...{As for f}`. It takes the arguments a call
-  of `f` takes, positional or named, matched to `f`'s parameters as that
-  call's are (EXPR-2, FN-4). The matching settles which parameter each
-  argument is for, and nothing of its type. An argument takes the name
-  of its parameter as its key (GEN-17), whether the call gave it by
-  position or by name; one that `f`'s own positional pack takes has no
-  name, and its key is its position in that pack. `Ps` has an entry at
-  each such position, of that pack's element type: as many as the call
-  gives the pack, and none where it gives none. One that `f`'s own
-  named pack takes keeps the name the call gives it as its key, and `Ps`
-  has an entry under that name, of the type that pack gives the entry:
-  the argument's own, where the pack is of a type pack. A function's own
-  pack has no entry in `Ps` otherwise. `As` holds, under each
-  key, the type of that argument, which
-  need not be the parameter's own: the declaration's `requires` says
-  what it may be (GEN-17). A parameter that has a default and is given no argument is
-  not in `As`. `without` names the parameters the matching leaves out,
-  which the declaration gives the function itself: one,
-  `args: ...{As for f without key}`, or several, `without key, index`.
-  Each name after it is a generic value parameter of the declaration: a
-  constant `str`, which is one parameter's name, or a constant
-  `set<str>`, which is the names of as many as it holds. A name `f` has
-  no parameter for leaves nothing out.
+- **FN-8.** A [pack](#terms) is a parameter that takes any number of
+  arguments: those the fixed parameters leave. A positional pack takes
+  the ones given by position, and a named pack the ones given by name.
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.packs
+
+  const fn sum(scale: i64, values: ...i64) -> i64 {
+      var total = 0
+      for value in values { total += value }
+      return total * scale
+  }
+
+  const fn count<...Ts>(items: ...Ts) -> i64 {
+      var n = 0
+      for arg in arg_keys(Ts) { n += 1 }
+      return n
+  }
+
+  const fn names<...Fields>(named: ...{Fields}) -> str {
+      var out = ""
+      for arg in arg_keys(Fields) { out += arg + " " }
+      return out
+  }
+
+  const fn both<...Ts, ...Fields>(label: str, items: ...Ts, named: ...{Fields}) -> str =>
+      label + " " + names(...named)
+
+  # expect-error(type, "pack.duplicate")
+  const fn two_packs(first: ...i64, second: ...str) -> i64 => 0
+
+  # expect-error(type, "pack.order")
+  const fn late(values: ...i64, scale: i64) -> i64 => 0
+
+  test packs {
+      assert sum(2, 3, 4) == 14
+      assert sum(2) == 0
+      assert count(1, "a", 2.5) == 3
+      assert names(bid: 1.0, size: 3) == "bid size "
+      assert both("q", 1, 2.5, size: 3, side: "bid") == "q size side "
+  }
+  ```
+
+  `sum` takes `2` as `scale`, and its pack takes what is left: `3` and
+  `4`, or nothing. `count`'s pack takes each argument with its own
+  type, so `Ts` is `i64`, `str` and `f64`. `names`'s pack takes `bid`
+  and `size` under the names the call writes. In `both` the positional
+  pack takes `1` and `2.5`, and the named pack `size` and `side`.
+  `two_packs` has two positional packs, and in `late` a fixed parameter
+  follows a pack.
+
+  1. Packs capture, in order, the arguments the fixed parameters leave.
+  2. `...T` captures the positional ones: all of type T, or each of its
+     own type when T is a declared [type pack](#terms).
+  3. An ordinary named pack `...{Fields}` captures each entry under its
+     source name, where `Fields` is a type pack among the generic
+     parameters of the same declaration, named bare. A name that is no
+     such type pack rejects (`pack.undeclared`).
+  4. Packs have no defaults (`pack.default`), cannot be const
+     (`pack.const`), and follow all fixed parameters (`pack.order`).
+  5. A declaration has at most one positional pack and at most one named
+     pack: a second of either kind rejects (`pack.duplicate`), since
+     nothing would say which of the two an argument is for.
+  6. Cardinality and reflection follow the generic chapter (GEN-10c,
+     GEN-17).
+  7. A native value function's packs may borrow endpoints (FN-8a). A
+     named pack may be declared for a parameter that takes a function
+     (FN-8b): FN-8c gives its keys, and FN-8d its `without`.
+
+  FN-8a. **Endpoint packs of a native value function.** A native value
+  function may borrow endpoints in either pack. It then reads of its
+  inputs what a value does not hold, as whether each is valid.
+
+  1. For an ordinary payload type T, `args: ...endpoint<T>` takes
+     positional endpoints of T.
+  2. For a type pack As of the declaration, `args: ...endpoint<As>`
+     takes one endpoint per position and binds As to their payload
+     types in order.
+  3. For a type pack Ks of the declaration, `kwargs: ...{endpoint<Ks>}`
+     binds Ks to each named endpoint's payload type under its original
+     name, in argument order.
+  4. `As[k]` or `Ks[k]` thus names the payload type at key `k` (GEN-17).
+  5. Each borrow has the lifetime of this call (TIME-9).
+  6. The same matching and cardinality rules apply, including when the
+     other pack takes ordinary values or there are fixed parameters.
+  7. An empty capture binds an empty type pack wherever its cardinality
+     admits zero.
+
+  Accepted illustration and deliberate rejections, complete module
+  (FN-3, FN-19c, TIME-9). Here the example native `count_ready` returns
+  the number of its borrowed inputs that are valid when called.
+
+  ```hgl
+  module examples.borrowed_packs
+
+  native const fn count_ready<...As, ...Ks>(
+      const label: str, args: ...endpoint<As>, kwargs: ...{endpoint<Ks>},
+  ) -> i64
+
+  native const fn inspect<...Vs, ...Ks>(values: ...Vs, inputs: ...{endpoint<Ks>}) -> i64
+
+  native const fn ready(args: ...endpoint<f64>) -> i64
+
+  fn count_inputs<...As, ...Ks>(args: ...As, kwargs: ...{Ks}) -> i64 {
+      when valid([]) {
+          return count_ready("quote", ...args, ...kwargs)
+      }
+  }
+
+  fn quote(price: f64, open_size: i64) -> i64 =>
+      count_inputs(price, size: open_size, side: "bid")
+
+  fn early(x: i64) -> i64 {
+      when modified(x) { return inspect(7, reading: x) }
+  }
+
+  fn none(x: f64) -> i64 {
+      when modified(x) { return count_ready("empty") + ready() }
+  }
+
+  fn literal(x: i64) -> i64 {
+      # expect-error(phase, "endpoint.argument")
+      when modified(x) { return inspect(7, reading: 3) }
+  }
+
+  fn mixed(x: f64, y: i64) -> i64 {
+      # expect-error(type, "type.mismatch")
+      when modified(x) { return ready(x, y) }
+  }
+
+  # expect-error(type, "endpoint.position")
+  const fn held(x: endpoint<i64>) -> i64 => 0
+
+  # expect-error(type, "endpoint.position")
+  native const fn lent(x: i64) -> endpoint<i64>
+  ```
+
+  In `quote` the native receives one positional endpoint of `f64` and
+  the named endpoints `size` of `i64` and `side` of `str`, in that
+  order. Once `price` and the constant input `side` have published, a
+  call returns 2 if `size` has never published, then 3 after it does.
+  The literal `"quote"` in the hook supplies the fixed constant
+  parameter. `inspect` takes ordinary positional values and borrowed
+  named inputs: in `early` it may borrow `x` before it is valid. In
+  `none` each pack captures nothing. `literal` gives the borrowed
+  position a literal (`endpoint.argument`, TIME-9), and `mixed` gives
+  `ready` an endpoint of `i64`. A result `-> endpoint<i64>`, or an
+  ordinary HGL parameter `x: endpoint<i64>`, puts the borrow outside
+  its admitted position (`endpoint.position`, TYPE-12). Conformance
+  planned.
+
+  FN-8b. **A pack declared for a function.** A named pack may be
+  declared for a parameter that takes a function (FN-17),
+  `args: ...{As for f}`. A declaration then takes a function together
+  with the arguments to call it with.
+
+  1. It takes the arguments a call of `f` takes, positional or named,
+     matched to `f`'s parameters as that call's are (EXPR-2, FN-4).
+  2. The matching settles which parameter each argument is for, and
+     nothing of its type.
+  3. `As` holds, under each [key](#terms) (FN-8c), the type of that
+     argument, which need not be the parameter's own: the declaration's
+     `requires` says what it may be (GEN-17).
+  4. A parameter that has a default and is given no argument is not in
+     `As`.
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.pack_for_function
+
+  const fn scaled(price: f64, factor: f64 = 2.0) -> f64 => price * factor
+
+  const fn given<R, ...Ps, ...As>(f: const fn(...{Ps}) -> R, args: ...{As for f}) -> str {
+      var out = ""
+      for arg in arg_keys(As) { out += arg + " " }
+      return out
+  }
+
+  const fn fits<R, ...Ps, ...As>(f: const fn(...{Ps}) -> R, args: ...{As for f}) -> bool
+      requires each arg in arg_keys(As) { As[arg] == Ps[arg] } => true
+
+  const fn surplus() -> bool {
+      # expect-error(type, "argument.unexpected")
+      return fits(scaled, 1.0, 2.0, 3.0)
+  }
+
+  const fn unknown() -> bool {
+      # expect-error(name, "argument.unknown")
+      return fits(scaled, rate: 1.0)
+  }
+
+  const fn missing() -> bool {
+      # expect-error(type, "argument.missing")
+      return fits(scaled)
+  }
+
+  const fn text() -> bool {
+      # expect-error(constraint, "requires.unmet")
+      return fits(scaled, "a")
+  }
+
+  test pack_for_function {
+      assert given(scaled, 1.0, 3.0) == "price factor "
+      assert given(scaled, 1.0, factor: 3.0) == "price factor "
+      assert given(scaled, 1.0) == "price "
+      assert given(scaled, "a") == "price "
+      assert fits(scaled, 1.0)
+  }
+  ```
+
+  `given` returns the keys of `As`. `1.0` and `3.0` are matched to
+  `price` and `factor` as the arguments of `scaled(1.0, 3.0)` are, by
+  position or by name. The call that gives `factor` nothing has no such
+  key (condition 4). `scaled` has no third parameter, none named
+  `rate`, and no default for `price`, so those three calls reject as
+  the calls of `scaled` would (condition 1). `given(scaled, "a")` is
+  accepted: `"a"` is for `price`, and `As` holds `str` under that key
+  (conditions 2 and 3). `fits` asks each argument to be of its
+  parameter's type, so there `"a"` rejects (`requires.unmet`, GEN-3).
+
+  FN-8c. **The keys of a pack declared for a function.** Each argument
+  such a pack takes has a key: the name of the parameter it is matched
+  to or, where `f`'s own positional pack takes it, a position. `Ps` is
+  the type pack the function type writes, `f: fn(...{Ps}) -> R`
+  (GEN-17).
+
+  1. An argument takes the name of its parameter as its key (GEN-17),
+     whether the call gave it by position or by name.
+  2. One that `f`'s own positional pack takes has no name, and its key
+     is its position in that pack.
+  3. `Ps` has an entry at each such position, of that pack's element
+     type: as many as the call gives the pack, and none where it gives
+     none.
+  4. One that `f`'s own named pack takes keeps the name the call gives
+     it as its key, and `Ps` has an entry under that name, of the type
+     that pack gives the entry: the argument's own, where the pack is
+     of a type pack.
+  5. A function's own pack has no entry in `Ps` otherwise.
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.pack_for_keys
+
+  const fn total(scale: f64, values: ...f64) -> f64 => scale
+
+  const fn tagged<...Fields>(first: i64, named: ...{Fields}) -> i64 => first
+
+  const fn keys_of<R, ...Ps, ...As>(f: const fn(...{Ps}) -> R, args: ...{As for f}) -> str {
+      var out = ""
+      for arg in arg_keys(As) {
+          if arg == 0 { out += "0 " } else if arg == 1 { out += "1 " } else { out += arg + " " }
+      }
+      return out
+  }
+
+  const fn fits<R, ...Ps, ...As>(f: const fn(...{Ps}) -> R, args: ...{As for f}) -> bool
+      requires each arg in arg_keys(As) { As[arg] == Ps[arg] } => true
+
+  const fn text() -> bool {
+      # expect-error(constraint, "requires.unmet")
+      return fits(total, 2.0, "a")
+  }
+
+  test pack_for_keys {
+      assert keys_of(total, 2.0, 3.0, 4.0) == "scale 0 1 "
+      assert keys_of(total, 2.0) == "scale "
+      assert keys_of(tagged, 1, label: "a", size: 2) == "first label size "
+      assert fits(total, 2.0, 3.0, 4.0)
+      assert fits(tagged, 1, label: "a")
+  }
+  ```
+
+  `2.0` is matched to `scale` and takes that name as its key, though
+  the call gave it by position. `3.0` and `4.0`, which `total`'s own
+  pack takes, have the keys 0 and 1, and `Ps` has an `f64` at each, so
+  `fits` holds for them and not for `"a"` at the key 0. With `2.0`
+  alone the pack takes nothing, and neither `As` nor `Ps` has a
+  position. `label` and `size` keep the names the call gives them.
+  `tagged`'s own pack is of a type pack, so `Ps` has `str` under
+  `label`, the argument's own type, and `fits` holds.
+
+  FN-8d. **`without`.** A pack declared for a function may leave out
+  parameters of that function, which the declaration gives the function
+  itself.
+
+  1. `without` names the parameters the matching leaves out, which the
+     declaration gives the function itself: one,
+     `args: ...{As for f without key}`, or several,
+     `without key, index`.
+  2. Each name after it is a generic value parameter of the
+     declaration: a constant `str`, which is one parameter's name, or a
+     constant `set<str>`, which is the names of as many as it holds.
+  3. A name `f` has no parameter for leaves nothing out.
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.pack_without
+
+  const fn labelled(key: str, price: f64, weight: f64 = 1.0) -> str => key
+
+  const fn rest<R, ...Ps, ...As, const skip: str = "key">(
+      f: const fn(...{Ps}) -> R, args: ...{As for f without skip},
+  ) -> str {
+      var out = ""
+      for arg in arg_keys(As) { out += arg + " " }
+      return out
+  }
+
+  const fn fewer<R, ...Ps, ...As, const skip: set<str>>(
+      f: const fn(...{Ps}) -> R, args: ...{As for f without skip},
+  ) -> str {
+      var out = ""
+      for arg in arg_keys(As) { out += arg + " " }
+      return out
+  }
+
+  const fn pair<R, ...Ps, ...As, const one: str, const two: str>(
+      f: const fn(...{Ps}) -> R, args: ...{As for f without one, two},
+  ) -> str {
+      var out = ""
+      for arg in arg_keys(As) { out += arg + " " }
+      return out
+  }
+
+  const fn named_key() -> str {
+      # expect-error(name, "argument.unknown")
+      return rest(labelled, key: "a", price: 2.5)
+  }
+
+  test pack_without {
+      assert rest(labelled, 2.5) == "price "
+      assert rest{skip: "price"}(labelled, "a") == "key "
+      assert rest{skip: "other"}(labelled, "a", 2.5) == "key price "
+      assert fewer{skip: ["key", "weight"]}(labelled, 2.5) == "price "
+      assert pair{one: "key", two: "price"}(labelled, 3.0) == "weight "
+  }
+  ```
+
+  Each function returns the keys of `As`. `rest` leaves out `key`
+  unless a call says otherwise, so `2.5` is the first argument left to
+  match, and is for `price`. With `skip` the name `price`, `"a"` is for
+  `key`. `labelled` has no parameter `other`, so that call leaves
+  nothing out. `fewer` leaves out both names of its set, and `pair` its
+  two names, so `3.0` is for `weight`. In `named_key` the matching has
+  no parameter `key` to give `"a"`, so the name is unknown there, as a
+  call of a function with no such parameter has it (FN-8b,
+  condition 1).
 - **FN-9.** Capabilities belong to nodes: a node declares each with `inject`
   and uses it in its hooks, and a source in its body (SOURCE-1). An
   application injects `global_state`, which it uses only to set the run's
@@ -380,84 +705,392 @@ Local source/native declaration matching is defined in the native chapter.
   rejected where the `return` would be; otherwise `out` of a `ref` result
   is as a `ref` parameter is: the endpoint operations take it,
   `delta_value` aside, and a read of its value rejects.
-- **FN-17.** A parameter may take a function. Its type is written
-  as a declaration's signature is: `f: fn(f64, f64) -> f64` takes a function
-  of two `f64` that gives an `f64`, one composed where a graph is built,
-  and `f: const fn(f64) -> f64` a value function. The argument is one of
-  three: the name of a declared function; the name of an operator, whose candidate the
-  function type's parameter types select (GEN-5); or an anonymous function,
-  which takes its parameter and result types from the function type
-  (FN-7), and its kind: its text says none. Given where `fn(...)` is
-  expected its body is composed where the graph is built, as a graph's
-  is, and may call a temporal function; given where `const fn(...)` is
-  expected its body is value code, and such a call rejects there
-  (`call.role`). A value function given where `fn(...)` is expected is lifted
-  there (FN-6); a temporal function given where `const fn(...)` is
-  expected rejects. The function given has the function type's parameter
-  types, in order, and its result type. A function type that writes no
-  result, `fn(i64)`, takes a function that gives none, and only such a
-  one: one that gives a result does not fit it (`type.mismatch`). One
-  whose result is a type parameter that admits none (GEN-1),
-  `fn(i64) -> R`, also takes a function that gives none, and binds R to
-  none; where R needs a type, a function that gives none does not fit
-  (`type.mismatch`). Where the function type's result is a type parameter
-  nothing else has resolved, an anonymous function that writes no result
-  gives what its body gives: the type of its value, `fn(x) => x + 1`, or
-  none where the body gives no value, `fn(x) => record(x)` for a `record`
-  that gives none. Among an operator's candidates what its body gives
-  selects (GEN-5, R5). Proposed: a parameter the
-  function type writes is a plain one, and the function given has a plain
-  parameter there. One it marks `var`, `const`, or `ref` does not fit the
-  template (`type.mismatch`): the body's call, `f(x)`, could not give it
-  the place, the constant, or the designation its mark requires (FN-15,
-  FN-1, FN-16). The parameters a named pack stands for (GEN-17) are taken
-  as they are, marks included, and a pack declared for the function gives
-  each its argument as a call of the function does (FN-8). A generic parameter of the
-  function type binds from the function given, as it binds from any
-  argument's type (GEN-2). A generic function is given with its generic
-  arguments, `scale<f64>`, a name with its generic arguments and no call
-  (`function_reference`), which is written only as such an argument, or
-  bare, `scale`: given bare, it takes them
-  from the function type, where that type's parameter and result types,
-  as the call's other arguments have resolved them, decide every one.
-  Where they do not, nothing is guessed: the call rejects
-  (`generic.unresolved`) and writes the arguments. An operator is given
-  in both ways too. `convert<f64>` supplies the first of its generic
-  parameters as a call does (GEN-8), the function type resolves the rest,
-  and its candidate is selected among those that fit both (GEN-5).
-  Where the function type takes its parameters as a pack (GEN-17),
-  `f: const fn(...{Ps}) -> f64`, the types that select are those the
-  call's other arguments give those parameters. Where they give none,
-  nothing selects, whether the operator has one candidate or several:
-  the call rejects (`generic.unresolved`). Proposed: where the
-  declaration's `requires` gives alternatives for how an argument's type
-  relates to its parameter's, GEN-34 selects the unique best alternatives
-  compatible with the complete function type and the types known across
-  the call. Proposed: a type from a less specific alternative may select a
-  candidate or resolve a generic where a more specific alternative would
-  contradict the known input or result types.
-  A function type is a template of the
-  signature it takes. Where it writes a parameter's name,
-  `fn(key: str, value: f64) -> f64`, the function given has a parameter
-  of that name at that position; where it writes none, `fn(str, f64) ->
-  f64`, the function's own names are free. A function that does not fit
-  the template rejects as a value of another type does (`type.mismatch`).
-  The function is known where the call is compiled.
-  A function type is written only as a parameter's type, and the argument
-  is none of a connection, a binding's value, or anything computed while
-  the program runs (`function.argument`). The one pack a function type
-  writes is a named pack, `fn(...{Ps})` (GEN-17): a positional pack
-  there, `fn(...Ts)`, rejects (`pack.function_type`). In the body the parameter is
-  called as the function it was given, `f(a, b)`, and is given on to
-  another parameter that takes a function; it is not read, stored, or
-  returned (`function.value`): `let g = f` rejects. When a pack declared
-  for a function (FN-8) supplies a whole function argument through
-  selection to its matched parameter in that function's call, the
-  selection passes on the function fixed at the call site. The receiving
-  parameter must take that function under this rule. The call gives its arguments by position, or by a name the
-  function type writes: the body knows the template and nothing of the
-  function given, so a name the type does not write names no parameter
-  (`argument.unknown`).
+- **FN-17.** A parameter may take a function, so that a declaration
+  calls or composes what its caller chooses. The function is fixed
+  where the call is compiled, and is no value.
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.function_parameters
+
+  const fn apply(f: const fn(i64) -> i64, x: i64) -> i64 => f(x)
+
+  const fn add_one(x: i64) -> i64 => x + 1
+
+  fn smoothed(price: f64) -> f64 {
+      state last: f64 = 0.0
+      when {
+          last = (last + price) / 2.0
+          return last
+      }
+  }
+
+  fn twice(f: fn(f64) -> f64, value: f64) -> f64 => f(f(value))
+
+  fn calmer(price: f64) -> f64 => twice(smoothed, price)
+
+  const fn computed(n: i64) -> i64 {
+      let g = n
+      # expect-error(type, "function.argument")
+      return apply(g, 2)
+  }
+
+  # expect-error(type, "pack.function_type")
+  const fn positional<...Ts>(f: const fn(...Ts) -> i64) -> i64 => 1
+
+  test function_parameters {
+      assert apply(add_one, 2) == 3
+      assert apply(fn(x) => x + 2, 3) == 5
+      assert eval calmer(price: [4.0, 8.0]) == [1.0, 3.0]
+  }
+  ```
+
+  `apply` takes a value function of one `i64`: `add_one`, or an
+  anonymous function, whose `x` is an `i64` from the parameter's type.
+  `twice` takes a function composed in a graph: `calmer` composes two
+  nodes of `smoothed`, each with its own state. In `computed`, `g`
+  holds a value. So it is in a function with a `let g = add_one`:
+  `apply(g, 2)` rejects there, since a binding holds no function
+  (`function.argument`).
+
+  1. Its type, a [function type](#terms), is written as a declaration's
+     signature is: `f: fn(f64, f64) -> f64` takes a function of two
+     `f64` that gives an `f64`, one composed where a graph is built,
+     and `f: const fn(f64) -> f64` a value function.
+  2. The argument is one of three: the name of a declared function; the
+     name of an operator, whose candidate the function type's parameter
+     types select (GEN-5); or an anonymous function, which takes its
+     parameter and result types from the function type (FN-7), and its
+     kind: its text says none.
+  3. The function is known where the call is compiled.
+  4. A function type is written only as a parameter's type, and the
+     argument is none of a connection, a binding's value, or anything
+     computed while the program runs (`function.argument`).
+  5. The one pack a function type writes is a named pack, `fn(...{Ps})`
+     (GEN-17): a positional pack there, `fn(...Ts)`, rejects
+     (`pack.function_type`).
+  6. What each kind takes is FN-17a's, and how the function given fits
+     the type FN-17b's and FN-17c's. A generic function or an operator
+     is given as FN-17d says, and a body uses the parameter as FN-17e
+     says.
+
+  FN-17a. **The kind: `fn` or `const fn`.** A `fn(...)` takes what a
+  graph composes, and a `const fn(...)` what computes a value. The kind
+  decides how the function given is taken.
+
+  1. An anonymous function given where `fn(...)` is expected has a body
+     that is composed where the graph is built, as a graph's is, and may
+     call a temporal function.
+  2. Given where `const fn(...)` is expected its body is value code,
+     and such a call rejects there (`call.role`).
+  3. A value function given where `fn(...)` is expected is
+     [lifted](#terms) there (FN-6).
+  4. A temporal function given where `const fn(...)` is expected rejects
+     (`type.mismatch`).
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.function_kinds
+
+  const fn apply(f: const fn(f64) -> f64, x: f64) -> f64 => f(x)
+
+  const fn double(x: f64) -> f64 => x + x
+
+  fn smoothed(price: f64) -> f64 {
+      state last: f64 = 0.0
+      when {
+          last = (last + price) / 2.0
+          return last
+      }
+  }
+
+  fn twice(f: fn(f64) -> f64, value: f64) -> f64 => f(f(value))
+
+  fn doubled(price: f64) -> f64 => twice(double, price)
+
+  fn steadier(price: f64) -> f64 => twice(fn(p) => smoothed(p) * 0.5, price)
+
+  const fn temporal() -> f64 {
+      # expect-error(type, "type.mismatch")
+      return apply(smoothed, 2.0)
+  }
+
+  const fn calls_temporal() -> f64 {
+      # expect-error(function-kind, "call.role")
+      return apply(fn(x) => smoothed(x), 1.5)
+  }
+
+  test function_kinds {
+      assert eval doubled(price: [1.0, 2.0]) == [4.0, 8.0]
+      assert eval steadier(price: [4.0, 8.0]) == [0.25, 0.75]
+  }
+  ```
+
+  `doubled` lifts the value function `double` twice (FN-6). In
+  `steadier` the anonymous function is given where `fn(f64) -> f64` is
+  expected, so its body is composed as a graph's is: each of the two
+  calls of it composes a node of `smoothed` and the halving of what
+  that publishes. `apply` expects a value function. `smoothed` is a
+  temporal one, and the anonymous function given to `apply` has a body
+  of value code that calls it.
+
+  FN-17b. **The template: parameter types and names.** A function type
+  is a [template](#terms) of the signature it takes. The function given
+  has its parameter types, and its parameter names where it writes
+  them.
+
+  1. The function given has the function type's parameter types, in
+     order, and its result type.
+  2. Where it writes a parameter's name,
+     `fn(key: str, value: f64) -> f64`, the function given has a
+     parameter of that name at that position; where it writes none,
+     `fn(str, f64) -> f64`, the function's own names are free.
+  3. A function that does not fit the template rejects as a value of
+     another type does (`type.mismatch`).
+  4. What a parameter the function given marks `var`, `const` or `ref`
+     fits is a proposal (FN-21).
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.function_template
+
+  const fn apply(f: const fn(i64) -> i64, x: i64) -> i64 => f(x)
+
+  const fn at_price(f: const fn(price: i64) -> i64, x: i64) -> i64 => f(x)
+
+  const fn add_one(x: i64) -> i64 => x + 1
+
+  const fn priced(price: i64) -> i64 => price * 2
+
+  const fn halved(x: f64) -> f64 => x / 2.0
+
+  const fn other_name() -> i64 {
+      # expect-error(type, "type.mismatch")
+      return at_price(add_one, 2)
+  }
+
+  const fn other_type() -> i64 {
+      # expect-error(type, "type.mismatch")
+      return apply(halved, 2)
+  }
+
+  const fn other_result() -> i64 {
+      # expect-error(type, "type.mismatch")
+      return apply(fn(x) => "a", 2)
+  }
+
+  test function_template {
+      assert apply(add_one, 2) == 3
+      assert apply(priced, 2) == 4
+      assert at_price(priced, 2) == 4
+  }
+  ```
+
+  `apply`'s type writes no name, so `add_one` and `priced` both fit
+  it. `at_price`'s is a tighter template: it takes a function whose
+  parameter is named `price`, which `priced` is and `add_one`, naming
+  its parameter `x`, is not. `halved` takes an `f64` where the template
+  has an `i64`, and the anonymous function gives a `str` where it has
+  an `i64`.
+
+  FN-17c. **The result.** A function type says whether the function it
+  takes gives a result, and of what type.
+
+  1. A function type that writes no result, `fn(i64)`, takes a function
+     that gives none, and only such a one: one that gives a result does
+     not fit it (`type.mismatch`).
+  2. One whose result is a type parameter that admits none (GEN-1),
+     `fn(i64) -> R`, also takes a function that gives none, and binds R
+     to none; where R needs a type, a function that gives none does not
+     fit (`type.mismatch`).
+  3. Where the function type's result is a type parameter nothing else
+     has resolved, an anonymous function that writes no result gives
+     what its body gives: the type of its value, `fn(x) => x + 1`, or
+     none where the body gives no value, `fn(x) => record(x)` for a
+     `record` that gives none.
+  4. Among an operator's candidates what its body gives selects (GEN-5,
+     R5).
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.function_results
+
+  const fn add_one(x: i64) -> i64 => x + 1
+
+  const fn record(x: i64) { }
+
+  const fn each_of(f: const fn(i64), x: i64) -> i64 {
+      f(x)
+      return x
+  }
+
+  const fn visited<R>(f: const fn(i64) -> R, x: i64) -> i64 {
+      f(x)
+      return x
+  }
+
+  const fn mapped<R>(f: const fn(i64) -> R, x: i64) -> R => f(x)
+
+  const fn gives_result() -> i64 {
+      # expect-error(type, "type.mismatch")
+      return each_of(add_one, 2)
+  }
+
+  const fn gives_none() -> i64 {
+      # expect-error(type, "type.mismatch")
+      return mapped(record, 2)
+  }
+
+  test function_results {
+      assert each_of(record, 2) == 2
+      assert visited(record, 2) == 2
+      assert visited(add_one, 2) == 2
+      assert visited(fn(x) => record(x), 2) == 2
+      assert mapped(fn(x) => x + 1, 2) == 3
+      assert mapped(fn(x) => "a", 2) == "a"
+  }
+  ```
+
+  `each_of`'s template writes no result, so it takes `record` and not
+  `add_one`. `visited` drops what `f` gives, so its `R` admits none:
+  it takes `record`, binding `R` to none, and `add_one`, and an
+  anonymous function whose body gives none. `mapped` returns an `R`,
+  which so needs a type, and `record` does not fit. Its anonymous
+  functions write no result: `R` is `i64` for `x + 1` and `str` for
+  `"a"`.
+
+  FN-17d. **A generic function, or an operator, given.** A generic
+  function or an operator is given with generic arguments written, or
+  [bare](#terms), where the function type must decide them.
+
+  1. A generic parameter of the function type binds from the function
+     given, as it binds from any argument's type (GEN-2).
+  2. A generic function is given with its generic arguments,
+     `scale<f64>`, a name with its generic arguments and no call
+     (`function_reference`), which is written only as such an argument,
+     or bare, `scale`.
+  3. Given bare, it takes them from the function type, where that
+     type's parameter and result types, as the call's other arguments
+     have resolved them, decide every one.
+  4. Where they do not, nothing is guessed: the call rejects
+     (`generic.unresolved`) and writes the arguments.
+  5. An operator is given in both ways too. `convert<f64>` supplies the
+     first of its generic parameters as a call does (GEN-8), the
+     function type resolves the rest, and its candidate is selected
+     among those that fit both (GEN-5).
+  6. Where the function type takes its parameters as a pack (GEN-17),
+     `f: const fn(...{Ps}) -> f64`, the types that select are those the
+     call's other arguments give those parameters.
+  7. Where they give none, nothing selects, whether the operator has
+     one candidate or several: the call rejects (`generic.unresolved`).
+  8. How the alternatives of a `requires` take part is a proposal
+     (FN-22, FN-23).
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.function_generic
+
+  const fn apply(f: const fn(i64) -> i64, x: i64) -> i64 => f(x)
+
+  const fn apply_to<V>(f: const fn(V) -> V, x: V) -> V => f(x)
+
+  const fn widened(f: const fn(i64) -> f64, x: i64) -> f64 => f(x)
+
+  const fn anything<R, ...Ps>(f: const fn(...{Ps}) -> R) -> i64 => 1
+
+  const fn inspect<...Ps>(f: const fn(...{Ps}) -> f64) -> i64 => 1
+
+  const fn scale<T>(x: T) -> T requires T in {i64, f64} { return x + x }
+
+  const fn undecided() -> i64 {
+      # expect-error(type, "generic.unresolved")
+      return anything(scale)
+  }
+
+  const fn unselected() -> i64 {
+      # expect-error(type, "generic.unresolved")
+      return inspect(convert)
+  }
+
+  test function_generic {
+      assert apply(scale<i64>, 2) == 4
+      assert apply(scale, 3) == 6
+      assert apply_to(scale, 3.5) == 7.0
+      assert widened(convert<f64>, 8) == 8.0
+      assert anything(scale<i64>) == 1
+  }
+  ```
+
+  Given bare to `apply`, `fn(i64) -> i64` leaves `scale` only `i64`
+  for its T. Given bare to `apply_to`, `3.5` makes V an `f64`, and so
+  T. `convert<f64>` writes the type converted to, and the function
+  type's `i64` resolves the other generic argument and selects the
+  candidate. `anything`'s function type takes any signature and so
+  decides nothing of `scale`'s T. `inspect`'s is a pack alone, with
+  nothing to select a candidate of `convert` by.
+
+  FN-17e. **The parameter in a body.** In the body the parameter stands
+  for the function it was given. The body calls it or gives it on, and
+  knows of it only what the function type writes.
+
+  1. In the body the parameter is called as the function it was given,
+     `f(a, b)`, and is given on to another parameter that takes a
+     function; it is not read, stored, or returned (`function.value`):
+     `let g = f` rejects.
+  2. When a pack declared for a function (FN-8) supplies a whole
+     function argument through selection to its matched parameter in
+     that function's call, the selection passes on the function fixed
+     at the call site. The receiving parameter must take that function
+     under this rule.
+  3. The call gives its arguments by position, or by a name the
+     function type writes: the body knows the template and nothing of
+     the function given, so a name the type does not write names no
+     parameter (`argument.unknown`).
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.function_body
+
+  const fn apply(f: const fn(i64) -> i64, x: i64) -> i64 => f(x)
+
+  const fn again(f: const fn(i64) -> i64, x: i64) -> i64 => apply(f, apply(f, x))
+
+  const fn named(f: const fn(x: i64) -> i64) -> i64 => f(x: 4)
+
+  const fn swapped(f: const fn(left: i64, right: i64) -> i64) -> i64 => f(right: 1, left: 5)
+
+  const fn add_one(x: i64) -> i64 => x + 1
+
+  const fn less(left: i64, right: i64) -> i64 => left - right
+
+  const fn unnamed(f: const fn(i64) -> i64) -> i64 {
+      # expect-error(name, "argument.unknown")
+      return f(4, x: 4)
+  }
+
+  const fn stored(f: const fn(i64) -> i64) -> i64 {
+      # expect-error(type, "function.value")
+      let g = f
+      return 1
+  }
+
+  test function_body {
+      assert again(add_one, 1) == 3
+      assert named(add_one) == 5
+      assert swapped(less) == 4
+  }
+  ```
+
+  `again` gives `f` on to `apply`, twice. `named` and `swapped` call
+  their parameter by the names its type writes. `unnamed`'s type writes
+  no `x`, so `x: 4` names no parameter there, though `add_one` names
+  its parameter so.
 - **FN-18.** A declaration may declare configuration parameters,
   in braces between its name and its parameters, where a call writes its
   configuration (EXPR-10):
@@ -492,34 +1125,222 @@ Local source/native declaration matching is defined in the native chapter.
   collide with one of the declaration's. A function that declares a
   configuration parameter with no default does not fit a function type
   (FN-17), which gives it none.
-- **FN-19.** A pack is a value where the program is
-  compiled. `args[arg]`, with `arg` a constant key, a name or a position
-  (GEN-17), is the entry under that key, of the type `As[arg]`; a key the
-  pack has not rejects (`pack.name`). A pack is made by a loop over keys:
-  `{for arg in arg_keys(Ps): expr}` has an entry under each key, the value
-  of the expression in that pass, with that pass's type. Where the
-  expression is an `if` on a constant (CTRL-16), or a chain of them by
-  `else if`, a pass in which every condition is false and the last `if`
-  has no `else` gives no entry: the pack has none under that key. Every
-  condition of such a chain is a constant. A pack is given
-  to a call with `...`, `f(...given)`, among whatever other arguments the
-  call writes, as a type pack is among type arguments (GEN-10). Its
-  entries are bound after those arguments: each under a
-  name to the parameter of that name, and those under positions, in
-  order, to the parameters nothing has yet given, from the first, the
-  callee's positional pack taking what remains. In a node hook, spreading a
-  temporal input pack into an endpoint pack gives each matched entry's
-  endpoint (TIME-9), including an input that is invalid. This binding
-  requires no payload read. An entry matched to an ordinary value
-  parameter follows the hook's payload-read rules (FN-3, TIME-1).
-  So an entry keeps the parameter the matching of FN-8 gave it. The call
-  is then checked as any other (EXPR-2): an entry that
-  names no parameter, a parameter given twice, and one left with nothing
-  reject as they do there. A struct's construction is such a call:
-  `point(...fields)` gives each entry under a name to the field of that
-  name, and an entry under a position rejects as a positional argument
-  does there (TYPE-5). A pack is bound with `let` and given to a
-  call; nothing else holds one, and none is a connection's value.
+- **FN-19.** A [pack](#terms) is a value where the program is
+  compiled. A body reads an entry of one, makes one, and gives one to a
+  call, so that a declaration passes on arguments it does not name.
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.pack_values
+
+  const fn scaled(price: f64, factor: f64) -> f64 => price * factor
+
+  const fn passed_on<R, ...Ps, ...As>(f: const fn(...{Ps}) -> R, args: ...{As for f}) -> R
+      requires each arg in arg_keys(As) { As[arg] == Ps[arg] }
+  {
+      let given = {for arg in arg_keys(Ps): args[arg]}
+      return f(...given)
+  }
+
+  const fn price_of<R, ...Ps, ...As>(f: const fn(...{Ps}) -> R, args: ...{As for f}) -> f64 =>
+      args["price"]
+
+  const fn rate_of<R, ...Ps, ...As>(f: const fn(...{Ps}) -> R, args: ...{As for f}) -> f64 =>
+      args["rate"]
+
+  const fn no_rate() -> f64 {
+      # expect-error(type, "pack.name")
+      return rate_of(scaled, 2.0, 4.0)
+  }
+
+  const fn stored<...Fields>(named: ...{Fields}) -> i64 {
+      # expect-error(type, "type.mismatch")
+      var held = named
+      return 1
+  }
+
+  test pack_values {
+      assert passed_on(scaled, 2.0, 4.0) == 8.0
+      assert passed_on(scaled, factor: 4.0, price: 2.5) == 10.0
+      assert price_of(scaled, 2.0, 4.0) == 2.0
+  }
+  ```
+
+  In `passed_on`, `given` has an entry for each parameter of `f`, and
+  `f(...given)` gives each as the named argument of its name: the first
+  call computes `scaled(price: 2.0, factor: 4.0)`. `args["price"]` is
+  the `f64` under that key. The pack `rate_of` is given for `scaled`
+  has no `rate`, so its instance rejects at the call. `stored` binds a
+  pack with `var`.
+
+  1. `args[arg]`, with `arg` a constant [key](#terms), a name or a
+     position (GEN-17), is the entry under that key, of the type
+     `As[arg]`; a key the pack has not rejects (`pack.name`).
+  2. A pack is bound with `let` and given to a call; nothing else holds
+     one, and none is a connection's value.
+  3. A pack is made as FN-19a says and given to a call as FN-19b says.
+     FN-19c says what giving one on is in a node hook.
+
+  FN-19a. **A pack made by a loop.** A loop over keys makes a pack,
+  with an entry for each key or, by an `if`, for some of them.
+
+  1. A pack is made by a loop over keys:
+     `{for arg in arg_keys(Ps): expr}` has an entry under each key, the
+     value of the expression in that [pass](#terms), with that pass's
+     type.
+  2. Where the expression is an `if` on a constant (CTRL-16), or a
+     chain of them by `else if`, a pass in which every condition is
+     false and the last `if` has no `else` gives no entry: the pack has
+     none under that key.
+  3. Every condition of such a chain is a constant.
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.pack_made
+
+  fn tagged<R, ...Ps, ...As, const key: str = "key">(
+      f: fn(...{Ps}) -> R,
+      args: ...{As for f without key},
+  ) -> R {
+      let given = {for arg in arg_keys(Ps):
+          if arg == key { "fixed" } else if arg in arg_keys(As) { args[arg] }}
+      return f(...given)
+  }
+
+  fn weighted(price: f64, weight: f64 = 1.0) -> f64 => price * weight
+
+  fn labelled(key: str, price: f64) -> str => key
+
+  fn two(price: f64) -> str => tagged(labelled, price)
+
+  fn four(price: f64) -> f64 => tagged(weighted, price)
+
+  test pack_made {
+      assert eval two(price: [1.5]) == ["fixed"]
+      assert eval four(price: [1.5]) == [1.5]
+  }
+  ```
+
+  In `tagged`, the pass for `key` takes the first branch alone, a
+  `str`, and reads no `args["key"]`, which the pack has not; the pass
+  for `price` takes the second (CTRL-16), so `two` composes
+  `labelled(key: "fixed", price: price)`. In `four`, `weight` is a
+  parameter of `weighted` that the call leaves out, so the pack `args`
+  has no such key: its pass takes no branch and gives no entry, and
+  `weighted` takes its own default.
+
+  FN-19b. **A pack given to a call.** `...` before a pack gives its
+  entries to a call as arguments: those under names by name, and those
+  under positions by position.
+
+  1. A pack is given to a call with `...`, `f(...given)`, among
+     whatever other arguments the call writes, as a type pack is among
+     type arguments (GEN-10).
+  2. Its entries are bound after those arguments: each under a name to
+     the parameter of that name, and those under positions, in order,
+     to the parameters nothing has yet given, from the first, the
+     callee's positional pack taking what remains.
+  3. So an entry keeps the parameter the matching of FN-8 gave it
+     (FN-8b).
+  4. The call is then checked as any other (EXPR-2): an entry that
+     names no parameter, a parameter given twice, and one left with
+     nothing reject as they do there.
+  5. A struct's construction is such a call: `point(...fields)` gives
+     each entry under a name to the field of that name, and an entry
+     under a position rejects as a positional argument does there
+     (TYPE-5).
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.pack_given
+
+  struct Point {
+      x: f64
+      y: f64
+  }
+
+  const fn scaled(price: f64, factor: f64) -> f64 => price * factor
+
+  const fn total(scale: f64, values: ...f64) -> f64 {
+      var sum = 0.0
+      for value in values { sum += value }
+      return sum * scale
+  }
+
+  const fn passed_on<R, ...Ps, ...As>(f: const fn(...{Ps}) -> R, args: ...{As for f}) -> R
+      requires each arg in arg_keys(As) { As[arg] == Ps[arg] }
+  {
+      let given = {for arg in arg_keys(Ps): args[arg]}
+      return f(...given)
+  }
+
+  const fn tripled<...Fields>(named: ...{Fields}) -> f64 => scaled(...named, factor: 3.0)
+
+  const fn doubled_sum<...Ts>(items: ...Ts) -> f64 => total(2.0, ...items)
+
+  const fn made<...Fields>(fields: ...{Fields}) -> Point => Point(...fields)
+
+  const fn placed<...Ts>(items: ...Ts) -> Point => Point(...items)
+
+  const fn twice_given() -> f64 {
+      # expect-error(name, "argument.duplicate")
+      return tripled(price: 2.0, factor: 4.0)
+  }
+
+  const fn left_out() -> f64 {
+      # expect-error(type, "argument.missing")
+      return tripled()
+  }
+
+  const fn unknown() -> f64 {
+      # expect-error(name, "argument.unknown")
+      return tripled(price: 2.0, rate: 1.0)
+  }
+
+  const fn by_position() -> Point {
+      # expect-error(type, "argument.unexpected")
+      return placed(1.0, 2.0)
+  }
+
+  test pack_given {
+      assert tripled(price: 2.0) == 6.0
+      assert doubled_sum(1.0, 3.0) == 8.0
+      assert doubled_sum() == 0.0
+      assert passed_on(total, 2.0, 1.0, 3.0) == 8.0
+      assert made(x: 1.0, y: 2.0) == Point(x: 1.0, y: 2.0)
+  }
+  ```
+
+  `tripled` writes `factor` itself and its pack gives `price`. In
+  `doubled_sum`, `2.0` is bound to `scale` first, and the entries at 0
+  and 1 go to `total`'s pack. In
+  `passed_on(total, 2.0, 1.0, 3.0)`, `2.0` is matched to `scale` and
+  takes that name as its key, and `1.0` and `3.0` have the keys 0 and 1
+  (FN-8c): `f(...given)` binds `scale` by its name, and then the
+  entries at 0 and 1 to `total`'s pack, so the call computes
+  `total(2.0, 1.0, 3.0)`. `made` gives `x` and `y` to the fields of
+  those names. The rejections, each at the call that makes the
+  instance (GEN-7): `factor` given twice, `price` left with nothing,
+  `rate` naming no parameter, and positions given to a struct.
+
+  FN-19c. **A pack given on in a node hook.** In a node hook, a pack of
+  temporal inputs given to an endpoint pack lends the inputs
+  themselves, and reads none of them.
+
+  1. In a node hook, spreading a temporal input pack into an endpoint
+     pack gives each matched entry's endpoint (TIME-9), including an
+     input that is invalid.
+  2. This binding requires no payload read.
+  3. An entry matched to an ordinary value parameter follows the hook's
+     payload-read rules (FN-3, TIME-1).
+
+  Accepted illustration: `count_inputs` of FN-8a's module. Its hook
+  gives `...args` and `...kwargs` to the endpoint packs of
+  `count_ready`, which so borrows `size` before it has published, and
+  counts it as not valid.
 - **FN-20.** A function or a candidate may state, after its signature and
   its `requires`, what it expects of a call:
   `expect places >= 0 raises "numeric.out_of_range"`, any number of
@@ -605,47 +1426,29 @@ Local source/native declaration matching is defined in the native chapter.
   declaration with no body, an operator's or a native one, takes no
   `expect`. `expect` is a contextual name (LEX-10): it begins a clause
   only here, and is an ordinary identifier everywhere else.
+- **FN-21.** Proposed: a parameter a function type writes (FN-17b) is
+  a plain one, and the function given has a plain parameter there.
 
-Accepted illustration, complete module (FN-3, FN-8, FN-19, TIME-9).
-Here the example native returns the number of its borrowed inputs that are
-valid when called.
+  1. One it marks `var`, `const`, or `ref` does not fit the template
+     (`type.mismatch`): the body's call, `f(x)`, could not give it the
+     place, the constant, or the designation its mark requires (FN-15,
+     FN-1, FN-16).
+  2. The parameters a named pack stands for (GEN-17) are taken as they
+     are, marks included, and a pack declared for the function gives
+     each its argument as a call of the function does (FN-8).
 
-```hgl
-module examples.borrowed_packs
-
-native const fn count_ready<...As, ...Ks>(
-    const label: str, args: ...endpoint<As>, kwargs: ...{endpoint<Ks>},
-) -> i64
-
-fn count_inputs<...As, ...Ks>(args: ...As, kwargs: ...{Ks}) -> i64 {
-    when valid([]) {
-        return count_ready("quote", ...args, ...kwargs)
-    }
-}
-
-fn quote(price: f64, open_size: i64) -> i64 =>
-    count_inputs(price, size: open_size, side: "bid")
-```
-
-The native receives one positional endpoint of `f64` and the named
-endpoints `size` of `i64` and `side` of `str`, in that order. Once
-`price` and the constant input `side` have published, a call returns 2
-if `size` has never published, then 3 after it does. The literal
-`"quote"` in the hook supplies the fixed constant parameter.
-
-Accepted signature fragment (FN-8), a native with ordinary positional
-values and borrowed named inputs:
-
-```hgl
-native const fn inspect<...Vs, ...Ks>(values: ...Vs, inputs: ...{endpoint<Ks>})
-```
-
-In a node hook with temporal input `x: i64`, `inspect(7, reading: x)`
-may borrow `x` before it is valid. Deliberate rejections during checking:
-`inspect(7, reading: 3)` gives the borrowed position a literal
-(`endpoint.argument`, TIME-9). A result `-> endpoint<i64>` or an
-ordinary HGL parameter `x: endpoint<i64>` puts the borrow outside its
-admitted position (`endpoint.position`, TYPE-12). Conformance planned.
+  Proposed illustration, bounded fragment, with `apply` of FN-17: a
+  function that marks its parameter does not fit a template that writes
+  a plain one. With `const fn bump(var count: i64) -> i64`,
+  `apply(bump, 2)` rejects (`type.mismatch`), since `apply`'s `f(x)`
+  gives no place.
+- **FN-22.** Proposed: where the declaration's `requires` gives
+  alternatives for how an argument's type relates to its parameter's,
+  GEN-34 selects the unique best alternatives compatible with the
+  complete function type (FN-17d) and the types known across the call.
+- **FN-23.** Proposed: a type from a less specific alternative (FN-22)
+  may select a candidate or resolve a generic where a more specific
+  alternative would contradict the known input or result types.
 
 Accepted illustration, complete module, configuration parameters (FN-18):
 
@@ -696,11 +1499,11 @@ not with `ref.position`, which `const fn sample(ref option: i64) -> i64 => 0`
 is given, and `fn held{var every: duration}(value: f64) -> f64 => value`
 with it and not with `parameter.var`. Conformance planned.
 
-Accepted illustration, complete module, ranges, loop forms and packs
-(EXPR-16, EXPR-17, FN-19, CTRL-16):
+Accepted illustration, complete module, ranges and loop forms (EXPR-16,
+EXPR-17):
 
 ```hgl
-module examples.pack_forms
+module examples.loop_forms
 
 const fn squares(n: i64) -> list<i64> => [for i in 0..<n: i * i]
 
@@ -711,71 +1514,17 @@ const fn below(n: i64) -> i64 {
 }
 
 fn doubled(prices: list<f64, 3>) -> list<f64, 3> => [for i in 0..<3: prices[i] * 2.0]
-
-fn scaled(price: f64, factor: f64) -> f64 => price * factor
-
-fn passed_on<R, ...Ps, ...As>(f: fn(...{Ps}) -> R, args: ...{As for f}) -> R
-    requires each arg in arg_keys(As) { As[arg] == Ps[arg] }
-{
-    let given = {for arg in arg_keys(Ps): args[arg]}
-    return f(...given)
-}
-
-fn tagged<R, ...Ps, ...As, const key: str = "key">(
-    f: fn(...{Ps}) -> R,
-    args: ...{As for f without key},
-) -> R {
-    let given = {for arg in arg_keys(Ps):
-        if arg == key { "fixed" } else if arg in arg_keys(As) { args[arg] }}
-    return f(...given)
-}
-
-fn weighted(price: f64, weight: f64 = 1.0) -> f64 => price * weight
-
-fn labelled(key: str, price: f64) -> str => key
-
-fn total(scale: f64, values: ...f64) -> f64 {
-    when {
-        var sum = 0.0
-        for value in values { sum += value }
-        return sum * scale
-    }
-}
-
-fn one(price: f64, factor: f64) -> f64 => passed_on(scaled, price, factor)
-
-fn two(price: f64) -> str => tagged(labelled, price)
-
-fn four(price: f64) -> f64 => tagged(weighted, price)
-
-fn three(a: f64, b: f64) -> f64 => passed_on(total, 2.0, a, b)
 ```
 
 `squares(4)` is `[0, 1, 4, 9]` and `below(4)` is 6: the range has 0 to
 3, and `squares(0)` is the empty list (EXPR-16, EXPR-17). `doubled` is
 unrolled where the graph is built, three multiplications whose
-connections are the entries of a `list<f64, 3>`. In `passed_on`, `given`
-has an entry for each parameter of `f`, and `f(...given)` gives each as
-the named argument of its name, so `one` composes `scaled(price: price,
-factor: factor)` (FN-19). In `tagged`, the pass for `key` takes the
-first branch alone, a `str`, and reads no `args["key"]`, which the pack
-has not; the pass for `price` takes the second (CTRL-16), so `two`
-composes `labelled(key: "fixed", price: price)`. In `four`, `weight`
-is a parameter of `weighted` that the call leaves out, so the pack `args`
-has no such key: its pass takes no branch and gives no entry, and
-`weighted` takes its own default. In `three`, `2.0` is
-matched to `scale` and takes that name as its key, though the call gave
-it by position, and `a` and `b`, which `total`'s own pack takes, have
-the keys 0 and 1: `arg_keys(Ps)` is `"scale"`, 0, 1. `f(...given)`
-binds `scale` by its name, and then the entries at 0 and 1 to what is
-left, `total`'s pack, so `three` composes `total(2.0, a, b)`.
+connections are the entries of a `list<f64, 3>`.
 Deliberate rejections:
-`let r = 0..<3`, a range bound as a value (EXPR-16); in a graph,
+`let r = 0..<3`, a range bound as a value (EXPR-16); and, in a graph,
 `[for i in 0..<n: prices[i]]` with `n` a parameter that is no constant,
 whose number of entries is not known where the graph is built
-(EXPR-17); `f(...given, price: other)` in `passed_on`, which gives
-`price` twice (`argument.duplicate`); and `args["rate"]` there, a name
-the pack has not (`pack.name`). Conformance planned.
+(EXPR-17). Conformance planned.
 
 Accepted declaration fragments, what a declaration expects of a call
 (FN-20):
@@ -1067,94 +1816,6 @@ a name already in scope (UNIT-12); a body reading a `var` local of the
 enclosing function uses a binding FN-14 excludes. Executable conformance is
 planned.
 
-Accepted illustration, complete module, parameters that take a function
-(FN-17):
-
-```hgl
-module examples.function_parameters
-
-const fn apply(f: const fn(i64) -> i64, x: i64) -> i64 => f(x)
-
-const fn add_one(x: i64) -> i64 => x + 1
-
-const fn scale<T>(x: T) -> T requires T in {i64, f64} { return x + x }
-
-const fn three() -> i64 => apply(add_one, 2)
-
-const fn four() -> i64 => apply(scale<i64>, 2)
-
-const fn five() -> i64 => apply(fn(x) => x + 2, 3)
-
-const fn apply_to<V>(f: const fn(V) -> V, x: V) -> V => f(x)
-
-const fn anything<R, ...Ps>(f: const fn(...{Ps}) -> R) -> i64 => 1
-
-const fn six() -> i64 => apply(scale, 3)
-
-const fn seven() -> f64 => apply_to(scale, 3.5)
-
-const fn widened(f: const fn(i64) -> f64, x: i64) -> f64 => f(x)
-
-const fn eight() -> f64 => widened(convert<f64>, 8)
-
-fn smoothed(price: f64) -> f64 {
-    state last: f64 = 0.0
-    when {
-        last = (last + price) / 2.0
-        return last
-    }
-}
-
-fn twice(f: fn(f64) -> f64, value: f64) -> f64 => f(f(value))
-
-fn calmer(price: f64) -> f64 => twice(smoothed, price)
-
-fn doubled(price: f64) -> f64 => twice(scale<f64>, price)
-
-fn steadier(price: f64) -> f64 => twice(fn(p) => smoothed(p) * 0.5, price)
-```
-
-`apply` takes a value function of one `i64`: `three()` is 3, `four()` is
-4, with `scale` given its generic argument, and `five()` is 5, the
-anonymous function taking `x` as an `i64` from the parameter's type.
-`six()` is 6: `scale` is given bare, and `fn(i64) -> i64` leaves only
-`i64` for its T. `seven()` is 7.0: `3.5` makes V an `f64`, and so T.
-`eight()` is 8.0: `convert` is an operator, given with the first of its
-generic arguments, the type it converts to; the function type's `i64`
-resolves the other and selects its candidate.
-`twice` takes a function composed in a graph: `calmer` composes two nodes
-of `smoothed`, each with its own state, and `doubled` lifts the value
-function `scale<f64>` twice (FN-6). In `steadier` the anonymous function
-is given where `fn(f64) -> f64` is expected, so its body is composed as a
-graph's is: each of the two calls of it composes a node of `smoothed`
-and the halving of what that publishes. Deliberate rejections:
-`apply(smoothed, 2)`, a temporal function where a value function is
-expected; `apply_to(fn(x) => smoothed(x), 1.5)`, an anonymous function
-given where a value function is expected, whose body is value code and
-calls a temporal function (`call.role`); `anything(scale)`, where the function type takes any signature
-and so decides nothing of `scale`'s T (`generic.unresolved`), and
-`anything(scale<i64>)` is accepted; `apply(fn(x) => "a", 2)`, whose result is no `i64`; and, in a
-function with a `let g = add_one`, `apply(g, 2)`, since a binding holds no
-function (`function.argument`). A function type that writes a name is a
-tighter template: `const fn at_price(f: const fn(price: i64) -> i64, x:
-i64) -> i64 => f(x)` takes a function whose parameter is named `price`,
-so `at_price(add_one, 2)` rejects, `add_one` naming its parameter `x`
-(`type.mismatch`), where `apply(add_one, 2)` is accepted. A function that
-marks its parameter does not fit a template that writes a plain one:
-with `const fn bump(var count: i64) -> i64`, `apply(bump, 2)` rejects
-(`type.mismatch`), since `apply`'s `f(x)` gives no place. A template
-that writes no result takes only a function that gives none: with
-`const fn each_of(f: const fn(i64), x: i64) => f(x)`,
-`each_of(add_one, 2)` rejects (`type.mismatch`). A body calls
-its parameter by the names its type writes and no others: `const fn
-named(f: const fn(i64) -> i64) -> i64 => f(x: 4)` rejects, the type
-writing no `x` (`argument.unknown`), though `add_one` names its parameter
-so; with `f: const fn(x: i64) -> i64` it is accepted. An operator given
-where the type is a pack alone has nothing to select its candidate by:
-with `const fn inspect<...Ps>(f: const fn(...{Ps}) -> f64) -> i64`,
-`inspect(convert)` rejects (`generic.unresolved`). Conformance
-planned.
-
 | Phase | A temporal argument denotes | Ordinary calls |
 | --- | --- | --- |
 | Composition | A typed connection | Describe graph work or lift a value helper |
@@ -1175,9 +1836,9 @@ test lifted_helper {
 }
 ```
 
-The function/lifting relationship is agreed. The eval assertion illustrates the
-proposed harness contract. Deliberate rejection: a temporal call placed inside
-`when`. Conformance is planned.
+The function/lifting relationship is agreed (FN-6), and so is the eval
+that asserts it (TST-5, TST-6). Deliberate rejection: a temporal call placed
+inside `when`. Conformance is planned.
 
 Accepted declaration fragments, a graph and what it admits of a connection
 (FN-3), with `scaled` and `scale` above:
