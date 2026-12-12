@@ -131,12 +131,10 @@ let px_b = quotes{path: "venue.b"}("ABC")
   exactly one response.
 - **SVC-8.** Owner: where several responses for one call site arrive in a
   cycle, they are delivered one in each cycle in arrival order, with an
-  option to take them as a list. Owner (review): that option is `burst` (or
-  `conflate`) applied to the request call, as for a channel:
-  `burst{max_burst: 100}(place(order))` gives
-  `atomic<list<response<Order, Ack>>>`. Without one of them, arrivals are
-  unrolled one per engine cycle however many there are, and however the
-  connector enqueued them (one by one or as a batch).
+  option to take them as a list. Owner (review): `burst` and `conflate`
+  apply to a channel call only, not to a request call. Responses are
+  unrolled one per engine cycle in arrival order, however many there are and
+  however they were enqueued (one by one or as a batch).
 
 ## Adaptors
 
@@ -349,6 +347,8 @@ struct MyFixLink : FixLinkConnector {
 
 ## Not decided in the session
 
+- The option of SVC-8 for taking responses as a list: whether it stays, and
+  its name (it is not `burst`).
 - How a generic interface and a generic adaptor resolve together.
 - How a client inside a `map` or `switch` child joins and leaves.
 - The grammar, and the diagnostic codes of each rejection named here.
