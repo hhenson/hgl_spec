@@ -138,6 +138,9 @@ argument for a parameter that takes a function (SVC-3a).
   `total.count += 1`, after its right operand is evaluated, and binds as
   EXPR-18 says. `+=` on a `var` of type `str` appends to it
   in place (TYPE-1).
+  The assignment of a served interface's output in an adaptor's body,
+  `ticks = x`, is none of this rule's: its name is no binding and no
+  place, and SVC-10 gives it.
 - **EXPR-4.** Ordinary values and temporal connections remain distinct. A graph
   binding denotes a connection without reading a payload. Reassigning a graph
   var changes the described connection; it creates neither mutable per-tick

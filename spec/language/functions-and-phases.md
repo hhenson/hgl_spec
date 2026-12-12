@@ -1161,7 +1161,10 @@ Local source/native declaration matching is defined in the native chapter.
   generic value parameter (GEN-6), and no name of the function's can
   collide with one of the declaration's. A function that declares a
   configuration parameter with no default does not fit a function type
-  (FN-17), which gives it none.
+  (FN-17), which gives it none. The `timeout` of a `request` and the
+  options of an adaptor are configuration parameters that are fixed
+  when the graph is built with `const` written or not, and are never
+  connections (SVC-7, SVC-10).
 - **FN-19.** A [pack](#terms) is a value where the program is
   compiled: a pack parameter in its body, or one the body makes. A body
   reads an entry of one, makes one, and gives one to a call, so that a
