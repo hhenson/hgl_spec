@@ -417,7 +417,7 @@ expression; group a constant expression that uses them as operand data.
   | Case | Rejects with | Sub-rule |
   | --- | --- | --- |
   | A struct's application: every argument or none | `generic.argument_count` | GEN-2a |
-  | A call: what decides a parameter, and in what order | `type.mismatch`; of an [operator](#terms), `operator.no_candidate` | GEN-2b |
+  | A call: what decides a parameter, and in what order | `type.mismatch`, `sequence.context_type`; of an [operator](#terms), `operator.no_candidate` | GEN-2b |
   | A result that is a type parameter, in a nullable place | `generic.unresolved` | GEN-2c |
   | The default of a generic value parameter | `requires.unmet`; of an operator, `operator.no_candidate` | GEN-2d |
   | A struct's constructor that writes no arguments | `type.mismatch` | GEN-2e |
@@ -513,8 +513,10 @@ expression; group a constant expression that uses them as operand data.
      abstract struct already decided. A parameter an argument
      decided as a list takes no list of another size: a `T` decided as
      a `list<i64>` takes no `list<i64, 1>`, and a `T` decided as a
-     `list<i64, 1>` takes no `list<i64>`. A declared `list<V>`
-     parameter takes a list of any size (TYPE-10).
+     `list<i64, 1>` takes no `list<i64>`. A declared `list<V>` parameter,
+     and one the call writes or its place expects as a `list<V>`,
+     takes a list of any size (TYPE-10): `same<list<i64>>(unsized,
+     short)` is accepted.
   4. Only an argument whose type is whole decides a parameter. A
      `([], [1])` is not whole, and parts of two arguments do not
      combine: `same(([], [1]), ([2.5], []))` rejects at each `[]`
@@ -1380,7 +1382,7 @@ expression; group a constant expression that uses them as operand data.
   | Step | A candidate outranks another where | Detail |
   | --- | --- | --- |
   | R1 | It takes the T of fewer `result` operands (ERR-15) | GEN-5f |
-  | R2 | It reads an [inline sequence](#terms) as a list where the other reads a set or a dictionary, or as the list its entries make where the other reads it as a list of another size | GEN-5g |
+  | R2 | It reads an [inline sequence](#terms) as a list where the other reads a set or a dictionary, or as the list its entries make where the other re-reads it as the fixed-size list a type parameter another argument decided gives it | GEN-5g |
   | R3 | It takes every [integer literal](#terms) as an `i64` where the other takes one as an `f64` | GEN-5h, GEN-5i, GEN-5j |
   | R4 | It takes every `T?` operand [whole](#terms) where the other [reads](#terms) the T of one (ERR-12) | GEN-5k |
   | R5 | It takes an argument as the type it is where the other widens it | GEN-5l, GEN-5m |
@@ -1794,15 +1796,20 @@ expression; group a constant expression that uses them as operand data.
   8. A parameter supplies its context whether or not its element types
      are bound (EXPR-9): a generic candidate is compared and warned of
      as any other.
-  9. Among the combinations condition 2 leaves, one outranks another
-     if it takes an inline sequence literal as the list its entries
-     make (EXPR-9) at one or more literals where the other takes it as
-     a list of a fixed size, and takes no literal as a list of a
-     fixed size where the other takes it as the list its entries make.
-     Two combinations that take every literal alike outrank neither,
-     and two that cross, each preferred at some literal, leave both
-     (condition 3). It is no choice between a list, a set and a
-     dictionary: it gives no warning.
+  9. This condition applies where the candidates supply list contexts
+     alone: the gate of condition 1 does not bound it. A candidate
+     re-reads a literal when a type parameter that another argument
+     decided gives it that argument's fixed-size list (GEN-2b): `rhs: T`
+     with `T` a `list<i64, 1>`. Among the combinations condition 2
+     leaves, one outranks another if it takes a literal as the list its
+     entries make (EXPR-9) where the other re-reads it, and re-reads no
+     literal where the other takes it as the list its entries make.
+     Combinations that take every literal alike outrank neither, and two
+     that cross leave both (condition 3). No warning is given.
+  10. A literal that a declared pattern types, `list<T, N>`,
+     `list<i64, 2>` or `list<T>`, is no re-reading: it is R6's
+     (GEN-5n), and a declared sized and a declared unsized reading are
+     one reading for conditions 2, 3 and 9.
 
   Accepted illustration and deliberate rejection, complete module:
 
@@ -1856,6 +1863,12 @@ expression; group a constant expression that uses them as operand data.
   const fn literals(unsized: list<i64>, short: list<i64, 1>) -> i64 {
       return same(short, [9]) + same([9], short) + same(unsized, short)   # 2 + 2 + 2
   }
+
+  operator shaped<T>(items: T) -> str
+  impl const fn shaped(items: list<i64>) -> str => "unsized"
+  impl const fn shaped(items: list<i64, 2>) -> str => "sized"
+
+  const fn declared() -> str => shaped([1, 2])   # "sized", by R6 (condition 10)
   ```
 
   In `same(short, [9])` the first candidate reads `[9]` as the
@@ -1863,7 +1876,9 @@ expression; group a constant expression that uses them as operand data.
   `list<i64>` its entries make: the second outranks it. In
   `same([9], short)` and `same(unsized, short)` the first argument
   decides `T` and `short` is another type (GEN-2b), so only the second
-  is admitted. The same three calls give 2 in either order.
+  is admitted. `same(short, unsized)` gives 2 as well. `shaped([1, 2])`
+  takes the literal from a declared type in each candidate, so
+  condition 9 does not rank them: R6 selects the sized one.
 
   Accepted illustration and deliberate rejection, bounded fragment of
   that module: calls that select a list and warn, and one that crosses.
@@ -6965,7 +6980,7 @@ expression; group a constant expression that uses them as operand data.
   element (condition 5), and `parsed(text)[0]` reads the element
   of a success, where `first("")` raises the failure. In `live_bid` the
   member selects the child `bid`, as it does of a `Quote`. Bounded
-  fragment, with these declarations: With
+  fragment, with these declarations: with
   `r` a `result<list<i64>, str>`, `r[0]` reads the list's element in a
   function that gives a `result<i64, str>`, and rejects in one that
   gives an `i64` (`result.propagation_type`, ERR-5).
