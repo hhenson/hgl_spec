@@ -148,7 +148,11 @@ let px_b = quotes{path: "venue.b"}("ABC")
 - **SVC-10.** Owner: one implementation may serve several interfaces, so an
   implementation is a declared unit, `adaptor name{options} serves a, b, c`,
   whose body is one graph. It reads each served interface's input by the
-  interface's name and assigns each one's output.
+  interface's name and assigns each one's output. Owner (review): each
+  served interface's output is assigned exactly once in the body; never
+  assigned, or assigned twice, is a compile error. The interface's name
+  gives read-only members: `keys` for a `subscribe`, `requests` for a
+  `request`, `status` for a `channel`.
 - **SVC-11.** Owner: an implementation is chosen only by `bind`, in an
   application file or in a test. `bind adaptor{options}` binds every
   interface it serves. `bind adaptor{options} at "path"` binds them on a
