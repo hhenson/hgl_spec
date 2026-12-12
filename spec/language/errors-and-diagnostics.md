@@ -418,11 +418,11 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | type | `list.size` | List size is not a nonnegative count (TYPE-10); size |
 | type | `generic.kind_conflict` | Generic parameter used as a type and as a value (GEN-13); later use |
 | type | `generic.kind_unresolved` | No field or constraint says what a struct's generic parameter is (GEN-13); parameter name |
-| type | `generic.argument_kind` | Generic argument is a value where the parameter is a type, or a type where it is a value (GEN-14); argument |
+| type | `generic.argument_kind` | Generic argument is a value where the parameter is a type, or a type where it is a value (GEN-14); a lone name of a constant, a generic value parameter, a local or a parameter in a type's place is this alone (GEN-14a); argument |
 | type | `generic.unresolved` | Call leaves a generic parameter of its callee unresolved (GEN-2, GEN-8); callee name |
 | type | `generic.instance_limit` | Instances of one generic declaration past the implementation's bound, as instances that never end when the program is compiled are (GEN-13); the call that makes the first of them |
 | type | `reading.limit` | Statement, or declaration in its expressions that no statement holds, past the implementation's bound on what it judges, for each candidate, of arguments that take their type from their place (EXPR-5); the statement, or the declaration's name |
-| type | `generic.argument_constant` | Call gives a generic value parameter of its callee no compile-time constant (GEN-8); argument |
+| type | `generic.argument_constant` | Call gives a generic value parameter of its callee no compile-time constant (GEN-8), and a type parameter's argument is never this (GEN-14a); argument |
 | constraint | `requirement.operand` | Argument of a named operator requirement that is a value or a set, where it is given types (GEN-16); the argument |
 | constraint | `requires.cycle` | Proposed: a test of a requirement that comes to a candidate whose `requires` it is already testing with the same types (GEN-16), with a negation on the way (GEN-24), or where a requirement tested on the way holds with that candidate left out and does not hold with it counted (GEN-10, GEN-16, GEN-24); the call or the requirement that began the whole test |
 | constraint | `requires.unmet` | Call of a function, or application of a struct, whose `requires` does not hold with its generic arguments (GEN-3, GEN-16), or, in a generic body, whose `requires` the body's stated requirements do not make known to hold (GEN-7, D3); the call or the application |
@@ -440,7 +440,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | type | `enum.duplicate_member` | Two members of an enum share a name (TYPE-7); later name |
 | type | `type.mismatch` | Value's type is not the type its place expects, nor a `T?` the place reads (ERR-12) or a result whose form it takes (ERR-5, ERR-15): an annotation, a `var`, a result, an operand, an element, an argument (EXPR-5); `null` written where the type has no `?` (TYPE-14), but as the default of a `signal` input, which is admitted (TYPE-12, UNIT-8), and as the argument of an optional `signal` input, which is omission (UNIT-8); a `return` that does not fit its function (FN-7), a value among them where a `ref` result takes an endpoint (FN-16); a list of another length than the size expected (TYPE-10); in the trace given to a parameter or a pack entry of `signal`, a cell that is not `true` or `_`, and the trace itself where it is not written out (TST-5); value |
 | type | `null.context_type` | `null` where nothing gives it a type (TYPE-14); the literal |
-| type | `sequence.context_type` | Sequence whose entries give no type, where none is expected (EXPR-9); the sequence |
+| type | `sequence.context_type` | Sequence whose entries give no type, where none is expected (EXPR-9), among them a part of an argument that decides no generic parameter (GEN-2b); the sequence |
 | type | `dict.duplicate_key` | Two keys of a dictionary written as pairs are the same constant (EXPR-9); the later key |
 | type | `set.duplicate_member` | Proposed: two entries of a set written out are the same constant (EXPR-9, EXPR-22); the later entry |
 | type | `format.syntax` | Proposed: a format string of core's in which a brace opens no place and closes none (core's FMT-3); the brace |
