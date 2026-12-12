@@ -114,6 +114,12 @@ let px_b = quotes{path: "venue.b"}("ABC")
   passed where a function is expected, `map(symbols, quotes)`. Options such
   as `path` or `timeout` are fixed where it is passed,
   `map(symbols, quotes{path: "venue.b"})`.
+- **SVC-3b.** Owner (review): generic interfaces are supported. A `bind`
+  binds either the generic implementation or one instantiation. When the
+  generic is bound, each point of use instantiates the generic
+  implementation for its type arguments. A binding may specialise the
+  implementation for given type arguments; the specialisation is used for
+  those, the generic for the rest.
 - **SVC-4.** Owner: a `feed` has no input and one output that every caller
   reads.
 - **SVC-5.** Owner: a `subscribe` gives a stream for each key. Callers with
@@ -136,10 +142,12 @@ let px_b = quotes{path: "venue.b"}("ABC")
   exactly one response.
 - **SVC-8.** Owner: where several responses for one call site arrive in a
   cycle, they are delivered one in each cycle in arrival order, with an
-  option to take them as a list. Owner (review): `burst` and `conflate`
-  apply to a channel call only, not to a request call. Responses are
-  unrolled one per engine cycle in arrival order, however many there are and
-  however they were enqueued (one by one or as a batch).
+  option to take them as a list. Owner (review): there is no list option:
+  a request call takes one request at a time and its responses are unrolled
+  one per engine cycle in arrival order, however many there are and however
+  they were enqueued (one by one or as a batch). The adaptor still sees its
+  outstanding requests together, as a dictionary by `request_id` (SVC-9).
+  `burst` and `conflate` apply to a channel call only.
 
 ## Adaptors
 
@@ -362,9 +370,6 @@ struct MyFixLink : FixLinkConnector {
 
 ## Not decided in the session
 
-- The option of SVC-8 for taking responses as a list: whether it stays, and
-  its name (it is not `burst`).
-- How a generic interface and a generic adaptor resolve together.
 - The grammar, and the diagnostic codes of each rejection named here.
 - The recording format of SVC-29 and its relation to core's `record` and
   `replay`.
