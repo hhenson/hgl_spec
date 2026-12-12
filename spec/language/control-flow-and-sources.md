@@ -635,7 +635,7 @@ proposed, but for the sentences of SOURCE-2 and SOURCE-3 that begin
   nothing else; the block is `{ ... }`, a `while`, or a `for`. Its
   statements may use `const` configuration, `if`, `while`, and `for`. A
   `let` there holds a working value and is evaluated again on each pass of
-  a loop, while a `for` evaluates the expression after `in` once
+  a loop, and a `for` evaluates the expression after `in` once
   (CTRL-17); a source declares no `var`. A source has no `when`. A source
   declares a result, which is what it exists to publish: one with no
   result arrow rejects. Proposed: with the code `source.result`. `stop`, where

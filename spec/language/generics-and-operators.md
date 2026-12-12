@@ -8887,8 +8887,8 @@ returning `dict<str, f64>`:
 `keyed(total, prices, costs)` gives `total` bare, and `costs` fits the
 `each`'s alternatives; the two that name `strip_null(Ps[arg])` supply
 nothing, `Ps[arg]` being unresolved (GEN-35). Of the two that remain, the
-more specific, `dict<K, Ps[arg]>`, resolves the type of `rhs` as `f64`,
-matched against the whole function type (FN-22), and the call selects the
+more specific, `dict<K, Ps[arg]>`, fits the complete function type (FN-22)
+and resolves the type of `rhs` as `f64`, and the call selects the
 candidate over two `f64`. In a place expecting
 `dict<str, dict<str, f64>>`, that candidate's result conflicts with the
 requested type. The next compatible

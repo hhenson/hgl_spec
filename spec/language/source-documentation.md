@@ -21,10 +21,10 @@ This is source-language documentation, distinct from specification authoring.
   contents are indented four spaces. Unknown headings remain prose. Structured
   keys must name real parameters, generics, requirements, or properties. A
   `Requires:` key is the requirement's text as written, and a `Properties:`
-  key is the property's declared name. A struct field is documented by its
-  own comment only (SDOC-1). Missing descriptions are permitted.
-  Documentation declares no new type, capability, property, constraint, or
-  runtime behavior.
+  key is the declared name of a property the operator's clauses record
+  (GEN-9). A struct field is documented by its own comment only (SDOC-1).
+  Missing descriptions are permitted. Documentation declares no new type,
+  capability, property, constraint, or runtime behavior.
 - **SDOC-4.** The public declaration owns public behavior. Selected implementations
   and parts may have their own documentation but cannot replace the interface's
   text. Preserve canonical identity, signature, source association, part, and
