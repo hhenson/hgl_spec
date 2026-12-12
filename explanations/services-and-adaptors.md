@@ -60,7 +60,7 @@ module market
 
 export feed ticks() -> Tick
 export subscribe quotes(key: str) -> f64
-export request place(order: Order) -> response<Order, Ack>
+export request place{timeout: duration = 5s}(order: Order) -> response<Order, Ack>
 
 channel fix_channel(send: Msg) -> Msg
 
@@ -90,7 +90,8 @@ A client calls an interface as it calls a function:
 ```hgl
 let last = ticks()
 let px = quotes("ABC")
-let ack = place{timeout: 5s}(order)
+let ack = place(order)                  // the declared 5 s time-out
+let ack_fast = place{timeout: 1s}(order)
 let px_b = quotes{path: "venue.b"}("ABC")
 ```
 
@@ -118,11 +119,12 @@ let px_b = quotes{path: "venue.b"}("ABC")
   that was sent and the outcome. Owner (review): the full form is
   `response<Req, Resp>`: `.request` is a `Req` and the outcome is a
   `result<Resp, error>`, using the built-in `error` (no error type
-  parameter). Architect: it reads as `result<R, error>`
-  with a `.request` property; a time-out, a rejection and a failed channel
-  are `Err`; user code holds no correlation id; the time-out is an option of
-  the call; the run, not the adaptor, enforces it, so that every request has
-  one response.
+  parameter). A time-out, a rejection and a failed channel are `Err`;
+  client code holds no correlation id. Owner (review): the time-out is a
+  configuration parameter of the `request` declaration with a default,
+  `request place{timeout: duration = 5s}(...)`, overridable at the call
+  (FN-18); the run, not the adaptor, enforces it, so that every request has
+  exactly one response.
 - **SVC-8.** Owner: where several responses for one call site arrive in a
   cycle, they are delivered one in each cycle in arrival order, with an
   option to take them as a list.
