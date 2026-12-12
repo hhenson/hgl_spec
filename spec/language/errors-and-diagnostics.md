@@ -351,8 +351,8 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | operator | `impl.unknown_operator` | Operator candidate names no operator (GEN-4); operator name |
 | operator | `impl.pack` | Proposed: a candidate declares a fixed parameter where its operator declares a pack (GEN-6, GEN-22); the parameter's name |
 | operator | `impl.parameter` | Proposed: a candidate writes for a parameter a type that is not the one its operator declares, or leaves out a `const` or a `var` its operator states (GEN-6, GEN-23); the parameter's name |
-| operator | `impl.member` | Proposed: a candidate of `getattr_` or of `setattr_` writes a struct or an `error` as its first parameter's type (GEN-19, GEN-20, GEN-37); that parameter's type |
-| operator | `impl.index` | Proposed: a candidate of `getitem_` or of `setitem_` declared outside core's mandatory module writes a list, a dictionary or a tuple as its first parameter's type (GEN-19, GEN-20, GEN-38); that parameter's type |
+| operator | `impl.member` | Proposed: a candidate of `getattr_` or of `setattr_` declared outside core's mandatory module writes a struct, an `error` or a native type, or the `T?` or the `result` of one, as its first parameter's type (GEN-19, GEN-20, GEN-37); that parameter's type |
+| operator | `impl.index` | Proposed: a candidate of `getitem_` or of `setitem_` declared outside core's mandatory module writes a list, a dictionary or a tuple, or the `T?` or the `result` of one, as its first parameter's type (GEN-19, GEN-20, GEN-38); that parameter's type |
 | operator | `impl.result` | Candidate's result is not the type its operator's declaration gives for the candidate's parameters, or is a result where it gives none (GEN-6); the result type |
 | operator | `impl.requires` | Candidate for types its operator's `requires` does not admit (GEN-6); the candidate's name |
 | operator | `impl.option_kind` | Candidate declares as a parameter an option that another candidate of its operator declares as a generic value parameter (GEN-6); the parameter's name |
@@ -468,7 +468,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | type | `for.sequence` | Proposed: `for` in a graph over a connection of a tuple, or over one of `list<T>`, `set<T>`, or `dict<K, V>`, whose members change while the program runs (CTRL-15); the sequence |
 | type | `struct.abstract` | Abstract struct constructed (TYPE-3); name |
 | type | `call.not_callable` | Call of a native type's name, which no call constructs (NATIVE-6); name |
-| name | `member.unknown` | Struct or `error` has no field, or enum no member, of the name, or of the constant number or name an enum is constructed from (EXPR-7, GEN-19, TYPE-7); name or constant |
+| name | `member.unknown` | Struct or `error` has no field, native type or `delta<T>` no property, or enum no member, of the name, or of the constant number or name an enum is constructed from (EXPR-7, GEN-19, NATIVE-6, TYPE-7, TYPE-16); name or constant |
 | operator | `operator.no_candidate` | Call of an operator, by symbol or by name, or an operator given where a function type is expected (FN-17), that no candidate admits (GEN-5), or, in a generic body, that its requirements make no candidate known to take (GEN-7, D2); the operator's symbol or name, where it is called or given |
 | operator | `operator.ambiguous` | Call of an operator that two most-specific candidates admit equally (GEN-5), or that one candidate admits by more than one choice of which results to take the value of, none taking fewer than the others (ERR-15); operator |
 | type | `default.order` | Parameter that may not be omitted follows one that may (UNIT-8); the later parameter |
