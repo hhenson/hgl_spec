@@ -517,6 +517,7 @@ Local source/native declaration matching is defined in the native chapter.
 
   test pack_without {
       assert rest(labelled, 2.5) == "price "
+      assert rest(labelled, "a", 2.5) == "price weight "
       assert rest{skip: "price"}(labelled, "a") == "key "
       assert rest{skip: "other"}(labelled, "a", 2.5) == "key price "
       assert fewer{skip: ["key", "weight"]}(labelled, 2.5) == "price "
@@ -525,9 +526,11 @@ Local source/native declaration matching is defined in the native chapter.
   ```
 
   Each function returns the keys of `As`. `rest` leaves out `key`
-  unless a call says otherwise, so `2.5` is the first argument left to
-  match, and is for `price`. With `skip` the name `price`, `"a"` is for
-  `key`. `labelled` has no parameter `other`, so that call leaves
+  unless a call says otherwise, so `price` is the first parameter left,
+  and `2.5` is for it. In the second call `"a"` is for `price` and
+  `2.5` for `weight`: the matching goes by the parameters left, not by
+  an argument's type (FN-8b, condition 2). With `skip` the name
+  `price`, `"a"` is for `key`. `labelled` has no parameter `other`, so that call leaves
   nothing out. `fewer` leaves out both names of its set, and `pair` its
   two names, so `3.0` is for `weight`. In `named_key` the matching has
   no parameter `key` to give `"a"`, so the name is unknown there, as a
