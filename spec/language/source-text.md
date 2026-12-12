@@ -129,6 +129,13 @@ endpoint delta error
   `case`, `default`, `in`, `each`, `without`, `unbounded`, `properties`,
   `associative`, `commutative`, `identity`, `suppress_warning`, and
   `timeout`;
+  `feed`, `subscribe`, `request`, `channel`, and `adaptor`, each where a
+  declaration begins, `adaptor` after `native` there too, `serves`, after
+  an adaptor's name and options, `bind`, where a statement of an
+  application or of a test begins and an adaptor's name or the braces of
+  its own options follow, and `at`, after what a `bind` names (SVC-2);
+  `burst` and `conflate`, as the callee of a call in an adaptor's body
+  (SVC-16);
   `arg_keys`, as the pack's keys written `arg_keys(Ps)` after `in` (GEN-17),
   and `strip_null`, as the type `strip_null(T)` in a `requires` (GEN-3d);
   the capability names (TIME-8); and the result forms `ok`, `err`, `is_ok`,

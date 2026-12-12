@@ -1,0 +1,791 @@
+# Services and adaptors
+
+Status: SVC-1 to SVC-25 and SVC-27 to SVC-31 are agreed. SVC-32, how an
+HGL adaptor that serves a channel reads and assigns it, SVC-33, how an
+adaptor reads the error of a failed channel, and SVC-34, the status of a
+channel an HGL adaptor serves, are proposed. No rule has the ID SVC-26.
+The [design note](../../explanations/services-and-adaptors.md) gives the
+reasons.
+
+## Terms
+
+Each term means what the rule named beside it defines. An entry is a
+short reading of that rule and adds none.
+
+| Term | Reading | Rule |
+| --- | --- | --- |
+| Interface | A declared name with a signature and no body, of one of four kinds: a `feed`, a `subscribe`, a `request` or a `channel` | SVC-2 |
+| Service | An interface that clients call: a `feed`, a `subscribe` or a `request` | SVC-2 |
+| Client | A call of a service | SVC-3 |
+| Adaptor | A declared implementation of interfaces: an HGL graph, or, for a channel, target code | SVC-10, SVC-30 |
+| Path | A compile-time `str` that names one instance of an interface | SVC-3 |
+| Instance | An interface, with its type arguments, at one path, or at none: its default instance | SVC-3 |
+| Bound | Of an instance: an adaptor that a `bind` names serves it | SVC-11 |
+| Arrival | A value that enters a run through a channel | SVC-16, SVC-19 |
+| Pending | Of an arrival: held by the run and not yet delivered | SVC-16 |
+| Feedback | An edge whose value is delivered in the cycle after the one it is published in | TIME-2 |
+| Depends | Of an output an adaptor assigns, on an input it reads: a path of connections in the adaptor's graph leads from the input to the output through no channel | SVC-23 |
+| Admission | The checks made before a run's graph starts | RUN-2 |
+
+## Grammar
+
+```ebnf
+interface_decl = [ "export" ], ( feed_decl | subscribe_decl | request_decl
+                               | channel_decl ) ;
+feed_decl = "feed", callable_name, [ generic_parameters ],
+            "(", ")", "->", type ;
+subscribe_decl = "subscribe", callable_name, [ generic_parameters ],
+                 "(", IDENTIFIER, ":", type, ")", "->", type ;
+request_decl = "request", callable_name, [ generic_parameters ],
+               configuration_parameters,
+               "(", IDENTIFIER, ":", type, ")", "->", type ;
+channel_decl = "channel", callable_name, [ generic_parameters ],
+               "(", [ IDENTIFIER, ":", type ], ")", [ "->", type ] ;
+adaptor_decl = [ "export" ], "adaptor", callable_name,
+               [ generic_parameters ], [ configuration_parameters ],
+               serves_clause, block ;
+native_adaptor_decl = [ "export" ], "native", "adaptor", callable_name,
+                      [ generic_parameters ], [ configuration_parameters ],
+                      serves_clause
+                    | "native", "adaptor", callable_name,
+                      [ generic_parameters ], [ configuration_parameters ],
+                      serves_clause, native_contract_body ;
+serves_clause = "serves", served, { ",", served } ;
+served = ( IDENTIFIER | qualified_name ), [ generic_arguments ] ;
+bind_statement = "bind", [ operator_configuration ], bind_target,
+                 [ "at", const_expression ] ;
+bind_target = ( IDENTIFIER | qualified_name ), [ generic_arguments ],
+              [ operator_configuration ] ;
+interface_reference = ( IDENTIFIER | qualified_name ), [ generic_arguments ],
+                      operator_configuration ;
+```
+
+`callable_name` and `qualified_name` are in
+[units and names](units-and-names.md), `configuration_parameters` in
+[functions](functions-and-phases.md), `generic_parameters` and
+`generic_arguments` in [generics](generics-and-operators.md),
+`operator_configuration` and `const_expression` in
+[expressions](expressions-and-bindings.md), `block` in
+[control flow](control-flow-and-sources.md), and `native_contract_body` in
+[native boundaries](native-boundaries.md). A call of an interface, a
+receiving form (SVC-16), a member read through an interface's name and
+the assignment of an output (SVC-10) are written with the productions of
+expressions. The first braces of a `bind_statement` are the options of
+`bind` itself (SVC-20), and those after the name the adaptor's (SVC-11).
+
+## Model
+
+| Construct | Role | Callers |
+| --- | --- | --- |
+| `feed` | No input, one shared output | Any number |
+| `subscribe` | A stream for each key; equal keys share one | Any number |
+| `request` | One request, one correlated response | Any number |
+| `channel` | The link to the outside: at most one input and one output | One, in an adaptor |
+| `adaptor ... serves ...` | An HGL graph that implements interfaces | |
+| `native adaptor ... serves ...` | Target code that implements a `channel` | |
+| `bind ... [at "path"]` | Chooses an implementation; in applications and tests only | |
+
+Accepted illustration, a fragment of a module `examples.market`, which
+also declares the structs `Tick`, `Order`, `Ack` and `Msg`, the graphs
+`outbound`, `ticks_of`, `quotes_of` and `acks_of`, and an entry
+`strategy` that it exports:
+
+```hgl
+export feed ticks() -> Tick
+export subscribe quotes(key: str) -> f64
+export request place{timeout: duration = 5s}(order: Order) -> response<Order, Ack>
+
+channel fix_channel(send: Msg) -> Msg
+
+export adaptor fix serves ticks, quotes, place {
+    let msgs = burst(fix_channel(outbound(place.requests, quotes.keys)))
+    ticks = ticks_of(msgs)
+    quotes = quotes_of(msgs, quotes.keys)
+    place = acks_of(msgs)
+}
+
+export native adaptor fix_socket{host: str, port: i64} serves fix_channel
+```
+
+Accepted illustration, an application over it, which binds the adaptor
+and its channel twice, once at the default instance and once at a path:
+
+```hgl
+application examples.market.live
+
+use examples.market as market
+
+bind market::fix
+bind{max_pending: 10_000} market::fix_socket{host: "fix.example", port: 9876}
+bind market::fix at "venue.b"
+bind market::fix_socket{host: "fix-b.example", port: 9876} at "venue.b"
+
+run market::strategy()
+```
+
+Accepted illustration, a fragment of a graph of that module, with
+`order` a connection of `Order`. A client calls a service as it calls a
+function:
+
+```hgl
+let last = ticks()
+let px = quotes("ABC")
+let ack = place(order)
+let ack_fast = place{timeout: 1s}(order)
+let px_b = quotes{path: "venue.b"}("ABC")
+```
+
+`ack` is a connection of `response<Order, Ack>` under the declared
+time-out of five seconds, and `ack_fast` under one second. `px_b` reads
+the instance of `quotes` at `"venue.b"`, which the second `fix` serves
+through the channel bound at that path (SVC-12). Conformance planned.
+
+## Interfaces
+
+- **SVC-1.** An adaptor implements interfaces, and nothing else is an
+  adaptor. What brings a value into a run from outside, or carries one
+  out, is an adaptor that serves a channel (SVC-13). What shares one
+  stream or one call among many graphs is an adaptor that serves a
+  service. An adaptor serves one interface or more.
+- **SVC-2.** The word that begins an [interface](#terms)'s declaration
+  names its kind: `feed`, `subscribe`, `request` or `channel`. The
+  declaration is a name with a signature, and has no body.
+
+  1. A `feed` has no parameter and a result type (SVC-4).
+  2. A `subscribe` has one parameter, its key, and a result type (SVC-5).
+  3. A `request` has one parameter, the request, the result type
+     `response<Req, Resp>` with Req its parameter's type, and the one
+     configuration parameter `timeout` (SVC-6, SVC-7). A result of
+     another type, or with another Req, rejects.
+  4. A `channel` has at most one parameter and at most one result type
+     (SVC-14), and no configuration parameter (SVC-15).
+  5. A `feed` and a `subscribe` declare no configuration parameter, and a
+     `request` no other than `timeout`. A parameter is a plain one: it
+     has no `const`, `var` or `ref` mark and no default, and is no pack
+     and takes no function. Each of these rejects where it is declared.
+  6. An interface is declared where a function is, in a module or an
+     application, and is private unless exported, as a function is
+     (UNIT-3). Its name is a declaration's (UNIT-5, UNIT-12). A `channel`
+     takes `export` as the others do.
+  7. `feed`, `subscribe`, `request`, `channel` and `adaptor` are each a
+     keyword only where a declaration begins, and `serves`, `bind` and
+     `at` only in their places in an adaptor's declaration and in a
+     `bind` (LEX-10). Everywhere else each is an ordinary name:
+     `fn feed() -> i64` declares a function.
+- **SVC-3.** An interface's identity is nominal, `(module, name)`, as an
+  operator's is (GEN-4). A [path](#terms) tells one bound
+  [instance](#terms) of it from another.
+
+  1. A call of an interface takes the option `path` in its configuration
+     (EXPR-10): `quotes{path: "venue.b"}(key)`. No declaration writes
+     `path`: every interface has it, and an interface that declares a
+     configuration parameter of that name rejects.
+  2. A `path` is a `str` and a compile-time constant (GEN-8, UNIT-13), a
+     literal or a constant, in a call's `{path: ...}` and after a
+     `bind`'s `at` alike (SVC-11). A value known only when the graph is
+     built, a `const` parameter among them, rejects.
+  3. A call that writes no `path` names the interface's default instance,
+     but for a channel called by an adaptor bound at a path (SVC-12).
+  4. So every instance a program calls is known when its run is admitted
+     (SVC-11).
+  5. A call of a [service](#terms) is written where a call of a temporal
+     function is, in composition, with its argument checked as a call's
+     is (EXPR-2). In value code and in a hook it rejects (`call.role`).
+
+  SVC-3a. **A service as a function.** A service is to its callers what
+  any function is, as an operator is: it fits a function type (FN-17) and
+  is given where a function is taken.
+
+  1. A service fits the template of its parameter and its result type
+     (FN-17b): `quotes` fits `fn(str) -> f64` and `fn(key: str) -> f64`,
+     `ticks` fits `fn() -> Tick`, and `place` fits
+     `fn(Order) -> response<Order, Ack>`.
+  2. It is given by its name, `map(quotes, symbols)` for a `symbols` of
+     `list<str>`, and is composed once for each call the taking function
+     makes: each is a client.
+  3. Its options are fixed where it is given, in braces after the name,
+     `map(quotes{path: "venue.b"}, symbols)`: an `interface_reference`,
+     which is written only as such an argument. Given by its name alone
+     it has its default instance, and a `request` its declared time-out.
+  4. Given where `const fn(...)` is expected it rejects (`type.mismatch`,
+     FN-17a).
+  5. A channel is given to no parameter: it is only called, in an
+     adaptor's body (SVC-13).
+
+  SVC-3b. **Generic interfaces.** An interface may declare generic
+  parameters (GEN-1), and an adaptor serves it generically or for given
+  type arguments.
+
+  1. A call resolves the interface's generic arguments as any call does
+     (GEN-2, GEN-8): `latest<f64>("a")`.
+  2. An adaptor that declares generic parameters serves an interface
+     with them, `adaptor store<T> serves latest<T>`. Each generic
+     parameter of an adaptor stands in the type arguments of an
+     interface it serves, or it rejects. An adaptor also serves one
+     instantiation, `adaptor counts serves latest<i64>`.
+  3. `bind store` binds the generic implementation: every instantiation
+     of each interface it serves. `bind store<f64>` binds one.
+  4. Where the generic implementation is bound, each use instantiates
+     it for its type arguments. Clients with the same type arguments at
+     one path share one graph of it.
+  5. A binding for given type arguments, `bind store<f64>` or
+     `bind counts`, specialises: it serves the instances with those type
+     arguments, and a generic binding of the same path serves the rest.
+     Two bindings for the same type arguments, or two generic ones, are
+     two adaptors serving one instance (SVC-11).
+
+  Accepted illustration, bounded fragments, with bodies left out. A
+  module declares:
+
+  ```hgl
+  export subscribe latest<T>(key: str) -> T
+  export adaptor store<T> serves latest<T> { /* a graph for any T */ }
+  export adaptor counts serves latest<i64> { /* a graph for i64 alone */ }
+  ```
+
+  Under `bind store` and `bind counts`, `latest<i64>("a")` is served by
+  `counts` and `latest<f64>("a")` by `store` instantiated for `f64`.
+  Under `bind store<f64>` alone, `latest<str>("a")` is called and not
+  bound, and admission fails (SVC-11). Conformance planned.
+- **SVC-4.** A `feed` has no input and one output, which every client
+  reads. `ticks()` is the same connection in every graph that calls one
+  instance: what the adaptor assigns (SVC-9), valid and ticking alike for
+  all. A client that is built while the run is under way reads what the
+  feed then holds, as any input bound to a valid endpoint does (CTRL-2).
+- **SVC-5.** A `subscribe` gives a stream for each key, and clients with
+  equal keys share it.
+
+  1. The key is a temporal input, as a parameter of a temporal function
+     is. A client joins the key its argument holds. When the argument's
+     value changes, the client leaves that key and joins the new one
+     (SVC-9).
+  2. Two keys are equal where a set holds them as one member (TYPE-1).
+  3. A client's result is the stream of its key: the entry for that key
+     of the dictionary the adaptor assigns (SVC-9), and not valid while
+     the dictionary has none.
+  4. The key's type is one a `set` takes: a type that holds an `f64` at
+     any depth is no key, and the declaration rejects (`key.unstable`,
+     TYPE-1).
+  5. A `subscribe` is also the form for a stream made for one user: the
+     key is that user's request value.
+- **SVC-6.** A `request` is a request and its reply. Each tick of the
+  argument is one request, the argument's whole value in that cycle, and
+  has exactly one response (SVC-7). A tick of a value equal to the one
+  before is another request. The parameter's type is the plain request
+  type: no marker type wraps it.
+- **SVC-7.** A call of a `request` gives a connection of
+  `response<Req, Resp>`, which holds the request that was sent and its
+  outcome.
+
+  1. `response<Req, Resp>` is core's type. Its `.request` is the Req
+     sent, and its `.outcome` a `result<Resp, error>`, read as any such
+     result is (ERR-3, ERR-5, ERR-15). The error type is the built-in
+     `error`: the response has no error type parameter.
+  2. A time-out, a rejection by the adaptor, and a failed channel that
+     the adaptor reports (SVC-17) are each an `Err`.
+  3. Client code holds no correlation id: the response carries its
+     request.
+  4. A `request` declares the configuration parameter `timeout`, a
+     `duration` with a default,
+     `request place{timeout: duration = 5s}(order: Order) -> ...`. A
+     call may give another, `place{timeout: 1s}(order)` (FN-18). The
+     value is fixed when the graph is built, as a `const` parameter's is
+     (FN-1). A `request` that declares no `timeout`, one of another
+     type, or one with no default rejects.
+  5. The run enforces the time-out, and no adaptor does: a request that
+     has no response when its time-out has passed is answered by the
+     run with an `Err`, at the request's evaluation time plus the
+     time-out. So every request has exactly one response. Core's
+     [services contract](https://github.com/hhenson/hgl_core/blob/main/spec/services.md)
+     gives the type and the error of a time-out (CSVC-7).
+- **SVC-8.** The responses of one call are delivered one in each cycle,
+  in the order they arrived. Where several arrive for one call in one
+  cycle, however the adaptor published them, one by one or together,
+  the first is delivered in that cycle and each later one in the cycle
+  after the one before it, which core schedules (CSVC-7). A call takes
+  one request at a time, and no option gives its responses as a list:
+  `burst` and `conflate` apply to a channel call alone (SVC-16). The
+  adaptor still reads its outstanding requests together (SVC-9).
+
+## Adaptors
+
+- **SVC-9.** An adaptor sees the clients of each service it serves
+  together, through that service's name.
+
+  | Kind | Reads | Assigns |
+  | --- | --- | --- |
+  | `feed ticks() -> T` | Nothing | A connection of T |
+  | `subscribe quotes(key: K) -> V` | `quotes.keys`, a `set<K>`: the keys in use | A `dict<K, V>`: the stream of each key |
+  | `request place(order: Req) -> response<Req, Resp>` | `place.requests`, a `dict<request_id, Req>`: the outstanding requests | A `dict<request_id, result<Resp, error>>`: an entry is the response of its request |
+
+  1. A key is in `keys` while one client or more holds it. A key that
+     the dictionary has and `keys` has not reaches no client.
+  2. A request is outstanding from when it is sent until it is answered
+     or times out, and then leaves `requests`. The adaptor learns of a
+     time-out as that removal.
+  3. A response is taken where its entry ticks. One for an id that is
+     not outstanding is dropped.
+  4. A client in a child that a `map` or a `switch` builds (CTRL-2,
+     CTRL-7) joins when the child is built and leaves when it is
+     removed. Its key leaves `keys` unless another client still holds
+     it. Its outstanding requests leave `requests` as a time-out's do,
+     and no response is delivered to a removed child. A `feed` has
+     nothing to join or leave.
+  5. `request_id` is core's opaque type: a dictionary key that is
+     compared, which a program neither constructs nor does arithmetic
+     on (CSVC-6). The run gives each request one.
+- **SVC-10.** An adaptor is a declared unit,
+  `adaptor name{options} serves a, b, c { ... }`, whose body is one graph
+  that serves every interface it names: one implementation may serve
+  several.
+
+  1. Its options are configuration parameters (FN-18). Each is fixed
+     when the graph is built, as a `const` parameter is (FN-1), read in
+     the body by its name, and given only where the adaptor is bound
+     (SVC-11).
+  2. Its body is composition, as a graph's is (FN-2, FN-9): a node-only
+     construct rejects there, and so does a `return`.
+  3. In the body the name of a served service gives its read-only
+     members, each a connection: `keys` for a `subscribe` and `requests`
+     for a `request` (SVC-9). The name of a channel the body calls gives
+     `status` (SVC-17). Any other member rejects, and so does a member
+     read through the name of an interface the adaptor neither serves
+     nor calls.
+  4. `name = expression` assigns the output of the served service
+     `name`, a connection of the type SVC-9 gives it. The assignment is
+     a statement of the body itself, in no block inside it.
+  5. Each served service's output is assigned exactly once. One never
+     assigned, or assigned twice, rejects.
+  6. `serves` names interfaces the adaptor's module declares or imports.
+     A name that is no interface, and an interface named twice, reject.
+  7. An adaptor is no function. It is not called and is given to no
+     parameter: only a `bind` names it. Its name is a declaration's
+     (UNIT-5, UNIT-12), private unless exported (UNIT-3).
+- **SVC-11.** A `bind` chooses the adaptor that serves an instance. It
+  is the only way to choose one, and stands only in an application and
+  in a test.
+
+  1. `bind adaptor{options}` binds the default instance of every
+     interface the adaptor serves, and `bind adaptor{options} at "path"`
+     their instances at that path (SVC-3).
+  2. In an application a `bind` stands among the statements between its
+     declarations and its run statement (UNIT-14). In a test it stands
+     after the test's declarations and before its other statements
+     (TST-3), and binds for the runs of that test only, each of its
+     evals and runs alike.
+  3. Nowhere else admits a `bind`. In a module it rejects
+     (`application.statement`), and in a function's body it rejects.
+  4. An adaptor's options are given only in a `bind`, in braces after
+     its name, as a call gives a function's configuration (EXPR-10,
+     FN-18): one that names no option rejects (`argument.unknown`), and
+     an option with no default left out rejects (`argument.missing`).
+     Each value is value code, evaluated once before the run's graph is
+     built, and read as a constant's is (UNIT-13, UNIT-14).
+  5. A call gives only the interface's own options, `path` and a
+     `request`'s `timeout`, and never an adaptor's.
+  6. What starts an application replaces an argument of its entry
+     (RUN-2), and no option of a `bind`.
+  7. [Admission](#terms) fails where an instance that is called is not
+     bound. An instance is called where a call that names it stands in
+     the graph of the run's entry, in a graph built from it, when the
+     run starts or while it is under way (CTRL-2, core's CRUN-7), or in
+     the body of a bound adaptor.
+  8. Admission fails where two bound adaptors serve one instance: one
+     interface with the same type arguments (SVC-3b) at one path.
+  9. The adaptor is named as any declaration of another module is, by
+     an import or an alias (UNIT-2), or is the application's or the
+     test's module's own.
+
+  Deliberate rejections, in the application of the model: with
+  `bind market::fix at "venue.b"` left out, `quotes{path: "venue.b"}`
+  is called and not bound (admission); a second `bind market::fix`
+  serves `ticks` twice at the default instance (admission);
+  `bind market::fix_socket{port: 9876}` leaves `host` out
+  (`argument.missing`); `bind market::fix{host: "h"}` names no option of
+  `fix` (`argument.unknown`); a `bind` after the run statement, and one
+  in the module (`application.statement`); and `quotes{host: "h"}("ABC")`
+  in a graph, an adaptor's option at a point of use
+  (`argument.unknown`). Conformance planned.
+- **SVC-12.** An adaptor bound at a path calls its channel at that path.
+  A channel call in its body that writes no `path` names the channel's
+  instance at the path the adaptor is bound at, the default instance
+  where it is bound at none, and one that writes a `path` names that
+  instance. In the model, `fix` at `"venue.b"` sends and receives
+  through the `fix_socket` bound at `"venue.b"`.
+
+## Channels
+
+- **SVC-13.** A `channel` is the only way an outside event enters a run.
+
+  1. A channel is called only in an adaptor's body, and in no function
+     that the body calls or writes, an anonymous one included. A call
+     anywhere else rejects.
+  2. An adaptor's body calls a given channel at most once.
+  3. A client never holds a channel: it goes through a `feed`, a
+     `subscribe` or a `request` of an adaptor that calls it.
+  4. An instance of a channel has one caller. Admission fails where two
+     bound adaptors call one instance.
+- **SVC-14.** A `channel` has at most one input and at most one output.
+  The adaptor that calls it chooses how to carry several kinds of
+  message, by an enum or a struct. A channel with no input is called
+  with no argument, `inbound()`. A call of one with no output is a
+  statement and gives no connection.
+- **SVC-15.** A `channel` declares a signature, and nothing of how it is
+  provided or received. It has no configuration parameter. The options
+  of a transport, a host or a port, belong to the native adaptor that
+  serves it (SVC-30), and the way it is received to the adaptor that
+  calls it (SVC-16).
+- **SVC-16.** The adaptor that calls a channel chooses how its
+  [arrivals](#terms) are received, where it writes the call.
+
+  | Use | Delivery | Type, for an output type R |
+  | --- | --- | --- |
+  | `fix_channel(x)` | One arrival in a cycle, each in a later cycle than the one before | R |
+  | `burst(fix_channel(x))` | All that is [pending](#terms), once in a cycle, in arrival order | `atomic<list<R>>` |
+  | `conflate(fix_channel(x))` | The most recent arrival when the cycle runs; the others pending are dropped | R |
+
+  1. `burst` and `conflate` are forms that take the channel call
+     itself, and no connection: each is the callee of a call, in an
+     adaptor's body, whose one argument is a channel call. Applied to
+     anything else, a binding that holds a channel call's result among
+     them, each rejects. In an adaptor's body the two names are these
+     forms and nothing else (LEX-10).
+  2. `burst` takes the option `max_burst`,
+     `burst{max_burst: 500}(fix_channel(x))`: an `i64` more than zero,
+     fixed when the graph is built. A cycle then takes at most that many
+     arrivals, the earliest, and the rest stay pending for the next
+     cycle and count against `max_pending` (SVC-20). With no
+     `max_burst` a cycle takes all that is pending.
+  3. `max_burst` is at most the `max_pending` of the channel's binding
+     (SVC-20). Admission fails otherwise: both are known then.
+     `max_pending` bounds what accumulates, and `max_burst` what one
+     cycle takes.
+  4. The adaptor that serves the channel does nothing for these: the
+     run applies them to the channel's pending arrivals. Core's
+     [services contract](https://github.com/hhenson/hgl_core/blob/main/spec/services.md)
+     says how (CSVC-3).
+  5. A channel with no output has nothing to receive: `burst` or
+     `conflate` of its call rejects.
+
+  Expected observation: three arrivals `a`, `b` and `c`, in that order,
+  are pending when a cycle runs, and none follows.
+
+  | Use | That cycle | The next | The one after |
+  | --- | --- | --- | --- |
+  | `fix_channel(x)` | `a` | `b` | `c` |
+  | `burst(fix_channel(x))` | `[a, b, c]` | No tick | No tick |
+  | `burst{max_burst: 2}(fix_channel(x))` | `[a, b]` | `[c]` | No tick |
+  | `conflate(fix_channel(x))` | `c` | No tick | No tick |
+
+  Conformance planned.
+- **SVC-17.** A channel reports the state of its link, so that the
+  adaptor that calls it sees it.
+
+  1. The adaptor reads it through the channel's name, as it reads
+     `quotes.keys`: `fix_channel.status`, a connection of core's enum
+     `channel_status` (CSVC-4).
+
+     | Member | Meaning |
+     | --- | --- |
+     | `not_connected` | Before the first connect, and after a clean close |
+     | `connecting` | The first attempt, and every reconnect |
+     | `connected` | Up |
+     | `failed` | Down; an `error` beside the status says why. The link may go back to `connecting` |
+
+  2. There is no member for a stopped link: no cycle runs after a run
+     stops (RUN-4, core's CRUN-2), so nothing could read it.
+  3. A channel's output type may be a `result<T, error>`, so that what
+     serves it reports an error of its own as an arrival. A full bound
+     on pending arrivals (SVC-20) that a native adaptor cannot handle is
+     a failure of the link: the status becomes `failed`, with the error
+     beside it (CSVC-4).
+  4. The run fails no request on a failed channel. The adaptor's graph
+     reads the status and answers its outstanding requests, and the run
+     guarantees the time-out only (SVC-7).
+- **SVC-18.** Sending a value on a channel says nothing of its delivery:
+  the call gives no receipt. Where a protocol has one, what serves the
+  channel sends it back as an arrival, and the adaptor's graph acts on
+  it.
+- **SVC-19.** An arrival never joins a cycle that is under way: it is
+  delivered in a later one. Arrivals of one channel are delivered in the
+  order they arrived. Core's
+  [services contract](https://github.com/hhenson/hgl_core/blob/main/spec/services.md)
+  gives the time of the cycle an arrival runs in (CSVC-1). How many
+  threads a target uses is not stated (RUN-5).
+- **SVC-20.** The run holds a channel's pending arrivals, and bounds how
+  many it holds. The bound is an option of `bind` itself, written in
+  braces after the word:
+  `bind{max_pending: 10_000} market::fix_socket{host: "fix.example", port: 9876}`.
+
+  1. `max_pending` is an `i64` more than zero, value code as an
+     adaptor's option is (SVC-11). It bounds the pending arrivals of the
+     channel instance the `bind` binds, alike where a native adaptor
+     serves it and where an HGL one does.
+  2. `bind` has no other option, and `max_pending` on a `bind` of an
+     adaptor that serves no channel rejects.
+  3. Core's contract gives the bound where none is written, and what an
+     offer at the bound does: it is refused or it waits, as what serves
+     the channel chooses (CSVC-2).
+- **SVC-32.** Proposed: an HGL adaptor that serves a channel reads what
+  is sent on it through the channel's name, as the member named for the
+  channel's parameter, `wire.send` for `channel wire(send: i64) -> i64`,
+  and assigns the channel's output as it assigns a service's (SVC-10),
+  `wire = ...`, once. Each tick of what it assigns is one arrival
+  (SVC-25). A channel with no parameter gives it no such member, and one
+  with no output is not assigned.
+- **SVC-33.** Proposed: the adaptor that calls a channel reads the error
+  beside a `failed` status (SVC-17) as `fix_channel.error`, a connection
+  of `error` that ticks in each cycle the status becomes `failed`.
+- **SVC-34.** Proposed: the status of a channel instance that an HGL
+  adaptor serves is `connected` from the start of the run, and does not
+  change.
+
+## Timing
+
+- **SVC-21.** A service adds the fewest cycles its adaptor's graph
+  allows. The adaptor's graph decides that number, and no call does: it
+  is the same for every client of an instance. SVC-22 to SVC-25 give it.
+- **SVC-22.** What an adaptor publishes reaches its clients in the cycle
+  it is published: the adaptor's nodes rank before the clients that read
+  them (TIME-2). A `feed`, and a stream that comes from a channel, add
+  no cycle. The response of a `request` answered in the graph is the
+  one exception (SVC-24).
+- **SVC-23.** What a client sends, a key or a request, reaches the
+  adaptor in the cycle it is sent, where that can close no cycle in the
+  graph. Where an output of the adaptor [depends](#terms) on the input,
+  the input arrives one cycle later.
+
+  1. An output depends on an input where a path of connections in the
+     adaptor's graph leads from the input's member, `keys` or `requests`
+     (SVC-9), to an expression the adaptor assigns. A path through a
+     channel call is none (SVC-25).
+  2. The outputs judged are all those the adaptor assigns, of the same
+     service as the input and of every other it serves: a client can
+     close a loop through two of them.
+  3. An input that some output depends on is delivered to the adaptor
+     through a [feedback](#terms) (TIME-2): the adaptor sees in one
+     cycle what was sent in the cycle before. Every other input it sees
+     in the cycle it is sent.
+  4. What a client's graph does with what it reads is not judged: the
+     delay is the adaptor's, the same for every client.
+- **SVC-24.** A `request` answered in the adaptor's graph always takes
+  two cycles, one on the request and one on the response. One that goes
+  out through a channel and whose reply comes back through it adds none.
+
+  | The output assigned for the `request` | The request reaches the adaptor | The response reaches the client |
+  | --- | --- | --- |
+  | Depends on its `requests` (SVC-23) | Through a feedback, in the next cycle | Through a feedback, in the cycle after the adaptor publishes it |
+  | Does not: the request goes out on a channel, or the response is not tied to it in the graph | In the cycle it is sent | In the cycle the adaptor publishes it; a reply that comes back through a channel is an arrival, in a later cycle than the request went out in (SVC-25) |
+
+  1. The two cycles are fixed, so that the count is the same for every
+     client and no cycle between graphs can form. An adaptor that
+     answers in the cycle it sees a request answers its client two
+     cycles after the request was sent.
+  2. An adaptor may itself call a `request` that another adaptor serves:
+     each such call is timed by this rule on its own.
+  3. The run inserts a feedback only in these places and in SVC-23's.
+     Source text writes none (EXPR-4).
+  4. Core schedules the cycle that delivers a fed-back value, one
+     smallest step after the cycle that published it (CSVC-5), so it
+     runs in simulation as it does in real time (core's CRUN-4).
+
+  In the model, `quotes` depends on `quotes.keys` through `quotes_of`,
+  so `fix` sees a new key one cycle after a client joins it. `place`
+  does not depend on `place.requests`: they reach `acks_of` only through
+  `fix_channel`, so a request goes out in the cycle it is sent and its
+  response is delivered in the cycle its reply arrives. Written
+  `place = acks_of(msgs, place.requests)`, the output would depend on
+  the requests, and both feedbacks would apply.
+- **SVC-25.** The output of a channel never depends on its input in the
+  same cycle, whether a native adaptor or an HGL one serves it. What is
+  sent on a channel reaches what serves it in the cycle it is sent, and
+  what that sends back is an arrival, delivered in a later cycle
+  (SVC-19). So an adaptor has the same cycle counts with its channel
+  served in HGL as it has with it served natively.
+
+Accepted illustration, complete module: three services answered in the
+graph, and their timing in simulation.
+
+```hgl
+module examples.services.desk
+
+export feed limit() -> i64
+export subscribe scaled(key: i64) -> i64
+export request doubled{timeout: duration = 1s}(value: i64) -> response<i64, i64>
+
+const fn tenfold(keys: set<i64>) -> dict<i64, i64> {
+    var entries: dict<i64, i64> = {:}
+    for key in keys { entries[key] = key * 10 }
+    return entries
+}
+
+const fn twice(value: i64) -> result<i64, error> => ok(value * 2)
+
+adaptor desk serves limit, scaled, doubled {
+    limit = 100
+    scaled = tenfold(scaled.keys)
+    doubled = map(twice, doubled.requests)
+}
+
+fn under(value: i64) -> bool => value < limit()
+
+fn looked_up(key: i64) -> i64 => scaled(key)
+
+fn asked(value: i64) -> i64 => doubled(value).outcome
+
+fn sent(value: i64) -> i64 => doubled(value).request
+
+test timing {
+    bind desk
+    assert eval under(value: [7, 200]) == [true, false]
+    assert eval looked_up(key: [3]) == [_, 30]
+    assert eval asked(value: [1, _, 5]) == [_, _, 2, _, 10]
+    assert eval sent(value: [1]) == [_, _, 1]
+}
+```
+
+`limit` is a constant, published when the graph starts, and reaches
+`under` in that cycle (SVC-22). `scaled` depends on `scaled.keys`, so
+`desk` sees the key 3 one cycle after `looked_up` joins it, and what it
+publishes then reaches the client in that cycle (SVC-23). `doubled`
+depends on `doubled.requests`: each request reaches `desk` in the next
+cycle and its response reaches `asked` in the cycle after (SVC-24).
+`asked` reads the outcome as its `i64` (ERR-15), and `sent` the request
+the response carries. Bound to an adaptor that never assigns an entry,
+`asked(value: [1])` has one response, an `Err`, one second after the
+request (SVC-7), and it fails the node that reads its `i64` there
+(ERR-15). Deliberate rejections: the test with no `bind`, where `limit`
+is called and not bound (admission, SVC-11); a second `scaled = ...` in
+`desk`, and `desk` with no `limit = ...` (SVC-10);
+`export subscribe priced(key: f64) -> f64` (`key.unstable`, SVC-5);
+`export request quick(value: i64) -> response<i64, i64>`, which declares
+no `timeout`, and `export request other{timeout: duration = 1s}(value: i64) -> i64`,
+whose result is no `response` (SVC-2); and
+`const fn direct() -> i64 => limit()`, a service called in value code
+(`call.role`, SVC-3). Conformance planned.
+
+## Simulation and tests
+
+- **SVC-27.** An adaptor that calls no channel is ordinary HGL. It runs
+  in simulation, under `eval`, as it runs in real time, and needs
+  nothing more: the `desk` module above.
+- **SVC-28.** A channel is stubbed by binding an HGL adaptor that serves
+  it. The adaptor that calls the channel runs unchanged, and a test
+  binds a stub the same way (SVC-11). Only a native adaptor cannot run
+  in simulation: one bound in a run written `eval` fails admission
+  (RUN-3, core's CRUN-4). Every other adaptor runs in simulation, a
+  channel served by an HGL adaptor included.
+- **SVC-29.** What crosses a `feed` or a `subscribe` may be recorded in
+  one run and replayed in another in its adaptor's place: for a `feed`
+  its output, and for a `subscribe` its keys and the dictionary
+  assigned. A `request` has no such wrapper: recorded replies match only
+  the requests that were recorded.
+
+Accepted illustration, complete module, but for the body of `echo`,
+which is a proposed illustration (SVC-32): a channel, the adaptor that
+calls it, a native adaptor for real time and an HGL one for simulation.
+
+```hgl
+module examples.services.wire
+
+export feed heard() -> i64
+
+channel wire(send: i64) -> i64
+
+export adaptor listener serves heard {
+    heard = wire(7)
+}
+
+export native adaptor socket{host: str, port: i64 = 9000} serves wire
+
+adaptor echo serves wire {
+    wire = wire.send
+}
+
+export fn listened() -> i64 => heard()
+
+test stubbed {
+    bind listener
+    bind echo
+    assert eval listened() == [_, 7]
+}
+```
+
+`listener` sends the constant 7 when the graph starts. `echo` sees it in
+that cycle and assigns it back, and that tick is an arrival: `heard`
+ticks in the next cycle, one smallest step later (SVC-25). With
+`socket` bound in `echo`'s place by an application that writes `run`,
+`listener` is unchanged, and `heard` ticks when the outside sends.
+Deliberate rejections: `bind socket{host: "wire.example"}` in place of
+`bind echo` in the test, a native adaptor under `eval` (admission,
+SVC-28); the test with `bind listener` alone, where `wire` is called
+and not bound, and one that binds both `echo` and `socket`, two adaptors
+serving `wire` (admission, SVC-11); `fn tapped() -> i64 => wire(1)`, a
+channel called outside an adaptor, and a second `wire(8)` in `listener`
+(SVC-13); `let got = wire(7)` followed by `heard = conflate(got)`, a
+form given a binding (SVC-16); and `channel wide(a: i64, b: i64) -> i64`
+(SVC-14). Conformance planned.
+
+## Native adaptors
+
+- **SVC-30.** `native adaptor name{options} serves a_channel` declares
+  an adaptor that target code implements. It follows the conventions of
+  a native declaration.
+
+  1. A native adaptor serves exactly one interface, a channel.
+  2. Its declaration has no body, and `export` is written on it and
+     nowhere else (NATIVE-1). Its options are configuration parameters,
+     declared as an adaptor's are (SVC-10) and given by `bind` (SVC-11).
+  3. Its implementation is written in a part of its module, the same
+     head with a body that lists the hooks `start`, `when` and `stop`,
+     each once (NATIVE-3): `start` and `stop` are the link's, and `when`
+     is the entry for what is sent on the channel. The body injects
+     nothing. `{}` keeps meaning a graph, and is no implementation of a
+     native adaptor.
+  4. An implementation completes the declaration of its name whose
+     options and served channel it repeats (NATIVE-2), and a selected
+     provider supplies it (NATIVE-4, NATIVE-7).
+  5. The typed interface the target code implements is derived from the
+     channel's signature: the input entry takes the channel's parameter
+     type, and what the code sends into the run is of the channel's
+     output type.
+
+  Accepted illustration, the selected part for `socket` of the module
+  above:
+
+  ```hgl
+  module examples.services.wire part provider
+
+  native adaptor socket{host: str, port: i64 = 9000} serves wire {
+      start;
+      when;
+      stop;
+  }
+  ```
+
+  Deliberate rejections: `export` on the part's `socket`;
+  `native adaptor socket{host: str, port: i64 = 9000} serves wire {}`,
+  a graph's body; `native adaptor both serves wire, heard`, a second
+  interface, and `native adaptor feeder serves heard`, a service; and a
+  part's `native adaptor absent serves wire { start; when; stop; }`,
+  which no declaration of the module names (NATIVE-2). Conformance
+  planned.
+- **SVC-31.** What a target's implementation of a native adaptor is
+  given, and what it must do, is core's
+  [services contract](https://github.com/hhenson/hgl_core/blob/main/spec/services.md)
+  (CSVC-9): its options, a start, a stop and one entry for the input,
+  a way to send a value of the output type into the run, and a way to
+  set the status. The channel contract passes no handle to HGL: what
+  the link holds, a socket or a session, stays in target code (TIME-6,
+  NATIVE-6).
+
+## Core boundary
+
+Core owns the delivery of outside events (CSVC-1, CSVC-2), the receiving
+of `burst` and `conflate` (CSVC-3), `channel_status` (CSVC-4), the
+scheduling of fed-back values (CSVC-5), `request_id` and the batches an
+adaptor reads (CSVC-6), `response<Req, Resp>` and the time-out (CSVC-7),
+and what a target provides for a native adaptor (CSVC-9). `response`,
+`request_id` and `channel_status` are prelude names (UNIT-11). The
+language owns the declarations, `bind`, the receiving forms, and the
+timing rules.

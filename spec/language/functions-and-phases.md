@@ -764,7 +764,8 @@ Local source/native declaration matching is defined in the native chapter.
      signature is: `f: fn(f64, f64) -> f64` takes a function of two
      `f64` that gives an `f64`, one composed where a graph is built,
      and `f: const fn(f64) -> f64` a value function.
-  2. The argument is one of three: the name of a declared function; the
+  2. The argument is one of three: the name of a declared function, or
+     of a service, which may write its options after its name (SVC-3a); the
      name of an operator, whose candidate the function type's parameter
      types select (GEN-5); or an anonymous function, which takes its
      parameter and result types from the function type (FN-7), and its
