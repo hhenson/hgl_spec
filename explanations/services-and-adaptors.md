@@ -178,6 +178,11 @@ let px_b = quotes{path: "venue.b"}("ABC")
   test only.
   The application file's statement list (UNIT-14) and a test's (TST-3) are
   extended to admit `bind`; nowhere else admits it.
+  Owner (review): an adaptor's properties (its options, such as a host or a
+  port, and `bind`'s own `max_pending`) are given only where it is bound,
+  never at a point of use. A call gives only the interface's own options
+  (`path`, and a `request`'s `timeout`). Start-up replaces an entry's
+  arguments only (RUN-2), not a `bind`'s options.
 - **SVC-12.** Owner: an adaptor bound at a path uses the `channel` bound at
   that path, unless its call names another.
 
