@@ -679,10 +679,9 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   Its candidate is selected as any call's is, the type its place
   expects requested (GEN-5).
 
-  Core owns one value candidate of each and no temporal one. Where
-  GEN-5 selects core's, the call is lifted (FN-6), as EXPR-9 says. A
-  candidate that a program adds (GEN-4a) and GEN-5 selects gives the
-  form what it gives, as one of `add_` gives `+` (EXPR-19).
+  Where GEN-5 selects core's, the call is lifted (FN-6), as EXPR-9
+  says. A candidate that a program adds (GEN-4a) and GEN-5 selects
+  gives the form what it gives, as one of `add_` gives `+` (EXPR-19).
 
   EXPR-9's rules of the written form hold for the form and are not the
   call's: an entry of another type than its place's rejects
@@ -696,6 +695,9 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   ordinary value. A struct, a tuple, a list, and a dictionary whose keys
   are all ordinary values make no node of the connections given
   (TYPE-5, EXPR-8, EXPR-9).
+
+  The core [collection contract](https://github.com/hhenson/hgl_core/blob/main/spec/collection-operations.md)
+  owns core's candidates of the two identities (COLL-7).
 
 Accepted declaration fragments, bounded (EXPR-33), each the call its
 literal is:
