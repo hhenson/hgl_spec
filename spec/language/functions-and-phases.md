@@ -25,7 +25,7 @@ first uses it.
 | Function type | The type of a parameter that takes a function, written as a declaration's signature is: `fn(f64) -> f64` takes a function composed where a graph is built, and `const fn(f64) -> f64` a value function | FN-17 |
 | Template | A function type, read as the signature the function given must fit: its parameter types in order, the names it writes, and its result | FN-17 |
 | Bare | Of a generic function or an operator given to a parameter that takes a function: its name alone, `scale`, with no generic arguments written | FN-17 |
-| Pass | One turn of a loop that is unrolled where the program is compiled, a statement or a loop form: its body, or its expression, is taken once for each key, field, element or number the loop is over | CTRL-15, CTRL-16, EXPR-17, FN-19 |
+| Pass | One turn of a loop that is unrolled where the program is compiled, a statement or a loop form: its body, or its expression, is taken once for each key, field, element or number the loop is over | CTRL-7, CTRL-12, CTRL-15, CTRL-16, EXPR-17, FN-19 |
 
 ## Grammar
 
@@ -251,8 +251,8 @@ Local source/native declaration matching is defined in the native chapter.
      (FN-8b): FN-8c gives its keys, and FN-8d its `without`.
 
   FN-8a. **Endpoint packs of a native value function.** A native value
-  function may borrow endpoints in either pack. It then reads what a
-  value does not hold, as whether an input is valid.
+  function may borrow endpoints in either pack. It can then ask whether
+  an input is valid.
 
   1. For an ordinary payload type T, `args: ...endpoint<T>` takes
      positional endpoints of T.
@@ -322,15 +322,17 @@ Local source/native declaration matching is defined in the native chapter.
   the named endpoints `size` of `i64` and `side` of `str`, in that
   order. Once `price` and the constant input `side` have published, a
   call returns 2 if `size` has never published, then 3 after it does.
-  The literal `"quote"` in the hook supplies the fixed constant
-  parameter. `inspect` takes ordinary positional values and borrowed
-  named inputs: `early` does not require `x` valid, so it may borrow
-  it before it is valid. `none`'s packs capture nothing. `literal`
-  gives the borrowed position a literal (`endpoint.argument`, TIME-9),
-  and `mixed` gives `ready` an endpoint of `i64`. A result
+  `"quote"` supplies the fixed constant parameter. `inspect` takes
+  ordinary positional values and borrowed named inputs: `early` does
+  not require `x` valid, so it may borrow it before it is valid.
+  `none`'s packs capture nothing. `literal` gives the borrowed position
+  a literal (`endpoint.argument`, TIME-9), and `mixed` gives `ready` an
+  endpoint of `i64`. A result
   `-> endpoint<i64>`, or an ordinary HGL parameter `x: endpoint<i64>`,
   puts the borrow outside its admitted position (`endpoint.position`,
-  TYPE-12). Conformance planned.
+  TYPE-12): core's
+  [endpoint escapes](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/language/rejected/endpoint_escapes.hgl)
+  has both. Other conformance is planned.
 
   FN-8b. **A pack declared for a function.** A named pack may be
   declared for a parameter that takes a function (FN-17),
@@ -404,9 +406,9 @@ Local source/native declaration matching is defined in the native chapter.
 
   FN-8c. **The keys of a pack declared for a function.** Each argument
   such a pack takes has a key: the name of the parameter it is matched
-  to or, where `f`'s own positional pack takes it, a position. `Ps` is
-  the type pack the function type writes, `f: fn(...{Ps}) -> R`
-  (GEN-17).
+  to; a position, where `f`'s own positional pack takes it; or the name
+  the call gives it, where `f`'s own named pack does. `Ps` is the type
+  pack the function type writes, `f: fn(...{Ps}) -> R` (GEN-17).
 
   1. An argument takes the name of its parameter as its key (GEN-17),
      whether the call gave it by position or by name.
@@ -1100,10 +1102,28 @@ Local source/native declaration matching is defined in the native chapter.
   no `x`, so `x: 4` names no parameter there, though `add_one` names
   its parameter so.
 
+  Accepted illustration and deliberate rejection, bounded fragment
+  (condition 2), with `apply` and `add_one` of the module:
+
+  ```hgl
+  const fn halved(x: f64) -> f64 => x / 2.0
+
+  const fn picked<R, ...Ps, ...As>(g: const fn(...{Ps}) -> R, args: ...{As for g}) -> R {
+      let given = {for arg in arg_keys(Ps): args[arg]}
+      return g(...given)
+  }
+  ```
+
+  `picked(apply, add_one, 2)` is 3: `add_one` is the argument for
+  `apply`'s `f`, the selection `args["f"]` passes it on, and
+  `g(...given)` gives it to `f`. `picked(apply, halved, 2)` rejects
+  (`type.mismatch`): `halved` does not fit `f`'s template (FN-17b).
+
   Conformance, for this rule and its sub-rules: core's
   [rejected function parameters](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/language/rejected/function_parameters.hgl)
   has a parameter stored (`function.value`) and a positional pack in a
-  function type (`pack.function_type`). The other cases are planned.
+  function type (`pack.function_type`). Core has further cases under
+  this rule, and what it lacks is planned.
 - **FN-18.** A declaration may declare configuration parameters,
   in braces between its name and its parameters, where a call writes its
   configuration (EXPR-10):
@@ -1359,7 +1379,8 @@ Local source/native declaration matching is defined in the native chapter.
   Conformance, for this rule and its sub-rules: core's
   [generic instances](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/generic_instances.hgl)
   run a pack that a loop over keys makes and a call is given by name
-  (FN-19a, FN-19b). The other cases are planned.
+  (FN-19a, FN-19b). Core has further cases under this rule, and what it
+  lacks is planned.
 - **FN-20.** A function or a candidate may state, after its signature and
   its `requires`, what it expects of a call:
   `expect places >= 0 raises "numeric.out_of_range"`, any number of
