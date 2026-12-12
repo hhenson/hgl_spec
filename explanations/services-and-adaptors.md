@@ -159,6 +159,8 @@ let px_b = quotes{path: "venue.b"}("ABC")
   named path. Owner (review): an interface that is called and not bound, and
   two adaptors serving one interface on one path, each fail admission;
   "called" includes calls in children built during the run (CTRL-2, CRUN-7).
+  Owner (review): in a test, `bind` stands inside the test and binds for that
+  test only.
 - **SVC-12.** Owner: an adaptor bound at a path uses the `channel` bound at
   that path, unless its call names another.
 
@@ -322,7 +324,6 @@ struct MyFixLink : FixLinkConnector {
 - How a generic interface and a generic adaptor resolve together.
 - How a client inside a `map` or `switch` child joins and leaves.
 - The grammar, and the diagnostic codes of each rejection named here.
-- Whether a test's `bind` stands in the test or in its file.
 - The recording format of SVC-29 and its relation to core's `record` and
   `replay`.
 - The contract for targets other than C++.
