@@ -227,9 +227,15 @@ CTRL-9 places the opening brace of an `if`, `for`, `switch`, `when`, or
   is `quote.bid`. With the name a constant, the read has that field's own
   type, so the fields need not share one. That read is written
   `getattr_(quote, name)` (GEN-19). `for name, value in quote` binds the field
-  itself as well, `value` being what that read gives in that pass: a
+  itself as well: `value` is that field of the struct value or the
+  connection the loop holds from before its first pass (CTRL-17),
+  projected as that read projects, a
   connection of the field's type over a connection, and an ordinary value
-  over an ordinary struct. The fields are taken in the order the struct
+  over an ordinary struct. A read the body writes, `getattr_(quote, name)`
+  or `quote.bid`, reads `quote` as it is at that point of the body, and
+  can differ from `value` once a pass has assigned the field or rebound
+  `quote`.
+  The fields are taken in the order the struct
   has them: those of its parents first, in the order of the parents, then
   its own as declared. Where the value's type is an abstract struct, the
   loop visits only the fields that type declares or inherits from its own
@@ -601,7 +607,9 @@ read, and each `append` changes `items` and adds no pass. `summed()` is
 6: the third pass binds the 3 the list held when the loop began, not the
 100 the first pass wrote, and `items` is `[1, 2, 100]` after the loop.
 `first_bid()` is 7, the field's value when the loop began, and
-`quote.bid` is 99 after it. `made_once()` is 1: the block after `in` is
+`quote.bid` is 99 after it: `getattr_(quote, name)` written in the pass
+for `bid` would read that 99, the label's pass having assigned it
+(CTRL-15). `made_once()` is 1: the block after `in` is
 evaluated once for three passes. `eval seen_passes(value: [0, 0])` is
 `[2, 4]`: each cycle's loop is over the `state` as that cycle's hook
 found it, two elements and then four. `added` composes its body twice,
