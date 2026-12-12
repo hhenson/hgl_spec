@@ -71,7 +71,7 @@ export adaptor fix serves ticks, quotes, place {
     place = acks_of(msgs, place.requests)
 }
 
-export native adaptor my_fix_channel{host: str, port: i64} serves fix_channel {}
+export native adaptor my_fix_channel{host: str, port: i64} serves fix_channel
 
 adaptor sim_fix_channel serves fix_channel { /* HGL; for simulation */ }
 ```
@@ -243,9 +243,13 @@ let px_b = quotes{path: "venue.b"}("ABC")
 
 ## What a target provides for a native adaptor
 
-- **SVC-30.** Owner: `native adaptor name{options} serves a_channel {}`
+- **SVC-30.** Owner: `native adaptor name{options} serves a_channel`
   declares the implementation. The compiler derives a typed interface from
-  the `channel` signature, and the target code implements it.
+  the `channel` signature, and the target code implements it. Owner
+  (review): it follows the existing native conventions: a declaration with
+  no body, `export` on that declaration only (NATIVE-1), and the target's
+  implementation supplies the hooks `start`, `when` (the input entry) and
+  `stop` (NATIVE-3); `{}` keeps meaning a graph.
 - **SVC-31.** Owner: the implementation has the options as fields, a start, a
   stop, and one entry for the input. It is given a way to send a value of the
   output type into the run. Architect: start, stop and the input entry run on
