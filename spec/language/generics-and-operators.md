@@ -510,11 +510,11 @@ expression; group a constant expression that uses them as operand data.
      fit.
   3. What fits is EXPR-5's (GEN-1c): a `T?` or a `result`
      [read](#terms) for a T, a T [widened](#terms) to a `T?` or to an
-     abstract struct already decided. A parameter an argument decided
-     is that type and no other: a `T` decided as a `list<i64>` takes no
-     `list<i64, 1>`, and a `T` decided as a `list<i64, 1>` takes no
-     `list<i64>`. A declared `list<V>` parameter takes a list of any
-     size (TYPE-10).
+     abstract struct already decided. A parameter an argument
+     decided as a list takes no list of another size: a `T` decided as
+     a `list<i64>` takes no `list<i64, 1>`, and a `T` decided as a
+     `list<i64, 1>` takes no `list<i64>`. A declared `list<V>`
+     parameter takes a list of any size (TYPE-10).
   4. Only an argument whose type is whole decides a parameter. A
      `([], [1])` is not whole, and parts of two arguments do not
      combine: `same(([], [1]), ([2.5], []))` rejects at each `[]`
@@ -1778,8 +1778,8 @@ expression; group a constant expression that uses them as operand data.
      takes a set or a dictionary at one or more literals and takes
      neither where the other takes a list. Discard outranked
      combinations.
-  3. If different combinations remain, the call is ambiguous
-     (`operator.ambiguous`).
+  3. If different combinations remain after conditions 2 and 9, the
+     call is ambiguous (`operator.ambiguous`).
   4. Within the sole remaining combination, R3 to R8 apply.
   5. If exactly one candidate wins, warn at each literal it takes as a
      list for which another admitted combination took a set or a
@@ -1794,10 +1794,14 @@ expression; group a constant expression that uses them as operand data.
   8. A parameter supplies its context whether or not its element types
      are bound (EXPR-9): a generic candidate is compared and warned of
      as any other.
-  9. A combination also outranks another that takes an inline sequence
-     literal as a list of another size than the list its entries make
-     (EXPR-9), as it takes an integer literal as an `i64` before an
-     `f64` (R3). That is no choice between a list, a set and a
+  9. Among the combinations condition 2 leaves, one outranks another
+     if it takes an inline sequence literal as the list its entries
+     make (EXPR-9) at one or more literals where the other takes it as
+     a list of a fixed size, and takes no literal as a list of a
+     fixed size where the other takes it as the list its entries make.
+     Two combinations that take every literal alike outrank neither,
+     and two that cross, each preferred at some literal, leave both
+     (condition 3). It is no choice between a list, a set and a
      dictionary: it gives no warning.
 
   Accepted illustration and deliberate rejection, complete module:
