@@ -161,6 +161,8 @@ let px_b = quotes{path: "venue.b"}("ABC")
   "called" includes calls in children built during the run (CTRL-2, CRUN-7).
   Owner (review): in a test, `bind` stands inside the test and binds for that
   test only.
+  The application file's statement list (UNIT-14) and a test's (TST-3) are
+  extended to admit `bind`; nowhere else admits it.
 - **SVC-12.** Owner: an adaptor bound at a path uses the `channel` bound at
   that path, unless its call names another.
 
@@ -245,6 +247,22 @@ let px_b = quotes{path: "venue.b"}("ABC")
   so that it is the same for every client and no cycle between graphs can
   form. A `request` that goes out through a `channel` and whose reply comes
   back through it adds no tick: the reply arrives when the outside answers.
+
+  Owner (review), the mechanism, as hgraph does it: the delay is a
+  *feedback*, an edge whose value is delivered in the next engine cycle and
+  which therefore does not count for ranking (TIME-2 is amended to admit it;
+  user code still writes no feedback, EXPR-4). The run inserts one only
+  where a cycle would otherwise form:
+
+  | Case | Request into the adaptor | Result back to the client |
+  | --- | --- | --- |
+  | Adaptor's result depends on the request in the graph | Through a feedback: the adaptor sees it next cycle | Through a feedback: the client sees it the cycle after (the adaptor may itself call another `request` server) |
+  | Request goes out on a `channel`, or the result is not tied to the request | Same cycle, no feedback | No feedback; the result is still at least one engine cycle later, as it comes back as a channel arrival |
+
+  Core schedules the cycle that delivers a fed-back value, so it runs in
+  simulation as well as live (CRUN-4). Whether a cycle would form is judged
+  across all the interfaces one adaptor serves, since a client can close a
+  loop through two of them.
 - **SVC-25.** Architect: the output of a `channel` never depends on its input
   in the same cycle, whether a native adaptor or an HGL adaptor serves it. An
   adaptor then has the same tick counts with its channel stubbed as it has
