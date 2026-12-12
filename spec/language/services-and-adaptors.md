@@ -156,8 +156,9 @@ let px_b = quotes{path: "venue.b"}("ABC")
 
 `ack` is a connection of `response<Order, Ack>` under the declared
 time-out of five seconds, and `ack_fast` under one second. They are two
-clients: a tick of `order` is a request of each, and `fix` sends both in
-that cycle's one `Msg`. `px_b` reads
+clients: a tick of `order` that leaves a whole `Order` to read is a
+request of each (SVC-6), and `fix` sends both in that cycle's one `Msg`.
+`px_b` reads
 the instance of `quotes` at `"venue.b"`, which the second `fix` serves
 through the channel bound at that path (SVC-12). Conformance planned.
 
@@ -301,8 +302,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
      TYPE-1).
   5. A `subscribe` is also the form for a stream made for one user: the
      key is that user's request value.
-  6. What a key that is not valid does, and whether a client ticks
-     where it joins a key, are proposed (SVC-37, core's CSVC-29).
+  6. What a key with no whole value to read does, and whether a client
+     ticks where it joins a key, are proposed (SVC-37, core's CSVC-29).
 - **SVC-6.** A `request` is a request and its reply. Each tick of the
   argument that leaves it a whole value to read (TIME-1) is one request,
   that whole value, and has exactly one response (SVC-7), or none where
@@ -379,8 +380,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
   a call `first<i64>()` gives no U. Conformance planned.
 - **SVC-36.** Proposed: a tick of a `request`'s argument that leaves it
   no whole value to read (TIME-1) sends no request, is given no id, and
-  is no failure, as a tick of a channel call's argument that is not all
-  valid sends nothing (core's CSVC-20, proposed there). The next tick
+  is no failure, as a tick of a channel call's argument that leaves it
+  none sends nothing (core's CSVC-20, proposed there). The next tick
   that leaves a whole value is a request (SVC-6).
 
   Proposed illustration, bounded fragment: with
@@ -394,13 +395,17 @@ through the channel bound at that path (SVC-12). Conformance planned.
   the assigned dictionary under a key that is a connection does
   (TIME-10).
 
-  1. A client holds a key only while its argument is valid (core's
-     CSVC-29, proposed there). One whose key is not valid, or has no
-     whole value to read (TIME-1), holds no key: it is counted in no
-     entry of `keys` (SVC-9), and its result is not valid.
-  2. It leaves its key in the cycle its argument stops being valid, as
-     in the cycle the argument changes (SVC-5), and joins the key the
-     argument holds in the cycle it is valid again (CSVC-29).
+  1. A client holds a key only while its argument has a whole value to
+     read (TIME-1), and the key is that value (core's CSVC-29, proposed
+     there). One whose argument has none, an argument that is not
+     valid or a struct key that lacks a required field, holds no key:
+     it is counted in no entry of `keys` (SVC-9), and its result is not
+     valid.
+  2. It leaves its key in the cycle its argument stops having a whole
+     value, one in which it stays valid included, as in the cycle the
+     argument changes (SVC-5). It joins the key the argument holds in
+     the first cycle it has a whole value again (CSVC-29): a cycle that
+     makes it valid and leaves it none joins nothing.
   3. A client that joins a key whose stream already holds a value ticks
      with that value in the cycle it joins, the stream publishing then
      or not.
@@ -456,8 +461,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
      (SVC-14). SVC-32 proposes the member it reads through.
   7. Core proposes that a value crosses a channel whole (CSVC-20), which
      excepts the table's "each tick": a tick that leaves the assigned
-     connection not all valid (TIME-1) is then no arrival, and one of a
-     channel call's argument sends nothing (SVC-25).
+     connection no whole value to read (TIME-1) is then no arrival, and
+     such a tick of a channel call's argument sends nothing (SVC-25).
 - **SVC-10.** An adaptor is a declared unit,
   `adaptor name{options} serves a, b, c { ... }`, whose body is one graph
   that serves every interface it names: one implementation may serve
@@ -736,8 +741,10 @@ through the channel bound at that path (SVC-12). Conformance planned.
 - **SVC-41.** Proposed: the parameter type of a channel and its result
   type are each written with no `rolling_window` and no `signal` at any
   depth, the argument of a `delta` aside (TYPE-12). A value of such a
-  type crosses whole (core's CSVC-20, proposed there), and an arrival
-  is published as a `return` of that value is (TIME-7, core's CSVC-3).
+  type crosses whole (core's CSVC-20, proposed there), and the result
+  of a receiving form, the one arrival it takes or a `burst`'s list of
+  them (SVC-16), is published as a `return` of that result is (TIME-7,
+  core's CSVC-3).
   A `rolling_window` is published one value at a time and ticks with no
   arrival where a value leaves it (TYPE-11), and a `signal` holds
   nothing: a channel that declares either, in a parameter or a result,
@@ -841,8 +848,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
   (SVC-19). So an adaptor has the same cycle counts with its channel
   served in HGL as it has with it served natively. Core proposes which
   ticks send, and which make an arrival: those that leave the call's
-  argument, or the connection an HGL adaptor assigns, all valid
-  (TIME-1), with its whole value (CSVC-20).
+  argument, or the connection an HGL adaptor assigns, a whole value to
+  read (TIME-1), and that value crosses (CSVC-20).
 - **SVC-39.** Proposed: admission fails where, with every feedback of
   SVC-23 and SVC-24 in place, a path of connections that crosses no
   feedback and no channel leads from an output a bound adaptor assigns
@@ -908,10 +915,13 @@ the response carries. Bound to an adaptor that never assigns an entry,
 `asked(value: [1])` has one response, the `Err` of its time-out
 (SVC-7), and it fails the node that reads its `i64` (ERR-15). Proposed
 observation (core's CSVC-25 and CSVC-27, proposed there): that response
-is delivered in the cycle one second after the request's. Under
-`doubled{timeout: 1us}(value)` the time-out is due in the cycle the
-request would reach the adaptor: it never joins `doubled.requests`, and
-the first row of SVC-24's table is not for it.
+is delivered in the cycle one second after the request's. Under `desk`
+itself, whose `doubled` reads `doubled.requests`, a client written
+`doubled{timeout: 1us}(value)` has its time-out due in the cycle the
+request would reach `desk` through the feedback: the request never
+joins `doubled.requests`, `desk` answers nothing for it, its one
+response is the time-out's, and the first row of SVC-24's table is not
+for it.
 Deliberate rejections: the test with no `bind`, where `limit`
 is called and not bound (admission, SVC-11); a second `scaled = ...` in
 `desk`, and `desk` with no `limit = ...` (SVC-10);
@@ -1093,7 +1103,8 @@ the cycle of each (CSVC-17, CSVC-27), a channel call in a branch that
 is not selected (CSVC-19), a value that crosses a channel whole
 (CSVC-20), the cycle of a time-out, when a request counts as answered
 and its tie with a reply (CSVC-25, CSVC-26), a removed client
-(CSVC-28), and a key held while its argument is valid (CSVC-29).
+(CSVC-28), and a key held only while its argument has a whole value
+to read (CSVC-29).
 `response`,
 `request_id` and `channel_status` are prelude names (UNIT-11). The
 language owns the declarations, `bind`, the receiving forms, and the
