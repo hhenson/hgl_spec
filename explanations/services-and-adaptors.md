@@ -147,7 +147,12 @@ let px_b = quotes{path: "venue.b"}("ABC")
   | `request` | The outstanding requests, by request id | The responses, by request id |
 
   An outstanding request leaves once it is answered or times out; the adaptor
-  learns of a time-out as that removal. Owner (review): a request id is a
+  learns of a time-out as that removal. Owner (review): a client in a `map`
+  or `switch` child joins when the child is built and leaves when it is
+  removed: a `subscribe` key leaves `keys` unless another caller still uses
+  it; the child's outstanding requests leave `requests` as a time-out does,
+  and no response is delivered to a removed child; a `feed` has nothing to
+  join or leave. Owner (review): a request id is a
   core opaque type, `request_id`: a dictionary key that can be compared, and
   that user code can neither build nor do arithmetic on.
 - **SVC-10.** Owner: one implementation may serve several interfaces, so an
@@ -350,7 +355,6 @@ struct MyFixLink : FixLinkConnector {
 - The option of SVC-8 for taking responses as a list: whether it stays, and
   its name (it is not `burst`).
 - How a generic interface and a generic adaptor resolve together.
-- How a client inside a `map` or `switch` child joins and leaves.
 - The grammar, and the diagnostic codes of each rejection named here.
 - The recording format of SVC-29 and its relation to core's `record` and
   `replay`.
