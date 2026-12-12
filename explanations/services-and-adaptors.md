@@ -78,6 +78,7 @@ adaptor sim_fix_channel serves fix_channel { /* HGL; for simulation */ }
 
 ```hgl
 application desk.live
+use market
 bind market::fix
 bind market::my_fix_channel{host: "fix.example", port: 9876}
 bind market::fix at "venue.b"
@@ -104,14 +105,17 @@ let px_b = quotes{path: "venue.b"}("ABC")
   a declaration begins.
 - **SVC-3.** Owner: an interface's identity is nominal, `(module, name)`. A
   bound instance is named with a `path` option on the call,
-  `quotes{path: "venue.b"}(key)`. Architect: `path` is a constant, so every
-  instance is known when the run is admitted; a call with no `path` names
+  `quotes{path: "venue.b"}(key)`. Owner (review): `path` is a `str` and a
+  compile-time constant (GEN-8, UNIT-13), for `at "path"` and `{path: …}`
+  alike, so every instance is known when the run is admitted; a call with no `path` names
   the interface's default instance.
 - **SVC-4.** Owner: a `feed` has no input and one output that every caller
   reads.
 - **SVC-5.** Owner: a `subscribe` gives a stream for each key. Callers with
   equal keys share it. It is also the form for a stream made for one user:
-  the key is that user's request value.
+  the key is that user's request value. Owner (review): the key's type must
+  be one a `set` takes (TYPE-1, `key.unstable`): a type holding an `f64` at
+  any depth is no key.
 - **SVC-6.** Owner: a `request` is a true request and reply. Each tick of the
   argument is one request and has exactly one response. Its parameter is the
   plain request type; there is no `request<T>` marker.
@@ -148,8 +152,9 @@ let px_b = quotes{path: "venue.b"}("ABC")
 - **SVC-11.** Owner: an implementation is chosen only by `bind`, in an
   application file or in a test. `bind adaptor{options}` binds every
   interface it serves. `bind adaptor{options} at "path"` binds them on a
-  named path. Architect: an interface that is called and not bound, and
-  two adaptors serving one interface on one path, each fail admission.
+  named path. Owner (review): an interface that is called and not bound, and
+  two adaptors serving one interface on one path, each fail admission;
+  "called" includes calls in children built during the run (CTRL-2, CRUN-7).
 - **SVC-12.** Owner: an adaptor bound at a path uses the `channel` bound at
   that path, unless its call names another.
 
@@ -202,8 +207,9 @@ let px_b = quotes{path: "venue.b"}("ABC")
   it back on the output and the adaptor's graph acts on it.
 - **SVC-19.** Architect: an arrival runs in a cycle whose time is the host
   clock's, no earlier than one step after the previous cycle and no later
-  than the next scheduled time. Order is kept within a channel.
-  Evaluation is on one thread.
+  than the next scheduled time. Order is kept within a channel. Owner
+  (review): an arrival never joins a cycle already under way; how many
+  threads a target uses is not stated (RUN-5).
 - **SVC-20.** Architect: a bound on pending arrivals is an option of the
   native adaptor. At the bound, an offer is refused or waits, as the caller
   of the connector chooses.
@@ -227,8 +233,8 @@ let px_b = quotes{path: "venue.b"}("ABC")
   in the same cycle, whether a native adaptor or an HGL adaptor serves it. An
   adaptor then has the same tick counts with its channel stubbed as it has
   live.
-- **SVC-26.** Architect: the compiler reports the tick count of each bound
-  interface.
+- **SVC-26.** Dropped (owner review): a report of each interface's tick count
+  is compiler documentation, not a rule (ERR-1).
 
 ## Simulation and tests
 
@@ -236,8 +242,11 @@ let px_b = quotes{path: "venue.b"}("ABC")
   nothing more to run in simulation.
 - **SVC-28.** Owner: a `channel` is stubbed by binding an HGL adaptor that
   serves it. The adaptor that uses the channel runs unchanged. A test
-  binds stubs the same way. Architect: a `channel` with no binding in a
-  simulation fails admission.
+  binds stubs the same way. Owner (review): only a native channel adaptor
+  cannot run in simulation: one bound under `eval` fails admission (RUN-3,
+  CRUN-4). Every other adaptor runs in simulation, and so does a channel
+  served by an HGL simulation implementation. TST-17 narrows from
+  "adaptors" to native channel adaptors.
 - **SVC-29.** Owner: a coarse wrapper that records and replays what crosses
   an interface is supported for `feed` and `subscribe`. It does not suit
   `request`, whose recorded replies match only the requests that were
@@ -254,10 +263,11 @@ let px_b = quotes{path: "venue.b"}("ABC")
   `stop` (NATIVE-3); `{}` keeps meaning a graph.
 - **SVC-31.** Owner: the implementation has the options as fields, a start, a
   stop, and one entry for the input. It is given a way to send a value of the
-  output type into the run. Architect: start, stop and the input entry run on
-  the evaluation thread and must not block; sending and setting the status
-  may be called from any thread; after stop they do nothing; a failed start
-  fails the run's start phase; a socket or a session is never an HGL value.
+  output type into the run. Owner (review): the run calls start, stop and the
+  input entry one at a time, and none of them may block; the channel
+  contract passes no handle to HGL. Architect: sending and setting the
+  status may be called from any thread; after stop they do nothing; a failed
+  start fails the run's start phase.
 
 Illustration, C++:
 
@@ -295,8 +305,6 @@ struct MyFixLink : FixLinkConnector {
 ## Not decided in the session
 
 - The option of SVC-8 for taking responses as a list: its name.
-- Whether `at "path"` and `{path: …}` accept any constant expression or a
-  literal alone.
 - How a generic interface and a generic adaptor resolve together.
 - How a client inside a `map` or `switch` child joins and leaves.
 - The grammar, and the diagnostic codes of each rejection named here.
