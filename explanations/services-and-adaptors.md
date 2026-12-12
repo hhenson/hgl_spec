@@ -212,8 +212,12 @@ let px_b = quotes{path: "venue.b"}("ABC")
 
   The adaptor reads it through the channel's declared name, as it reads
   `quotes.keys`: `fix_channel.status`. There is no `stopped`: no cycle runs
-  after stop, so nothing could read it (RUN-4, CRUN-2). Architect, still
-  open: how outbound overflow is reported (validation A5). Withdrawn by the
+  after stop, so nothing could read it (RUN-4, CRUN-2). Owner (review):
+  overflow is an error on the channel's output, which may carry a
+  `result<…, error>` for that. Since the connector offers both a trying and a
+  blocking enqueue, overflow is a problem only when the native adaptor cannot
+  handle it; then it is a failure of the link: the status goes to `failed`
+  with the error beside it. Withdrawn by the
   architect in the validation: the run failing outstanding requests on a
   failed channel; the adaptor's graph answers them, and the run guarantees
   the time-out only.
