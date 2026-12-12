@@ -80,7 +80,7 @@ adaptor sim_fix_channel serves fix_channel { /* HGL; for simulation */ }
 application desk.live
 use market
 bind market::fix
-bind market::my_fix_channel{host: "fix.example", port: 9876}
+bind{max_pending: 10_000} market::my_fix_channel{host: "fix.example", port: 9876}
 bind market::fix at "venue.b"
 bind market::my_fix_channel{host: "fix-b.example", port: 9876} at "venue.b"
 run strategy()
@@ -214,9 +214,12 @@ let px_b = quotes{path: "venue.b"}("ABC")
   than the next scheduled time. Order is kept within a channel. Owner
   (review): an arrival never joins a cycle already under way; how many
   threads a target uses is not stated (RUN-5).
-- **SVC-20.** Architect: a bound on pending arrivals is an option of the
-  native adaptor. At the bound, an offer is refused or waits, as the caller
-  of the connector chooses.
+- **SVC-20.** Architect: at the bound on pending arrivals, an offer is
+  refused or waits, as the caller of the connector chooses. Owner (review):
+  the bound belongs to the run, which holds the pending arrivals, so it
+  applies alike to a native channel and to an HGL simulation of one. It is
+  an option of `bind` itself, in the usual options position:
+  `bind{max_pending: 10_000} market::my_fix_channel{host: "fix.example", port: 9876}`.
 
 ## Timing
 
