@@ -187,7 +187,11 @@ let px_b = quotes{path: "venue.b"}("ABC")
   channel's pending arrivals. Owner (review): `burst(...)` gives
   `atomic<list<R>>`, R the channel's output type. `burst` and `conflate` are
   forms that take the channel call itself, not a stream value, so they apply
-  to a channel and nothing else.
+  to a channel and nothing else. `burst` takes an option `max_burst`,
+  `burst{max_burst: 500}(fix_channel(x))`: at most that many arrivals in
+  one cycle, in arrival order; the rest stay pending for the next cycle
+  (and count against `bind{max_pending: …}`). With no `max_burst`, a burst
+  takes all that is pending.
 - **SVC-17.** Owner: a channel reports its status, as a core enum that the
   connector emits, so that the adaptor sees the state of the link. Owner
   (review): the enum is `channel_status`:
