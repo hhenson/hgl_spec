@@ -109,6 +109,11 @@ let px_b = quotes{path: "venue.b"}("ABC")
   compile-time constant (GEN-8, UNIT-13), for `at "path"` and `{path: …}`
   alike, so every instance is known when the run is admitted; a call with no `path` names
   the interface's default instance.
+- **SVC-3a.** Owner (review): an interface is the same as any other
+  function, as an operator is: it has a function type (FN-17) and can be
+  passed where a function is expected, `map(symbols, quotes)`. Options such
+  as `path` or `timeout` are fixed where it is passed,
+  `map(symbols, quotes{path: "venue.b"})`.
 - **SVC-4.** Owner: a `feed` has no input and one output that every caller
   reads.
 - **SVC-5.** Owner: a `subscribe` gives a stream for each key. Callers with
