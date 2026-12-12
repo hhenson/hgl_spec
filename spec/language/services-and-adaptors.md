@@ -1,7 +1,8 @@
 # Services and adaptors
 
-Status: SVC-1 to SVC-25 and SVC-27 to SVC-31 are agreed. SVC-32, how an
-HGL adaptor that serves a channel reads and assigns it, SVC-33, how an
+Status: SVC-1 to SVC-25 and SVC-27 to SVC-31 are agreed. SVC-32, the
+member by which an HGL adaptor reads what is sent on a channel it serves,
+SVC-33, how an
 adaptor reads the error of a failed channel, and SVC-34, the status of a
 channel an HGL adaptor serves, are proposed. No rule has the ID SVC-26.
 The [design note](../../explanations/services-and-adaptors.md) gives the
@@ -252,8 +253,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
   instance: what the adaptor assigns (SVC-9), valid and ticking alike for
   all. A client that is built while the run is under way reads what the
   feed then holds, as any input bound to a valid endpoint does (CTRL-2).
-- **SVC-5.** A `subscribe` gives a stream for each key, and clients with
-  equal keys share it.
+- **SVC-5.** A `subscribe` gives a stream for each key, and clients of
+  one instance with equal keys share it.
 
   1. The key is a temporal input, as a parameter of a temporal function
      is. A client joins the key its argument holds. When the argument's
@@ -270,7 +271,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
      key is that user's request value.
 - **SVC-6.** A `request` is a request and its reply. Each tick of the
   argument is one request, the argument's whole value in that cycle, and
-  has exactly one response (SVC-7). A tick of a value equal to the one
+  has exactly one response (SVC-7), or none where its client is removed
+  first (SVC-9). A tick of a value equal to the one
   before is another request. The parameter's type is the plain request
   type: no marker type wraps it.
 - **SVC-7.** A call of a `request` gives a connection of
@@ -295,7 +297,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
   5. The run enforces the time-out, and no adaptor does: a request that
      has no response when its time-out has passed is answered by the
      run with an `Err`, at the request's evaluation time plus the
-     time-out. So every request has exactly one response. Core's
+     time-out. So every request whose client remains has exactly one
+     response. Core's
      [services contract](https://github.com/hhenson/hgl_core/blob/main/spec/services.md)
      gives the type and the error of a time-out (CSVC-7).
 - **SVC-8.** The responses of one call are delivered one in each cycle,
@@ -310,13 +313,15 @@ through the channel bound at that path (SVC-12). Conformance planned.
 ## Adaptors
 
 - **SVC-9.** An adaptor sees the clients of each service it serves
-  together, through that service's name.
+  together, through that service's name, and what is sent on a channel it
+  serves.
 
   | Kind | Reads | Assigns |
   | --- | --- | --- |
   | `feed ticks() -> T` | Nothing | A connection of T |
   | `subscribe quotes(key: K) -> V` | `quotes.keys`, a `set<K>`: the keys in use | A `dict<K, V>`: the stream of each key |
   | `request place(order: Req) -> response<Req, Resp>` | `place.requests`, a `dict<request_id, Req>`: the outstanding requests | A `dict<request_id, result<Resp, error>>`: an entry is the response of its request |
+  | `channel wire(send: S) -> R`, served in HGL (SVC-28) | What is sent on it, a connection of S | A connection of R: each tick is one arrival (SVC-25) |
 
   1. A key is in `keys` while one client or more holds it. A key that
      the dictionary has and `keys` has not reaches no client.
@@ -334,6 +339,9 @@ through the channel bound at that path (SVC-12). Conformance planned.
   5. `request_id` is core's opaque type: a dictionary key that is
      compared, which a program neither constructs nor does arithmetic
      on (CSVC-6). The run gives each request one.
+  6. An adaptor that serves a channel reads nothing where the channel
+     has no parameter, and assigns nothing where it has no result type
+     (SVC-14). SVC-32 proposes the member it reads through.
 - **SVC-10.** An adaptor is a declared unit,
   `adaptor name{options} serves a, b, c { ... }`, whose body is one graph
   that serves every interface it names: one implementation may serve
@@ -351,11 +359,12 @@ through the channel bound at that path (SVC-12). Conformance planned.
      `status` (SVC-17). Any other member rejects, but for those that
      SVC-32 and SVC-33 propose, and so does a member read through the
      name of an interface the adaptor neither serves nor calls.
-  4. `name = expression` assigns the output of the served service
+  4. `name = expression` assigns the output of the served interface
      `name`, a connection of the type SVC-9 gives it. The assignment is
      a statement of the body itself, in no block inside it.
-  5. Each served service's output is assigned exactly once. One never
-     assigned, or assigned twice, rejects.
+  5. Each served interface's output is assigned exactly once, a served
+     channel's with no result type aside (SVC-9). One never assigned, or
+     assigned twice, rejects.
   6. `serves` names interfaces the adaptor's module declares or imports.
      A name that is no interface, and an interface named twice, reject.
   7. An adaptor is no function. It is not called and is given to no
@@ -527,12 +536,10 @@ through the channel bound at that path (SVC-12). Conformance planned.
      offer at the bound does: it is refused or it waits, as what serves
      the channel chooses (CSVC-2).
 - **SVC-32.** Proposed: an HGL adaptor that serves a channel reads what
-  is sent on it through the channel's name, as the member named for the
-  channel's parameter, `wire.send` for `channel wire(send: i64) -> i64`,
-  and assigns the channel's output as it assigns a service's (SVC-10),
-  `wire = ...`, once. Each tick of what it assigns is one arrival
-  (SVC-25). A channel with no parameter gives it no such member, and one
-  with no output is not assigned.
+  is sent on it (SVC-9) through the channel's name, as the member named
+  for the channel's parameter: `wire.send` for
+  `channel wire(send: i64) -> i64`. A channel with no parameter gives it
+  no such member.
 - **SVC-33.** Proposed: the adaptor that calls a channel reads the error
   beside a `failed` status (SVC-17) as `fix_channel.error`, a connection
   of `error` that ticks in each cycle the status becomes `failed`.
@@ -551,8 +558,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
   no cycle. The response of a `request` answered in the graph is the
   one exception (SVC-24).
 - **SVC-23.** What a client sends, a key or a request, reaches the
-  adaptor in the cycle it is sent, where that can close no cycle in the
-  graph. Where an output of the adaptor [depends](#terms) on the input,
+  adaptor in the cycle it is sent, where no client could close a cycle
+  in the graph through the adaptor. Where an output of the adaptor [depends](#terms) on the input,
   the input arrives one cycle later.
 
   1. An output depends on an input where a path of connections in the
@@ -681,8 +688,8 @@ whose result is no `response` (SVC-2); and
   assigned. A `request` has no such wrapper: recorded replies match only
   the requests that were recorded.
 
-Accepted illustration, complete module, but for the body of `echo`,
-which is a proposed illustration (SVC-32): a channel, the adaptor that
+Accepted illustration, complete module, but for the read `wire.send` in
+`echo`, which is a proposed illustration (SVC-32): a channel, the adaptor that
 calls it, a native adaptor for real time and an HGL one for simulation.
 
 ```hgl
@@ -737,18 +744,19 @@ form given a binding (SVC-16); and `channel wide(a: i64, b: i64) -> i64`
      nowhere else (NATIVE-1). Its options are configuration parameters,
      declared as an adaptor's are (SVC-10) and given by `bind` (SVC-11).
   3. Its implementation is written in a part of its module, the same
-     head with a body that lists the hooks `start`, `when` and `stop`,
-     each once (NATIVE-3): `start` and `stop` are the link's, and `when`
-     is the entry for what is sent on the channel. The body injects
-     nothing. `{}` keeps meaning a graph, and is no implementation of a
-     native adaptor.
+     head with a body that lists the hooks `start` and `stop`, each
+     once, and `when`, once, where the channel has a parameter
+     (NATIVE-3): `start` and `stop` are the link's, and `when` is the
+     entry for what is sent on the channel. A `when` for a channel with
+     no parameter rejects. The body injects nothing. `{}` keeps meaning
+     a graph, and is no implementation of a native adaptor.
   4. An implementation completes the declaration of its name whose
      options and served channel it repeats (NATIVE-2), and a selected
      provider supplies it (NATIVE-4, NATIVE-7).
   5. The typed interface the target code implements is derived from the
-     channel's signature: the input entry takes the channel's parameter
-     type, and what the code sends into the run is of the channel's
-     output type.
+     channel's signature (SVC-14): where the channel has a parameter, an
+     input entry that takes its type, and where it has a result type, a
+     way to send a value of that type into the run.
 
   Accepted illustration, the selected part for `socket` of the module
   above:
@@ -773,9 +781,9 @@ form given a binding (SVC-16); and `channel wide(a: i64, b: i64) -> i64`
 - **SVC-31.** What a target's implementation of a native adaptor is
   given, and what it must do, is core's
   [services contract](https://github.com/hhenson/hgl_core/blob/main/spec/services.md)
-  (CSVC-9): its options, a start, a stop and one entry for the input,
-  a way to send a value of the output type into the run, and a way to
-  set the status. The channel contract passes no handle to HGL: what
+  (CSVC-9): its options, a start and a stop, one entry for the input
+  where the channel has one, a way to send a value of the output type
+  into the run where it has one, and a way to set the status. The channel contract passes no handle to HGL: what
   the link holds, a socket or a session, stays in target code (TIME-6,
   NATIVE-6).
 
