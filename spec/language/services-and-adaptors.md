@@ -348,9 +348,9 @@ through the channel bound at that path (SVC-12). Conformance planned.
   3. In the body the name of a served service gives its read-only
      members, each a connection: `keys` for a `subscribe` and `requests`
      for a `request` (SVC-9). The name of a channel the body calls gives
-     `status` (SVC-17). Any other member rejects, and so does a member
-     read through the name of an interface the adaptor neither serves
-     nor calls.
+     `status` (SVC-17). Any other member rejects, but for those that
+     SVC-32 and SVC-33 propose, and so does a member read through the
+     name of an interface the adaptor neither serves nor calls.
   4. `name = expression` assigns the output of the served service
      `name`, a connection of the type SVC-9 gives it. The assignment is
      a statement of the body itself, in no block inside it.
