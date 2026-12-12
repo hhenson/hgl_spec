@@ -19,7 +19,7 @@ first uses it.
 | Term | Reading | Rule |
 | --- | --- | --- |
 | Lifted | Of a value function or a value candidate called in composition with a temporal argument: it becomes a node, and its temporal arguments the node's inputs | FN-6 |
-| Pack | A parameter that captures the arguments the fixed parameters leave. A positional pack captures those given by position, all of one type, `values: ...i64`, or each of its own, `items: ...Ts`. A named pack captures those given by name, `named: ...{Fields}`, or those a call of a function parameter takes, `args: ...{As for f}` | FN-8 |
+| Pack | A parameter that captures the arguments the fixed parameters leave. A positional pack captures those given by position, all of one type, `values: ...i64`, or each of its own, `items: ...Ts`. An ordinary named pack captures those given by name, `named: ...{Fields}`. A named pack declared for a function, `args: ...{As for f}`, captures those a call of that function takes, given by position or by name. In a body the parameter is a pack value, entries under keys, and a loop over keys makes another | FN-8, FN-19 |
 | Type pack | A generic parameter written `...Ts`: a sequence of types. A pack written of one, `items: ...Ts` or `named: ...{Fields}`, binds it to the types of what it captures | GEN-1, FN-8 |
 | Key | What an entry of a pack is read by: its name, a constant `str`, or, for an entry that has no name, its position, a constant `i64` | GEN-17, FN-8 |
 | Function type | The type of a parameter that takes a function, written as a declaration's signature is: `fn(f64) -> f64` takes a function composed where a graph is built, and `const fn(f64) -> f64` a value function | FN-17 |
@@ -179,7 +179,8 @@ Local source/native declaration matching is defined in the native chapter.
   inference does not create a general callable value type.
 - **FN-8.** A [pack](#terms) is one parameter that takes many
   arguments: those the fixed parameters leave. A positional pack takes
-  the ones given by position, and a named pack the ones given by name.
+  the ones given by position, and an ordinary named pack the ones given
+  by name.
 
   Accepted illustration and deliberate rejections, complete module:
 
@@ -245,12 +246,13 @@ Local source/native declaration matching is defined in the native chapter.
   6. Cardinality and reflection follow the generic chapter (GEN-10c,
      GEN-17).
   7. A native value function's packs may borrow endpoints (FN-8a). A
-     named pack may be declared for a parameter that takes a function
+     named pack may be declared for a parameter that takes a function,
+     and then takes that function's arguments, by position or by name
      (FN-8b): FN-8c gives its keys, and FN-8d its `without`.
 
   FN-8a. **Endpoint packs of a native value function.** A native value
-  function may borrow endpoints in either pack. It then reads of its
-  inputs what a value does not hold, as whether each is valid.
+  function may borrow endpoints in either pack. It then reads what a
+  value does not hold, as whether an input is valid.
 
   1. For an ordinary payload type T, `args: ...endpoint<T>` takes
      positional endpoints of T.
@@ -269,7 +271,7 @@ Local source/native declaration matching is defined in the native chapter.
 
   Accepted illustration and deliberate rejections, complete module
   (FN-3, FN-19c, TIME-9). Here the example native `count_ready` returns
-  the number of its borrowed inputs that are valid when called.
+  how many of its borrowed inputs are valid when called.
 
   ```hgl
   module examples.borrowed_packs
@@ -291,8 +293,8 @@ Local source/native declaration matching is defined in the native chapter.
   fn quote(price: f64, open_size: i64) -> i64 =>
       count_inputs(price, size: open_size, side: "bid")
 
-  fn early(x: i64) -> i64 {
-      when modified(x) { return inspect(7, reading: x) }
+  fn early(trigger: i64, x: i64) -> i64 {
+      when modified(trigger) && valid([]) { return inspect(7, reading: x) }
   }
 
   fn none(x: f64) -> i64 {
@@ -322,13 +324,13 @@ Local source/native declaration matching is defined in the native chapter.
   call returns 2 if `size` has never published, then 3 after it does.
   The literal `"quote"` in the hook supplies the fixed constant
   parameter. `inspect` takes ordinary positional values and borrowed
-  named inputs: in `early` it may borrow `x` before it is valid. In
-  `none` each pack captures nothing. `literal` gives the borrowed
-  position a literal (`endpoint.argument`, TIME-9), and `mixed` gives
-  `ready` an endpoint of `i64`. A result `-> endpoint<i64>`, or an
-  ordinary HGL parameter `x: endpoint<i64>`, puts the borrow outside
-  its admitted position (`endpoint.position`, TYPE-12). Conformance
-  planned.
+  named inputs: `early` does not require `x` valid, so it may borrow
+  it before it is valid. In `none` each pack captures nothing. `literal`
+  gives the borrowed position a literal (`endpoint.argument`, TIME-9),
+  and `mixed` gives `ready` an endpoint of `i64`. A result
+  `-> endpoint<i64>`, or an ordinary HGL parameter `x: endpoint<i64>`,
+  puts the borrow outside its admitted position (`endpoint.position`,
+  TYPE-12). Conformance planned.
 
   FN-8b. **A pack declared for a function.** A named pack may be
   declared for a parameter that takes a function (FN-17),
@@ -749,10 +751,9 @@ Local source/native declaration matching is defined in the native chapter.
   `apply` takes a value function of one `i64`: `add_one`, or an
   anonymous function, whose `x` is an `i64` from the parameter's type.
   `twice` takes a function composed in a graph: `calmer` composes two
-  nodes of `smoothed`, each with its own state. In `computed`, `g`
-  holds a value. So it is in a function with a `let g = add_one`:
-  `apply(g, 2)` rejects there, since a binding holds no function
-  (`function.argument`).
+  nodes of `smoothed`, each with its own state. In `computed`, `g` is
+  a binding's value, and so no function known where the call is
+  compiled (`function.argument`).
 
   1. Its type, a [function type](#terms), is written as a declaration's
      signature is: `f: fn(f64, f64) -> f64` takes a function of two
@@ -849,8 +850,12 @@ Local source/native declaration matching is defined in the native chapter.
      `fn(str, f64) -> f64`, the function's own names are free.
   3. A function that does not fit the template rejects as a value of
      another type does (`type.mismatch`).
-  4. What a parameter the function given marks `var`, `const` or `ref`
-     fits is a proposal (FN-21).
+  4. The parameters a named pack stands for (GEN-17) are taken as they
+     are, marks included, and a pack declared for the function gives
+     each its argument as a call of the function does (FN-8).
+  5. Whether a parameter the function given marks `var`, `const` or
+     `ref` fits one the function type itself writes is a proposal
+     (FN-21).
 
   Accepted illustration and deliberate rejections, complete module:
 
@@ -935,14 +940,16 @@ Local source/native declaration matching is defined in the native chapter.
 
   const fn mapped<R>(f: const fn(i64) -> R, x: i64) -> R => f(x)
 
+  const fn listed<R>(f: const fn(i64) -> R, x: i64) -> list<R, 1> => [f(x)]
+
   const fn gives_result() -> i64 {
       # expect-error(type, "type.mismatch")
       return each_of(add_one, 2)
   }
 
-  const fn gives_none() -> i64 {
+  const fn gives_none() -> list<i64, 1> {
       # expect-error(type, "type.mismatch")
-      return mapped(record, 2)
+      return listed(record, 2)
   }
 
   test function_results {
@@ -952,16 +959,17 @@ Local source/native declaration matching is defined in the native chapter.
       assert visited(fn(x) => record(x), 2) == 2
       assert mapped(fn(x) => x + 1, 2) == 3
       assert mapped(fn(x) => "a", 2) == "a"
+      assert listed(add_one, 2) == [3]
   }
   ```
 
   `each_of`'s template writes no result, so it takes `record` and not
-  `add_one`. `visited` drops what `f` gives, so its `R` admits none:
-  it takes `record`, binding `R` to none, and `add_one`, and an
-  anonymous function whose body gives none. `mapped` returns an `R`,
-  which so needs a type, and `record` does not fit. Its anonymous
-  functions write no result: `R` is `i64` for `x + 1` and `str` for
-  `"a"`.
+  `add_one`. `visited` and `mapped` write `R` as a result alone, so it
+  admits none (GEN-1b): `visited` takes `record`, binding `R` to none,
+  and `add_one`, and an anonymous function whose body gives none.
+  `mapped`'s anonymous functions write no result: `R` is `i64` for
+  `x + 1` and `str` for `"a"`. `listed` writes `list<R, 1>`, where `R`
+  needs a type, so `record` does not fit it.
 
   FN-17d. **A generic function, or an operator, given.** A generic
   function or an operator is given with generic arguments written, or
@@ -1026,8 +1034,8 @@ Local source/native declaration matching is defined in the native chapter.
   }
   ```
 
-  Given bare to `apply`, `fn(i64) -> i64` leaves `scale` only `i64`
-  for its T. Given bare to `apply_to`, `3.5` makes V an `f64`, and so
+  Given bare to `apply`, `const fn(i64) -> i64` leaves `scale` only
+  `i64` for its T. Given bare to `apply_to`, `3.5` makes V an `f64`, and so
   T. `convert<f64>` writes the type converted to, and the function
   type's `i64` resolves the other generic argument and selects the
   candidate. `anything`'s function type takes any signature and so
@@ -1091,6 +1099,11 @@ Local source/native declaration matching is defined in the native chapter.
   their parameter by the names its type writes. `unnamed`'s type writes
   no `x`, so `x: 4` names no parameter there, though `add_one` names
   its parameter so.
+
+  Conformance, for this rule and its sub-rules: core's
+  [rejected function parameters](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/language/rejected/function_parameters.hgl)
+  has a parameter stored (`function.value`) and a positional pack in a
+  function type (`pack.function_type`). The other cases are planned.
 - **FN-18.** A declaration may declare configuration parameters,
   in braces between its name and its parameters, where a call writes its
   configuration (EXPR-10):
@@ -1126,8 +1139,9 @@ Local source/native declaration matching is defined in the native chapter.
   configuration parameter with no default does not fit a function type
   (FN-17), which gives it none.
 - **FN-19.** A [pack](#terms) is a value where the program is
-  compiled. A body reads an entry of one, makes one, and gives one to a
-  call, so that a declaration passes on arguments it does not name.
+  compiled: a pack parameter in its body, or one the body makes. A body
+  reads an entry of one, makes one, and gives one to a call, so that a
+  declaration passes on arguments it does not name.
 
   Accepted illustration and deliberate rejections, complete module:
 
@@ -1341,6 +1355,11 @@ Local source/native declaration matching is defined in the native chapter.
   gives `...args` and `...kwargs` to the endpoint packs of
   `count_ready`, which so borrows `size` before it has published, and
   counts it as not valid.
+
+  Conformance, for this rule and its sub-rules: core's
+  [generic instances](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/generic_instances.hgl)
+  run a pack that a loop over keys makes and a call is given by name
+  (FN-19a, FN-19b). The other cases are planned.
 - **FN-20.** A function or a candidate may state, after its signature and
   its `requires`, what it expects of a call:
   `expect places >= 0 raises "numeric.out_of_range"`, any number of
@@ -1427,15 +1446,12 @@ Local source/native declaration matching is defined in the native chapter.
   `expect`. `expect` is a contextual name (LEX-10): it begins a clause
   only here, and is an ordinary identifier everywhere else.
 - **FN-21.** Proposed: a parameter a function type writes (FN-17b) is
-  a plain one, and the function given has a plain parameter there.
-
-  1. One it marks `var`, `const`, or `ref` does not fit the template
-     (`type.mismatch`): the body's call, `f(x)`, could not give it the
-     place, the constant, or the designation its mark requires (FN-15,
-     FN-1, FN-16).
-  2. The parameters a named pack stands for (GEN-17) are taken as they
-     are, marks included, and a pack declared for the function gives
-     each its argument as a call of the function does (FN-8).
+  a plain one, and the function given has a plain parameter there. One
+  it marks `var`, `const`, or `ref` does not fit the template
+  (`type.mismatch`): the body's call, `f(x)`, could not give it the
+  place, the constant, or the designation its mark requires (FN-15,
+  FN-1, FN-16). This is of a parameter the function type writes, and
+  not of one a named pack stands for (FN-17b, condition 4).
 
   Proposed illustration, bounded fragment, with `apply` of FN-17: a
   function that marks its parameter does not fit a template that writes
