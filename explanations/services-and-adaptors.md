@@ -3,14 +3,15 @@
 Status: design note, not specification. It records a design session with the
 owner on 2026-12-12 and is input for drafting the chapters. Nothing here is
 an agreed rule of the language until a chapter states it. Each item is
-marked **Owner** (the owner decided it in the session) or **Architect** (put
-forward in the session and not yet confirmed). Spellings are the ones used in
-the session. Rule IDs are provisional.
+marked **Owner** (the owner decided it in the session) or **Owner (review)**
+(decided in the review below). Spellings are the ones used in the session.
+Rule IDs are provisional.
 
 Reviewed by the owner with the operator on 2026-12-12 (evening) against the
 architect's validation (hgl_spec#477): decisions from that review are marked
-**Owner (review)**. The outside link is now a `channel`; "connection" stays
-the spec's word for a graph edge.
+**Owner (review)**, the architect's proposals that the review kept among
+them. No item is left unconfirmed. The outside link is now a `channel`;
+"connection" stays the spec's word for a graph edge.
 
 The C++ in the last section is an illustration of the shape a target must
 give. It is here because the session fixed it; a chapter would state the
@@ -32,8 +33,9 @@ deployment policy.
   (STD-10).
 - A source is a `fn` with `yield` (SOURCE-1). It sets its own next time.
   Nothing lets another thread deliver a value.
-- The injectables are a closed list (TIME-8). A resource handle is no state
-  and no temporal value (TIME-6, NATIVE-6).
+- The injectables are a closed list (TIME-8). A resource handle is no
+  ordinary state or cache value (TIME-6), and a native type is a temporal
+  payload only where its capabilities admit it (NATIVE-6).
 - A graph is ranked and has no feedback (TIME-2, EXPR-4).
 - The application file chooses the mode: `run` is real time, `eval` is
   simulation (RUN-3). Source text does not read the host clock to choose its
@@ -51,7 +53,7 @@ Four interface kinds and two kinds of implementation.
 | `subscribe` | A stream for each key; equal keys share one | Any number |
 | `request` | One request, one correlated response | Any number |
 | `channel` | The link to the outside: at most one input and one output | One, in an adaptor |
-| `adaptor … serves …` | An HGL graph that implements `feed`, `subscribe` and `request` interfaces | |
+| `adaptor … serves …` | An HGL graph that implements `feed`, `subscribe` and `request` interfaces, or a `channel` for simulation (SVC-28) | |
 | `native adaptor … serves …` | Target code that implements a `channel` | |
 | `bind … [at "path"]` | Chooses an implementation; application files and tests only | |
 
@@ -68,30 +70,35 @@ export adaptor fix serves ticks, quotes, place {
     let msgs = burst(fix_channel(outbound(place.requests, quotes.keys)))
     ticks = ticks_of(msgs)
     quotes = quotes_of(msgs, quotes.keys)
-    place = acks_of(msgs, place.requests)
+    place = acks_of(msgs)
 }
 
 export native adaptor my_fix_channel{host: str, port: i64} serves fix_channel
 
-adaptor sim_fix_channel serves fix_channel { /* HGL; for simulation */ }
+adaptor sim_fix_channel serves fix_channel {
+    /* HGL, for simulation: reads what is sent and assigns fix_channel's
+       output (SVC-9, SVC-10); body left out */
+}
 ```
 
 ```hgl
 application desk.live
-use market
+use market as market
 bind market::fix
 bind{max_pending: 10_000} market::my_fix_channel{host: "fix.example", port: 9876}
 bind market::fix at "venue.b"
 bind market::my_fix_channel{host: "fix-b.example", port: 9876} at "venue.b"
-run strategy()
+run market::strategy()
 ```
+
+`strategy` is an entry that `market` exports.
 
 A client calls an interface as it calls a function:
 
 ```hgl
 let last = ticks()
 let px = quotes("ABC")
-let ack = place(order)                  // the declared 5 s time-out
+let ack = place(order)                  # the declared 5 s time-out
 let ack_fast = place{timeout: 1s}(order)
 let px_b = quotes{path: "venue.b"}("ABC")
 ```
@@ -101,19 +108,23 @@ let px_b = quotes{path: "venue.b"}("ABC")
 - **SVC-1.** Owner: there is no adaptor kind apart from services. What hgraph
   calls an adaptor is an implementation of service interfaces.
 - **SVC-2.** Owner: the keyword of a declaration names its kind: `feed`,
-  `subscribe`, `request`, `channel`. Architect: each is a keyword only where
-  a declaration begins.
+  `subscribe`, `request`, `channel`. Owner (review): each is a keyword only
+  where a declaration begins.
 - **SVC-3.** Owner: an interface's identity is nominal, `(module, name)`. A
   bound instance is named with a `path` option on the call,
   `quotes{path: "venue.b"}(key)`. Owner (review): `path` is a `str` and a
   compile-time constant (GEN-8, UNIT-13), for `at "path"` and `{path: …}`
   alike, so every instance is known when the run is admitted; a call with no `path` names
-  the interface's default instance.
-- **SVC-3a.** Owner (review): an interface is the same as any other
-  function, as an operator is: it has a function type (FN-17) and can be
-  passed where a function is expected, `map(symbols, quotes)`. Options such
-  as `path` or `timeout` are fixed where it is passed,
-  `map(symbols, quotes{path: "venue.b"})`.
+  the interface's default instance, but for a channel called by an adaptor
+  bound at a path, which SVC-12 gives. Sharing (SVC-4, SVC-5) is within one
+  bound instance: `quotes("ABC")` and `quotes{path: "venue.b"}("ABC")` are
+  two streams.
+- **SVC-3a.** Owner (review): a `feed`, a `subscribe` and a `request` are
+  the same as any other function, as an operator is: each has a function
+  type (FN-17) and can be passed where a function is expected,
+  `map(symbols, quotes)`. Options such as `path` or `timeout` are fixed
+  where it is passed, `map(symbols, quotes{path: "venue.b"})`. A `channel`
+  is not passed: it is only called, once, in an adaptor's body (SVC-13).
 - **SVC-3b.** Owner (review): generic interfaces are supported. A `bind`
   binds either the generic implementation or one instantiation. When the
   generic is bound, each point of use instantiates the generic
@@ -121,31 +132,34 @@ let px_b = quotes{path: "venue.b"}("ABC")
   implementation for given type arguments; the specialisation is used for
   those, the generic for the rest.
 - **SVC-4.** Owner: a `feed` has no input and one output that every caller
-  reads.
-- **SVC-5.** Owner: a `subscribe` gives a stream for each key. Callers with
-  equal keys share it. It is also the form for a stream made for one user:
+  of one bound instance reads.
+- **SVC-5.** Owner: a `subscribe` gives a stream for each key. Callers of
+  one bound instance with equal keys share it. It is also the form for a stream made for one user:
   the key is that user's request value. Owner (review): the key's type must
   be one a `set` takes (TYPE-1, `key.unstable`): a type holding an `f64` at
   any depth is no key.
 - **SVC-6.** Owner: a `request` is a true request and reply. Each tick of the
-  argument is one request and has exactly one response. Its parameter is the
-  plain request type; there is no `request<T>` marker.
-- **SVC-7.** Owner: a `request` returns `response<R>`. It holds the request
-  that was sent and the outcome. Owner (review): the full form is
+  argument is one request and has exactly one response, unless its client
+  is removed first (SVC-9): then it has none. Its parameter is the plain
+  request type; there is no `request<T>` marker.
+- **SVC-7.** Owner: a `request` returns a response, which holds the request
+  that was sent and the outcome. Owner (review): its type is
   `response<Req, Resp>`: `.request` is a `Req` and the outcome is a
   `result<Resp, error>`, using the built-in `error` (no error type
-  parameter). A time-out, a rejection and a failed channel are `Err`;
-  client code holds no correlation id. Owner (review): the time-out is a
+  parameter). A time-out, which the run gives, and a rejection or a failure
+  that the adaptor reports, a failed channel among them, are `Err`. A failed
+  channel alone settles no request: the adaptor answers (SVC-17). Client
+  code holds no correlation id. Owner (review): the time-out is a
   configuration parameter of the `request` declaration with a default,
   `request place{timeout: duration = 5s}(...)`, overridable at the call
-  (FN-18); the run, not the adaptor, enforces it, so that every request has
-  exactly one response.
+  (FN-18); the run, not the adaptor, enforces it, so that every request
+  whose client remains has exactly one response.
 - **SVC-8.** Owner: where several responses for one call site arrive in a
-  cycle, they are delivered one in each cycle in arrival order, with an
-  option to take them as a list. Owner (review): there is no list option:
-  a request call takes one request at a time and its responses are unrolled
-  one per engine cycle in arrival order, however many there are and however
-  they were enqueued (one by one or as a batch). The adaptor still sees its
+  cycle, they are delivered one in each cycle in arrival order. Owner
+  (review): there is no list option: a request call takes one request at a
+  time and its responses are unrolled one per engine cycle in arrival
+  order, however many there are and however they were enqueued (one by one
+  or as a batch). The adaptor still sees its
   outstanding requests together, as a dictionary by `request_id` (SVC-9).
   `burst` and `conflate` apply to a channel call only.
 
@@ -158,6 +172,7 @@ let px_b = quotes{path: "venue.b"}("ABC")
   | `feed` | Nothing | The output |
   | `subscribe` | `set<K>`, the keys in use | `dict<K, V>` |
   | `request` | The outstanding requests, by request id | The responses, by request id |
+  | `channel`, served in HGL (SVC-28) | What is sent on it | Its output; each tick is one arrival |
 
   An outstanding request leaves once it is answered or times out; the adaptor
   learns of a time-out as that removal. Owner (review): a client in a `map`
@@ -180,7 +195,9 @@ let px_b = quotes{path: "venue.b"}("ABC")
   application file or in a test. `bind adaptor{options}` binds every
   interface it serves. `bind adaptor{options} at "path"` binds them on a
   named path. Owner (review): an interface that is called and not bound, and
-  two adaptors serving one interface on one path, each fail admission;
+  two adaptors serving one interface on one path for the same type
+  arguments, each fail admission (a specialisation beside the generic is
+  no duplicate: SVC-3b selects first);
   "called" includes calls in children built during the run (CTRL-2, CRUN-7).
   Owner (review): in a test, `bind` stands inside the test and binds for that
   test only.
@@ -252,12 +269,14 @@ let px_b = quotes{path: "venue.b"}("ABC")
 - **SVC-18.** Owner: enqueueing an outbound value says nothing of its
   delivery. Where a protocol has a delivery receipt, the native adaptor sends
   it back on the output and the adaptor's graph acts on it.
-- **SVC-19.** Architect: an arrival runs in a cycle whose time is the host
-  clock's, no earlier than one step after the previous cycle and no later
-  than the next scheduled time. Order is kept within a channel. Owner
+- **SVC-19.** Owner (review): in real time an arrival from outside runs in a
+  cycle whose time is the host clock's, no earlier than one step after the
+  previous cycle and no later than the next scheduled time. In simulation,
+  where an HGL adaptor serves the channel, the host clock drives nothing:
+  core schedules the later cycle. Order is kept within a channel. Owner
   (review): an arrival never joins a cycle already under way; how many
   threads a target uses is not stated (RUN-5).
-- **SVC-20.** Architect: at the bound on pending arrivals, an offer is
+- **SVC-20.** Owner (review): at the bound on pending arrivals, an offer is
   refused or waits, as the caller of the connector chooses. Owner (review):
   the bound belongs to the run, which holds the pending arrivals, so it
   applies alike to a native channel and to an HGL simulation of one. It is
@@ -270,10 +289,13 @@ let px_b = quotes{path: "venue.b"}("ABC")
   it is decided by the adaptor's graph, not by a call site.
 - **SVC-22.** Owner: what an adaptor publishes reaches its clients in the
   same cycle. A `feed`, and a stream that comes from a `channel`, add no
-  tick.
+  tick. The response of a `request` answered in the graph is the exception
+  (SVC-24).
 - **SVC-23.** Owner: what a client sends reaches the adaptor in the same
   cycle where that closes no cycle in the graph. Where an adaptor's output
-  depends on its input in the graph, the input is one cycle later.
+  depends on its input in the graph, the input is one cycle later. This is
+  judged on the adaptor's graph alone (SVC-21): a client could close the
+  loop, so the delay applies whether or not a given client does.
 - **SVC-24.** Owner: a `request` whose reply is produced in the graph is
   always two ticks, one on the request and one on the response. This is fixed
   so that it is the same for every client and no cycle between graphs can
@@ -284,18 +306,22 @@ let px_b = quotes{path: "venue.b"}("ABC")
   *feedback*, an edge whose value is delivered in the next engine cycle and
   which therefore does not count for ranking (TIME-2 is amended to admit it;
   user code still writes no feedback, EXPR-4). The run inserts one only
-  where a cycle would otherwise form:
+  where a client could otherwise close a cycle through the adaptor, by the
+  adaptor's graph and not by what one call site does:
 
   | Case | Request into the adaptor | Result back to the client |
   | --- | --- | --- |
   | Adaptor's result depends on the request in the graph | Through a feedback: the adaptor sees it next cycle | Through a feedback: the client sees it the cycle after (the adaptor may itself call another `request` server) |
-  | Request goes out on a `channel`, or the result is not tied to the request | Same cycle, no feedback | No feedback; the result is still at least one engine cycle later, as it comes back as a channel arrival |
+  | Request goes out on a `channel`, or the result is not tied to the request | Same cycle, no feedback | No feedback; where it comes back as a channel arrival it is still at least one engine cycle later |
 
   Core schedules the cycle that delivers a fed-back value, so it runs in
   simulation as well as live (CRUN-4). Whether a cycle would form is judged
   across all the interfaces one adaptor serves, since a client can close a
-  loop through two of them.
-- **SVC-25.** Architect: the output of a `channel` never depends on its input
+  loop through two of them. In the example above, `fix` is the second
+  row: `place.requests` reaches `acks_of` only through `fix_channel`.
+  Written `acks_of(msgs, place.requests)`, the result would depend on the
+  request in the graph, and the first row would apply.
+- **SVC-25.** Owner (review): the output of a `channel` never depends on its input
   in the same cycle, whether a native adaptor or an HGL adaptor serves it. An
   adaptor then has the same tick counts with its channel stubbed as it has
   live.
@@ -325,15 +351,19 @@ let px_b = quotes{path: "venue.b"}("ABC")
   the `channel` signature, and the target code implements it. Owner
   (review): it follows the existing native conventions: a declaration with
   no body, `export` on that declaration only (NATIVE-1), and the target's
-  implementation supplies the hooks `start`, `when` (the input entry) and
-  `stop` (NATIVE-3); `{}` keeps meaning a graph.
+  implementation supplies the hooks `start`, `when` (the input entry,
+  where the channel has an input) and `stop` (NATIVE-3); `{}` keeps meaning
+  a graph.
 - **SVC-31.** Owner: the implementation has the options as fields, a start, a
-  stop, and one entry for the input. It is given a way to send a value of the
+  stop, and, where the channel has an input (SVC-14), one entry for it.
+  Where the channel has an output it is given a way to send a value of the
   output type into the run. Owner (review): the run calls start, stop and the
   input entry one at a time, and none of them may block; the channel
-  contract passes no handle to HGL. Architect: sending and setting the
-  status may be called from any thread; after stop they do nothing; a failed
-  start fails the run's start phase.
+  contract passes no handle to HGL. Owner (review): a trying send and
+  setting the status may be called from any thread, and a blocking send
+  from any thread but one the run is calling start, stop or the input entry
+  on; after stop they do nothing; a failed start fails the run's start
+  phase.
 
 Illustration, C++:
 
@@ -341,8 +371,10 @@ Illustration, C++:
 // from: channel fix_channel(send: Msg) -> Msg
 struct FixLinkConnector {
     bool try_send(Msg value);        // any thread; false at the pending bound
-    void send_blocking(Msg value);   // any thread; waits for room
-    void set_status(ChannelStatus status);  // with an error when failed
+    void send_blocking(Msg value);   // waits for room; not from start(),
+                                     // stop() or on_input(), which may not block
+    void set_status(ChannelStatus status);  // any status but failed
+    void set_failed(Error error);    // failed, with the error beside it
 };
 
 struct MyFixLink : FixLinkConnector {
@@ -360,7 +392,7 @@ struct MyFixLink : FixLinkConnector {
 - SOURCE-1 stays as it is: a `yield` source is not a channel.
 - TIME-8's list of injectables does not grow. The earlier idea of a `sender`
   injectable was dropped in favour of `channel`.
-- TIME-6 and NATIVE-6 hold: handles stay in target code.
+- TIME-6 and NATIVE-6 hold: the channel contract passes no handle to HGL.
 - RUN-3 holds: the mode still comes from `run` or `eval`, and an
   implementation differs by what the application binds.
 - NATIVE-7 holds: every binding is fixed at admission.
@@ -374,3 +406,5 @@ struct MyFixLink : FixLinkConnector {
 - The recording format of SVC-29 and its relation to core's `record` and
   `replay`.
 - The contract for targets other than C++.
+- The spelling by which an HGL adaptor that serves a `channel` reads what
+  is sent on it.
