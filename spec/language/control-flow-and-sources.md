@@ -3,7 +3,7 @@
 Status: agreed conditionals, switch design, and phase-dependent
 iteration, unrolled in composition where the graph is built. A sentence
 of CTRL-15 that begins "Proposed:" is proposed.
-CTRL-16 is agreed.
+CTRL-16 and CTRL-17 are agreed.
 Generator syntax and the shape of a source's body are agreed, as
 is the sentence of SOURCE-3 that begins "Agreed:"; the rest of the timing
 of a `yield` is proposed.
@@ -114,7 +114,10 @@ CTRL-9 places the opening brace of an `if`, `for`, `switch`, `when`, or
   no ordering. A hook's `for` is the one a value function writes (CTRL-12):
   over a list, a set, a dictionary, or a struct, with the names CTRL-12
   gives each, and no other form traverses one. Iteration reads what it
-  traverses, so over a `ref` parameter it rejects (FN-16). Conditions inside a loop retain their own
+  traverses, so over a `ref` parameter it rejects (FN-16). Its passes are
+  over what the expression after `in` gave before the first (CTRL-17): a
+  hook assigns no input (EXPR-3), and a `state` that the body assigns
+  changes no pass. Conditions inside a loop retain their own
   phase rules.
 - **CTRL-9.** After `if`, `for`, `switch`, `when`, or `while`, the first `{`
   outside parentheses, brackets, and a symbol operator's configuration
@@ -149,7 +152,9 @@ CTRL-9 places the opening brace of an `if`, `for`, `switch`, `when`, or
 - **CTRL-12.** In a value function, `for item in items` runs its body for
   each element of a list, in index order, or of a set, and
   `for key, value in entries` for each key and value of a dictionary. A
-  set and a dictionary promise no order. Over a struct it runs its body
+  set and a dictionary promise no order. What the loop iterates is read
+  once, and an assignment in the body changes no pass (CTRL-17). Over a
+  struct it runs its body
   for each field, as in composition (CTRL-15), in a hook as in a value
   function: `for name in quote`, or `for name, value in quote`. One
   name over a dictionary, two over a list or a set, and any other type after
@@ -205,7 +210,8 @@ CTRL-9 places the opening brace of an `if`, `for`, `switch`, `when`, or
   follow CTRL-14, and over a connection what they give follows the case
   selected as a temporal `if`'s value follows its branch (CTRL-13).
   A `for` is unrolled (CTRL-7). `for item in items` over an ordinary list,
-  set, or dictionary composes its body once for each element, with
+  set, or dictionary composes its body once for each element it has
+  before the first pass (CTRL-17), with
   ordinary values bound, and may carry a `var` from one pass to the next.
   Over a connection of `list<T, N>` it composes its body `N` times, `item`
   a connection of `T`, and over a range whose bounds are constants
@@ -265,6 +271,19 @@ CTRL-9 places the opening brace of an `if`, `for`, `switch`, `when`, or
   condition, a constant one that names a generic value parameter
   included (GEN-7, D1). A condition that is no constant expression
   checks both branches, as any `if` does.
+- **CTRL-17.** A `for` evaluates the expression after `in` once, before
+  the first pass, and its passes are over the value that gave: the
+  elements, entries or fields it had then, each bound as it was then. An
+  assignment in the body to the place the expression read, or a call that
+  assigns that place (FN-15), changes the place and no pass: the number of
+  passes, their order and what each binds stay as they were, and after the
+  loop the place holds what the body gave it. This holds in a value
+  function (CTRL-12), in a hook over a `state` as over any other value
+  (CTRL-8), in a composition loop over an ordinary value (CTRL-15), and in
+  a loop form (EXPR-17). A range's bounds are held likewise (EXPR-16).
+  Over a connection, a composition loop's passes are over the connection
+  the expression gave: a body that rebinds the `var` it read rebinds the
+  `var` and no pass (EXPR-15).
 
 Accepted illustrations, statement fragments with `ready` a bool, `items` a
 list, `step` a function in scope, and `scaled` a value function with signature
@@ -505,6 +524,88 @@ while a condition holds, and `quoted` returns from every case of an enum it
 covers. In `side_of` each branch's value is a member of the enum the
 function returns: `.member` is an expression where it is the first
 statement of its block (LEX-5).
+
+Accepted illustration, complete module, loops whose bodies assign to
+what they iterate (CTRL-17):
+
+```hgl
+module examples.loop_holds
+
+struct Quote {
+    label: str
+    bid: i64
+}
+
+const fn grown() -> list<i64> {
+    var items: list<i64> = [1, 2]
+    for item in items {
+        append(items, item)
+    }
+    return items
+}
+
+const fn summed() -> i64 {
+    var items: list<i64> = [1, 2, 3]
+    var total = 0
+    for item in items {
+        items[2] = 100
+        total += item
+    }
+    return total
+}
+
+const fn first_bid() -> i64 {
+    var quote = Quote(label: "first", bid: 7)
+    var bid = 0
+    for name, value in quote {
+        quote.bid = 99
+        if name == "bid" { bid = value }
+    }
+    return bid
+}
+
+const fn made_once() -> i64 {
+    var calls = 0
+    for item in ({
+        calls += 1
+        [1, 2, 3]
+    }) { }
+    return calls
+}
+
+fn seen_passes(value: i64) -> i64 {
+    state seen: list<i64> = [1, 2]
+    when modified(value) {
+        var passes = 0
+        for item in seen {
+            append(seen, item)
+            passes += 1
+        }
+        return passes
+    }
+}
+
+fn added(value: i64) -> i64 {
+    var items: list<i64> = [1, 2]
+    var total = value
+    for item in items {
+        append(items, item)
+        total = total + item
+    }
+    return total
+}
+```
+
+`grown()` is `[1, 2, 1, 2]`: the loop has the two passes of the list it
+read, and each `append` changes `items` and adds no pass. `summed()` is
+6: the third pass binds the 3 the list held when the loop began, not the
+100 the first pass wrote, and `items` is `[1, 2, 100]` after the loop.
+`first_bid()` is 7, the field's value when the loop began, and
+`quote.bid` is 99 after it. `made_once()` is 1: the block after `in` is
+evaluated once for three passes. `eval seen_passes(value: [0, 0])` is
+`[2, 4]`: each cycle's loop is over the `state` as that cycle's hook
+found it, two elements and then four. `added` composes its body twice,
+so `eval added(value: [10])` is `[13]`. Conformance planned.
 
 ## Generators
 

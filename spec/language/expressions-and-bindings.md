@@ -412,7 +412,8 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   loop form (EXPR-17, FN-19), and is no value of its own: nothing binds
   one, and no parameter takes one: a list of its values is made by a
   loop, `[for i in 0..<n: i]` (EXPR-17). Its bounds are `i64`. In value code
-  they are evaluated once, before the first pass. In composition they are
+  they are evaluated once, before the first pass, as what any `for`
+  iterates is (CTRL-17). In composition they are
   ordinary values, fixed when the graph is built, and the loop is
   unrolled (CTRL-15).
 - **EXPR-17.** A list is made by a loop:
@@ -431,7 +432,8 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   same entries written out are,
   `[for i in 2..<4: i]` as `[2, 3]`: nothing in it changes while the
   program runs, and a `const` parameter takes it (FN-1). What it iterates
-  is what a `for` statement iterates in that phase (CTRL-12, CTRL-15).
+  is what a `for` statement iterates in that phase (CTRL-12, CTRL-15),
+  evaluated once and held as a statement's is (CTRL-17).
 - **EXPR-18.** A compound assignment binds a core identity of its own, as
   a symbol binds one (EXPR-19): the place on its left is given to that
   identity's first parameter, a `var` (FN-15), and the expression on its
