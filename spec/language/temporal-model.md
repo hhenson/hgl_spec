@@ -622,7 +622,7 @@ Each is given
 In the first cycle the `Quote?` is valid and not all valid, so `ask_or`
 is not invoked (FN-11). The null of the third is a whole value, and
 `ask_or` is given it. It leaves neither child valid, so the `ask` of the
-fourth cycle stands alone, and the `bid` of the second is not read
+fourth cycle stands alone, and the `bid` of the first is not read
 again.
 
 The header of `ask_read` and of `ask_tested`, `all_valid(quote)`, is

@@ -10,11 +10,12 @@ EXPR-22, the code of a set's duplicate member, is proposed. EXPR-23,
 EXPR-24 and EXPR-32, of a compound assignment on `out`, are proposed:
 EXPR-23 that a place with no endpoint of its own rejects, EXPR-24 how
 the place is read, and EXPR-32 that an output of arrivals alone
-rejects. EXPR-25 to EXPR-31, the sparse-field rules of
-structural delta construction, are proposed: EXPR-25 their syntax,
-EXPR-26 what a key may be, EXPR-27 the shape entries keep, EXPR-28 what
-is checked and where, EXPR-29 omitted children, EXPR-30 the order of
-construction and evaluation, and EXPR-31 that values stay independent.
+rejects. EXPR-25 to EXPR-28 and EXPR-30 to EXPR-31, the sparse-field
+rules of structural delta construction, are proposed: EXPR-25 their
+syntax, EXPR-26 what a key may be, EXPR-27 the shape entries keep,
+EXPR-28 key, member and position types and a key or a member given
+twice, EXPR-30 the order of construction and evaluation, and EXPR-31
+that values stay independent.
 
 ## Grammar
 
@@ -411,7 +412,8 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   loop form (EXPR-17, FN-19), and is no value of its own: nothing binds
   one, and no parameter takes one: a list of its values is made by a
   loop, `[for i in 0..<n: i]` (EXPR-17). Its bounds are `i64`. In value code
-  they are evaluated once, before the first pass. In composition they are
+  they are evaluated once, before the first pass, as what any `for`
+  iterates is (CTRL-17). In composition they are
   ordinary values, fixed when the graph is built, and the loop is
   unrolled (CTRL-15).
 - **EXPR-17.** A list is made by a loop:
@@ -430,7 +432,8 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   same entries written out are,
   `[for i in 2..<4: i]` as `[2, 3]`: nothing in it changes while the
   program runs, and a `const` parameter takes it (FN-1). What it iterates
-  is what a `for` statement iterates in that phase (CTRL-12, CTRL-15).
+  is what a `for` statement iterates in that phase (CTRL-12, CTRL-15),
+  evaluated once and held as a statement's is (CTRL-17).
 - **EXPR-18.** A compound assignment binds a core identity of its own, as
   a symbol binds one (EXPR-19): the place on its left is given to that
   identity's first parameter, a `var` (FN-15), and the expression on its
@@ -679,10 +682,9 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   Its candidate is selected as any call's is, the type its place
   expects requested (GEN-5).
 
-  Core owns one value candidate of each and no temporal one. Where
-  GEN-5 selects core's, the call is lifted (FN-6), as EXPR-9 says. A
-  candidate that a program adds (GEN-4a) and GEN-5 selects gives the
-  form what it gives, as one of `add_` gives `+` (EXPR-19).
+  Where GEN-5 selects core's, the call is lifted (FN-6), as EXPR-9
+  says. A candidate that a program adds (GEN-4a) and GEN-5 selects
+  gives the form what it gives, as one of `add_` gives `+` (EXPR-19).
 
   EXPR-9's rules of the written form hold for the form and are not the
   call's: an entry of another type than its place's rejects
@@ -696,6 +698,9 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   ordinary value. A struct, a tuple, a list, and a dictionary whose keys
   are all ordinary values make no node of the connections given
   (TYPE-5, EXPR-8, EXPR-9).
+
+  The core [collection contract](https://github.com/hhenson/hgl_core/blob/main/spec/collection-operations.md)
+  owns core's candidates of the two identities (COLL-7).
 
 Accepted declaration fragments, bounded (EXPR-33), each the call its
 literal is:
@@ -896,7 +901,9 @@ distinguish returning Err data from raising it as node failure.
 ## Structural delta construction
 
 Agreed: the constructor of a delta that is a type of its own, by its
-properties (TYPE-16).
+properties (TYPE-16). The constructor's names and its omitted
+properties are as TYPE-16d says, a list's positions as TYPE-16f says,
+and an overlap as TYPE-16h says.
 
 ```ebnf
 delta_constructor = "delta", "<", type, ">", "(", [ delta_arguments ], ")" ;
@@ -910,16 +917,10 @@ delta_argument = member_name, ":", expression ;
   a position is any expression of its type.
 - **EXPR-27.** Proposed: the entries of a sparse field (EXPR-25) retain
   exact originating shape.
-- **EXPR-28.** Proposed: in a delta's constructor, names and key, member
-  and position types are checked where the constructor is compiled. So
-  are duplicate entries, overlaps and a list's positions, for the entries
-  the sequence gives as compile-time constants (TYPE-16). Of an entry
-  made as the program runs, a list's position alone is checked, where
-  its delta is published (TYPE-16). A key or a member has no check
-  there: one given twice is held as EXPR-9 says, and an overlap is as
-  TYPE-16 says.
-- **EXPR-29.** Proposed: in a delta's constructor, omitted children are
-  sparse omissions, not ordinary unset required fields.
+- **EXPR-28.** Proposed: in a delta's constructor, key, member and
+  position types are checked where the constructor is compiled. A key or
+  a member has no check where the delta is published: one given twice is
+  held as EXPR-9 says.
 - **EXPR-30.** Proposed: in a delta's constructor, construction and
   payload evaluation follow written order.
 - **EXPR-31.** Proposed: in a delta's constructor, construction and

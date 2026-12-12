@@ -86,6 +86,8 @@ ordinary HGL statements. Target-specific bodies are separate provider artifacts.
   ordinary temporal values. A native type may declare read-only properties,
   each a name and an ordinary value type, written as a struct's typed fields
   are, no two of one name. `value.property` reads one as an ordinary value.
+  A name the type does not declare rejects (`member.unknown`), and no
+  candidate gives it one (GEN-19c).
   None is assigned, and a native type is not constructed in HGL: a call of
   its name rejects.
 - **NATIVE-7.** Checking an interface needs no executable provider loading.
@@ -137,7 +139,8 @@ These are contract fragments, not target implementations. The part does not
 repeat `export`: the declaration has said it. Deliberate rejections: a
 scalar provider bound to the temporal accumulate declaration;
 `export native impl const fn total(...)`, and `export` on the part's
-`describe`; `handle.size = 1`, a property assigned; `Handle(size: 1)`, a
+`describe`; `handle.size = 1`, a property assigned; `handle.other`, a
+name `Handle` does not declare (`member.unknown`); `Handle(size: 1)`, a
 native type constructed; and a second `size` in `Handle`. In the part,
 `native const fn describe(value: str) -> str {}` matches no declaration
 of `describe` (`native.signature`), and `native const fn absent() -> i64 {}`
