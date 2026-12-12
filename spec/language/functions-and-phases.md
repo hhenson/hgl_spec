@@ -325,7 +325,7 @@ Local source/native declaration matching is defined in the native chapter.
   The literal `"quote"` in the hook supplies the fixed constant
   parameter. `inspect` takes ordinary positional values and borrowed
   named inputs: `early` does not require `x` valid, so it may borrow
-  it before it is valid. In `none` each pack captures nothing. `literal`
+  it before it is valid. `none`'s packs capture nothing. `literal`
   gives the borrowed position a literal (`endpoint.argument`, TIME-9),
   and `mixed` gives `ready` an endpoint of `i64`. A result
   `-> endpoint<i64>`, or an ordinary HGL parameter `x: endpoint<i64>`,
