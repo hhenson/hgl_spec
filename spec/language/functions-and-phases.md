@@ -177,7 +177,7 @@ Local source/native declaration matching is defined in the native chapter.
   functions obtain their parameter/result context, and their kind, from
   their accepting form, which a parameter of a function type is (FN-17);
   inference does not create a general callable value type.
-- **FN-8.** A [pack](#terms) is a parameter that takes any number of
+- **FN-8.** A [pack](#terms) is one parameter that takes many
   arguments: those the fixed parameters leave. A positional pack takes
   the ones given by position, and a named pack the ones given by name.
 
