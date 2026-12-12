@@ -510,16 +510,24 @@ expression; group a constant expression that uses them as operand data.
      fit.
   3. What fits is EXPR-5's (GEN-1c): a `T?` or a `result`
      [read](#terms) for a T, a T [widened](#terms) to a `T?` or to an
-     abstract struct already decided, a `list<V, N>` for a `list<V>`.
-  4. An argument that does not fit rejects a function's call
+     abstract struct already decided. A parameter an argument decided
+     is that type and no other: a `T` decided as a `list<i64>` takes no
+     `list<i64, 1>`, and a `T` decided as a `list<i64, 1>` takes no
+     `list<i64>`. A declared `list<V>` parameter takes a list of any
+     size (TYPE-10).
+  4. Only an argument whose type is whole decides a parameter. A
+     `([], [1])` is not whole, and parts of two arguments do not
+     combine: `same(([], [1]), ([2.5], []))` rejects at each `[]`
+     (`sequence.context_type`, EXPR-9), and the writer types one.
+  5. An argument that does not fit rejects a function's call
      (`type.mismatch`). At an operator's call, the
      [candidate](#terms) is not [admitted](#terms), and the call rejects
      where none is left (`operator.no_candidate`, GEN-5).
-  5. One later argument changes what an earlier argument decided: an
+  6. One later argument changes what an earlier argument decided: an
      abstract struct that the type decided inherits from widens the
      parameter to that struct, so the order of two such arguments does
      not matter.
-  6. What the call writes, or its place expects, is not widened:
+  7. What the call writes, or its place expects, is not widened:
      `same<Round>(round, shape)` rejects at `shape`.
 
   Accepted illustration and deliberate rejections, complete module:
@@ -1372,7 +1380,7 @@ expression; group a constant expression that uses them as operand data.
   | Step | A candidate outranks another where | Detail |
   | --- | --- | --- |
   | R1 | It takes the T of fewer `result` operands (ERR-15) | GEN-5f |
-  | R2 | It reads an [inline sequence](#terms) as a list where the other reads a set or a dictionary | GEN-5g |
+  | R2 | It reads an [inline sequence](#terms) as a list where the other reads a set or a dictionary, or as the list its entries make where the other reads it as a list of another size | GEN-5g |
   | R3 | It takes every [integer literal](#terms) as an `i64` where the other takes one as an `f64` | GEN-5h, GEN-5i, GEN-5j |
   | R4 | It takes every `T?` operand [whole](#terms) where the other [reads](#terms) the T of one (ERR-12) | GEN-5k |
   | R5 | It takes an argument as the type it is where the other widens it | GEN-5l, GEN-5m |
@@ -1570,7 +1578,7 @@ expression; group a constant expression that uses them as operand data.
 
   | An argument fits | By |
   | --- | --- |
-  | As the type it is. A list of a fixed size fits a sized list pattern, `list<T, N>`, and an unsized one, `list<T>`, alike | TYPE-10 |
+  | As the type it is. A list of a fixed size fits a declared sized list pattern, `list<T, N>`, and a declared unsized one, `list<T>`, alike; a parameter an argument decided takes that type alone | TYPE-10, GEN-2b |
   | Widened: to a `T?`; a delta's, to the delta of the nullable; to a struct its type inherits from; to `any`. These four are the widenings R5 compares | TYPE-14, TYPE-16, TYPE-3, TYPE-8 |
   | Read: a `T?` as its T; a `result<T, error>` as its T or its `T?`; a read that is checked when it runs, in the form the parameter expects | ERR-12, ERR-15, ERR-14 |
   | From its parameter's type: a literal, a constructor, an enum member written `.member`, or a tuple or a collection written out, which the expected type contextualizes. An integer literal so fits an `f64` (R3) | EXPR-5, EXPR-8, EXPR-9, TYPE-5, TYPE-7 |
@@ -1786,6 +1794,11 @@ expression; group a constant expression that uses them as operand data.
   8. A parameter supplies its context whether or not its element types
      are bound (EXPR-9): a generic candidate is compared and warned of
      as any other.
+  9. A combination also outranks another that takes an inline sequence
+     literal as a list of another size than the list its entries make
+     (EXPR-9), as it takes an integer literal as an `i64` before an
+     `f64` (R3). That is no choice between a list, a set and a
+     dictionary: it gives no warning.
 
   Accepted illustration and deliberate rejection, complete module:
 
@@ -1827,6 +1840,26 @@ expression; group a constant expression that uses them as operand data.
   `cross([1], [2])` is ambiguous in either declaration order: each
   combination takes a list where the other takes a set, though R6 would
   rank the second candidate above the generic first.
+
+  Accepted illustration of condition 9, a fragment. Conformance
+  planned:
+
+  ```hgl
+  operator same<L, R>(lhs: L, rhs: R) -> i64
+  impl const fn same<T>(lhs: T, rhs: T) -> i64 => 1
+  impl const fn same<L, R>(lhs: L, rhs: R) -> i64 requires L != R => 2
+
+  const fn literals(unsized: list<i64>, short: list<i64, 1>) -> i64 {
+      return same(short, [9]) + same([9], short) + same(unsized, short)   # 2 + 2 + 2
+  }
+  ```
+
+  In `same(short, [9])` the first candidate reads `[9]` as the
+  `list<i64, 1>` that `short` made `T`, and the second as the
+  `list<i64>` its entries make: the second outranks it. In
+  `same([9], short)` and `same(unsized, short)` the first argument
+  decides `T` and `short` is another type (GEN-2b), so only the second
+  is admitted. The same three calls give 2 in either order.
 
   Accepted illustration and deliberate rejection, bounded fragment of
   that module: calls that select a list and warn, and one that crosses.
@@ -5229,15 +5262,17 @@ expression; group a constant expression that uses them as operand data.
      other kind rejects (`generic.argument_kind`).
   2. A lone name among the arguments is a constant when it names a
      value.
-  3. Value arguments must satisfy GEN-8: each is a compile-time
-     constant, and one that is not rejects
+  3. Value arguments must satisfy GEN-8: each given to a value
+     parameter is a compile-time constant, and one that is not rejects
      (`generic.argument_constant`).
-  4. A lone name of a constant (UNIT-13) or of a generic value
-     parameter, other than `Type` (GEN-14b), rejects with
-     `generic.argument_kind` where every place it may take is a type
-     parameter's or a type pack's: in a call, a written type, a
-     constructor and `instantiate`. It does not reject there with
-     `type.not_a_type` (UNIT-10, GEN-13).
+  4. A lone name of a constant (UNIT-13), of a generic value
+     parameter, or of a local or a parameter, other than `Type`
+     (GEN-14b), rejects with `generic.argument_kind` where every place
+     it may take is a type parameter's or a type pack's: in a call, a
+     written type, a constructor and `instantiate`. It rejects with
+     that code alone: not with `type.not_a_type` (UNIT-10, GEN-13), and
+     not with `generic.argument_constant`, which is a value
+     parameter's (condition 3).
   5. After an expansion of a type pack whose length is a range, the
      places a name may take are those the lengths leave for it.
      Condition 4 rejects it only where every one is a type's; otherwise
@@ -5308,6 +5343,18 @@ expression; group a constant expression that uses them as operand data.
       return sized<f64, n>(1.0)[0]
   }
 
+  const fn parameter(n: i64) -> i64 {
+      # expect-error(type, "generic.argument_kind")
+      let values = count<n>(3)
+      return 1
+  }
+
+  const fn local() -> i64 {
+      let x = 2
+      # expect-error(type, "generic.argument_kind")
+      return Box<x>(value: 7).value
+  }
+
   const fn rowed() -> i64 {
       let row: Row<i64, str, bool> = Row(first: 1)
       return row.first
@@ -5321,10 +5368,13 @@ expression; group a constant expression that uses them as operand data.
 
   `size` is a value parameter: `limit`, a lone name that names a
   constant, and `2` are values for it, and `i64` is a type. `n` is a
-  value too, but a parameter, not known where the program is compiled.
-  `T` of `Box` and of `count` is a type parameter: `3` is a value, and
-  so is `limit`, in `count<limit>(3)`, in `Box<limit>` written as a
-  type or a constructor, and in `instantiate` (condition 4). The pack
+  value too, but a parameter, not known where the program is compiled:
+  for the value parameter `size` it is no constant. `T` of `Box` and of
+  `count` is a type parameter: `3` is a value, and so is `limit`, in
+  `count<limit>(3)`, in `Box<limit>` written as a type or a
+  constructor, and in `instantiate`; so are the parameter `n` and the
+  local `x`, each rejected with `generic.argument_kind` alone
+  (condition 4). The pack
   `Ts` of `Row` takes types, `str` and `bool`, and no `3`. The operand
   of `list<limit>` is no generic argument (condition 6).
 
@@ -6550,9 +6600,9 @@ expression; group a constant expression that uses them as operand data.
      that brackets read of one. No candidate a program declares takes
      an index read of a list, a dictionary or a tuple, whatever its
      key's type (GEN-19d).
-  8. A dot on the `T?` or the `result` of a struct or an `error`, and
-     brackets on that of a list, a dictionary or a tuple, read the T
-     (GEN-19e).
+  8. A dot on the `T?` or the `result` of a struct, an `error` or a
+     native type, and brackets or a call of `getitem_` on that of a
+     list, a dictionary or a tuple, read the T (GEN-19e).
   9. The tables say which candidate each read calls (GEN-19a), and
      which reads are none (GEN-19c).
 
@@ -6839,10 +6889,10 @@ expression; group a constant expression that uses them as operand data.
   1. A member read of the `T?` or the `result<T, E>` of a struct, an
      `error` or a native type, by the dot or by `getattr_` written with
      a constant name (GEN-19b), is the member read of the T. An index
-     read by brackets of the `T?` or the `result<T, E>` of a list, a
-     dictionary or a tuple is the index read of the T. Each binds, or
-     calls none, as condition 6, GEN-19c and GEN-19d have it for the T,
-     whatever candidates are declared.
+     read of the `T?` or the `result<T, E>` of a list, a dictionary or
+     a tuple, by brackets or by `getitem_` called by name, is the index
+     read of the T. Each binds, or calls none, as condition 6, GEN-19c
+     and GEN-19d have it for the T, whatever candidates are declared.
   2. E is any type, and the two nest: a `result<list<i64>?, str>`.
      `.value` and `.error` stay the result's own (GEN-19c).
   3. What [reads](#terms) the operand, and what a null or a failure
@@ -6853,9 +6903,8 @@ expression; group a constant expression that uses them as operand data.
   4. A candidate whose first parameter's type is a type parameter alone
      is none for such a read, as it is none for the T, though it would
      take the operand [whole](#terms) (GEN-5f, GEN-5k).
-  5. `getitem_` called by name with such an operand,
-     `getitem_(maybe, 0)`, is no read by brackets: GEN-5 selects its
-     candidate, as any call's.
+  5. `getitem_(maybe, 0)` binds as `maybe[0]` does: no candidate of a
+     program's takes the operand whole, as condition 4 has it.
   6. A candidate of `getattr_` declared outside core's mandatory module
      that writes the `T?` or the `result<T, E>` of a struct, an `error`
      or a native type as its first parameter's type rejects where it is
@@ -6879,6 +6928,8 @@ expression; group a constant expression that uses them as operand data.
 
   const fn head(maybe: list<i64>?) -> i64 => maybe[0]
 
+  const fn named(maybe: list<i64>?) -> i64 => getitem_(maybe, 0)
+
   const fn bid(maybe: Quote?) -> f64 => maybe.bid
 
   const fn parsed(text: str) -> result<list<i64>, error> {
@@ -6895,22 +6946,22 @@ expression; group a constant expression that uses them as operand data.
       let none: list<i64>? = null
       let quote: Quote? = Quote(bid: 1.0, ask: 3.0)
       assert head(rows) == 7
+      assert named(rows) == 7
       assert bid(quote) == 1.0
       assert first("4 5") == 4
       assert raises("value.null") { let lost = head(none) }
+      assert raises("value.null") { let lost = named(none) }
       assert eval live_bid(maybe: [Quote(bid: 1.0, ask: 3.0)]) == [1.0]
   }
   ```
 
   Each read is core's, with the two generic candidates declared:
   `maybe[0]` reads the list's first element and fails on a null,
-  `maybe.bid` reads the field, and `parsed(text)[0]` reads the element
+  `maybe.bid` reads the field, `getitem_(maybe, 0)` reads the same
+  element (condition 5), and `parsed(text)[0]` reads the element
   of a success, where `first("")` raises the failure. In `live_bid` the
   member selects the child `bid`, as it does of a `Quote`. Bounded
-  fragment, with these declarations: `getitem_(rows, 0)`, written by
-  name for a `rows` that is a `list<i64>?`, is no read by brackets
-  (condition 5). GEN-5 selects the generic candidate, which takes
-  `rows` whole (R4), and the call gives 0. With
+  fragment, with these declarations: With
   `r` a `result<list<i64>, str>`, `r[0]` reads the list's element in a
   function that gives a `result<i64, str>`, and rejects in one that
   gives an `i64` (`result.propagation_type`, ERR-5).

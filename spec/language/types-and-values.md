@@ -386,7 +386,9 @@ and the `...` of a `value_tuple_member` stand for.
   than `i64` is no size; one declared with none is a size (GEN-13).
   `unbounded` is the size sentinel: `list<T>` and `list<T, unbounded>`
   are one type. Size participates in identity;
-  an unsized parameter pattern can accept a fixed size. A size variable stands for
+  a declared unsized parameter, `values: list<T>`, accepts a list of any
+  size, and a type parameter an argument decided as a `list<T>` accepts
+  no other size (GEN-2b). A size variable stands for
   a fixed size, never for `unbounded`: a sized pattern, `list<T, N>`, does not
   admit an unsized list, and the size sentinel is no argument for a size variable;
   a generic argument spelled `unbounded` is an ordinary name (LEX-10, GEN-14).
