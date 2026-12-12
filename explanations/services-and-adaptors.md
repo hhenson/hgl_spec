@@ -144,7 +144,9 @@ let px_b = quotes{path: "venue.b"}("ABC")
   | `request` | The outstanding requests, by request id | The responses, by request id |
 
   An outstanding request leaves once it is answered or times out; the adaptor
-  learns of a time-out as that removal.
+  learns of a time-out as that removal. Owner (review): a request id is a
+  core opaque type, `request_id`: a dictionary key that can be compared, and
+  that user code can neither build nor do arithmetic on.
 - **SVC-10.** Owner: one implementation may serve several interfaces, so an
   implementation is a declared unit, `adaptor name{options} serves a, b, c`,
   whose body is one graph. It reads each served interface's input by the
