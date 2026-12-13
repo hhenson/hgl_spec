@@ -988,8 +988,12 @@ through the channel bound at that path (SVC-12). Conformance planned.
   are accepted, and each leaves a whole dictionary. Under
   `burst(wire(x))` the list has two members, the first two deltas as
   one and the third. Under `burst{merge: false}(wire(x))` it has three.
-  Had the third been refused at the bound (SVC-20), the lists would
-  have one member and two. With a result type of `set<str>` and two
+  Bound instead with `max_pending: 2`, and offered by the kind of
+  offer that returns at once (core's CSVC-2), the three give two
+  members in both forms. With merging all three are accepted: the
+  first two are one pending arrival, and the third has room. With
+  `merge: false` the first two fill the queue, and the third is
+  refused (SVC-20). With a result type of `set<str>` and two
   accepted deltas, each of which adds a member the other does not and
   leaves a whole set, the list has two members in both forms: the
   deltas of a set do not merge.
