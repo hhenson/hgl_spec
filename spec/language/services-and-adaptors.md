@@ -292,10 +292,15 @@ through the channel bound at that path (SVC-12). Conformance planned.
      interface after its result type, or after its parentheses where it
      has none, and an adaptor after its `serves`. A call, a `serves` or
      a `bind` whose generic arguments do not meet an interface's
-     `requires` rejects as a call of such a function does. SVC-35 says
-     which generic parameters of an interface a `serves` writes, which
-     interfaces an adaptor that declares generic parameters serves, and
-     that such an adaptor declares no type pack.
+     `requires` rejects as a call of such a function does. A `serves`
+     that gives the adaptor's own generic parameters is judged where
+     the adaptor is declared, as a call in a generic function's body
+     is (GEN-7c): the adaptor's `requires` states enough to make the
+     interface's known to hold, and where it does not the adaptor
+     rejects (`requires.unmet`). SVC-35 says which generic parameters
+     of an interface a `serves` writes, which interfaces an adaptor
+     that declares generic parameters serves, and that such an adaptor
+     declares no type pack.
   8. A `bind` that writes generic arguments applies the adaptor to
      them, as a call that writes them applies a function. It rejects
      where it is written, as that call does, where the arguments do not
@@ -512,7 +517,7 @@ through the channel bound at that path (SVC-12). Conformance planned.
   `adaptor five serves lately<f64, 5>`,
   `adaptor lists<N> serves sized<N>`,
   `adaptor counted<const N: i64> serves sized<N>`,
-  `adaptor tags<N> serves tagged<N>`,
+  `adaptor tags<N> serves tagged<N> requires type(N) in {i64, str}`,
   `adaptor windows<N> serves span<N>`,
   `adaptor both serves packed<i64, str>` and
   `adaptor one serves free<i64>` are each accepted.
