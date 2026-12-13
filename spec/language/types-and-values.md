@@ -137,7 +137,9 @@ and the `...` of a `value_tuple_member` stand for.
   arguments are named, each for a field the struct has, a parent's included,
   in any order; it takes no positional argument. A field with a default, its
   own or one a struct below gives it, may be left out, and then has that
-  default. An optional field with no default may be left out too, and is
+  default. A declaration of a field that writes no default gives none and
+  removes none; two declarations that each write a default are UNIT-9's
+  case. An optional field with no default may be left out too, and is
   then null. Fields are declared in any order. Written arguments evaluate
   once in source order; failure prevents later arguments. Defaults are
   evaluated only when omitted. Retained results own their data; later
@@ -1272,6 +1274,31 @@ a `signal` or a `signal?`, and `OptBox(value: tick)` for
 signal (`signal.position`), and `Box<i64>(value: tick)` and
 `let b: Box<i64> = Box(value: tick)` give a signal to a field that is
 an `i64` (`type.mismatch`). Conformance is planned.
+
+Accepted illustration, complete module, a field's default from another
+declaration (TYPE-4, TYPE-5):
+
+```hgl
+module examples.inherited_defaults
+
+abstract struct A { x: i64 = 1 }
+abstract struct B { x: i64 }
+struct M : A, B {}
+struct N : B, A {}
+struct M2 : A { x: i64 }
+
+test inherited_defaults {
+    assert M().x == 1
+    assert N().x == 1
+    assert M2().x == 1
+}
+```
+
+`M` and `N` have one field `x`, reached from `A` and `B` in either parent
+order; `M2`'s own `x: i64` and `A`'s declaration reach the same field.
+`A` writes the default `1`, and `B`'s declaration and `M2`'s write none
+and remove none, so `M()`, `N()` and `M2()` each leave `x` out and it has
+that default: each result's `x` is `1`. Conformance is planned.
 
 Accepted declaration fragments, a set, a dictionary and an enum member
 made of connections (EXPR-9, EXPR-33, TYPE-7):
