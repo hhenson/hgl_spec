@@ -409,11 +409,13 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
 - **EXPR-16.** `a..<b` is a range: the `i64` values from `a` up
   to and not including `b`, in order, and none where `b` is not more than
   `a`. It is written as what a `for` iterates, in a statement and in a
-  loop form (EXPR-17, FN-19), and is no value of its own: nothing binds
+  loop form (EXPR-17, FN-19), binding one name per pass (two names over
+  a range reject with `type.mismatch`, CTRL-12), and is no value of its
+  own: nothing binds
   one, and no parameter takes one: a list of its values is made by a
-  loop, `[for i in 0..<n: i]` (EXPR-17). Its bounds are `i64`. In value code
-  they are evaluated once, before the first pass, as what any `for`
-  iterates is (CTRL-17). In composition they are
+  loop, `[for i in 0..<n: i]` (EXPR-17). Its bounds are `i64`, evaluated
+  once, the start and then the end, before the first pass, as what any
+  `for` iterates is (CTRL-17). In composition they are
   ordinary values, fixed when the graph is built, and the loop is
   unrolled (CTRL-15).
 - **EXPR-17.** A list is made by a loop:
@@ -423,13 +425,15 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   place expects a `list<T, N>` and the number of passes is the constant N,
   that fixed-size list (EXPR-5). In composition
   the loop is unrolled: its iterable is a range whose bounds are
-  constants, or a connection of a fixed-size list, and N is the number of
+  constants, a connection of a fixed-size list, or an ordinary list, set,
+  or dictionary as CTRL-15 iterates them, once for each element or entry
+  present before the first pass (CTRL-17), and N is the number of
   passes. Where the iterable is a connection, or an entry is one, the
   result is a connection of `list<T, N>`, an entry that is an ordinary
   value being the constant it is wherever a connection is expected
-  (FN-3). Where the iterable is a range and the expression is an
-  ordinary value in every pass, the result is the ordinary value the
-  same entries written out are,
+  (FN-3). Where the iterable is an ordinary value—a range, list, set, or
+  dictionary—and the expression is an ordinary value in every pass, the
+  result is the ordinary value the same entries written out are,
   `[for i in 2..<4: i]` as `[2, 3]`: nothing in it changes while the
   program runs, and a `const` parameter takes it (FN-1). What it iterates
   is what a `for` statement iterates in that phase (CTRL-12, CTRL-15),

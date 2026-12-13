@@ -157,8 +157,9 @@ CTRL-9 places the opening brace of an `if`, `for`, `switch`, `when`, or
   struct it runs its body
   for each field, as in composition (CTRL-15), in a hook as in a value
   function: `for name in quote`, or `for name, value in quote`. One
-  name over a dictionary, two over a list or a set, and any other type after
-  `in` reject; a nullable list, set, or dictionary there is read, and a
+  name over a dictionary, two over a list, a set, or a range (EXPR-16),
+  and any other type after
+  `in` reject with `type.mismatch`; a nullable list, set, or dictionary there is read, and a
   null fails the read (ERR-12). `while condition { ... }` repeats its body
   while the condition holds; the form with no condition is a source's (SOURCE-4) and
   rejects there. A `switch` there selects on a `bool`, `i64`, `str`, or enum
@@ -525,7 +526,9 @@ value, so `kept` may return it. `let n: i64 = if a > 0 { a }` reads the
 `const fn f(a: i64) -> i64 { if a > 0 { return a } }`, which can reach its
 end with no value; reading a `var total: i64` after an `if` with no
 `else` that alone assigns it; `for key in entries` with `entries` a
-dictionary, which binds two names; `while { }` with no condition; and a
+dictionary, which binds two names (`type.mismatch`), and
+`for i, j in 0..<3 { }`, two names over a range (`type.mismatch`);
+`while { }` with no condition; and a
 `switch` with `case 1:` twice. `total` adds up a list, `halvings` loops
 while a condition holds, and `quoted` returns from every case of an enum it
 covers. In `side_of` each branch's value is a member of the enum the
