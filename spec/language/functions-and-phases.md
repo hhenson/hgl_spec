@@ -693,11 +693,17 @@ Local source/native declaration matching is defined in the native chapter.
   endpoint: a temporal input of the node, `ref` or not, or a child of one,
   `items[idx]`. Returning a whole `ref` parameter samples its current
   designation when the `return` executes; one that holds no reference
-  gives the result the empty designation, which designates nothing, and a
-  reader of the result is then not valid until a later designation
-  (TIME-10). Readers follow that target's
-  publications. If the input later designates another target, the result
-  keeps the sampled designation until the node writes its result again.
+  gives the result the empty designation, which designates nothing, and an
+  ordinary reader of the result is then not valid until a later live
+  designation (TIME-10). Readers follow that target's publications, and an
+  active `ref` follower is woken once on the first publication of a
+  designation and quiet on repeats of a live one (TIME-10). If the input
+  later designates another target, the result keeps the sampled
+  designation until the node writes its result again; expiry of the
+  designated endpoint is not a write and gives no wake by itself, while
+  the first write after expiry, of the empty designation or of the expired
+  designation, wakes an active `ref` follower once (leaving an ordinary
+  reader not valid with no tick), and later repeats are quiet (TIME-10).
   Returning an ordinary input or a child path designates the logical
   endpoint named by the path. Readers follow a later rebinding of that
   endpoint without waking the node for it. No
