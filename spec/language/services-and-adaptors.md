@@ -198,8 +198,9 @@ through the channel bound at that path (SVC-12). Conformance planned.
      takes `export` as the others do.
   7. `feed`, `subscribe`, `request`, `channel` and `adaptor` are each a
      keyword only where a declaration begins: where a top-level item of
-     a file begins, after `export` and `native` there too, and a name
-     follows the word (LEX-10). `serves`,
+     a file begins, after `export` there too, and a name follows the
+     word. `adaptor` alone is one after `native` as well (LEX-10).
+     `serves`,
      `bind` and `at` are keywords only in their places in an adaptor's
      declaration and in a `bind`. Everywhere else each is an ordinary
      name: `fn feed() -> i64` declares a function, and a statement
@@ -310,9 +311,15 @@ through the channel bound at that path (SVC-12). Conformance planned.
      depth (TYPE-1). A `subscribe` that declares another rejects where
      it is declared, with the code `set<K>` so written has:
      `key.unstable` for an `f64`, `nullable.key` for a `?`, and
-     `type.not_ordinary` for an `atomic`. Where the key's type is a
-     generic parameter, the instantiation that gives it such a type
-     rejects (GEN-7).
+     `type.not_ordinary` for an `atomic`. Where K is written with a
+     generic parameter of the `subscribe`, alone or at any depth, as
+     `tuple<T, i64>` is, this item asks the same of K with the generic
+     arguments in place, as each place a type parameter stands in asks
+     of what is bound to it (GEN-1a). Each instantiation is tested,
+     wherever a call, a `serves` or a `bind` gives its arguments: one
+     that makes K such a type rejects, with the same code, as `T`
+     bound to `f64` does there. A K that is such a type whatever the
+     arguments, `tuple<T, f64>`, rejects where it is declared.
   5. A `subscribe` is also the form for a stream made for one user: the
      key is that user's request value.
   6. What a key with no whole value to read does, and whether a client
@@ -385,18 +392,28 @@ through the channel bound at that path (SVC-12). Conformance planned.
 - **SVC-35.** Proposed: an adaptor that declares generic parameters
   writes each interface it serves with exactly those parameters as its
   generic arguments: every parameter once, each alone as one argument,
-  in any order, and no other argument. So the generic arguments of one
-  call give the whole instantiation that serves it, and no two
+  in any order, and no other argument. Each is of the kind of the
+  interface's parameter it is written for, a type or a value (GEN-13a),
+  and a value parameter has that parameter's type, its `?` included
+  (GEN-13b). So the generic arguments of any call that an interface
+  admits give the whole instantiation that serves it, and no two
   instantiations of one adaptor serve one instance (SVC-3b). An adaptor
   with no generic parameter writes each generic argument of a served
   interface as a type or a constant expression (GEN-8). Any other
   `serves` rejects where the adaptor is declared.
 
+  A generic argument that a place the adaptor's own parameter stands in
+  (GEN-1a) or its body (GEN-7) does not admit leaves the instance that
+  binding's, and it passes to no other adaptor: a run that calls the
+  instance under the generic binding fails admission, where the adaptor
+  bound to each instance called is checked (RUN-2, SVC-11).
+
   Proposed illustrations, deliberate rejections, bounded fragments, for
   `feed first<T>() -> T`, `feed second<U>() -> U`,
   `subscribe latest<T>(key: str) -> T`,
-  `subscribe table<K, V>(key: K) -> V` and
-  `feed fixed<const n: i64>() -> list<i64, n>`:
+  `subscribe table<K, V>(key: K) -> V`,
+  `feed fixed<const n: i64>() -> list<i64, n>` and
+  `feed item<const n: i64?>() -> i64`:
 
   | Declared | Rejects because |
   | --- | --- |
@@ -405,9 +422,11 @@ through the channel bound at that path (SVC-12). Conformance planned.
   | `adaptor str_keys<V> serves table<str, V>` | An argument stands beside a parameter: it serves some instantiations of `table` and not every one (SVC-3b) |
   | `adaptor zero<const n: i64> serves fixed<n * 0>` | An argument is built from a parameter: `fixed<0>()` gives no `n` |
   | `adaptor twin<T> serves table<T, T>` | A parameter is written twice |
+  | `adaptor numbers<const n: i64> serves item<n>` | A value parameter has a narrower type than the interface's `i64?`: under `bind numbers` the call `item<null>()` would have no instantiation |
 
-  `adaptor store<K, V> serves table<K, V>` and
-  `adaptor swapped<V, K> serves table<K, V>` are each accepted.
+  `adaptor store<K, V> serves table<K, V>`,
+  `adaptor swapped<V, K> serves table<K, V>` and
+  `adaptor optional<const n: i64?> serves item<n>` are each accepted.
   Conformance planned.
 - **SVC-36.** Proposed: a tick of a `request`'s argument that leaves it
   no whole value to read (TIME-1) sends no request, is given no id, and
@@ -452,9 +471,15 @@ through the channel bound at that path (SVC-12). Conformance planned.
   channel's parameter may be (SVC-41): written with no `rolling_window`
   and no `signal` at any depth, the argument of a `delta` aside
   (TYPE-12), and no `T?` of a T that is no ordinary value type
-  (TYPE-14). A `request` that declares another rejects where it is
-  declared, and where the type is a generic parameter, the
-  instantiation that gives it one rejects (GEN-7).
+  (TYPE-14). A `request` whose parameter type is another, whatever its
+  generic arguments, rejects where it is declared. Where the type is
+  written with a generic parameter of the `request`, alone or at any
+  depth, as `dict<str, T>` is, this rule asks the same of the type with
+  the generic arguments in place, as each place a type parameter stands
+  in asks of what is bound to it (GEN-1a). Each instantiation is
+  tested, wherever a call, a `serves` or a `bind` gives its arguments:
+  one that makes the type another, as `T` bound to a
+  `rolling_window<i64, 2>` does there, rejects.
 
   1. A request is one whole value (SVC-6), which its entry of
      `requests` and its response's `request` each hold (SVC-9, SVC-7).
@@ -790,7 +815,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
   4. This rule does not say what bounds an instance whose `bind` writes
      no `max_pending`, as the model's `fix_socket` at `"venue.b"` writes
      none. Core proposes that nothing does (CSVC-10), and that under
-     `conflate` a new arrival replaces the one pending, so that the
+     `conflate` a new arrival replaces the one pending, or is held
+     beside the one that a cycle under way may still take, so that the
      bound refuses nothing (CSVC-11).
 - **SVC-32.** Proposed: an HGL adaptor that serves a channel reads what
   is sent on it (SVC-9) through the channel's name, as the member named
@@ -857,9 +883,16 @@ through the channel bound at that path (SVC-12). Conformance planned.
   arrival where a value leaves it (TYPE-11), a `signal` holds nothing,
   and the `?` of `atomic<Quote>?` marks an argument that may be left
   out (UNIT-8) and is part of no value that is sent. A channel that
-  declares one of them, in a parameter or a result, rejects where it is
-  declared, and where the type is a generic parameter, the
-  instantiation that gives it one rejects (GEN-7). The call alone and
+  declares one of them, in a parameter or a result, whatever its
+  generic arguments, rejects where it is declared. Where either type is
+  written with a generic parameter of the channel, alone or at any
+  depth, this rule asks the same of the type with the generic arguments
+  in place, as each place a type parameter stands in asks of what is
+  bound to it (GEN-1a). Each instantiation is tested, wherever a call,
+  a `serves` or a `bind` gives its arguments: for
+  `channel batches<T>() -> dict<str, T>`,
+  `batches<rolling_window<i64, 2>>` rejects and `batches<i64>` does
+  not. The call alone and
   `conflate` then receive every channel's output, and `burst` every one
   that is an ordinary value type (SVC-16).
 
