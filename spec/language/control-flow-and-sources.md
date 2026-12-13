@@ -210,10 +210,12 @@ CTRL-9 places the opening brace of an `if`, `for`, `switch`, `when`, or
   and each label a constant (CTRL-12); a case's assignments and returns
   follow CTRL-14, and over a connection what they give follows the case
   selected as a temporal `if`'s value follows its branch (CTRL-13).
-  A `for` is unrolled (CTRL-7). `for item in items` over an ordinary list,
-  set, or dictionary composes its body once for each element it has
-  before the first pass (CTRL-17), with
-  ordinary values bound, and may carry a `var` from one pass to the next.
+  A `for` is unrolled (CTRL-7). Over an ordinary list or set
+  (`for item in items`), or an ordinary dictionary
+  (`for key, value in entries`), a `for` composes its body once for each
+  element or entry it has before the first pass (CTRL-17), with ordinary
+  values bound and the names CTRL-12 requires (the wrong number rejecting
+  with `type.mismatch`), and may carry a `var` from one pass to the next.
   Over a connection of `list<T, N>` it composes its body `N` times, `item`
   a connection of `T`, and over a range whose bounds are constants
   (EXPR-16) once for each of its values. Each of these loops may carry a

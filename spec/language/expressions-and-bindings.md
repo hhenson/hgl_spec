@@ -55,7 +55,7 @@ set_literal = "{", ( "," | expression, ",", [ expression, { ",", expression }, [
 keyed_literal = "{", ( ":" | keyed_entry, { ",", keyed_entry }, [ "," ] ), "}" ;
 keyed_entry = ( expression | member_name ), ":", expression ;
 sequence_literal = "[", [ sequence_entries | loop_entries ], "]" ;
-loop_entries = "for", IDENTIFIER, "in", iterable, ":", expression ;
+loop_entries = "for", iteration_pattern, "in", iterable, ":", expression ;
 pack_loop = "{", "for", IDENTIFIER, "in", iterable, ":", expression, "}" ;
 iterable = range | expression ;
 range = additive_expr, "..<", additive_expr ;
@@ -79,7 +79,8 @@ const_expression = expression ;
 ```
 
 Block/control/function/eval forms are defined in their owning chapters.
-`error_constructor` is the [errors chapter's](errors-and-diagnostics.md).
+`iteration_pattern` is the [control-flow chapter's](control-flow-and-sources.md),
+and `error_constructor` is the [errors chapter's](errors-and-diagnostics.md).
 The sequence grammar admits contextual forms; semantic rules restrict their use.
 `const(name)` uses ordinary call syntax and lookup, as specified by FN-5.
 GEN-14 resolves generic construction versus comparison using declaration lookup.
@@ -421,8 +422,12 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   ordinary values, fixed when the graph is built, and the loop is
   unrolled (CTRL-15).
 - **EXPR-17.** A list is made by a loop:
-  `[for i in 0..<n: i * i]` has one entry for each pass, in order, the
-  value of the expression after the `:` with the loop's name bound. In
+  `[for i in 0..<n: i * i]` has one entry for each pass—in order for a
+  list or a range, while a list made from a set or a dictionary promises
+  no order (CTRL-12)—the value of the expression after the `:` with the
+  loop's name or names bound: one name over a list, set, or range, and
+  two names over a dictionary, as `for` does (CTRL-12), with the wrong
+  number of names rejecting with `type.mismatch`. In
   value code it is a `list<T>`, T the expression's type, or, where its
   place expects a `list<T, N>` and the number of passes is the constant N,
   that fixed-size list (EXPR-5). In composition

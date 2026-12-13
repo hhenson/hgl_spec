@@ -1576,6 +1576,9 @@ const fn bounds_order() -> i64 {
 
 const fn fixed_items() -> list<i64> => [10, 20]
 
+const fn doubled_dict(prices: dict<str, f64>) -> list<f64> =>
+    [for key, price in prices: price * 2.0]
+
 fn doubled(prices: list<f64, 3>) -> list<f64, 3> => [for i in 0..<3: prices[i] * 2.0]
 
 fn shifted(offset: i64) -> list<i64, 2> => [for item in fixed_items(): item + offset]
@@ -1583,7 +1586,10 @@ fn shifted(offset: i64) -> list<i64, 2> => [for item in fixed_items(): item + of
 
 `squares(4)` is `[0, 1, 4, 9]`, `below(4)` is 6, and `bounds_order()`
 is 126 (the start bound evaluates before the end bound, before the first
-pass); `squares(0)` is the empty list (EXPR-16, EXPR-17). `doubled` is
+pass); `squares(0)` is the empty list (EXPR-16, EXPR-17).
+`doubled_dict({"a": 1.0, "b": 2.0})` binds `key` and `price` for each
+entry and returns a `list<f64>` of `2.0` and `4.0` in no promised order
+(EXPR-17). `doubled` is
 unrolled where the graph is built, three multiplications whose
 connections are the entries of a `list<f64, 3>`. `shifted` iterates the
 ordinary list from `fixed_items()` before the first pass and returns a
@@ -1593,7 +1599,9 @@ be the ordinary list `[20, 40]` (EXPR-17).
 Deliberate rejections:
 `let r = 0..<3`, a range bound as a value (EXPR-16);
 `for i, j in 0..<3 { }`, two names over a range (`type.mismatch`,
-CTRL-12, EXPR-16); and, in a graph,
+CTRL-12, EXPR-16);
+`[for price in {"a": 1.0}: price]`, one name over a dictionary
+(`type.mismatch`, EXPR-17, CTRL-12); and, in a graph,
 `[for i in 0..<n: prices[i]]` with `n` a parameter that is no constant,
 whose number of entries is not known where the graph is built
 (EXPR-17). Conformance planned.
