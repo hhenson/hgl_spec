@@ -367,7 +367,16 @@ chapter.
   follows it along, and the read there does not fail; nor does one under
   `valid(quote.ask)`, since no child of a held null is valid. Given to
   `valid` or passed on as a connection, the child is an endpoint that is
-  not valid, and nothing is read (TIME-1).
+  not valid, and nothing is read (TIME-1). When a parent publishes null,
+  each previously valid child is invalidated (TYPE-9), which is that
+  child's transition to invalid (TIME-3). An active input bound to that
+  child wakes with no tick of the child, and `modified(child)` is false
+  there (TIME-3). Wake-up is distinct from admission (TIME-3): a
+  handler that requires the input to be valid (by default or with
+  `valid(child)`) wakes and is not admitted, one with `valid([])` and
+  no `modified` selector wakes and is admitted to inspect the cleared
+  endpoint (`valid(child)` is false), and one with `modified(child)`
+  is neither satisfied nor woken by the invalidation.
   One that holds no null is valid and all valid
   as its V is, and what TIME-1, FN-11 and FN-12 say of a struct, a tuple, a
   list or a dictionary read whole or lifted, they say of the nullable of
@@ -620,18 +629,30 @@ fn ask_tested(quote: Quote?) -> f64 {
         return quote.ask
     }
 }
+
+fn bid_cleared(bid: f64) -> bool {
+    when valid([]) { return valid(bid) }
+}
+
+fn bid_held(bid: f64) -> f64 {
+    when { return bid }
+}
+
+fn watch_bid(quote: Quote?) -> bool => bid_cleared(quote.bid)
+
+fn read_bid(quote: Quote?) -> f64 => bid_held(quote.bid)
 ```
 
 Each is given
 `quote: [delta<Quote>(bid: 1.0), delta<Quote>(ask: 3.0), null, delta<Quote>(ask: 4.0), delta<Quote>(bid: 2.0)]`.
 
-| Cycle | `quote` holds | `bid_seen` | `whole` | `asked` |
-| --- | --- | --- | --- | --- |
-| 1 | `bid` alone | true | false | `_` |
-| 2 | `bid` and `ask` | true | true | 3.0 |
-| 3 | A null | false | true | -1.0 |
-| 4 | `ask` alone | false | false | `_` |
-| 5 | `bid` and `ask` | true | true | 4.0 |
+| Cycle | `quote` holds | `bid_seen` | `whole` | `asked` | `watch_bid` | `read_bid` |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | `bid` alone | true | false | `_` | true | 1.0 |
+| 2 | `bid` and `ask` | true | true | 3.0 | `_` | `_` |
+| 3 | A null | false | true | -1.0 | false | `_` |
+| 4 | `ask` alone | false | false | `_` | `_` | `_` |
+| 5 | `bid` and `ask` | true | true | 4.0 | true | 2.0 |
 
 In the first cycle the `Quote?` is valid and not all valid, so `ask_or`
 is not invoked (FN-11). The null of the third is a whole value, and
@@ -647,7 +668,13 @@ with `value.null`, as `ask_or` without its test would, and not with
 way: null is no form of this read. `ask_tested` publishes
 `[_, 3.0, -1.0, _, 4.0]`, as `asked` does: after its test `quote` is a
 `Quote`. `bid_seen` gives `quote.bid` to `valid`, which reads nothing,
-and publishes false in the third cycle. Conformance planned.
+and publishes false in the third cycle. In that same cycle the null
+invalidates `quote.bid` (TYPE-9): `bid_cleared`, whose active input
+`bid` is bound to `quote.bid`, wakes on the transition to invalid with no
+tick of `quote.bid` and `modified(bid)` false (TIME-3), is admitted by
+`valid([])`, and publishes false; `bid_held`, whose handler requires
+`bid` to be valid by default admission, wakes and is not admitted, so
+`read_bid` stays silent. Conformance planned.
 
 Accepted illustration, complete module, a node that publishes when the graph
 starts (TIME-7):

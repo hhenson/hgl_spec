@@ -749,10 +749,23 @@ Local source/native declaration matching is defined in the native chapter.
       return apply(g, 2)
   }
 
+  const fn held() -> i64 {
+      # expect-error(type, "function.value")
+      let g = add_one
+      return 1
+  }
+
+  const fn held_operator() -> i64 {
+      # expect-error(type, "function.value")
+      let h = convert
+      return 1
+  }
+
   # expect-error(type, "pack.function_type")
   const fn positional<...Ts>(f: const fn(...Ts) -> i64) -> i64 => 1
 
   test function_parameters {
+      assert add_one(2) == 3
       assert apply(add_one, 2) == 3
       assert apply(fn(x) => x + 2, 3) == 5
       assert eval calmer(price: [4.0, 8.0]) == [1.0, 3.0]
@@ -762,7 +775,10 @@ Local source/native declaration matching is defined in the native chapter.
   `apply` takes a value function of one `i64`: `add_one`, or an
   anonymous function, whose `x` is an `i64` from the parameter's type.
   `twice` takes a function composed in a graph: `calmer` composes two
-  nodes of `smoothed`, each with its own state. In `computed`, `g` is
+  nodes of `smoothed`, each with its own state. `add_one` is accepted
+  when called (`add_one(2)`) or given to `apply`; in `held` and
+  `held_operator`, `add_one` and `convert` are read as ordinary values
+  and reject (`function.value`). In `computed`, `g` is
   a binding's value, and so no function known where the call is
   compiled (`function.argument`).
 
@@ -787,6 +803,11 @@ Local source/native declaration matching is defined in the native chapter.
      the type FN-17b's and FN-17c's. A generic function or an operator
      is given as FN-17d says, and a body uses the parameter as FN-17e
      says.
+  7. The name of a declared function or of an operator is not an
+     ordinary value: read, stored, or returned anywhere other than as
+     a callee or as the argument of a parameter that takes a function
+     (or, for a generic function or an operator given with its generic
+     arguments, FN-17d), it rejects with `function.value`, at that use.
 
   FN-17a. **The kind: `fn` or `const fn`.** A `fn(...)` takes what a
   graph composes, and a `const fn(...)` what computes a value. The kind
