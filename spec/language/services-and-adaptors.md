@@ -1069,14 +1069,19 @@ through the channel bound at that path (SVC-12). Conformance planned.
   channel reads it (SVC-17).
 
   ```ebnf
+  statement = ? each alternative of control flow's statement ?
+            | status_assignment ;
   status_assignment = ( IDENTIFIER | qualified_name ), ".", member_name,
                       "=", expression ;
   ```
 
-  1. A `status_assignment` is a statement, as an `output_assignment`
-     is, and is one only where its name resolves to an interface
-     (UNIT-10): `wire.status = link`, and `market::wire.status = link`
-     for a channel read through an alias (UNIT-2). Where a binding
+  1. This rule proposes one more alternative of the `statement` of
+     [control flow](control-flow-and-sources.md), beside
+     `output_assignment`: a block's statement may be a
+     `status_assignment`. It is one only where its name resolves to an
+     interface (UNIT-10): `wire.status = link`, and
+     `market::wire.status = link` for a channel read through an alias
+     (UNIT-2). Where a binding
      hides the name (UNIT-12), `p.status = 1` for a local `p` of a
      struct among them, the statement is EXPR-3's `assignment`, as
      SVC-10, item 5, has `ticks = 2` (GEN-21).
@@ -1094,8 +1099,9 @@ through the channel bound at that path (SVC-12). Conformance planned.
      of an instance.
   4. An `ok` of `failed` gives the setting no error. Its tick is an
      execution failure (ERR-1), and sets nothing.
-  5. The statement stands where an `output_assignment` stands: in the
-     adaptor's body itself, and in no block inside it (SVC-38). It is
+  5. The statement stands where an `output_assignment` stands: in an
+     adaptor's body itself, in no block inside it (SVC-38), and in no
+     other body. It is
      written at most once for a served channel, and a second rejects.
      An adaptor that writes none sets no status (SVC-34).
   6. It assigns no output, and SVC-10, item 6, counts it for none. A

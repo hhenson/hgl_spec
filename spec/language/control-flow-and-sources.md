@@ -36,7 +36,8 @@ CTRL-9 places the opening brace of an `if`, `for`, `switch`, `when`, or
 `while` body.
 `output_assignment` is in
 [services and adaptors](services-and-adaptors.md), and is a statement of
-an adaptor's body alone (SVC-10).
+an adaptor's body alone (SVC-10). SVC-49 proposes one more alternative
+of `statement` there, `status_assignment`.
 
 ## Agreed rules
 
