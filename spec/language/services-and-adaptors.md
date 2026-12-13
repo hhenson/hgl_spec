@@ -936,8 +936,9 @@ through the channel bound at that path (SVC-12). Conformance planned.
      keys are two arrivals, taken in one cycle. The deltas of no
      other type merge, and no whole value: one is a group of its own.
      No delta joins a group of a cycle that had begun when it was
-     accepted. Core says what each structure's delta names (CSVC-20,
-     items 5 and 6). `burst` has two forms.
+     accepted. Core says what each structure's delta names, and
+     proposes it for a change of a list's size (CSVC-20, items 5 and
+     6). `burst` has two forms.
      Under one its list has what every group so formed of what it
      takes gives, and under the other what every delta gives: none
      merges. Either way a take publishes at most one list. SVC-46 proposes how
@@ -993,21 +994,20 @@ through the channel bound at that path (SVC-12). Conformance planned.
      not decide it. The adaptor ends with a final `failed`, whose error
      has the code `channel.flapping` (core's CSVC-34). That `failed`
      is terminal: the settings that still wait are discarded, and it
-     is delivered next, but where a reset comes before its cycle
-     (item 6). Arrivals already accepted are still delivered (core's
-     CSVC-40).
+     is delivered next. Arrivals already accepted stay pending, and
+     are taken as any are (core's CSVC-40).
   6. An adaptor so stopped stays stopped until it is reset. Only an
      adaptor that the guard stopped is started again, and only an
      explicit reset starts it: the start of a temporal child that its
      channel call stands in starts none (SVC-40, core's CSVC-13).
      While it is stopped what the call sends is dropped, and is no
      failure, and so is what the adaptor's own code sends. A reset
-     starts it with no setting waiting. A final `failed` that still
-     waits then, the guard having stopped the adaptor in the cycle of
-     the reset, is discarded with the rest: neither `status` nor
-     `error` ticks for it (core's CSVC-40). SVC-47 proposes how a
-     reset is written, and core proposes the cycle of that start and
-     what the adaptor is given in it (CSVC-42).
+     starts it with an empty queue of settings (core's CSVC-40). What
+     a reset does that comes while the final `failed` still waits is
+     core's proposal: it starts nothing, so that the final `failed` is
+     always delivered. Core proposes too the cycle of the start and
+     what the adaptor is given in it (CSVC-42). SVC-47 proposes how a
+     reset is written.
 - **SVC-18.** Sending a value on a channel says nothing of its delivery:
   the call gives no receipt. Where a protocol has one, what serves the
   channel sends it back as an arrival, and the adaptor's graph acts on
@@ -1064,7 +1064,7 @@ through the channel bound at that path (SVC-12). Conformance planned.
   setting of `failed` is delivered (core's CSVC-13). A `failed`
   delivered after another, with no other setting between, is a tick of
   its own with its own error. A setting that is discarded before its
-  cycle (SVC-17, items 5 and 6) is not delivered: neither `status` nor
+  cycle (SVC-17, item 5) is not delivered: neither `status` nor
   `error` ticks for it. It is not valid before the first failure that
   is delivered, and holds the last error whatever the status becomes
   afterwards.
@@ -1236,8 +1236,9 @@ through the channel bound at that path (SVC-12). Conformance planned.
   option.
 
   1. A reset while the adaptor is stopped by the guard starts it again
-     (core's CSVC-13), with no setting of its status waiting (core's
-     CSVC-40). Core proposes the cycle of that start, what its
+     (core's CSVC-13), with an empty queue of settings (core's
+     CSVC-40). Core proposes that one before the final `failed` is
+     delivered starts nothing, the cycle of the start, what its
      failure does, and what the adaptor is given of what the call
      sends in that cycle and after it (CSVC-42).
   2. A reset at any other time does nothing: of an adaptor that is not
@@ -1426,8 +1427,11 @@ through the channel bound at that path (SVC-12). Conformance planned.
   (SVC-19). A native adaptor that the flap guard has stopped is the
   exception: what is sent reaches nothing until a reset starts it again
   (SVC-17, item 6). So an adaptor has the same cycle counts with its
-  channel served in HGL as it has with it served natively, while no
-  guard has stopped the native one. A call sends, and a
+  channel served in HGL as it has with it served natively, where the
+  two make the same arrivals and no guard has stopped the native one.
+  An HGL adaptor makes an arrival only of a whole value (SVC-36), and
+  so none for a delta that leaves a field unset, which a native
+  adaptor may offer and its call takes (SVC-16, item 8). A call sends, and a
   tick makes an arrival, only where the call's argument, or the
   connection an HGL adaptor assigns, has a whole value to read (SVC-36,
   core's CSVC-20). SVC-40 says what a call in a temporal child sends.
@@ -1748,7 +1752,9 @@ the cancelling of a removed client's requests
 of a setting that an HGL adaptor makes (CSVC-38), the offers of a
 native adaptor whose channel nothing calls (CSVC-39), and when the
 `stop` of a link that flaps and the `start` of a reset are called,
-with what the call sends in the cycle of the reset (CSVC-42).
+with a reset that comes before the final `failed` is delivered and
+what the call sends in the cycle of the reset (CSVC-42). In CSVC-20
+one sentence is proposed: what a change of a list's size names.
 `response`, `requestor_id`, `request_id` and `channel_status` are
 prelude names
 (UNIT-11). The language owns the declarations, `bind`, the receiving
