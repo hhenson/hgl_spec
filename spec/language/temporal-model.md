@@ -98,7 +98,12 @@ chapter.
   per node per cycle. A node's rank is one more than the greatest rank of
   the nodes it depends on, and the least where it depends on none. A cycle
   evaluates nodes in rank order, and the order of two nodes of one rank is
-  undefined. Input activity controls notification; required validity
+  undefined. A feedback is an edge whose value is delivered in the cycle
+  after the one it is published in: for its rank a node does not depend
+  on what reaches it through one. No source text writes a feedback
+  (EXPR-4). The run inserts one where a service's timing requires it and
+  nowhere else (SVC-23, SVC-24), and core schedules the cycle that
+  delivers its value (core's CSVC-5). Input activity controls notification; required validity
   controls admission. Mutation of output and mutation of configuration are
   different effects.
 - **TIME-3.** Function-level `when` conditions are checked in source order,
@@ -362,7 +367,18 @@ chapter.
   follows it along, and the read there does not fail; nor does one under
   `valid(quote.ask)`, since no child of a held null is valid. Given to
   `valid` or passed on as a connection, the child is an endpoint that is
-  not valid, and nothing is read (TIME-1).
+  not valid, and nothing is read (TIME-1). When a parent publishes null,
+  each previously valid child is invalidated (TYPE-9), which is that
+  child's transition to invalid (TIME-3). At the node level, an active
+  input bound to that child wakes a node subscribed to it (TIME-3,
+  TIME-4) with no tick of the child, and `modified(child)` is false
+  there (TIME-3). At the handler level, wake-up is distinct from
+  admission and condition (TIME-3): a handler that requires the child to
+  be valid (by default validity or with `valid(child)`) is not admitted,
+  one with `valid([])` and no `modified` selector is admitted to inspect
+  the cleared endpoint (`valid(child)` is false), and one with
+  `modified(child)` alone or as a top-level conjunct has that test
+  evaluate to false so its body does not run.
   One that holds no null is valid and all valid
   as its V is, and what TIME-1, FN-11 and FN-12 say of a struct, a tuple, a
   list or a dictionary read whole or lifted, they say of the nullable of
@@ -426,9 +442,9 @@ chapter.
   not valid, and is silent, until the endpoint publishes, as the endpoint
   itself is not valid until then; and a publication of the endpoint
   left behind no longer reaches it. Where the result is given the empty
-  designation (FN-16), the reader is not valid until the result is given
-  another. Where the result is given the
-  designation it holds, that gives the reader no tick: it goes on
+  designation (FN-16), an ordinary reader is not valid and gets no tick
+  until the result is given a live designation. Where the result is given
+  the live designation it holds, that gives the reader no tick: it goes on
   observing the endpoint, a publication of it in that cycle included.
   A child that core's temporal candidate reads from a structural
   dictionary or list, by a key or an index that is a connection or by a
@@ -453,11 +469,20 @@ chapter.
   validity of the node's other inputs, and a `return` of the parameter
   there gives the result the empty designation (FN-16).
   Where a `ref` parameter is active, as `when modified(low)` makes it
-  (TIME-3), the node is woken where the parameter is given a designation;
-  a handler that returns the parameter there has its readers follow each
-  change of what the parameter designates (FN-16).
-  Saved routes do not extend an expired child lifetime. Structural child
-  membership, child validity, and child publications are separate
+  (TIME-3), the first publication of a designation wakes the follower once,
+  as does a change to another designation, and a repeat of the live
+  designation already held is quiet; a handler that returns the parameter
+  there has its readers follow each change of what the parameter
+  designates (FN-16). Saved routes do not extend an expired child
+  lifetime. Expiry of a designated endpoint is not a write and gives an
+  active `ref` follower no wake by itself. After the designated endpoint
+  expires, the first write of the result, whether of the empty
+  designation or of the expired designation, is a change from what was
+  published: it wakes an active `ref` follower once and satisfies
+  `modified` on that parameter, while an ordinary reader is not valid and
+  gets no tick. Later writes of the same are repeats, giving neither an
+  active `ref` follower a wake nor an ordinary reader a tick. Structural
+  child membership, child validity, and child publications are separate
   observations supplied by core.
 
 Accepted illustration, complete module:
@@ -606,18 +631,30 @@ fn ask_tested(quote: Quote?) -> f64 {
         return quote.ask
     }
 }
+
+fn bid_cleared(bid: f64) -> bool {
+    when valid([]) { return valid(bid) }
+}
+
+fn bid_held(bid: f64) -> f64 {
+    when { return bid }
+}
+
+fn watch_bid(quote: Quote?) -> bool => bid_cleared(quote.bid)
+
+fn read_bid(quote: Quote?) -> f64 => bid_held(quote.bid)
 ```
 
 Each is given
 `quote: [delta<Quote>(bid: 1.0), delta<Quote>(ask: 3.0), null, delta<Quote>(ask: 4.0), delta<Quote>(bid: 2.0)]`.
 
-| Cycle | `quote` holds | `bid_seen` | `whole` | `asked` |
-| --- | --- | --- | --- | --- |
-| 1 | `bid` alone | true | false | `_` |
-| 2 | `bid` and `ask` | true | true | 3.0 |
-| 3 | A null | false | true | -1.0 |
-| 4 | `ask` alone | false | false | `_` |
-| 5 | `bid` and `ask` | true | true | 4.0 |
+| Cycle | `quote` holds | `bid_seen` | `whole` | `asked` | `watch_bid` | `read_bid` |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | `bid` alone | true | false | `_` | true | 1.0 |
+| 2 | `bid` and `ask` | true | true | 3.0 | `_` | `_` |
+| 3 | A null | false | true | -1.0 | false | `_` |
+| 4 | `ask` alone | false | false | `_` | `_` | `_` |
+| 5 | `bid` and `ask` | true | true | 4.0 | true | 2.0 |
 
 In the first cycle the `Quote?` is valid and not all valid, so `ask_or`
 is not invoked (FN-11). The null of the third is a whole value, and
@@ -633,7 +670,13 @@ with `value.null`, as `ask_or` without its test would, and not with
 way: null is no form of this read. `ask_tested` publishes
 `[_, 3.0, -1.0, _, 4.0]`, as `asked` does: after its test `quote` is a
 `Quote`. `bid_seen` gives `quote.bid` to `valid`, which reads nothing,
-and publishes false in the third cycle. Conformance planned.
+and publishes false in the third cycle. In that same cycle the null
+invalidates `quote.bid` (TYPE-9): `bid_cleared`, whose active input
+`bid` is bound to `quote.bid`, wakes on the transition to invalid with no
+tick of `quote.bid` and `modified(bid)` false (TIME-3), is admitted by
+`valid([])`, and publishes false; `bid_held`, whose handler requires
+`bid` to be valid by default admission, wakes and is not admitted, so
+`read_bid` stays silent. Conformance planned.
 
 Accepted illustration, complete module, a node that publishes when the graph
 starts (TIME-7):
@@ -883,6 +926,44 @@ that holds one (TIME-10, FN-16).
 Deliberate rejections: `pick(flag, "a", ask)`, a `str` where an `f64` is
 taken (`type.mismatch`); and `return low + 1.0` in `pick`, a read of a
 `ref` parameter's value (FN-16). Conformance planned.
+
+Accepted illustration, complete module, an active `ref` follower after
+expiry (TIME-10, FN-16):
+
+```hgl
+module examples.expired_ref
+
+fn hold(poke: i64, ref value: f64) -> ref f64 {
+    when modified(poke) { return value }
+}
+
+fn seen(ref value: f64) -> bool {
+    when modified(value) { return true }
+}
+
+fn watched(d: dict<str, f64>, key: str, poke: i64) -> bool =>
+    seen(hold(poke, d[key]))
+```
+
+With `d` starting with `"a": 1.0`, `key` holding `"a"`, and `"a"`
+removed from `d` in cycle 2 while `poke` ticks 1, nothing, 2, 3 over
+four cycles:
+
+| Cycle | `d` | `key` | `poke` | `hold` | `watched` |
+| --- | --- | --- | --- | --- | --- |
+| 1 | `"a"`: 1.0 | `"a"` | 1 | returns the child at `"a"` | true |
+| 2 | remove `"a"` | | | not evaluated | nothing |
+| 3 | | | 2 | returns `value`, now empty | true |
+| 4 | | | 3 | returns `value`, still empty | nothing |
+
+Cycle 1 publishes the designation of `d["a"]`, waking `seen` once. Cycle
+2 removes the key without writing `hold`, so `seen` is not woken. By
+cycle 3 the saved designation has expired, and `hold` writes the empty
+designation for the first time after expiry, waking `seen` once. In
+cycle 4, writing the empty designation again is a repeat and leaves
+`watched` silent. An ordinary `f64` reader of `hold` instead of `seen`
+would not be valid and would get no tick in cycles 3 and 4. Conformance
+planned.
 
 ## Alarm and global state
 

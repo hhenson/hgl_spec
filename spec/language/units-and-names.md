@@ -2,7 +2,8 @@
 
 Status: agreed module, application, visibility, default-binding, lookup, and
 constant rules. UNIT-15, that no other declaration takes the name
-`scheduled`, is proposed.
+`scheduled`, and UNIT-16, the code and primary location for a missing
+override of conflicting inherited defaults, are proposed.
 
 ## Grammar
 
@@ -16,11 +17,13 @@ qualified_name = IDENTIFIER, "::", import_name ;
 use_decl = "use", module_path, ( "::", import_set | "as", IDENTIFIER ) ;
 import_set = "{", import_name, { ",", import_name }, [ "," ], "}" ;
 import_name = IDENTIFIER ;
-top_level_item = use_decl | declaration | store_statement | run_statement ;
+top_level_item = use_decl | declaration | store_statement | bind_statement
+               | run_statement ;
 store_statement = inject_decl | IDENTIFIER, call_suffix ;
 declaration = function_decl | struct_decl | enum_decl | operator_decl
             | instantiate_decl | native_type_decl | native_function_decl
-            | constant_decl | test_decl | test_context | error_codes_decl ;
+            | constant_decl | test_decl | test_context | error_codes_decl
+            | interface_decl | adaptor_decl | native_adaptor_decl ;
 constant_decl = [ "export" ], "const", IDENTIFIER, ":", value_type,
                 "=", const_expression ;
 member_name = IDENTIFIER | ? a hard reserved word ? ;
@@ -30,8 +33,10 @@ callable_name = IDENTIFIER ;
 The referenced declarations belong to their type, function, generic, native,
 error, or test chapters, `run_statement` to
 [program execution](program-execution.md), `inject_decl` to the
-[temporal model](temporal-model.md), and `call_suffix` to
-[expressions](expressions-and-bindings.md). Portable source is covered here;
+[temporal model](temporal-model.md), `call_suffix` to
+[expressions](expressions-and-bindings.md), and `interface_decl`,
+`adaptor_decl`, `native_adaptor_decl` and `bind_statement` to
+[services and adaptors](services-and-adaptors.md). Portable source is covered here;
 target build metadata is not.
 The hard reserved words are listed in [source text](source-text.md); LEX-9
 admits one as a member name.
@@ -118,7 +123,8 @@ admits one as a member name.
   after substitution, before folding. Declaration identity matters; source
   location, alias spelling, and how a literal is written do not (UNIT-13):
   `= 1` and `= 1.0` of an `f64` field are one default. Conflicting
-  inherited defaults require an explicit child override.
+  inherited defaults require an explicit child override; UNIT-16 proposes
+  the code and primary location.
 - **UNIT-10.** A name resolves to the nearest binding in scope for it
   (UNIT-12), the first of these that binds it:
   an earlier local or iteration binding of an enclosing block; a parameter of
@@ -211,7 +217,8 @@ admits one as a member name.
   and one run statement (RUN-1), which follows its declarations. Between its
   declarations and its run statement it may inject `run_config`, giving
   the run's configuration its defaults (RUN-6), and set the run's store:
-  `inject global_state`, and then calls of `put` on it. Each is evaluated
+  `inject global_state`, and then calls of `put` on it. It may bind
+  adaptors there too, each with a `bind` (SVC-11). Each is evaluated
   once, in the order written, before the run's graph is built, and its
   value is read as a constant's is (UNIT-13), with no parameter in scope,
   but that a value given to `put` may read `run_config` where the
@@ -232,6 +239,12 @@ admits one as a member name.
 - **UNIT-15.** Proposed: any other declaration of the name `scheduled`
   (TIME-9), an operator, a struct, an enum or a constant, rejects where
   it is declared, as a function of that name does (UNIT-10).
+- **UNIT-16.** Proposed: where a field's type and optionality agree across
+  parents (TYPE-4) and its inherited defaults conflict with no explicit
+  child override (UNIT-9), the rejection has the code
+  `field.default_conflict`, in the category `type`, at the child struct's
+  name. A field whose type or optionality conflicts takes `field.conflict`
+  (TYPE-4) and not this code.
 
 Accepted illustration, complete module:
 
@@ -297,6 +310,19 @@ form, rejects where it is declared. Proposed illustration, bounded
 fragments (UNIT-15): `operator scheduled(value: i64) -> i64`,
 `struct scheduled { value: i64 }`, `enum scheduled { first, second }` and
 `const scheduled: i64 = 2` each reject where they are declared.
+
+Deliberate source rejection, bounded fragment, type-checking (UNIT-9):
+
+```hgl
+abstract struct Fast { speed: i64 = 2 }
+abstract struct Slow { speed: i64 = 1 }
+struct Cruise : Fast, Slow {}
+```
+
+`Cruise` inherits conflicting defaults for `speed` with no explicit
+override and rejects where it is declared; adding `speed = 2` inside
+`Cruise` is accepted. Proposed illustration (UNIT-16): the rejection has
+the code `field.default_conflict` at `Cruise`. Conformance is planned.
 
 Accepted illustration, a fragment of that module, a name used before a
 later local takes it (UNIT-10, UNIT-12):

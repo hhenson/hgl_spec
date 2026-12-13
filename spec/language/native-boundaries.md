@@ -26,6 +26,8 @@ native_hook = ( "start" | "when" | "stop" ), ";" ;
 
 The optional semicolon here belongs to the native contract grammar, not to
 ordinary HGL statements. Target-specific bodies are separate provider artifacts.
+`native_adaptor_decl`, a native adaptor's declaration and its implementation,
+is in [services and adaptors](services-and-adaptors.md).
 
 ## Rules
 
@@ -40,7 +42,8 @@ ordinary HGL statements. Target-specific bodies are separate provider artifacts.
   operator it names (GEN-4), temporal or value, whose body a provider
   supplies. A native function that is no candidate is private unless
   exported, as a function is (UNIT-3). `export` is written on its
-  declaration, the form with no body, and nowhere else.
+  declaration, the form with no body, and nowhere else. A native adaptor,
+  which serves a channel, is declared and exported the same way (SVC-30).
 - **NATIVE-2.** A selected implementation part completes exactly one shared
   declaration. Match name, public parameters/order and their `var` and
   `ref` marks (FN-15, FN-16), roles, generics, complete result type and its
@@ -69,7 +72,12 @@ ordinary HGL statements. Target-specific bodies are separate provider artifacts.
   (`native.const_inject`) nor temporal lifecycle hooks
   (`native.const_hook`). Those two are its codes: `node.in_value_function`
   is the code of a `const fn` whose body is HGL (FN-1).
-  A missing body is a declaration, not an empty implementation.
+  A missing body is a declaration, not an empty implementation. A native
+  adaptor's implementation is neither a graph nor a node: its body lists
+  `start` and `stop`, each once, `when`, once, where its channel has a
+  parameter, and no `inject` (SVC-30). The node's rules for hooks are not
+  its: its `start` and `stop` require no `when`, a channel with no
+  parameter having none, and a hook written twice rejects.
 - **NATIVE-4.** Target selection is explicit. Part/folder names have no magic
   selection priority, and assembly order changes no match. Selected injectables
   and hooks describe requirements; the provider must satisfy the same observable

@@ -46,7 +46,8 @@ primary_expr = literal | IDENTIFIER | qualified_name | implied_member
              | set_literal | keyed_literal
              | typed_constructor | delta_constructor | error_constructor | type_of
              | pack_loop
-             | function_reference | function_expr | if_expression
+             | function_reference | interface_reference | function_expr
+             | if_expression
              | eval_expression | run_expression | block ;
 arguments = argument, { ",", argument }, [ "," ] ;
 argument = [ member_name, ":" ], expression | "...", expression ;
@@ -55,7 +56,7 @@ set_literal = "{", ( "," | expression, ",", [ expression, { ",", expression }, [
 keyed_literal = "{", ( ":" | keyed_entry, { ",", keyed_entry }, [ "," ] ), "}" ;
 keyed_entry = ( expression | member_name ), ":", expression ;
 sequence_literal = "[", [ sequence_entries | loop_entries ], "]" ;
-loop_entries = "for", IDENTIFIER, "in", iterable, ":", expression ;
+loop_entries = "for", iteration_pattern, "in", iterable, ":", expression ;
 pack_loop = "{", "for", IDENTIFIER, "in", iterable, ":", expression, "}" ;
 iterable = range | expression ;
 range = additive_expr, "..<", additive_expr ;
@@ -79,12 +80,15 @@ const_expression = expression ;
 ```
 
 Block/control/function/eval forms are defined in their owning chapters.
-`error_constructor` is the [errors chapter's](errors-and-diagnostics.md).
+`iteration_pattern` is the [control-flow chapter's](control-flow-and-sources.md),
+and `error_constructor` is the [errors chapter's](errors-and-diagnostics.md).
 The sequence grammar admits contextual forms; semantic rules restrict their use.
 `const(name)` uses ordinary call syntax and lookup, as specified by FN-5.
 GEN-14 resolves generic construction versus comparison using declaration lookup.
 `typed_constructor` is also the form of a call that supplies generic arguments
-(GEN-8).
+(GEN-8). `interface_reference` is the
+[services chapter's](services-and-adaptors.md), and is written only as an
+argument for a parameter that takes a function (SVC-3a).
 
 ## Rules
 
@@ -135,6 +139,9 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   `total.count += 1`, after its right operand is evaluated, and binds as
   EXPR-18 says. `+=` on a `var` of type `str` appends to it
   in place (TYPE-1).
+  The assignment of a served interface's output in an adaptor's body,
+  `ticks = x`, is none of this rule's: its name is no binding and no
+  place, and SVC-10 gives it.
 - **EXPR-4.** Ordinary values and temporal connections remain distinct. A graph
   binding denotes a connection without reading a payload. Reassigning a graph
   var changes the described connection; it creates neither mutable per-tick
@@ -283,14 +290,17 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   `["a": 1, "a": 2]` (`dict.duplicate_key`). Where the compiler does not
   see that two keys are one, the value written last for a key is the one
   held: `[k: 1, "a": 2]`, for a parameter `k` that is `"a"`, holds 2 under
-  `"a"`. Of entries that make a set, two that are the same constant reject
-  too, as what a slip of the hand writes: `[1, 2, 1]` (EXPR-22,
-  proposed: `set.duplicate_member`). Where the compiler does not see
-  that two are one, the set holds the member once.
+  `"a"`. Of entries that make a set, two that are the same constant
+  (UNIT-13) reject too, as what a slip of the hand writes: `[1, 2, 1]`
+  (EXPR-22, proposed: `set.duplicate_member`); an entry read from a
+  local or a parameter is never one, whatever its type, a `Type`
+  included (TYPE-18). Where the compiler does not see that two are one,
+  the set holds the member once.
   In composition a list written out with an entry that is a connection,
   `[bid, ask]`, is a connection of `list<T, N>`, N the number of its
-  entries, by the rule of a struct's constructor so given (TYPE-5), as
-  the list a loop makes is (EXPR-17): each entry is the connection
+  entries, by the rule of a struct's constructor so given (TYPE-5), as a
+  loop whose count is known when compiling is (EXPR-17): each entry is
+  the connection
   given, an entry that is an ordinary value being the constant it is
   wherever a connection is expected (FN-3), and no node is made. T is
   the one type the entries carry, or the element type its place
@@ -344,8 +354,12 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   operands declares. Intrinsic harness and constraint forms retain their own
   rules.
   A call of a named operator carries the same configuration after its
-  name, before its arguments: `ratio{zero: .error}(a, b)` is
-  `ratio(a, b, zero: .error)`. It binds as a symbol's does, and the
+  name, or after the generic arguments written with it (GEN-14), before
+  its arguments: `ratio{zero: .error}(a, b)` is
+  `ratio(a, b, zero: .error)`. The brace follows as a symbol's does, the
+  next token with spaces between or none, and the `(` directly follows
+  the `}` (LEX-27): `ratio {zero: .error}(a, b)` is that call, and
+  `ratio{zero: .error} (a, b)` is none. It binds as a symbol's does, and the
   arguments in the parentheses are then the call's others. A function's
   call carries its configuration the same way. An entry names a
   configuration parameter of the callee (FN-18) before any other: only
@@ -409,29 +423,52 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
 - **EXPR-16.** `a..<b` is a range: the `i64` values from `a` up
   to and not including `b`, in order, and none where `b` is not more than
   `a`. It is written as what a `for` iterates, in a statement and in a
-  loop form (EXPR-17, FN-19), and is no value of its own: nothing binds
+  loop form (EXPR-17, FN-19), binding one name per pass (two names over
+  a range reject with `type.mismatch`, CTRL-12), and is no value of its
+  own: nothing binds
   one, and no parameter takes one: a list of its values is made by a
-  loop, `[for i in 0..<n: i]` (EXPR-17). Its bounds are `i64`. In value code
-  they are evaluated once, before the first pass, as what any `for`
-  iterates is (CTRL-17). In composition they are
+  loop, `[for i in 0..<n: i]` (EXPR-17). Its bounds are `i64`, evaluated
+  once, the start and then the end, before the first pass, as what any
+  `for` iterates is (CTRL-17). In composition they are
   ordinary values, fixed when the graph is built, and the loop is
   unrolled (CTRL-15).
 - **EXPR-17.** A list is made by a loop:
-  `[for i in 0..<n: i * i]` has one entry for each pass, in order, the
-  value of the expression after the `:` with the loop's name bound. In
+  `[for i in 0..<n: i * i]` has one entry for each pass—in order for a
+  list or a range, while a list made from a set or a dictionary promises
+  no order (CTRL-12)—the value of the expression after the `:` with the
+  loop's name or names bound: one name over a list, set, or range, and
+  two names over a dictionary, as `for` does (CTRL-12), with the wrong
+  number of names rejecting with `type.mismatch`. In
   value code it is a `list<T>`, T the expression's type, or, where its
   place expects a `list<T, N>` and the number of passes is the constant N,
   that fixed-size list (EXPR-5). In composition
   the loop is unrolled: its iterable is a range whose bounds are
-  constants, or a connection of a fixed-size list, and N is the number of
-  passes. Where the iterable is a connection, or an entry is one, the
-  result is a connection of `list<T, N>`, an entry that is an ordinary
-  value being the constant it is wherever a connection is expected
-  (FN-3). Where the iterable is a range and the expression is an
-  ordinary value in every pass, the result is the ordinary value the
-  same entries written out are,
-  `[for i in 2..<4: i]` as `[2, 3]`: nothing in it changes while the
-  program runs, and a `const` parameter takes it (FN-1). What it iterates
+  constants, a connection of a fixed-size list, or an ordinary list, set,
+  or dictionary as CTRL-15 iterates them, once for each element or entry
+  present before the first pass (CTRL-17). Where the iterable is a
+  connection, or an entry is one, each entry is a connection, an entry
+  that is an ordinary value being the constant it is wherever a
+  connection is expected (FN-3). The number of passes N is known when
+  the program is compiled where the iterable is a range whose bounds are
+  compile-time constants (GEN-8c); a list whose type is `list<V, N>`, a
+  connection or an ordinary value (TYPE-10); or a list, set, or
+  dictionary that is a compile-time constant (GEN-8c), a generic value
+  parameter among them. It is known in the declaration or, where the
+  iterable names a generic parameter, in the instance (GEN-7 I6), and
+  the connected result is a connection of `list<T, N>`. Any other
+  ordinary iterable has a count known only when the graph is built, a
+  `const` parameter of `list<T>`, `set<T>`, or `dict<K, V>` and a call
+  of a value function that gives one among them: the connected result is
+  a connection of `list<T>` with no size: the loop works, and a consumer
+  that requires a fixed size when compiling (`list<T, N>`) rejects
+  (`type.mismatch`). Where the iterable
+  is an ordinary value—a range, list, set, or dictionary—and the
+  expression is an ordinary value in every pass, the result is the
+  ordinary value the same entries written out are,
+  `[for i in 2..<4: i]` as `[2, 3]` (keeping `list<T, N>` where its place
+  expects one and the count is known when compiling, or `list<T>`
+  otherwise): nothing in it changes while the program runs, and a `const`
+  parameter takes it (FN-1). What it iterates
   is what a `for` statement iterates in that phase (CTRL-12, CTRL-15),
   evaluated once and held as a statement's is (CTRL-17).
 - **EXPR-18.** A compound assignment binds a core identity of its own, as

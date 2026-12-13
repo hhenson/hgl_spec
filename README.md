@@ -16,7 +16,7 @@ Explanations are added under `explanations/` when a concept needs justification.
 Executable HGL, native declarations, and conformance code live in the core or
 library that owns them. Read this repository independently of any implementation.
 
-Status: initial language baseline across thirteen chapters. Authoring conventions
+Status: initial language baseline across fourteen chapters. Authoring conventions
 and chapter order are agreed. Chapters preserve agreed rules and explicitly label
 proposed extensions. Executable conformance remains planned in core.
 

@@ -3215,7 +3215,11 @@ expression; group a constant expression that uses them as operand data.
      worked out from it, and a law of a function the body's own
      parameter holds (GEN-18) alike.
   2. They make it known where it holds for everything they admit: under
-     a membership, for each listed type or value.
+     a membership, for each listed type or value. The type that a
+     signature declares for a value parameter, `const N: i64` (GEN-13a),
+     is stated as a `requires` states one: a callee's
+     `requires type(N) in {i64, str}` is known to hold for that `N`
+     with no `requires` written, and for a `const N: f64` it is not.
   3. A [condition](#terms) on what names no generic parameter and no
      such function holds or does not, as in a declaration that has none.
 
@@ -3526,6 +3530,9 @@ expression; group a constant expression that uses them as operand data.
      - The fields of a struct that a type parameter stands for (GEN-10)
      - A range or a fixed-size list whose bound or size names a generic
        value parameter (EXPR-16)
+     - An ordinary list, set, or dictionary whose passes a generic
+       argument determines (EXPR-17, CTRL-15); the loop names stay
+       ordinary values (CTRL-15)
 
   2. The branch a constant `if` selects where a generic argument decides
      it: in a pass, by a condition that names a generic value parameter
@@ -5218,6 +5225,8 @@ expression; group a constant expression that uses them as operand data.
 
   const fn count<T>(n: i64) -> list<T> => []
 
+  const fn scaled<T>{by: i64 = 2}(value: i64) -> i64 => value * by
+
   const fn unopened() -> bool {
       # expect-error(type, "generic.invalid_application")
       let less = count<3
@@ -5236,6 +5245,8 @@ expression; group a constant expression that uses them as operand data.
       assert Box<i64>(value: 7).value == 7
       let values = count<i64>(3)
       assert values == []
+      assert scaled<i64>{by: 3}(4) == 12
+      assert scaled<i64> {by: 3}(4) == 12
   }
   ```
 
@@ -5244,16 +5255,27 @@ expression; group a constant expression that uses them as operand data.
   generic function, and opens arguments. `count<3` is written the same
   way: its `<` opens arguments, `3` with nothing after it is none, and
   it is not read again as a comparison. `Box < 3` compares a type's
-  name, which `<` does not order.
+  name, which `<` does not order. The braces of `scaled`'s
+  configuration follow its `>` at once or after a space, as they follow
+  a name (EXPR-10).
 
   1. Retain `<...>` for generic arguments.
   2. In a type position, or directly following (LEX-27) a name resolved
-     to a generic type, function, or [operator](#terms) in an
-     expression, `<` opens generic arguments rather than a comparison.
+     to a generic type, function, [operator](#terms), or interface
+     (SVC-3b) in an expression, `<` opens generic arguments rather than
+     a comparison.
      Directly following is with no whitespace, comment, line break or
      line continuation between the two. LEX-27 asks it twice of a call
-     or a constructor: the `<` touches the name, and the `(` touches
-     the `>`. With a gap at either, `Box <i64>(value: 7)` or
+     or a constructor that writes no configuration: the `<` touches the
+     name, and the `(` touches the `>`. Where a call writes its
+     configuration (EXPR-10), or an interface is given with its options
+     (SVC-3a), those braces stand after the `>`, and a call's `(`
+     touches their `}` and not the `>`. Their `{` follows
+     the `>` as it follows a name that has no generic arguments
+     (EXPR-10): it is the next token, and spaces may stand between. So
+     `latest<f64>{path: "b"}("a")` and `latest<f64> {path: "b"}("a")`
+     are one call, and `latest<f64>{path: "b"} ("a")` is none. With a
+     gap before the `<` or before the `(`, `Box <i64>(value: 7)` or
      `Box<i64> (value: 7)`, there is no application, and it rejects;
      so does the type `Box <i64>`. In an expression a `<` that stands
      apart from the name before it is a comparison (LEX-27).
@@ -6769,6 +6791,7 @@ expression; group a constant expression that uses them as operand data.
   | --- | --- |
   | In a hook, a child of a type with children, `parts[i]` or `quote.bid`, a `ref` parameter's child among them (ERR-14, TIME-9, FN-16) | No call: it is an endpoint, and ERR-14 says how its payload is read |
   | A property of a capability (TIME-8), of a native type (NATIVE-6) or of a `delta<T>` (TYPE-16); `.value` and `.error` of a result (ERR-3) or of a capture (ERR-7) | No call: each is the language's own form, and takes no candidate |
+  | In an adaptor's body, a member read through the name of an interface it serves or of a channel it calls, `quotes.keys` or `fix_channel.status` (SVC-10) | No call: each is the language's own form, and takes no candidate |
 
   Accepted illustration, complete module:
 

@@ -693,11 +693,17 @@ Local source/native declaration matching is defined in the native chapter.
   endpoint: a temporal input of the node, `ref` or not, or a child of one,
   `items[idx]`. Returning a whole `ref` parameter samples its current
   designation when the `return` executes; one that holds no reference
-  gives the result the empty designation, which designates nothing, and a
-  reader of the result is then not valid until a later designation
-  (TIME-10). Readers follow that target's
-  publications. If the input later designates another target, the result
-  keeps the sampled designation until the node writes its result again.
+  gives the result the empty designation, which designates nothing, and an
+  ordinary reader of the result is then not valid until a later live
+  designation (TIME-10). Readers follow that target's publications, and an
+  active `ref` follower is woken once on the first publication of a
+  designation and quiet on repeats of a live one (TIME-10). If the input
+  later designates another target, the result keeps the sampled
+  designation until the node writes its result again; expiry of the
+  designated endpoint is not a write and gives no wake by itself, while
+  the first write after expiry, of the empty designation or of the expired
+  designation, wakes an active `ref` follower once (leaving an ordinary
+  reader not valid with no tick), and later repeats are quiet (TIME-10).
   Returning an ordinary input or a child path designates the logical
   endpoint named by the path. Readers follow a later rebinding of that
   endpoint without waking the node for it. No
@@ -743,10 +749,23 @@ Local source/native declaration matching is defined in the native chapter.
       return apply(g, 2)
   }
 
+  const fn held() -> i64 {
+      # expect-error(type, "function.value")
+      let g = add_one
+      return 1
+  }
+
+  const fn held_operator() -> i64 {
+      # expect-error(type, "function.value")
+      let h = convert
+      return 1
+  }
+
   # expect-error(type, "pack.function_type")
   const fn positional<...Ts>(f: const fn(...Ts) -> i64) -> i64 => 1
 
   test function_parameters {
+      assert add_one(2) == 3
       assert apply(add_one, 2) == 3
       assert apply(fn(x) => x + 2, 3) == 5
       assert eval calmer(price: [4.0, 8.0]) == [1.0, 3.0]
@@ -756,7 +775,10 @@ Local source/native declaration matching is defined in the native chapter.
   `apply` takes a value function of one `i64`: `add_one`, or an
   anonymous function, whose `x` is an `i64` from the parameter's type.
   `twice` takes a function composed in a graph: `calmer` composes two
-  nodes of `smoothed`, each with its own state. In `computed`, `g` is
+  nodes of `smoothed`, each with its own state. `add_one` is accepted
+  when called (`add_one(2)`) or given to `apply`; in `held` and
+  `held_operator`, `add_one` and `convert` are read as ordinary values
+  and reject (`function.value`). In `computed`, `g` is
   a binding's value, and so no function known where the call is
   compiled (`function.argument`).
 
@@ -764,7 +786,8 @@ Local source/native declaration matching is defined in the native chapter.
      signature is: `f: fn(f64, f64) -> f64` takes a function of two
      `f64` that gives an `f64`, one composed where a graph is built,
      and `f: const fn(f64) -> f64` a value function.
-  2. The argument is one of three: the name of a declared function; the
+  2. The argument is one of three: the name of a declared function, or
+     of a service, which may write its options after its name (SVC-3a); the
      name of an operator, whose candidate the function type's parameter
      types select (GEN-5); or an anonymous function, which takes its
      parameter and result types from the function type (FN-7), and its
@@ -780,6 +803,13 @@ Local source/native declaration matching is defined in the native chapter.
      the type FN-17b's and FN-17c's. A generic function or an operator
      is given as FN-17d says, and a body uses the parameter as FN-17e
      says.
+  7. The name of a declared function or of an operator—including a name
+     written with generic arguments and no call (`function_reference`,
+     FN-17d), which is written only as the argument of a parameter that
+     takes a function—is not an ordinary value: read, stored, or
+     returned anywhere other than as a callee or as the argument of a
+     parameter that takes a function, it rejects with `function.value`,
+     at that use.
 
   FN-17a. **The kind: `fn` or `const fn`.** A `fn(...)` takes what a
   graph composes, and a `const fn(...)` what computes a value. The kind
@@ -1160,7 +1190,10 @@ Local source/native declaration matching is defined in the native chapter.
   generic value parameter (GEN-6), and no name of the function's can
   collide with one of the declaration's. A function that declares a
   configuration parameter with no default does not fit a function type
-  (FN-17), which gives it none.
+  (FN-17), which gives it none. The `timeout` of a `request` and the
+  options of an adaptor are configuration parameters that are fixed
+  when the graph is built with `const` written or not, and are never
+  connections (SVC-7, SVC-10).
 - **FN-19.** A [pack](#terms) is a value where the program is
   compiled: a pack parameter in its body, or one the body makes. A body
   reads an entry of one, makes one, and gives one to a call, so that a
@@ -1553,15 +1586,60 @@ const fn below(n: i64) -> i64 {
     return sum
 }
 
+const fn bounds_order() -> i64 {
+    var order = 0
+    var total = 0
+    for i in ({
+        order = order * 10 + 1
+        1
+    })..<({
+        order = order * 10 + 2
+        4
+    }) {
+        total += i
+    }
+    return order * 10 + total
+}
+
+const fn fixed_items() -> list<i64, 2> => [10, 20]
+
+const fn doubled_dict(prices: dict<str, f64>) -> list<f64> =>
+    [for key, price in prices: price * 2.0]
+
 fn doubled(prices: list<f64, 3>) -> list<f64, 3> => [for i in 0..<3: prices[i] * 2.0]
+
+fn shifted(offset: i64) -> list<i64, 2> => [for item in fixed_items(): item + offset]
+
+fn shifted_unsized(const xs: list<i64>, offset: i64) -> list<i64> =>
+    [for x in xs: x + offset]
+
+fn first_fixed<N>(items: list<i64, N>) -> i64 => items[0]
 ```
 
-`squares(4)` is `[0, 1, 4, 9]` and `below(4)` is 6: the range has 0 to
-3, and `squares(0)` is the empty list (EXPR-16, EXPR-17). `doubled` is
+`squares(4)` is `[0, 1, 4, 9]`, `below(4)` is 6, and `bounds_order()`
+is 126 (the start bound evaluates before the end bound, before the first
+pass); `squares(0)` is the empty list (EXPR-16, EXPR-17).
+`doubled_dict({"a": 1.0, "b": 2.0})` binds `key` and `price` for each
+entry and returns a `list<f64>` of `2.0` and `4.0` in no promised order
+(EXPR-17). `doubled` is
 unrolled where the graph is built, three multiplications whose
-connections are the entries of a `list<f64, 3>`.
+connections are the entries of a `list<f64, 3>`. `shifted` iterates the
+ordinary `list<i64, 2>` from `fixed_items()` before the first pass and
+returns a connection of `list<i64, 2>` because `item + offset` is a
+connection; with all-ordinary entries,
+`[for item in fixed_items(): item * 2]` would be the ordinary list
+`[20, 40]` (EXPR-17). `shifted_unsized` iterates a
+`const list<i64>` whose count is known only when the graph is built, so
+its connected result is `list<i64>` with no size (EXPR-17).
 Deliberate rejections:
-`let r = 0..<3`, a range bound as a value (EXPR-16); and, in a graph,
+`let r = 0..<3`, a range bound as a value (EXPR-16);
+`for i, j in 0..<3 { }`, two names over a range (`type.mismatch`,
+CTRL-12, EXPR-16);
+`[for price in {"a": 1.0}: price]`, one name over a dictionary
+(`type.mismatch`, EXPR-17, CTRL-12);
+`first_fixed([for x in xs: x + offset])` for `const xs: list<i64>`,
+where the connected loop gives `list<i64>` with no size when compiling
+(`type.mismatch`, EXPR-17); and, in a graph,
 `[for i in 0..<n: prices[i]]` with `n` a parameter that is no constant,
 whose number of entries is not known where the graph is built
 (EXPR-17). Conformance planned.
