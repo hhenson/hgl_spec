@@ -376,9 +376,9 @@ chapter.
   admission and condition (TIME-3): a handler that requires the child to
   be valid (by default validity or with `valid(child)`) is not admitted,
   one with `valid([])` and no `modified` selector is admitted to inspect
-  the cleared endpoint (`valid(child)` is false), and one whose
-  condition tests `modified(child)` has that test evaluate to false so
-  its body does not run.
+  the cleared endpoint (`valid(child)` is false), and one with
+  `modified(child)` alone or as a top-level conjunct has that test
+  evaluate to false so its body does not run.
   One that holds no null is valid and all valid
   as its V is, and what TIME-1, FN-11 and FN-12 say of a struct, a tuple, a
   list or a dictionary read whole or lifted, they say of the nullable of
