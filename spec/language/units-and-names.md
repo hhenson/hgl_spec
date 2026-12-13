@@ -16,11 +16,13 @@ qualified_name = IDENTIFIER, "::", import_name ;
 use_decl = "use", module_path, ( "::", import_set | "as", IDENTIFIER ) ;
 import_set = "{", import_name, { ",", import_name }, [ "," ], "}" ;
 import_name = IDENTIFIER ;
-top_level_item = use_decl | declaration | store_statement | run_statement ;
+top_level_item = use_decl | declaration | store_statement | bind_statement
+               | run_statement ;
 store_statement = inject_decl | IDENTIFIER, call_suffix ;
 declaration = function_decl | struct_decl | enum_decl | operator_decl
             | instantiate_decl | native_type_decl | native_function_decl
-            | constant_decl | test_decl | test_context | error_codes_decl ;
+            | constant_decl | test_decl | test_context | error_codes_decl
+            | interface_decl | adaptor_decl | native_adaptor_decl ;
 constant_decl = [ "export" ], "const", IDENTIFIER, ":", value_type,
                 "=", const_expression ;
 member_name = IDENTIFIER | ? a hard reserved word ? ;
@@ -30,8 +32,10 @@ callable_name = IDENTIFIER ;
 The referenced declarations belong to their type, function, generic, native,
 error, or test chapters, `run_statement` to
 [program execution](program-execution.md), `inject_decl` to the
-[temporal model](temporal-model.md), and `call_suffix` to
-[expressions](expressions-and-bindings.md). Portable source is covered here;
+[temporal model](temporal-model.md), `call_suffix` to
+[expressions](expressions-and-bindings.md), and `interface_decl`,
+`adaptor_decl`, `native_adaptor_decl` and `bind_statement` to
+[services and adaptors](services-and-adaptors.md). Portable source is covered here;
 target build metadata is not.
 The hard reserved words are listed in [source text](source-text.md); LEX-9
 admits one as a member name.
@@ -211,7 +215,8 @@ admits one as a member name.
   and one run statement (RUN-1), which follows its declarations. Between its
   declarations and its run statement it may inject `run_config`, giving
   the run's configuration its defaults (RUN-6), and set the run's store:
-  `inject global_state`, and then calls of `put` on it. Each is evaluated
+  `inject global_state`, and then calls of `put` on it. It may bind
+  adaptors there too, each with a `bind` (SVC-11). Each is evaluated
   once, in the order written, before the run's graph is built, and its
   value is read as a constant's is (UNIT-13), with no parameter in scope,
   but that a value given to `put` may read `run_config` where the

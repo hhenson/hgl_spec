@@ -98,7 +98,12 @@ chapter.
   per node per cycle. A node's rank is one more than the greatest rank of
   the nodes it depends on, and the least where it depends on none. A cycle
   evaluates nodes in rank order, and the order of two nodes of one rank is
-  undefined. Input activity controls notification; required validity
+  undefined. A feedback is an edge whose value is delivered in the cycle
+  after the one it is published in: for its rank a node does not depend
+  on what reaches it through one. No source text writes a feedback
+  (EXPR-4). The run inserts one where a service's timing requires it and
+  nowhere else (SVC-23, SVC-24), and core schedules the cycle that
+  delivers its value (core's CSVC-5). Input activity controls notification; required validity
   controls admission. Mutation of output and mutation of configuration are
   different effects.
 - **TIME-3.** Function-level `when` conditions are checked in source order,

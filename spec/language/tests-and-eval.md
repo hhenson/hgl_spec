@@ -20,10 +20,10 @@ agreed.
 ```ebnf
 test_decl = "test", IDENTIFIER, test_block
           | [ timeout_annotation, NL ], "integration_test", IDENTIFIER, test_block ;
-test_block = "{", [ NL ], { test_declaration, NL },
+test_block = "{", [ NL ], { test_declaration, NL }, { bind_statement, NL },
              [ statement, { NL, statement }, [ NL ] ], "}" ;
 test_declaration = function_decl | constant_decl | struct_decl | enum_decl
-                 | operator_decl ;
+                 | operator_decl | adaptor_decl ;
 timeout_annotation = "@", "timeout", "(", TEMPORAL_LITERAL, ")" ;
 test_context = "test", "{", [ NL ],
                [ test_item, { NL, test_item }, [ NL ] ], "}" ;
@@ -37,8 +37,10 @@ gap = { ? U+0020 or U+0009 ? } ;
 error_category = ? a source category of the diagnostic catalog ? ;
 ```
 
-`run_target` is in [program execution](program-execution.md), and
-`operator_configuration` in [expressions](expressions-and-bindings.md). The
+`run_target` is in [program execution](program-execution.md),
+`operator_configuration` in [expressions](expressions-and-bindings.md), and
+`bind_statement` and `adaptor_decl` in
+[services and adaptors](services-and-adaptors.md). The
 target is a call of a function (TST-5), and the configuration, where one
 is written, the run's (RUN-6).
 `expect_error` gives the characters of one line comment, not a token sequence.
@@ -47,9 +49,11 @@ is written, the run's (RUN-6).
 
 - **TST-1.** A named test sees module-private declarations. It may begin
   with declarations of its own, before its statements: a function, `fn`
-  or `const fn`, a constant, a struct, an enum, an operator, and a
+  or `const fn`, a constant, a struct, an enum, an operator, a
   candidate of an operator, `impl fn` or `impl const fn`, of its own
-  operator or of one the test sees. They are private to that test:
+  operator or of one the test sees, and an adaptor, which the test
+  binds as a stub (SVC-10, SVC-28) and which is never a native one.
+  They are private to that test:
   nothing outside it names them, another test may declare one of the same
   name, and none takes a name the test already sees (TST-2). The test is
   part of the identity of a type or an operator it declares,
@@ -81,7 +85,11 @@ is written, the run's (RUN-6).
   is lifted (FN-6). Those rejections have the code `call.role`.
   A test cannot itself declare state/cache, inject, lifecycle hooks, when,
   yield, or return; an integration test injects `run_config`, and no other
-  capability (TST-17). The helper functions it begins with (TST-1) are
+  capability (TST-17). A test may bind adaptors, each with a `bind`
+  (SVC-11): its `bind` statements stand after its declarations and before
+  its other statements, an integration test's `inject run_config` among
+  those, and bind for the runs of that test alone. The helper functions
+  it begins with (TST-1) are
   declared as any function is, and a node among them has what a node
   has. An `eval` of the test, and in an integration test a `run` beside it
   (TST-17), stands among the test's own statements and in no helper's
@@ -207,10 +215,13 @@ is written, the run's (RUN-6).
 - **TST-17.** An integration test, `integration_test name { ... }`, is a
   named test that may run in real time: beside `eval` it writes
   `run call` (RUN-3), whose value is the run's output as an eval's
-  is. It is for what a simulation cannot reach: the host clock, adaptors,
-  and outside events. `run` in a test that is no integration test rejects
+  is. It is for what a simulation cannot reach: the host clock, native
+  adaptors, and outside events. Every other adaptor runs under `eval`,
+  a channel served by an HGL adaptor included (SVC-28). `run` in a test
+  that is no integration test rejects
   (`run.position`). An integration test may inject `run_config`, before
-  its other statements: what runs the test supplies the configuration of
+  its other statements and after its `bind` statements (TST-3): what runs
+  the test supplies the configuration of
   its runs, and the braces give defaults, as an application's do (RUN-6).
   Its value code may read `run_config` then, and no other capability.
   An integration test is run only when it is

@@ -13,6 +13,12 @@ architect's validation (hgl_spec#477): decisions from that review are marked
 them. No item is left unconfirmed. The outside link is now a `channel`;
 "connection" stays the spec's word for a graph edge.
 
+The owner decided further points on 2026-12-13, with the operator. They
+are listed under [Decisions of 2026-12-13](#decisions-of-2026-12-13) and
+marked **Owner (13 Dec)**. Where one replaces an item above, the item
+stands as the session of 2026-12-12 left it, and the later decision
+holds.
+
 The C++ in the last section is an illustration of the shape a target must
 give. It is here because the session fixed it; a chapter would state the
 contract and leave the symbols to the target.
@@ -61,7 +67,7 @@ Four interface kinds and two kinds of implementation.
 module market
 
 export feed ticks() -> Tick
-export subscribe quotes(key: str) -> f64
+export subscribe quotes(symbol: str) -> f64
 export request place{timeout: duration = 5s}(order: Order) -> response<Order, Ack>
 
 channel fix_channel(send: Msg) -> Msg
@@ -122,8 +128,8 @@ let px_b = quotes{path: "venue.b"}("ABC")
 - **SVC-3a.** Owner (review): a `feed`, a `subscribe` and a `request` are
   the same as any other function, as an operator is: each has a function
   type (FN-17) and can be passed where a function is expected,
-  `map(symbols, quotes)`. Options such as `path` or `timeout` are fixed
-  where it is passed, `map(symbols, quotes{path: "venue.b"})`. A `channel`
+  `map(quotes, symbols)`. Options such as `path` or `timeout` are fixed
+  where it is passed, `map(quotes{path: "venue.b"}, symbols)`. A `channel`
   is not passed: it is only called, once, in an adaptor's body (SVC-13).
 - **SVC-3b.** Owner (review): generic interfaces are supported. A `bind`
   binds either the generic implementation or one instantiation. When the
@@ -386,6 +392,93 @@ struct MyFixLink : FixLinkConnector {
     void on_input(const Msg& value);
 };
 ```
+
+## Decisions of 2026-12-13
+
+- **Requests and keys.** Owner (13 Dec): a request has a single atomic
+  argument, and so has a subscription key. Neither can be partial, and
+  neither is a `T?`. This replaces the plain `Order` of the example
+  above, which is written `atomic<Order>`. The `requests` an adaptor
+  reads are keyed by the tuple `<requestor_id, request_id>`, and so are
+  the outcomes it assigns. The request is the entry's value and part of
+  no key: `map` over `requests` gives the adaptor each request, and it
+  may attach the request to its response. So a request need not be
+  usable as a key, and any single atomic type is one, an `f64` among
+  them (SVC-9). The key replaces that of the session's record, the
+  tuple of the requestor's id and the request (owner, 13 Dec, about
+  11:00).
+- **Responses.** Owner (13 Dec): each response belongs to its request.
+  At most one response is returned in an engine cycle for one call, and
+  the others wait. The order of delivery is a light best effort, by the
+  time each request was received for example, and is not guaranteed.
+  This replaces "in arrival order" in SVC-8. A response and a time-out
+  in one cycle: the response wins. A time-out due in the cycle its
+  client is removed wins over the removal.
+- **The bound.** Owner (13 Dec): `max_pending` bounds only the queue
+  that a native adaptor's external thread fills toward the graph. That
+  queue, and the logic of its bound, belong to the part of the native
+  adaptor that the compiler supplies, and sit outside any cycle. An HGL
+  adaptor has no such queue, and the bound does not apply to its
+  arrivals. This replaces "applies alike" in SVC-20. An offer that has
+  waited longest gets freed room first.
+- **Status.** Owner (13 Dec): settings of a status are delivered in
+  order, one in a cycle, none merged. A native adaptor has a limit on
+  its status changes, set where it is bound, with a default. The part
+  of the adaptor that the compiler supplies detects a link that flaps,
+  by the size of the queue its settings wait on, and stops itself: the
+  run does not decide it. The adaptor then stays stopped for the run,
+  but one inside a child of a temporal `if` or `switch` is started
+  again when its branch is. A stub is `connected` by default and may
+  set its status, to simulate failures in tests.
+- **What crosses a channel.** Owner (13 Dec): a delta value, which for
+  an atomic is the value. An implementation compacts the deltas on the
+  queue where the structure allows: deltas of a dictionary collect until
+  one names a key that the collected delta already holds.
+- **A channel in a temporal child.** Owner (13 Dec): a channel call may
+  stand in a child of a temporal `if` or `switch`. One site is one call
+  however often the child starts, two sites reject, in exclusive
+  branches too, and the status ticks while the child is not selected.
+- **What an HGL adaptor reads of a channel.** Owner (13 Dec): what is
+  sent is read as the channel's name and the name of its parameter in
+  the declaration, `fix_channel.send` above, and the result is assigned
+  by the channel's name. No member name is fixed. This settles the last
+  item of "Not decided in the session".
+- **Cycles of calls.** Owner (13 Dec): calls between services other
+  than `request` may form no cycle, since the adaptors would have no
+  ranks: the program rejects. `request` services may call each other in
+  a cycle, an adaptor's own among them, through the two feedbacks of
+  SVC-24.
+- **Smaller points.** Owner (13 Dec): a bound adaptor is started though
+  nothing calls its services. A `timeout` of zero or less rejects. A
+  `request_id` converts to `str`, with a text the implementation
+  chooses, equal for equal ids and unequal for unequal ones. A test may
+  declare an adaptor of its own, a stub only. Generic interfaces and
+  adaptors follow a function's signature rules, `requires` included.
+  Each served interface names every type parameter of a generic
+  adaptor. An output is assigned at the level of the adaptor's body
+  only.
+- **Accepted as proposed.** Owner (13 Dec): the chapter's SVC-33,
+  SVC-37 and SVC-41, and core's rules for the settings and the start of
+  a status, ids, keys and requests, the cycle of a time-out, a
+  channel call that is not live and the life of a native adaptor. Of a
+  removed client the owner decided the tie with a time-out, above. The
+  record is on hgl_spec#481 and hgl_core#566.
+- **Answers of about 11:30.** Owner (13 Dec), to the review of the
+  record: `conflate` merges deltas until the value is taken, which
+  for deltas replaces "the most recent arrival" of SVC-16 above. In
+  normal queueing, merging stops when the next delta would touch a key
+  already merged, and that delta starts the next tick. `burst` gives every
+  delta, or every tick so formed: two forms. Only an adaptor that the
+  flap guard stopped can be started again, by an explicit reset, and
+  not by the restart of a branch: this replaces "started again when its
+  branch is" above. Status changes wait on a queue of their own,
+  `max_status_pending`, 100 by default, and when it is full the adaptor
+  ends with a final `failed` and the error `channel.flapping`.
+  `max_pending` on the `bind` of an HGL adaptor rejects. A client whose
+  argument has no value holds no key, on trial.
+- **Not designed.** Owner (13 Dec): a stream mode, in which requests
+  and replies are independent streams with no time-out, waits for a
+  use.
 
 ## Rules this touches
 

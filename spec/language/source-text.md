@@ -129,6 +129,20 @@ endpoint delta error
   `case`, `default`, `in`, `each`, `without`, `unbounded`, `properties`,
   `associative`, `commutative`, `identity`, `suppress_warning`, and
   `timeout`;
+  `feed`, `subscribe`, `request`, `channel`, and `adaptor`, each where a
+  top-level item of a file begins, after `export` and, for `adaptor`,
+  after `native` there too, and `adaptor` where a declaration of a test
+  begins, after `export` there too (TST-1), and only where a name
+  follows the word,
+  `serves`, after an adaptor's name, generic parameters and options,
+  `bind`, where a top-level item of a file or a statement of a test
+  begins, and only where a name follows the word, at once or after the
+  braces of its own options, and `at`, after what a `bind` names
+  (SVC-2, SVC-11): each of these tests is of the tokens that follow and
+  of no declaration, so `feed(1)` and `bind{limit: 1}(x)` are calls of
+  ordinary names, and `bind unknown` is a `bind`;
+  `burst` and `conflate`, as the callee of a call in an adaptor's body
+  (SVC-16);
   `arg_keys`, as the pack's keys written `arg_keys(Ps)` after `in` (GEN-17),
   and `strip_null`, as the type `strip_null(T)` in a `requires` (GEN-3d);
   the capability names (TIME-8); and the result forms `ok`, `err`, `is_ok`,

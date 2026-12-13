@@ -5251,12 +5251,16 @@ expression; group a constant expression that uses them as operand data.
 
   1. Retain `<...>` for generic arguments.
   2. In a type position, or directly following (LEX-27) a name resolved
-     to a generic type, function, or [operator](#terms) in an
-     expression, `<` opens generic arguments rather than a comparison.
+     to a generic type, function, [operator](#terms), or interface
+     (SVC-3b) in an expression, `<` opens generic arguments rather than
+     a comparison.
      Directly following is with no whitespace, comment, line break or
      line continuation between the two. LEX-27 asks it twice of a call
      or a constructor: the `<` touches the name, and the `(` touches
-     the `>`. With a gap at either, `Box <i64>(value: 7)` or
+     the `>`. Where a call writes its configuration (EXPR-10), or an
+     interface is given with its options (SVC-3a), the `{` of those
+     braces touches the `>` in the `(`'s place:
+     `latest<f64>{path: "b"}("a")`. With a gap at either, `Box <i64>(value: 7)` or
      `Box<i64> (value: 7)`, there is no application, and it rejects;
      so does the type `Box <i64>`. In an expression a `<` that stands
      apart from the name before it is a comparison (LEX-27).
@@ -6772,6 +6776,7 @@ expression; group a constant expression that uses them as operand data.
   | --- | --- |
   | In a hook, a child of a type with children, `parts[i]` or `quote.bid`, a `ref` parameter's child among them (ERR-14, TIME-9, FN-16) | No call: it is an endpoint, and ERR-14 says how its payload is read |
   | A property of a capability (TIME-8), of a native type (NATIVE-6) or of a `delta<T>` (TYPE-16); `.value` and `.error` of a result (ERR-3) or of a capture (ERR-7) | No call: each is the language's own form, and takes no candidate |
+  | In an adaptor's body, a member read through the name of an interface it serves or of a channel it calls, `quotes.keys` or `fix_channel.status` (SVC-10) | No call: each is the language's own form, and takes no candidate |
 
   Accepted illustration, complete module:
 

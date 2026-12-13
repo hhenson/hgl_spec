@@ -36,7 +36,8 @@ nowhere else (TST-17).
   (TST-16).
 - **RUN-2.** Resolve and type-check the entry's arguments, the
   configuration, required interfaces, and selected native providers before
-  starting the graph. What starts an application supplies its run's
+  starting the graph. The adaptor bound to each instance of a service or
+  of a channel that the run calls is among them (SVC-11). What starts an application supplies its run's
   configuration (RUN-6), and may replace an argument of its entry with a
   constant checked against the type it replaces: what the application
   writes is the default. It does not change the word of the run statement.

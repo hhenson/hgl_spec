@@ -46,7 +46,8 @@ primary_expr = literal | IDENTIFIER | qualified_name | implied_member
              | set_literal | keyed_literal
              | typed_constructor | delta_constructor | error_constructor | type_of
              | pack_loop
-             | function_reference | function_expr | if_expression
+             | function_reference | interface_reference | function_expr
+             | if_expression
              | eval_expression | run_expression | block ;
 arguments = argument, { ",", argument }, [ "," ] ;
 argument = [ member_name, ":" ], expression | "...", expression ;
@@ -85,7 +86,9 @@ The sequence grammar admits contextual forms; semantic rules restrict their use.
 `const(name)` uses ordinary call syntax and lookup, as specified by FN-5.
 GEN-14 resolves generic construction versus comparison using declaration lookup.
 `typed_constructor` is also the form of a call that supplies generic arguments
-(GEN-8).
+(GEN-8). `interface_reference` is the
+[services chapter's](services-and-adaptors.md), and is written only as an
+argument for a parameter that takes a function (SVC-3a).
 
 ## Rules
 
@@ -136,6 +139,9 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   `total.count += 1`, after its right operand is evaluated, and binds as
   EXPR-18 says. `+=` on a `var` of type `str` appends to it
   in place (TYPE-1).
+  The assignment of a served interface's output in an adaptor's body,
+  `ticks = x`, is none of this rule's: its name is no binding and no
+  place, and SVC-10 gives it.
 - **EXPR-4.** Ordinary values and temporal connections remain distinct. A graph
   binding denotes a connection without reading a payload. Reassigning a graph
   var changes the described connection; it creates neither mutable per-tick

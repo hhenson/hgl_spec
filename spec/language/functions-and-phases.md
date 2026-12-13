@@ -770,7 +770,8 @@ Local source/native declaration matching is defined in the native chapter.
      signature is: `f: fn(f64, f64) -> f64` takes a function of two
      `f64` that gives an `f64`, one composed where a graph is built,
      and `f: const fn(f64) -> f64` a value function.
-  2. The argument is one of three: the name of a declared function; the
+  2. The argument is one of three: the name of a declared function, or
+     of a service, which may write its options after its name (SVC-3a); the
      name of an operator, whose candidate the function type's parameter
      types select (GEN-5); or an anonymous function, which takes its
      parameter and result types from the function type (FN-7), and its
@@ -1166,7 +1167,10 @@ Local source/native declaration matching is defined in the native chapter.
   generic value parameter (GEN-6), and no name of the function's can
   collide with one of the declaration's. A function that declares a
   configuration parameter with no default does not fit a function type
-  (FN-17), which gives it none.
+  (FN-17), which gives it none. The `timeout` of a `request` and the
+  options of an adaptor are configuration parameters that are fixed
+  when the graph is built with `const` written or not, and are never
+  connections (SVC-7, SVC-10).
 - **FN-19.** A [pack](#terms) is a value where the program is
   compiled: a pack parameter in its body, or one the body makes. A body
   reads an entry of one, makes one, and gives one to a call, so that a
