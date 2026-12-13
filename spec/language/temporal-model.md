@@ -426,9 +426,9 @@ chapter.
   not valid, and is silent, until the endpoint publishes, as the endpoint
   itself is not valid until then; and a publication of the endpoint
   left behind no longer reaches it. Where the result is given the empty
-  designation (FN-16), the reader is not valid until the result is given
-  another. Where the result is given the
-  designation it holds, that gives the reader no tick: it goes on
+  designation (FN-16), an ordinary reader is not valid and gets no tick
+  until the result is given a live designation. Where the result is given
+  the live designation it holds, that gives the reader no tick: it goes on
   observing the endpoint, a publication of it in that cycle included.
   A child that core's temporal candidate reads from a structural
   dictionary or list, by a key or an index that is a connection or by a
@@ -453,11 +453,20 @@ chapter.
   validity of the node's other inputs, and a `return` of the parameter
   there gives the result the empty designation (FN-16).
   Where a `ref` parameter is active, as `when modified(low)` makes it
-  (TIME-3), the node is woken where the parameter is given a designation;
-  a handler that returns the parameter there has its readers follow each
-  change of what the parameter designates (FN-16).
-  Saved routes do not extend an expired child lifetime. Structural child
-  membership, child validity, and child publications are separate
+  (TIME-3), the first publication of a designation wakes the follower once,
+  as does a change to another designation, and a repeat of the live
+  designation already held is quiet; a handler that returns the parameter
+  there has its readers follow each change of what the parameter
+  designates (FN-16). Saved routes do not extend an expired child
+  lifetime. Expiry of a designated endpoint is not a write and gives an
+  active `ref` follower no wake by itself. After the designated endpoint
+  expires, the first write of the result, whether of the empty
+  designation or of the expired designation, is a change from what was
+  published: it wakes an active `ref` follower once and satisfies
+  `modified` on that parameter, while an ordinary reader is not valid and
+  gets no tick. Later writes of the same are repeats, giving neither an
+  active `ref` follower a wake nor an ordinary reader a tick. Structural
+  child membership, child validity, and child publications are separate
   observations supplied by core.
 
 Accepted illustration, complete module:
@@ -883,6 +892,44 @@ that holds one (TIME-10, FN-16).
 Deliberate rejections: `pick(flag, "a", ask)`, a `str` where an `f64` is
 taken (`type.mismatch`); and `return low + 1.0` in `pick`, a read of a
 `ref` parameter's value (FN-16). Conformance planned.
+
+Accepted illustration, complete module, an active `ref` follower after
+expiry (TIME-10, FN-16):
+
+```hgl
+module examples.expired_ref
+
+fn hold(poke: i64, ref value: f64) -> ref f64 {
+    when modified(poke) { return value }
+}
+
+fn seen(ref value: f64) -> bool {
+    when modified(value) { return true }
+}
+
+fn watched(d: dict<str, f64>, key: str, poke: i64) -> bool =>
+    seen(hold(poke, d[key]))
+```
+
+With `d` starting with `"a": 1.0`, `key` holding `"a"`, and `"a"`
+removed from `d` in cycle 2 while `poke` ticks 1, nothing, 2, 3 over
+four cycles:
+
+| Cycle | `d` | `key` | `poke` | `hold` | `watched` |
+| --- | --- | --- | --- | --- | --- |
+| 1 | `"a"`: 1.0 | `"a"` | 1 | returns the child at `"a"` | true |
+| 2 | remove `"a"` | | | not evaluated | nothing |
+| 3 | | | 2 | returns `value`, now empty | true |
+| 4 | | | 3 | returns `value`, still empty | nothing |
+
+Cycle 1 publishes the designation of `d["a"]`, waking `seen` once. Cycle
+2 removes the key without writing `hold`, so `seen` is not woken. By
+cycle 3 the saved designation has expired, and `hold` writes the empty
+designation for the first time after expiry, waking `seen` once. In
+cycle 4, writing the empty designation again is a repeat and leaves
+`watched` silent. An ordinary `f64` reader of `hold` instead of `seen`
+would not be valid and would get no tick in cycles 3 and 4. Conformance
+planned.
 
 ## Alarm and global state
 

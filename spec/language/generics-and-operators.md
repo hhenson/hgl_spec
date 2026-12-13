@@ -3526,6 +3526,9 @@ expression; group a constant expression that uses them as operand data.
      - The fields of a struct that a type parameter stands for (GEN-10)
      - A range or a fixed-size list whose bound or size names a generic
        value parameter (EXPR-16)
+     - An ordinary list, set, or dictionary whose passes a generic
+       argument determines (EXPR-17, CTRL-15); the loop names stay
+       ordinary values (CTRL-15)
 
   2. The branch a constant `if` selects where a generic argument decides
      it: in a pass, by a condition that names a generic value parameter
