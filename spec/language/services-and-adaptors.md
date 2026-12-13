@@ -830,10 +830,18 @@ through the channel bound at that path (SVC-12). Conformance planned.
      carries.
   8. A native adaptor may offer a delta of the result type (core's
      CSVC-20). Under `conflate` deltas merge until the call takes
-     them, and in the queue of a native adaptor they merge until the
-     next would name a key already merged, which begins the next
-     arrival (core's CSVC-11, CSVC-20). `burst` gives every arrival so formed, or every delta
-     that was offered: two forms. SVC-46 proposes how each is written.
+     them (core's CSVC-11). `burst` has two forms. Under one, as
+     under the plain call, the queue of a native adaptor merges the
+     deltas of a dictionary, and those of no other structure: they
+     merge until the next would name a key already merged, which
+     begins the next arrival, and none joins an arrival that was
+     pending as a cycle began until that cycle ends (core's CSVC-20,
+     items 5 and 6). `burst` then gives every arrival so formed. Under
+     the other the queue merges none of the instance's deltas: none
+     that it accepts joins another. SVC-46 proposes how each is
+     written. This rule does not say which accepted deltas make a
+     member of `burst`'s list, nor what the member holds for one: core
+     proposes both (CSVC-37).
 
   Expected observation: three arrivals `a`, `b` and `c`, whole values,
   in that order, are pending when a cycle runs, and none follows.
@@ -955,23 +963,36 @@ through the channel bound at that path (SVC-12). Conformance planned.
   is not written, known at admission as `max_burst` is.
 
   1. `burst(wire(x))`, as `burst{merge: true}(wire(x))`, gives every
-     arrival that the queue forms of the deltas offered: they merge
-     until the next would name a key already merged, and that one
-     begins the next arrival (core's CSVC-20).
-  2. `burst{merge: false}(wire(x))` gives every delta as it was
-     offered: none is merged for that instance (core's CSVC-20, item
-     5).
-  3. `max_burst` counts what the list holds: arrivals in the one form,
-     and deltas in the other. Core proposes what a member of the list
-     is (CSVC-37).
+     arrival that the queue forms: it merges the deltas of a
+     dictionary that core's CSVC-20 has merge (items 5 and 6), and
+     nothing else.
+  2. `burst{merge: false}(wire(x))` has the queue merge nothing for
+     that instance (core's CSVC-20, item 5): no delta that it accepts
+     joins another. The option changes the queue's merging and nothing
+     else: it does not say what the list holds.
+  3. In either form the list holds a whole value of the result type
+     for each arrival taken (SVC-16, item 7), and `max_burst` counts
+     those members. An offer that is refused (SVC-20) makes none. Core
+     proposes which accepted deltas make an arrival, and the value
+     that the list holds for one (CSVC-37). What a delta that leaves
+     no whole value of the result type gives the list, a first
+     `delta<Pair>(a: 1)` for a `Pair` whose `b` is required, is part
+     of that proposal: this rule does not say, and promises no member
+     for each delta accepted.
   4. `merge` changes nothing for a channel that an HGL adaptor serves:
      its arrivals are whole values, and none merges.
 
   Proposed illustration, bounded fragment: a channel's result type is
   `dict<str, i64>`, and a native adaptor offers deltas that update
-  `"a"`, then `"b"`, then `"a"` again, before a cycle begins. Under
+  `"a"`, then `"b"`, then `"a"` again, before a cycle begins. All three
+  are accepted, and each leaves a whole dictionary. Under
   `burst(wire(x))` the list has two members, the first two deltas as
   one and the third. Under `burst{merge: false}(wire(x))` it has three.
+  Had the third been refused at the bound (SVC-20), the lists would
+  have one member and two. With a result type of `set<str>` and two
+  accepted deltas, each of which adds a member the other does not and
+  leaves a whole set, the list has two members in both forms: the
+  deltas of a set do not merge.
   Conformance planned.
 - **SVC-47.** Proposed: a reset of a native adaptor that the flap guard
   stopped (SVC-17) is written as an option of the channel call,
@@ -995,8 +1016,12 @@ through the channel bound at that path (SVC-12). Conformance planned.
   Proposed illustration, bounded fragment: in the model, `fix` written
   with `fix_channel{reset: again}(...)`, for an `again` that its graph
   ticks thirty seconds after `fix_channel.error` ticks with the code
-  `channel.flapping`, has its socket started again half a minute after
-  the guard stops it. Conformance planned.
+  `channel.flapping`, resets its socket thirty seconds after the cycle
+  that delivers the final `failed` (SVC-33). The delay runs from that
+  delivery, and not from the guard's stop: the final `failed` is
+  delivered in a cycle that begins after it is set (core's CSVC-13),
+  and core proposes that it waits behind the settings then waiting,
+  one cycle for each (CSVC-40). Conformance planned.
 - **SVC-40.** A channel call may stand in a child that a temporal `if`
   or `switch` of the adaptor's body selects (CTRL-2). A `map`'s child is
   built from a function, where no channel call stands (SVC-13).
