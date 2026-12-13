@@ -3,7 +3,9 @@
 Status: agreed conditionals, switch design, and phase-dependent
 iteration, unrolled in composition where the graph is built. A sentence
 of CTRL-15 that begins "Proposed:" is proposed.
-CTRL-16 and CTRL-17 are agreed.
+CTRL-16 and CTRL-17 are agreed. The alternative `status_assignment` of
+`statement` is proposed, with SVC-49 of
+[services and adaptors](services-and-adaptors.md).
 Generator syntax and the shape of a source's body are agreed, as
 is the sentence of SOURCE-3 that begins "Agreed:"; the rest of the timing
 of a `yield` is proposed.
@@ -15,7 +17,8 @@ block = "{", [ NL ], [ statement, { NL, statement }, [ NL ] ], "}" ;
 statement = local_decl | assignment | return_statement | expression
           | state_decl | cache_decl | inject_decl | lifecycle_block
           | when_statement | for_statement | while_statement | yield_statement
-          | switch_statement | assert_statement | output_assignment ;
+          | switch_statement | assert_statement | output_assignment
+          | status_assignment (* proposed: SVC-49 *) ;
 return_statement = "return", [ expression ] ;
 if_expression = "if", expression, block, [ "else", ( block | if_expression ) ] ;
 for_statement = "for", iteration_pattern, "in", iterable, block ;
@@ -36,7 +39,8 @@ CTRL-9 places the opening brace of an `if`, `for`, `switch`, `when`, or
 `while` body.
 `output_assignment` is in
 [services and adaptors](services-and-adaptors.md), and is a statement of
-an adaptor's body alone (SVC-10).
+an adaptor's body alone (SVC-10). The alternative `status_assignment`
+is proposed, and is there too, under SVC-49.
 
 ## Agreed rules
 

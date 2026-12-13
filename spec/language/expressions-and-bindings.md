@@ -354,8 +354,12 @@ argument for a parameter that takes a function (SVC-3a).
   operands declares. Intrinsic harness and constraint forms retain their own
   rules.
   A call of a named operator carries the same configuration after its
-  name, before its arguments: `ratio{zero: .error}(a, b)` is
-  `ratio(a, b, zero: .error)`. It binds as a symbol's does, and the
+  name, or after the generic arguments written with it (GEN-14), before
+  its arguments: `ratio{zero: .error}(a, b)` is
+  `ratio(a, b, zero: .error)`. The brace follows as a symbol's does, the
+  next token with spaces between or none, and the `(` directly follows
+  the `}` (LEX-27): `ratio {zero: .error}(a, b)` is that call, and
+  `ratio{zero: .error} (a, b)` is none. It binds as a symbol's does, and the
   arguments in the parentheses are then the call's others. A function's
   call carries its configuration the same way. An entry names a
   configuration parameter of the callee (FN-18) before any other: only
