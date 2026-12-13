@@ -1,10 +1,12 @@
 # Services and adaptors
 
 Status: SVC-1 to SVC-25, SVC-27 to SVC-42 and SVC-44 are agreed.
-SVC-43, SVC-46 and SVC-47 are proposed: SVC-43, a binding with the name
+SVC-43 and SVC-46 to SVC-49 are proposed: SVC-43, a binding with the name
 of an interface or of the alias one is written through; SVC-46, how the
-two forms of `burst` are written; and
-SVC-47, how a reset of a stopped adaptor is written. No rule has the ID
+two forms of `burst` are written;
+SVC-47, how a reset of a stopped adaptor is written; SVC-48, two names
+that no channel's parameter takes; and SVC-49, how an HGL adaptor sets
+the status of a channel it serves. No rule has the ID
 SVC-26 or SVC-45.
 The [design note](../../explanations/services-and-adaptors.md) gives the
 reasons.
@@ -1026,7 +1028,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
   `channel orders(batch: Msg)`. No member name is fixed: the declaration
   gives it. The adaptor assigns the channel's result by the channel's
   name, `wire = ...`, as it assigns any output (SVC-10). A channel with
-  no parameter gives it no such member.
+  no parameter gives it no such member. SVC-48 proposes two names that
+  no channel's parameter takes.
 - **SVC-33.** The adaptor that calls a channel reads the error beside a
   `failed` status (SVC-17) as `fix_channel.error`, a connection of
   `error`. It ticks, with that setting's error, in each cycle in which a
@@ -1039,8 +1042,61 @@ through the channel bound at that path (SVC-12). Conformance planned.
   the adaptor sets another. An HGL adaptor may set the status of the
   channel it serves, a `failed` with its error among them, so that a
   test simulates a failure of the link. This rule gives the setting no
-  written form. It is delivered in a later cycle than the one it is set
-  in (core's CSVC-13), and core proposes which (CSVC-38).
+  written form, and SVC-49 proposes one. It is delivered in a later
+  cycle than the one it is set in (core's CSVC-13), and core proposes
+  which (CSVC-38).
+- **SVC-48.** Proposed: a channel's parameter is named neither `status`
+  nor `error`. A channel that declares one,
+  `channel wire(status: i64) -> i64`, rejects where it is declared.
+  Through a channel's name those two are the members of its link's
+  state (SVC-17, SVC-33), and any other is its parameter's (SVC-32).
+  Without this rule `wire.status` has two readings in an adaptor that
+  serves `wire` and calls it at another path (SVC-12). The parameter of
+  a `subscribe` or of a `request` gives no member, and takes either
+  name.
+- **SVC-49.** Proposed: an HGL adaptor sets the status of a channel it
+  serves (SVC-34) by assigning the channel's `status`,
+  `wire.status = link`, the member by which an adaptor that calls a
+  channel reads it (SVC-17).
+
+  1. What is assigned is a connection of
+     `result<channel_status, error>`. Each tick of it is one setting,
+     one equal to the tick before it among them (core's CSVC-13): an
+     `ok` of a member sets that status, and an `err` sets `failed` with
+     its error (core's CSVC-4). So one cycle makes at most one setting
+     of an instance.
+  2. An `ok` of `failed` gives the setting no error. Its tick is an
+     execution failure (ERR-1), and sets nothing.
+  3. The statement is written as an `output_assignment` is, with
+     `.status` after the name, and stands where one stands: in the
+     adaptor's body itself, and in no block inside it (SVC-38). It is
+     written at most once for a served channel, and a second rejects.
+     An adaptor that writes none sets no status (SVC-34).
+  4. It assigns no output. A served channel with no result type may
+     write it, and SVC-10, item 6, counts it for none.
+  5. This excepts SVC-10, item 5, for the member `status` of a served
+     channel and for no other: `wire.error = ...` rejects, and so does
+     `wire.status = ...` for a `wire` that the adaptor calls and does
+     not serve, and for a name that is no channel's.
+  6. In an adaptor that serves `wire` and calls it at another path
+     (SVC-12), `wire.status = link` sets the status of the instance it
+     serves, and a read of `wire.status` is of the instance it calls,
+     as `wire = ...` assigns the one and `wire(x)` calls the other.
+
+  Proposed illustration, bounded fragment: in the module of the
+  stubbed test below, `echo` is written with a second statement,
+  `wire.status = link(wire.send)`, for a graph
+  `link(sent: i64) -> result<channel_status, error>` whose result
+  ticks once, an `err` of an error `e1`, in the cycle `sent` first
+  ticks. `listener` reads `wire.status` as `connected` in the first
+  cycle (SVC-34). In a later cycle, which core proposes is the next,
+  one smallest step later (CSVC-38), `wire.status` ticks `failed` and
+  `wire.error` ticks `e1` (SVC-33). Proposed deliberate rejections
+  there: `wire.status = link(wire.send)` written twice in `echo`, and
+  written in `listener`, which calls `wire` and does not serve it;
+  `wire.error = errors` in `echo`; and the statement in a branch of an
+  `if` of `echo`'s body. A `link` that ticks `ok(.failed)` is an
+  execution failure in that cycle. Conformance planned.
 - **SVC-44.** The limit on a native adaptor's status changes
   (SVC-17, SVC-20) is written as `bind`'s option `max_status_pending`,
   beside `max_pending`:
