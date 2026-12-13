@@ -993,17 +993,21 @@ through the channel bound at that path (SVC-12). Conformance planned.
      not decide it. The adaptor ends with a final `failed`, whose error
      has the code `channel.flapping` (core's CSVC-34). That `failed`
      is terminal: the settings that still wait are discarded, and it
-     is delivered next. Arrivals already accepted are still delivered
-     (core's CSVC-40).
+     is delivered next, but where a reset comes before its cycle
+     (item 6). Arrivals already accepted are still delivered (core's
+     CSVC-40).
   6. An adaptor so stopped stays stopped until it is reset. Only an
      adaptor that the guard stopped is started again, and only an
      explicit reset starts it: the start of a temporal child that its
      channel call stands in starts none (SVC-40, core's CSVC-13).
      While it is stopped what the call sends is dropped, and is no
      failure, and so is what the adaptor's own code sends. A reset
-     starts it with no setting waiting (core's CSVC-40). SVC-47
-     proposes how a reset is written, and core proposes the cycle of
-     that start and what the adaptor is given in it (CSVC-42).
+     starts it with no setting waiting. A final `failed` that still
+     waits then, the guard having stopped the adaptor in the cycle of
+     the reset, is discarded with the rest: neither `status` nor
+     `error` ticks for it (core's CSVC-40). SVC-47 proposes how a
+     reset is written, and core proposes the cycle of that start and
+     what the adaptor is given in it (CSVC-42).
 - **SVC-18.** Sending a value on a channel says nothing of its delivery:
   the call gives no receipt. Where a protocol has one, what serves the
   channel sends it back as an arrival, and the adaptor's graph acts on
@@ -1057,10 +1061,13 @@ through the channel bound at that path (SVC-12). Conformance planned.
 - **SVC-33.** The adaptor that calls a channel reads the error beside a
   `failed` status (SVC-17) as `fix_channel.error`, a connection of
   `error`. It ticks, with that setting's error, in each cycle in which a
-  setting of `failed` is delivered (core's CSVC-13). A `failed` set
-  after another, with no other setting between, is a tick of its own
-  with its own error. It is not valid before the first failure, and
-  holds the last error whatever the status becomes afterwards.
+  setting of `failed` is delivered (core's CSVC-13). A `failed`
+  delivered after another, with no other setting between, is a tick of
+  its own with its own error. A setting that is discarded before its
+  cycle (SVC-17, items 5 and 6) is not delivered: neither `status` nor
+  `error` ticks for it. It is not valid before the first failure that
+  is delivered, and holds the last error whatever the status becomes
+  afterwards.
 - **SVC-34.** The status of a channel instance that an HGL adaptor
   serves is `connected` from the start of the run, and stays so unless
   the adaptor sets another. An HGL adaptor may set the status of the
@@ -1214,9 +1221,10 @@ through the channel bound at that path (SVC-12). Conformance planned.
   each accepted delta counts against the bound while it is pending. The list then has
   one member under `burst(wire(x))` and two under
   `burst{merge: false}(wire(x))`. With a result type of `set<str>` and
-  two accepted deltas, each of which adds a member the other does not,
-  the list has one member under `burst(wire(x))`, the two as one
-  group, and two under `burst{merge: false}(wire(x))`.
+  two accepted deltas, `delta<set<str>>(added: ["a"])` and then
+  `delta<set<str>>(added: ["b"])`, the list has one member under
+  `burst(wire(x))`, the two as one group, and two under
+  `burst{merge: false}(wire(x))`.
   Conformance planned.
 - **SVC-47.** Proposed: a reset of a native adaptor that the flap guard
   stopped (SVC-17) is written as an option of the channel call,
@@ -1278,12 +1286,14 @@ through the channel bound at that path (SVC-12). Conformance planned.
   `examples.services.wire` below, with `socket` bound,
   `heard = if open { wire(7) }`, for a connection `open` of `bool` that
   is true, then false, then true. The body composes one call of `wire`,
-  and the second start of the child is the same call. `socket` is given
+  and the second start of the child is the same call. `socket`, which
+  the flap guard does not stop here (SVC-17), is given
   7 in the first cycle and again in the cycle `open` is true again, and
   nothing between. While `open` is false `heard` is not valid (CTRL-13),
   what `socket` offers stays pending (CSVC-19), and `wire.status` ticks
-  with each setting. In the cycle `open` is true again the call takes
-  the earliest pending arrival. Conformance planned.
+  with each setting that is delivered. In the cycle `open` is true
+  again the call takes the earliest pending arrival. Conformance
+  planned.
 - **SVC-41.** The parameter type of a channel and its result type are
   each written with no `rolling_window` and no `signal` at any depth,
   the argument of a `delta` aside (TYPE-12), and the parameter's
@@ -1413,8 +1423,11 @@ through the channel bound at that path (SVC-12). Conformance planned.
   same cycle, whether a native adaptor or an HGL one serves it. What is
   sent on a channel reaches what serves it in the cycle it is sent, and
   what that sends back is an arrival, delivered in a later cycle
-  (SVC-19). So an adaptor has the same cycle counts with its channel
-  served in HGL as it has with it served natively. A call sends, and a
+  (SVC-19). A native adaptor that the flap guard has stopped is the
+  exception: what is sent reaches nothing until a reset starts it again
+  (SVC-17, item 6). So an adaptor has the same cycle counts with its
+  channel served in HGL as it has with it served natively, while no
+  guard has stopped the native one. A call sends, and a
   tick makes an arrival, only where the call's argument, or the
   connection an HGL adaptor assigns, has a whole value to read (SVC-36,
   core's CSVC-20). SVC-40 says what a call in a temporal child sends.
