@@ -61,7 +61,7 @@ Four interface kinds and two kinds of implementation.
 module market
 
 export feed ticks() -> Tick
-export subscribe quotes(key: str) -> f64
+export subscribe quotes(symbol: str) -> f64
 export request place{timeout: duration = 5s}(order: Order) -> response<Order, Ack>
 
 channel fix_channel(send: Msg) -> Msg
@@ -122,8 +122,8 @@ let px_b = quotes{path: "venue.b"}("ABC")
 - **SVC-3a.** Owner (review): a `feed`, a `subscribe` and a `request` are
   the same as any other function, as an operator is: each has a function
   type (FN-17) and can be passed where a function is expected,
-  `map(symbols, quotes)`. Options such as `path` or `timeout` are fixed
-  where it is passed, `map(symbols, quotes{path: "venue.b"})`. A `channel`
+  `map(quotes, symbols)`. Options such as `path` or `timeout` are fixed
+  where it is passed, `map(quotes{path: "venue.b"}, symbols)`. A `channel`
   is not passed: it is only called, once, in an adaptor's body (SVC-13).
 - **SVC-3b.** Owner (review): generic interfaces are supported. A `bind`
   binds either the generic implementation or one instantiation. When the
