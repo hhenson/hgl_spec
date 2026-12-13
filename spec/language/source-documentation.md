@@ -7,7 +7,8 @@ This is source-language documentation, distinct from specification authoring.
 
 - **SDOC-1.** `/** ... */` immediately before a module, function/native function,
   operator, constant, struct, field, enum, enum member, native type, a
-  native type's property, a code in a module's `errors` block (ERR-16), or
+  native type's property, a code in a module's `errors` block (ERR-16), an
+  interface, an adaptor, a native adaptor (SVC-2, SVC-10, SVC-30), or
   test documents that declaration. Only whitespace may intervene. Ordinary comments remain
   comments. Repeated/unattached documentation or a body comment claiming a
   later declaration is rejected.

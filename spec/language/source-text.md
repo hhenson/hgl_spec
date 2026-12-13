@@ -130,10 +130,15 @@ endpoint delta error
   `associative`, `commutative`, `identity`, `suppress_warning`, and
   `timeout`;
   `feed`, `subscribe`, `request`, `channel`, and `adaptor`, each where a
-  declaration begins, `adaptor` after `native` there too, `serves`, after
-  an adaptor's name and options, `bind`, where a statement of an
-  application or of a test begins and an adaptor's name or the braces of
-  its own options follow, and `at`, after what a `bind` names (SVC-2);
+  top-level item of a file begins, after `export` and, for `adaptor`,
+  after `native` there too, and only where a name follows the word,
+  `serves`, after an adaptor's name, generic parameters and options,
+  `bind`, where a top-level item of a file or a statement of a test
+  begins, and only where a name follows the word, at once or after the
+  braces of its own options, and `at`, after what a `bind` names
+  (SVC-2, SVC-11): each of these tests is of the tokens that follow and
+  of no declaration, so `feed(1)` and `bind{limit: 1}(x)` are calls of
+  ordinary names, and `bind unknown` is a `bind`;
   `burst` and `conflate`, as the callee of a call in an adaptor's body
   (SVC-16);
   `arg_keys`, as the pack's keys written `arg_keys(Ps)` after `in` (GEN-17),

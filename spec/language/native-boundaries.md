@@ -74,9 +74,10 @@ is in [services and adaptors](services-and-adaptors.md).
   is the code of a `const fn` whose body is HGL (FN-1).
   A missing body is a declaration, not an empty implementation. A native
   adaptor's implementation is neither a graph nor a node: its body lists
-  `start` and `stop`, each once, `when` where its channel has a parameter,
-  and no `inject` (SVC-30). Its `start` and `stop` require no `when`: a
-  channel with no parameter has none.
+  `start` and `stop`, each once, `when`, once, where its channel has a
+  parameter, and no `inject` (SVC-30). The node's rules for hooks are not
+  its: its `start` and `stop` require no `when`, a channel with no
+  parameter having none, and a hook written twice rejects.
 - **NATIVE-4.** Target selection is explicit. Part/folder names have no magic
   selection priority, and assembly order changes no match. Selected injectables
   and hooks describe requirements; the provider must satisfy the same observable
