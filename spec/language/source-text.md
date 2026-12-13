@@ -131,7 +131,8 @@ endpoint delta error
   `timeout`;
   `feed`, `subscribe`, `request`, `channel`, and `adaptor`, each where a
   top-level item of a file begins, after `export` and, for `adaptor`,
-  after `native` there too, and only where a name follows the word,
+  after `native` there too, and `adaptor` where a declaration of a test
+  begins (TST-1), and only where a name follows the word,
   `serves`, after an adaptor's name, generic parameters and options,
   `bind`, where a top-level item of a file or a statement of a test
   begins, and only where a name follows the word, at once or after the

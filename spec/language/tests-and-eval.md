@@ -23,7 +23,7 @@ test_decl = "test", IDENTIFIER, test_block
 test_block = "{", [ NL ], { test_declaration, NL }, { bind_statement, NL },
              [ statement, { NL, statement }, [ NL ] ], "}" ;
 test_declaration = function_decl | constant_decl | struct_decl | enum_decl
-                 | operator_decl ;
+                 | operator_decl | adaptor_decl ;
 timeout_annotation = "@", "timeout", "(", TEMPORAL_LITERAL, ")" ;
 test_context = "test", "{", [ NL ],
                [ test_item, { NL, test_item }, [ NL ] ], "}" ;
@@ -39,7 +39,8 @@ error_category = ? a source category of the diagnostic catalog ? ;
 
 `run_target` is in [program execution](program-execution.md),
 `operator_configuration` in [expressions](expressions-and-bindings.md), and
-`bind_statement` in [services and adaptors](services-and-adaptors.md). The
+`bind_statement` and `adaptor_decl` in
+[services and adaptors](services-and-adaptors.md). The
 target is a call of a function (TST-5), and the configuration, where one
 is written, the run's (RUN-6).
 `expect_error` gives the characters of one line comment, not a token sequence.
@@ -48,9 +49,11 @@ is written, the run's (RUN-6).
 
 - **TST-1.** A named test sees module-private declarations. It may begin
   with declarations of its own, before its statements: a function, `fn`
-  or `const fn`, a constant, a struct, an enum, an operator, and a
+  or `const fn`, a constant, a struct, an enum, an operator, a
   candidate of an operator, `impl fn` or `impl const fn`, of its own
-  operator or of one the test sees. They are private to that test:
+  operator or of one the test sees, and an adaptor, which the test
+  binds as a stub (SVC-10, SVC-28) and which is never a native one.
+  They are private to that test:
   nothing outside it names them, another test may declare one of the same
   name, and none takes a name the test already sees (TST-2). The test is
   part of the identity of a type or an operator it declares,
