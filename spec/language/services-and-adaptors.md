@@ -1069,15 +1069,14 @@ through the channel bound at that path (SVC-12). Conformance planned.
   channel reads it (SVC-17).
 
   ```ebnf
-  statement = ? each alternative of control flow's statement ?
-            | status_assignment ;
   status_assignment = ( IDENTIFIER | qualified_name ), ".", member_name,
                       "=", expression ;
   ```
 
   1. This rule proposes one more alternative of the `statement` of
      [control flow](control-flow-and-sources.md), beside
-     `output_assignment`: a block's statement may be a
+     `output_assignment`, and that production writes it, marked as
+     proposed: a block's statement may be a
      `status_assignment`. It is one only where its name resolves to an
      interface (UNIT-10): `wire.status = link`, and
      `market::wire.status = link` for a channel read through an alias
