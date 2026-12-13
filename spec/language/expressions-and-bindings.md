@@ -438,14 +438,20 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   present before the first pass (CTRL-17). Where the iterable is a
   connection, or an entry is one, each entry is a connection, an entry
   that is an ordinary value being the constant it is wherever a
-  connection is expected (FN-3). Where the number of passes N is known
-  when the program is compiled (in the declaration or, under GEN-7 I6, in
-  the instance), the connected result is a connection of `list<T, N>`.
-  Where an ordinary iterable's count is known only when the graph is
-  built (such as a `const` parameter of `list<T>`, `set<T>`, or
-  `dict<K, V>`), the connected result is a connection of `list<T>` with
-  no size: the loop works, and a consumer that requires a fixed size when
-  compiling (`list<T, N>`) rejects (`type.mismatch`). Where the iterable
+  connection is expected (FN-3). The number of passes N is known when
+  the program is compiled where the iterable is a range whose bounds are
+  compile-time constants (GEN-8c); a list whose type is `list<V, N>`, a
+  connection or an ordinary value (TYPE-10); or a list, set, or
+  dictionary that is a compile-time constant (GEN-8c), a generic value
+  parameter among them. It is known in the declaration or, where the
+  iterable names a generic parameter, in the instance (GEN-7 I6), and
+  the connected result is a connection of `list<T, N>`. Any other
+  ordinary iterable has a count known only when the graph is built, a
+  `const` parameter of `list<T>`, `set<T>`, or `dict<K, V>` and a call
+  of a value function that gives one among them: the connected result is
+  a connection of `list<T>` with no size: the loop works, and a consumer
+  that requires a fixed size when compiling (`list<T, N>`) rejects
+  (`type.mismatch`). Where the iterable
   is an ordinary value—a range, list, set, or dictionary—and the
   expression is an ordinary value in every pass, the result is the
   ordinary value the same entries written out are,

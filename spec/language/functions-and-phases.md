@@ -1574,7 +1574,7 @@ const fn bounds_order() -> i64 {
     return order * 10 + total
 }
 
-const fn fixed_items() -> list<i64> => [10, 20]
+const fn fixed_items() -> list<i64, 2> => [10, 20]
 
 const fn doubled_dict(prices: dict<str, f64>) -> list<f64> =>
     [for key, price in prices: price * 2.0]
@@ -1597,10 +1597,11 @@ entry and returns a `list<f64>` of `2.0` and `4.0` in no promised order
 (EXPR-17). `doubled` is
 unrolled where the graph is built, three multiplications whose
 connections are the entries of a `list<f64, 3>`. `shifted` iterates the
-ordinary list from `fixed_items()` before the first pass and returns a
-connection of `list<i64, 2>` because `item + offset` is a connection;
-with all-ordinary entries, `[for item in fixed_items(): item * 2]` would
-be the ordinary list `[20, 40]` (EXPR-17). `shifted_unsized` iterates a
+ordinary `list<i64, 2>` from `fixed_items()` before the first pass and
+returns a connection of `list<i64, 2>` because `item + offset` is a
+connection; with all-ordinary entries,
+`[for item in fixed_items(): item * 2]` would be the ordinary list
+`[20, 40]` (EXPR-17). `shifted_unsized` iterates a
 `const list<i64>` whose count is known only when the graph is built, so
 its connected result is `list<i64>` with no size (EXPR-17).
 Deliberate rejections:
