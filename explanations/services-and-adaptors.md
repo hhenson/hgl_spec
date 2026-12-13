@@ -399,9 +399,14 @@ struct MyFixLink : FixLinkConnector {
   argument, and so has a subscription key. Neither can be partial, and
   neither is a `T?`. This replaces the plain `Order` of the example
   above, which is written `atomic<Order>`. The `requests` an adaptor
-  reads are keyed by the tuple of the requestor's id and the request,
-  and so are the outcomes it assigns: a `request_id` is the id of one
-  client (SVC-9).
+  reads are keyed by the tuple `<requestor_id, request_id>`, and so are
+  the outcomes it assigns. The request is the entry's value and part of
+  no key: `map` over `requests` gives the adaptor each request, and it
+  may attach the request to its response. So a request need not be
+  usable as a key, and any single atomic type is one, an `f64` among
+  them (SVC-9). The key replaces that of the session's record, the
+  tuple of the requestor's id and the request (owner, 13 Dec, about
+  11:00).
 - **Responses.** Owner (13 Dec): each response belongs to its request.
   At most one response is returned in an engine cycle for one call, and
   the others wait. The order of delivery is a light best effort, by the
@@ -454,9 +459,23 @@ struct MyFixLink : FixLinkConnector {
   only.
 - **Accepted as proposed.** Owner (13 Dec): the chapter's SVC-33,
   SVC-37 and SVC-41, and core's rules for the settings and the start of
-  a status, ids, keys and requests, time-outs, a removed client, a
-  channel call that is not live and the life of a native adaptor. The
+  a status, ids, keys and requests, the cycle of a time-out, a
+  channel call that is not live and the life of a native adaptor. Of a
+  removed client the owner decided the tie with a time-out, above. The
   record is on hgl_spec#481 and hgl_core#566.
+- **Answers of about 11:30.** Owner (13 Dec), to the review of the
+  record: `conflate` merges deltas until the value is taken, which
+  for deltas replaces "the most recent arrival" of SVC-16 above. In
+  normal queueing, merging stops when the next delta would touch a key
+  already merged, and that delta starts the next tick. `burst` gives every
+  delta, or every tick so formed: two forms. Only an adaptor that the
+  flap guard stopped can be started again, by an explicit reset, and
+  not by the restart of a branch: this replaces "started again when its
+  branch is" above. Status changes wait on a queue of their own,
+  `max_status_pending`, 100 by default, and when it is full the adaptor
+  ends with a final `failed` and the error `channel.flapping`.
+  `max_pending` on the `bind` of an HGL adaptor rejects. A client whose
+  argument has no value holds no key, on trial.
 - **Not designed.** Owner (13 Dec): a stream mode, in which requests
   and replies are independent streams with no time-out, waits for a
   use.
