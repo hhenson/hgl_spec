@@ -283,10 +283,12 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   `["a": 1, "a": 2]` (`dict.duplicate_key`). Where the compiler does not
   see that two keys are one, the value written last for a key is the one
   held: `[k: 1, "a": 2]`, for a parameter `k` that is `"a"`, holds 2 under
-  `"a"`. Of entries that make a set, two that are the same constant reject
-  too, as what a slip of the hand writes: `[1, 2, 1]` (EXPR-22,
-  proposed: `set.duplicate_member`). Where the compiler does not see
-  that two are one, the set holds the member once.
+  `"a"`. Of entries that make a set, two that are the same constant
+  (UNIT-13) reject too, as what a slip of the hand writes: `[1, 2, 1]`
+  (EXPR-22, proposed: `set.duplicate_member`); an entry read from a
+  local or a parameter is never one, whatever its type, a `Type`
+  included (TYPE-18). Where the compiler does not see that two are one,
+  the set holds the member once.
   In composition a list written out with an entry that is a connection,
   `[bid, ask]`, is a connection of `list<T, N>`, N the number of its
   entries, by the rule of a struct's constructor so given (TYPE-5), as
