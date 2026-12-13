@@ -2,7 +2,8 @@
 
 Status: agreed module, application, visibility, default-binding, lookup, and
 constant rules. UNIT-15, that no other declaration takes the name
-`scheduled`, is proposed.
+`scheduled`, and UNIT-16, the code and primary location for a missing
+override of conflicting inherited defaults, are proposed.
 
 ## Grammar
 
@@ -122,7 +123,8 @@ admits one as a member name.
   after substitution, before folding. Declaration identity matters; source
   location, alias spelling, and how a literal is written do not (UNIT-13):
   `= 1` and `= 1.0` of an `f64` field are one default. Conflicting
-  inherited defaults require an explicit child override.
+  inherited defaults require an explicit child override; UNIT-16 proposes
+  the code and primary location.
 - **UNIT-10.** A name resolves to the nearest binding in scope for it
   (UNIT-12), the first of these that binds it:
   an earlier local or iteration binding of an enclosing block; a parameter of
@@ -237,6 +239,12 @@ admits one as a member name.
 - **UNIT-15.** Proposed: any other declaration of the name `scheduled`
   (TIME-9), an operator, a struct, an enum or a constant, rejects where
   it is declared, as a function of that name does (UNIT-10).
+- **UNIT-16.** Proposed: where a field's type and optionality agree across
+  parents (TYPE-4) and its inherited defaults conflict with no explicit
+  child override (UNIT-9), the rejection has the code
+  `field.default_conflict`, in the category `type`, at the child struct's
+  name. A field whose type or optionality conflicts takes `field.conflict`
+  (TYPE-4) and not this code.
 
 Accepted illustration, complete module:
 
@@ -302,6 +310,19 @@ form, rejects where it is declared. Proposed illustration, bounded
 fragments (UNIT-15): `operator scheduled(value: i64) -> i64`,
 `struct scheduled { value: i64 }`, `enum scheduled { first, second }` and
 `const scheduled: i64 = 2` each reject where they are declared.
+
+Deliberate source rejection, bounded fragment, type-checking (UNIT-9):
+
+```hgl
+abstract struct Fast { speed: i64 = 2 }
+abstract struct Slow { speed: i64 = 1 }
+struct Cruise : Fast, Slow {}
+```
+
+`Cruise` inherits conflicting defaults for `speed` with no explicit
+override and rejects where it is declared; adding `speed = 2` inside
+`Cruise` is accepted. Proposed illustration (UNIT-16): the rejection has
+the code `field.default_conflict` at `Cruise`. Conformance is planned.
 
 Accepted illustration, a fragment of that module, a name used before a
 later local takes it (UNIT-10, UNIT-12):

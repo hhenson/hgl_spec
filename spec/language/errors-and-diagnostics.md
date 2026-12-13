@@ -401,7 +401,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | type | `pack.undeclared` | `...{Name}` names no type pack of its declaration (FN-8); name in the braces. Proposed: an expansion among type arguments whose pattern names none (GEN-30); its `...` |
 | type | `pack.unexpanded` | Proposed: a type pack's name as a type argument, a tuple's or a generic one, outside an expansion, or in an expansion's pattern after the name of another pack (GEN-10, GEN-28, GEN-30); the name |
 | type | `function.argument` | An argument for a parameter that takes a function names no function known where the call is compiled (FN-17); the argument |
-| type | `function.value` | Parameter that takes a function is read, stored, or returned, where it is neither called nor given on to another such parameter (FN-17); the use |
+| type | `function.value` | Parameter that takes a function, or the name of a declared function or of an operator (with or without generic arguments, FN-17d), is read, stored, or returned as an ordinary value, where it is neither called nor given to a parameter that takes a function (FN-17); the use |
 | type | `pack.function_type` | Positional pack in a function type (FN-17, GEN-17); the pack |
 | type | `pack.name` | `Ps[name]` for a name the pack has not (GEN-17); the name |
 | type | `pack.duplicate` | A second positional pack, or a second named pack, in one declaration (FN-8); the second pack's parameter |
@@ -430,6 +430,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | type | `struct.duplicate_parent` | Struct lists one parent twice (TYPE-3); later parent |
 | type | `struct.inheritance_cycle` | Structs inherit from one another (TYPE-6); a parent of the first struct of the cycle |
 | type | `field.conflict` | Field's type or optionality differs between two parents, or between a struct and a parent (TYPE-4); field, or the later parent |
+| type | `field.default_conflict` | Proposed: field whose type and optionality agree across parents (TYPE-4) has conflicting inherited defaults with no explicit override on the child struct (UNIT-9); the child struct's name |
 | type | `field.not_inherited` | `name = value` names no field of a parent (TYPE-4); name |
 | type | `field.duplicate` | Two members of a struct, or two properties of a native type, share a name (TYPE-4, NATIVE-6); later name |
 | type | `field.recursive` | Field that makes its struct hold itself has no value that ends the recursion, being neither optional nor a collection that may be empty, or holds it through collection elements outside an `atomic<...>`, or gives a struct of its cycle a type built from a generic parameter, or has a default that is neither null nor empty, or a descendant's default removes its null (TYPE-6); field name, or the parent whose argument makes the field hold the struct |
