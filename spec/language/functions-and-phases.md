@@ -803,11 +803,13 @@ Local source/native declaration matching is defined in the native chapter.
      the type FN-17b's and FN-17c's. A generic function or an operator
      is given as FN-17d says, and a body uses the parameter as FN-17e
      says.
-  7. The name of a declared function or of an operator is not an
-     ordinary value: read, stored, or returned anywhere other than as
-     a callee or as the argument of a parameter that takes a function
-     (or, for a generic function or an operator given with its generic
-     arguments, FN-17d), it rejects with `function.value`, at that use.
+  7. The name of a declared function or of an operator—including a name
+     written with generic arguments and no call (`function_reference`,
+     FN-17d), which is written only as the argument of a parameter that
+     takes a function—is not an ordinary value: read, stored, or
+     returned anywhere other than as a callee or as the argument of a
+     parameter that takes a function, it rejects with `function.value`,
+     at that use.
 
   FN-17a. **The kind: `fn` or `const fn`.** A `fn(...)` takes what a
   graph composes, and a `const fn(...)` what computes a value. The kind

@@ -239,11 +239,12 @@ admits one as a member name.
 - **UNIT-15.** Proposed: any other declaration of the name `scheduled`
   (TIME-9), an operator, a struct, an enum or a constant, rejects where
   it is declared, as a function of that name does (UNIT-10).
-- **UNIT-16.** Proposed: the rejection of conflicting inherited defaults
-  with no explicit child override (UNIT-9) has the code
+- **UNIT-16.** Proposed: where a field's type and optionality agree across
+  parents (TYPE-4) and its inherited defaults conflict with no explicit
+  child override (UNIT-9), the rejection has the code
   `field.default_conflict`, in the category `type`, at the child struct's
-  name. The existing `field.conflict` code continues to cover type and
-  optionality conflicts only (TYPE-4).
+  name. A field whose type or optionality conflicts takes `field.conflict`
+  (TYPE-4) and not this code.
 
 Accepted illustration, complete module:
 

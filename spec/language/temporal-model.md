@@ -369,14 +369,16 @@ chapter.
   `valid` or passed on as a connection, the child is an endpoint that is
   not valid, and nothing is read (TIME-1). When a parent publishes null,
   each previously valid child is invalidated (TYPE-9), which is that
-  child's transition to invalid (TIME-3). An active input bound to that
-  child wakes with no tick of the child, and `modified(child)` is false
-  there (TIME-3). Wake-up is distinct from admission (TIME-3): a
-  handler that requires the input to be valid (by default or with
-  `valid(child)`) wakes and is not admitted, one with `valid([])` and
-  no `modified` selector wakes and is admitted to inspect the cleared
-  endpoint (`valid(child)` is false), and one with `modified(child)`
-  is neither satisfied nor woken by the invalidation.
+  child's transition to invalid (TIME-3). At the node level, an active
+  input bound to that child wakes a node subscribed to it (TIME-3,
+  TIME-4) with no tick of the child, and `modified(child)` is false
+  there (TIME-3). At the handler level, wake-up is distinct from
+  admission and condition (TIME-3): a handler that requires the child to
+  be valid (by default validity or with `valid(child)`) is not admitted,
+  one with `valid([])` and no `modified` selector is admitted to inspect
+  the cleared endpoint (`valid(child)` is false), and one whose
+  condition tests `modified(child)` has that test evaluate to false so
+  its body does not run.
   One that holds no null is valid and all valid
   as its V is, and what TIME-1, FN-11 and FN-12 say of a struct, a tuple, a
   list or a dictionary read whole or lifted, they say of the nullable of
