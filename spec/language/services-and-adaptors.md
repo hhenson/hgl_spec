@@ -440,11 +440,11 @@ through the channel bound at that path (SVC-12). Conformance planned.
 
   1. The type of an interface's value parameter is the one it writes,
      `const n: i64`, or, where it writes none, the one its places give
-     it: a size is an `i64` (TYPE-10). The adaptor's parameter has
-     that type, whether it writes it or writes none. One written with
-     neither `const` nor a type takes its kind from the parameter it is
-     written for, as an argument of a generic type does (GEN-13a), and
-     its type with it.
+     it: the size of a list is an `i64` (TYPE-10). The adaptor's
+     parameter has that type, whether it writes it or writes none. One
+     written with neither `const` nor a type takes its kind from the
+     parameter it is written for, as an argument of a generic type does
+     (GEN-13a), and its type with it.
   2. Where the interface leaves the type of a value parameter to each
      call's argument, with a `requires` on `type(N)` or with none
      (GEN-13b), the adaptor's parameter is written with no type, `<N>`
@@ -452,6 +452,12 @@ through the channel bound at that path (SVC-12). Conformance planned.
      another served interface that gives it one (item 1). It has in
      each instantiation the type of that call's argument. One that had
      a type would serve only the calls whose argument has that type.
+     The size of a `rolling_window` is so left where the parameter is
+     the size of no list: it is a tick count, an `i64`, or a
+     `duration`, as each call's argument is (TYPE-11). For
+     `feed span<N>() -> rolling_window<f64, N>`, `span<5>()` and
+     `span<5s>()` are both calls, and `adaptor windows<N> serves span<N>`
+     serves both.
   3. A type pack is neither a type nor a value (GEN-13), and a
      parameter whose kind the interface's signature does not determine
      is a type or a value as each call supplies it (GEN-13a, item 4,
@@ -480,6 +486,7 @@ through the channel bound at that path (SVC-12). Conformance planned.
   `subscribe lately<T, const n: i64 = 5>(key: str) -> list<T, n>`,
   `feed sized<N>() -> list<i64, N>`,
   `feed tagged<N>() -> i64 requires type(N) in {i64, str}`,
+  `feed span<N>() -> rolling_window<f64, N>`,
   `feed packed<...Ts>() -> tuple<...Ts>` and `feed free<X>() -> i64`:
 
   | Declared | Rejects because |
@@ -492,7 +499,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
   | `adaptor numbers<const n: i64> serves item<n>` | A value parameter has a narrower type than the interface's `i64?`: under `bind numbers` the call `item<null>()` would have no instantiation |
   | `adaptor half<T> serves lately<T>` | A parameter of the interface is left to its default: of the instantiations for `f64` it would serve `lately<f64, 5>` alone, and beside `adaptor whole<T, const n: i64> serves lately<T, n>` both would serve that one |
   | `adaptor ints<const N: i64> serves tagged<N>` | The interface leaves the type of `N` to the call: under `bind ints` the call `tagged<"a">()` would have no instantiation |
-  | `adaptor texts<const N: str> serves sized<N>` | A size is an `i64` |
+  | `adaptor texts<const N: str> serves sized<N>` | The size of a list is an `i64` |
+  | `adaptor counts<const N: i64> serves span<N>` | The size of a window is a tick count or a duration as the call writes it: under `bind counts` the call `span<5s>()` would have no instantiation |
   | `adaptor mix<N> serves sized<N>, tagged<N>` | `sized` gives `N` the type `i64`, and `tagged` leaves its type to the call: `tagged<"a">()` would have no instantiation |
   | `adaptor wide<...Ts> serves packed<...Ts>` | A type pack: no parameter of an adaptor is written for one |
   | `adaptor every<X> serves free<X>` | The signature of `free` gives `X` no kind |
@@ -505,6 +513,7 @@ through the channel bound at that path (SVC-12). Conformance planned.
   `adaptor lists<N> serves sized<N>`,
   `adaptor counted<const N: i64> serves sized<N>`,
   `adaptor tags<N> serves tagged<N>`,
+  `adaptor windows<N> serves span<N>`,
   `adaptor both serves packed<i64, str>` and
   `adaptor one serves free<i64>` are each accepted.
   Conformance planned.
