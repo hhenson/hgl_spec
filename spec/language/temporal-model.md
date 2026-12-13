@@ -922,9 +922,9 @@ four cycles:
 | 3 | | | 2 | returns `value`, now empty | true |
 | 4 | | | 3 | returns `value`, still empty | nothing |
 
-Cycle 1 publishes the designation of `d["a"]`, waking `seen` once. In
-cycle 2, removing `"a"` expires the designated endpoint without writing
-`hold`, so `seen` is not woken. In cycle 3, `hold` writes the empty
+Cycle 1 publishes the designation of `d["a"]`, waking `seen` once. Cycle
+2 removes the key without writing `hold`, so `seen` is not woken. By
+cycle 3 the saved designation has expired, and `hold` writes the empty
 designation for the first time after expiry, waking `seen` once. In
 cycle 4, writing the empty designation again is a repeat and leaves
 `watched` silent. An ordinary `f64` reader of `hold` instead of `seen`

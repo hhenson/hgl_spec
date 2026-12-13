@@ -292,8 +292,9 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   the set holds the member once.
   In composition a list written out with an entry that is a connection,
   `[bid, ask]`, is a connection of `list<T, N>`, N the number of its
-  entries, by the rule of a struct's constructor so given (TYPE-5), as
-  the list a loop makes is (EXPR-17): each entry is the connection
+  entries, by the rule of a struct's constructor so given (TYPE-5), as a
+  loop whose count is known when compiling is (EXPR-17): each entry is
+  the connection
   given, an entry that is an ordinary value being the constant it is
   wherever a connection is expected (FN-3), and no node is made. T is
   the one type the entries carry, or the element type its place
@@ -434,15 +435,24 @@ GEN-14 resolves generic construction versus comparison using declaration lookup.
   the loop is unrolled: its iterable is a range whose bounds are
   constants, a connection of a fixed-size list, or an ordinary list, set,
   or dictionary as CTRL-15 iterates them, once for each element or entry
-  present before the first pass (CTRL-17), and N is the number of
-  passes. Where the iterable is a connection, or an entry is one, the
-  result is a connection of `list<T, N>`, an entry that is an ordinary
-  value being the constant it is wherever a connection is expected
-  (FN-3). Where the iterable is an ordinary value—a range, list, set, or
-  dictionary—and the expression is an ordinary value in every pass, the
-  result is the ordinary value the same entries written out are,
-  `[for i in 2..<4: i]` as `[2, 3]`: nothing in it changes while the
-  program runs, and a `const` parameter takes it (FN-1). What it iterates
+  present before the first pass (CTRL-17). Where the iterable is a
+  connection, or an entry is one, each entry is a connection, an entry
+  that is an ordinary value being the constant it is wherever a
+  connection is expected (FN-3). Where the number of passes N is known
+  when the program is compiled (in the declaration or, under GEN-7 I6, in
+  the instance), the connected result is a connection of `list<T, N>`.
+  Where an ordinary iterable's count is known only when the graph is
+  built (such as a `const` parameter of `list<T>`, `set<T>`, or
+  `dict<K, V>`), the connected result is a connection of `list<T>` with
+  no size: the loop works, and a consumer that requires a fixed size when
+  compiling (`list<T, N>`) rejects (`type.mismatch`). Where the iterable
+  is an ordinary value—a range, list, set, or dictionary—and the
+  expression is an ordinary value in every pass, the result is the
+  ordinary value the same entries written out are,
+  `[for i in 2..<4: i]` as `[2, 3]` (keeping `list<T, N>` where its place
+  expects one and the count is known when compiling, or `list<T>`
+  otherwise): nothing in it changes while the program runs, and a `const`
+  parameter takes it (FN-1). What it iterates
   is what a `for` statement iterates in that phase (CTRL-12, CTRL-15),
   evaluated once and held as a statement's is (CTRL-17).
 - **EXPR-18.** A compound assignment binds a core identity of its own, as
