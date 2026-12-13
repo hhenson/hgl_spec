@@ -407,9 +407,10 @@ through the channel bound at that path (SVC-12). Conformance planned.
      gives the rest, and this rule states none of it: the cycle a
      time-out is due in (CSVC-25); that a response whose entry ticks in
      that cycle is the request's response, and the time-out then gives
-     none (CSVC-26); and the code of a time-out's error (CSVC-16). Core
-     proposes the cycle from which a request counts as answered,
-     against the one its response is [delivered](#terms) in (CSVC-35).
+     none (CSVC-26); that a request counts as answered from the cycle
+     its response is taken, whenever that response is
+     [delivered](#terms) (CSVC-35); and the code of a time-out's error
+     (CSVC-16).
 - **SVC-8.** Each response belongs to its request, and a call is
   delivered at most one response in a cycle: the others wait. A response
   that the adaptor publishes, whose call has none waiting, is delivered
@@ -872,7 +873,7 @@ through the channel bound at that path (SVC-12). Conformance planned.
 
   | Use | Delivery | Type, for an output type R |
   | --- | --- | --- |
-  | `fix_channel(x)` | One arrival in a cycle, each in a later cycle than the one before | R |
+  | `fix_channel(x)` | One arrival in a cycle, with the deltas that merge with it (item 8), each in a later cycle than the one before | R |
   | `burst(fix_channel(x))` | All that is [pending](#terms), once in a cycle, in arrival order | `atomic<list<R>>` |
   | `conflate(fix_channel(x))` | The pending arrivals as one when the cycle runs: the most recent whole value, those before it dropped, with the deltas since merged into it | R |
 
@@ -902,8 +903,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
      queue, and `max_burst` what one cycle takes. A binding that writes
      no `max_pending`, as that of an HGL adaptor never does, gives this
      item nothing to compare. No bound applies to what an HGL adaptor's
-     arrivals accumulate to (core's CSVC-12), and core proposes that a
-     native adaptor's queue then has none (CSVC-10).
+     arrivals accumulate to (core's CSVC-12), and a native adaptor's
+     queue then has a default bound (CSVC-10).
   5. The adaptor that serves the channel does nothing for these: they
      apply to the channel's pending arrivals where the call takes them. Core's
      [services contract](https://github.com/hhenson/hgl_core/blob/main/spec/services.md)
@@ -917,21 +918,24 @@ through the channel bound at that path (SVC-12). Conformance planned.
      alone and `conflate` receive: SVC-41 gives the types a channel
      carries.
   8. A native adaptor may offer a delta of the result type (core's
-     CSVC-20). Under `conflate` deltas merge until the call takes
-     them (core's CSVC-11). `burst` has two forms. Under one, as
-     under the plain call, the queue of a native adaptor merges the
-     deltas of a dictionary, and those of no other structure: they
-     merge until the next would name a key already merged, which
-     begins the next arrival, and none joins an arrival that was
-     pending as a cycle began until that cycle ends (core's CSVC-20,
-     items 5 and 6). `burst` then gives every arrival so formed. Under
-     the other the queue merges none of the instance's deltas: none
-     that it accepts joins another. SVC-46 proposes how each is
-     written. This rule does not say which accepted deltas make a
-     member of `burst`'s list, nor what the member holds for one, nor
-     what the plain call and `conflate` publish for a delta taken
-     where the result holds no value, as that of a temporal child
-     started again holds none (SVC-40): core proposes each (CSVC-37).
+     CSVC-20). Each one accepted is an arrival, held on the queue as
+     offered: the queue merges none, but under `conflate`, where
+     deltas merge until the call takes them (core's CSVC-11). The call
+     merges as it takes. The plain call takes the earliest arrival
+     and, where that is a delta of a dictionary, the deltas after it
+     as one tick, until none that the cycle may take is left or the
+     next would name a key already merged, which begins the next tick.
+     The deltas of no other structure merge, and no whole value: one
+     is a tick of its own. No delta joins a tick of
+     a cycle that had begun when it was accepted (core's CSVC-20,
+     items 5 and 6). `burst` has two forms. Under one it gives every
+     tick so formed of what it takes, and under the other every delta:
+     none merges. SVC-46 proposes how each is written. This rule does
+     not say what a take gives the result for a tick that leaves a
+     required field unset, nor for one taken where the result holds no
+     value, as that of a temporal child started again holds none
+     (SVC-40), nor what a member of `burst`'s list holds for a delta:
+     core proposes each (CSVC-37).
 
   Expected observation: three arrivals `a`, `b` and `c`, whole values,
   in that order, are pending when a cycle runs, and none follows.
@@ -1008,11 +1012,12 @@ through the channel bound at that path (SVC-12). Conformance planned.
      serves a channel.
   3. Core's contract says what an offer at the bound does: it is
      refused or it waits, as what serves the channel chooses (CSVC-2).
-     Core proposes one exception: an offer of a delta that would join
-     an arrival already pending, and so add none (CSVC-41).
+     A delta that is offered counts against the bound as any arrival
+     does (core's CSVC-20).
   4. Where the `bind` writes no `max_pending`, as the model's
-     `fix_socket` at `"venue.b"` writes none, core proposes that the
-     queue has no bound (CSVC-10). Under `conflate` a new arrival
+     `fix_socket` at `"venue.b"` writes none, the queue has a default
+     bound (core's CSVC-10), whose number core proposes there. Under
+     `conflate` a new arrival
      merges into the one pending, or is held beside the one that a cycle
      under way may still take, so that the bound refuses nothing
      (CSVC-11).
@@ -1055,39 +1060,39 @@ through the channel bound at that path (SVC-12). Conformance planned.
   is not written, known at admission as `max_burst` is.
 
   1. `burst(wire(x))`, as `burst{merge: true}(wire(x))`, gives every
-     arrival that the queue forms: it merges the deltas of a
+     tick that its take forms: the take merges the deltas of a
      dictionary that core's CSVC-20 has merge (items 5 and 6), and
      nothing else.
-  2. `burst{merge: false}(wire(x))` has the queue merge nothing for
-     that instance (core's CSVC-20, item 5): no delta that it accepts
-     joins another. The option changes the queue's merging and nothing
-     else: it does not say what the list holds.
-  3. In either form the list holds a whole value of the result type
-     for each arrival taken (SVC-16, item 7), and `max_burst` counts
-     those members. An offer that is refused (SVC-20) makes none. Core
-     proposes which accepted deltas make an arrival, and the value
-     that the list holds for one (CSVC-37). What a delta that leaves
-     no whole value of the result type gives the list, a first
-     `delta<Pair>(a: 1)` for a `Pair` whose `b` is required, is part
-     of that proposal: this rule does not say, and promises no member
-     for each delta accepted.
+  2. `burst{merge: false}(wire(x))` merges nothing as it takes (core's
+     CSVC-20, item 5): each delta that it takes is a tick. The option
+     changes that call's merging and nothing else: it does not say
+     what the list holds, and it changes nothing on the queue.
+  3. In either form the list holds whole values of the result type
+     (SVC-16, item 7), and `max_burst` counts the arrivals taken, each
+     delta as offered (SVC-16, item 2). An offer that is refused
+     (SVC-20) makes none. Core proposes which ticks give the list a
+     member, and the value that the list holds for one (CSVC-37). What
+     a tick that leaves no whole value of the result type gives the
+     list, a first `delta<Pair>(a: 1)` for a `Pair` whose `b` is
+     required, is part of that proposal: this rule does not say, and
+     promises no member for each delta taken.
   4. `merge` changes nothing for a channel that an HGL adaptor serves:
      its arrivals are whole values, and none merges.
 
   Proposed illustration, bounded fragment: a channel's result type is
   `dict<str, i64>`, and a native adaptor offers deltas that update
   `"a"`, then `"b"`, then `"a"` again, before a cycle begins. All three
-  are accepted, and each leaves a whole dictionary. Under
-  `burst(wire(x))` the list has two members, the first two deltas as
-  one and the third. Under `burst{merge: false}(wire(x))` it has three.
-  Bound instead with `max_pending: 2`, and offered by the kind of
-  offer that returns at once (core's CSVC-2), the three give two
-  members in both forms. With merging all three are accepted: the
-  first two are one pending arrival, and the third has room. With
-  `merge: false` the first two fill the queue, and the third is
-  refused (SVC-20). With a result type of `set<str>` and two
-  accepted deltas, each of which adds a member the other does not and
-  leaves a whole set, the list has two members in both forms: the
+  are accepted, three arrivals, and each leaves a whole dictionary.
+  Under `burst(wire(x))` the list has two members, the first two deltas
+  as one tick and the third. Under `burst{merge: false}(wire(x))` it
+  has three. Bound instead with `max_pending: 2`, and offered by the
+  kind of offer that returns at once (core's CSVC-2), the first two
+  fill the queue and the third is refused (SVC-20), in both forms:
+  each delta counts against the bound as offered. The list then has
+  one member under `burst(wire(x))` and two under
+  `burst{merge: false}(wire(x))`. With a result type of `set<str>` and
+  two accepted deltas, each of which adds a member the other does not
+  and leaves a whole set, the list has two members in both forms: the
   deltas of a set do not merge.
   Conformance planned.
 - **SVC-47.** Proposed: a reset of a native adaptor that the flap guard
@@ -1160,8 +1165,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
   the argument of a `delta` aside (TYPE-12), and the parameter's
   is no `T?` of a T that is no ordinary value type (TYPE-14). A value
   of such a type crosses whole (SVC-36, core's CSVC-20), and
-  the result of a receiving form, the one arrival it takes or a
-  `burst`'s list of them (SVC-16), is published as a `return` of that
+  the result of a receiving form, what it takes in a cycle or a
+  `burst`'s list (SVC-16), is published as a `return` of that
   result is (TIME-7, core's CSVC-3), but for what SVC-16, item 8,
   leaves to core.
   A `rolling_window` is published one value at a time and ticks with no
@@ -1588,18 +1593,19 @@ adaptor makes and a channel call in a branch that is not selected
 (CSVC-12, CSVC-19), a value that
 crosses a channel whole (CSVC-20), and what a target provides for a
 native adaptor and its life (CSVC-9, CSVC-18, CSVC-30, CSVC-31).
-Core's CSVC-10, CSVC-27, CSVC-32, CSVC-33 and CSVC-35 to CSVC-41 are
-proposed there, and a citation of one here agrees nothing: a queue with
-no bound written (CSVC-10), the cycles in which responses that
+Core owns too the default bound of a queue with none written
+(CSVC-10), and when a request counts as answered (CSVC-35).
+Core's CSVC-27, CSVC-32, CSVC-33 and CSVC-36 to CSVC-40 are
+proposed there, and so is the number of CSVC-10's default, and a
+citation of one here agrees nothing: the cycles in which responses that
 wait are delivered (CSVC-27), how a request's entry is published
 (CSVC-32), what a value sent gives what serves the channel (CSVC-33),
-when a request counts as
-answered (CSVC-35), the cancelling of a removed client's requests
-(CSVC-36), a delta that a native adaptor offers (CSVC-37), the cycle
+the cancelling of a removed client's requests
+(CSVC-36), what a take gives the result for a delta that leaves it not
+whole (CSVC-37), the cycle
 of a setting that an HGL adaptor makes (CSVC-38), the offers of a
-native adaptor whose channel nothing calls (CSVC-39), what the stop
-of a link that flaps leaves, with what a reset does (CSVC-40), and an
-offer of a delta at the bound that would add no arrival (CSVC-41).
+native adaptor whose channel nothing calls (CSVC-39), and what the stop
+of a link that flaps leaves, with what a reset does (CSVC-40).
 `response`, `requestor_id`, `request_id` and `channel_status` are
 prelude names
 (UNIT-11). The language owns the declarations, `bind`, the receiving

@@ -476,6 +476,16 @@ struct MyFixLink : FixLinkConnector {
   ends with a final `failed` and the error `channel.flapping`.
   `max_pending` on the `bind` of an HGL adaptor rejects. A client whose
   argument has no value holds no key, on trial.
+- **Answers of about 13:00.** Owner (13 Dec): a native adaptor with no
+  `max_pending` written gets a default bound. The part of the adaptor
+  that the compiler supplies holds no base for a delta to change: each
+  delta sits in the queue as offered. As the push node takes from the
+  queue into the graph it merges successive deltas into one tick, and
+  stops when the queue is empty or when the next delta would touch a
+  key already merged, the rule of normal queueing above. This replaces
+  "compacts the deltas on the queue" above. What a tick whose merged
+  deltas leave a required field unset gives is left to a proposal. A
+  request is answered when its response is taken.
 - **Not designed.** Owner (13 Dec): a stream mode, in which requests
   and replies are independent streams with no time-out, waits for a
   use.
