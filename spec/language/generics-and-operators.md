@@ -5266,10 +5266,11 @@ expression; group a constant expression that uses them as operand data.
      a comparison.
      Directly following is with no whitespace, comment, line break or
      line continuation between the two. LEX-27 asks it twice of a call
-     or a constructor: the `<` touches the name, and the `(` touches
-     the `>`. Where a call writes its configuration (EXPR-10), or an
-     interface is given with its options (SVC-3a), those braces stand
-     after the `>`, and a call's `(` touches their `}`. Their `{` follows
+     or a constructor that writes no configuration: the `<` touches the
+     name, and the `(` touches the `>`. Where a call writes its
+     configuration (EXPR-10), or an interface is given with its options
+     (SVC-3a), those braces stand after the `>`, and a call's `(`
+     touches their `}` and not the `>`. Their `{` follows
      the `>` as it follows a name that has no generic arguments
      (EXPR-10): it is the next token, and spaces may stand between. So
      `latest<f64>{path: "b"}("a")` and `latest<f64> {path: "b"}("a")`
