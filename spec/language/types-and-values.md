@@ -366,8 +366,13 @@ and the `...` of a `value_tuple_member` stand for.
   `list<i64, 2>`. A generic struct's type is written as its name followed
   by its arguments in `<>`: a type argument by this same rule, a value
   argument as FMT-5 writes it with no specifier (`Timed<5m>`,
-  `Scaled<1.0>`), and an enum member with its enum's name
-  (`Moded<TextMode.on>`).
+  `Scaled<1.0>`), an enum member with its enum's name
+  (`Moded<TextMode.on>`), and a `str` as its string literal, in quotes
+  and with the escapes FMT-5 gives a `str` among a compound value's
+  parts (`Named<"cost">`, `Named<"a, b">`, `Named<"say \"hi\"">`). A
+  `str` is written so wherever it stands in a value argument: inside a
+  list or a tuple (`Keyed<["bid", "ask"]>`, `Paired<("bid", 1)>`), and
+  as the value of a `str?`.
   The type of an `any` is `any`, whatever it holds. TYPE-19 proposes
   that no connection carries a `Type`.
 
@@ -1354,11 +1359,22 @@ struct Scaled<const ratio: f64> { value: i64 }
 
 struct Moded<const mode: TextMode> { value: i64 }
 
+struct Named<const key: str> { value: i64 }
+
+struct Keyed<const names: list<str>> { value: i64 }
+
+struct Paired<const pair: tuple<str, i64>> { value: i64 }
+
 test type_text {
     assert convert<str>(type(Tagged<type(1)>(value: 1))) == "Tagged<i64>"
     assert convert<str>(type(Timed<5m>(value: 1))) == "Timed<5m>"
     assert convert<str>(type(Scaled<1>(value: 1))) == "Scaled<1.0>"
     assert convert<str>(type(Moded<TextMode.on>(value: 1))) == "Moded<TextMode.on>"
+    assert convert<str>(type(Named<"cost">(value: 1))) == "Named<\"cost\">"
+    assert convert<str>(type(Named<"a, b">(value: 1))) == "Named<\"a, b\">"
+    assert convert<str>(type(Named<"say \"hi\"">(value: 1))) == "Named<\"say \\\"hi\\\"\">"
+    assert convert<str>(type(Keyed<["bid", "ask"]>(value: 1))) == "Keyed<[\"bid\", \"ask\"]>"
+    assert convert<str>(type(Paired<("bid", 1)>(value: 1))) == "Paired<(\"bid\", 1)>"
 
     let integer: Type = type(1)
     let keys: set<Type> = [integer, type(2), type(1.0)]
@@ -1369,7 +1385,8 @@ test type_text {
 `Timed<5m>` and `Scaled<1>` format their value arguments with no
 specifier (`"Timed<5m>"`, `"Scaled<1.0>"`), `Moded<TextMode.on>` includes
 the enum's name, and `Tagged<type(1)>` writes its `Type` argument by
-the same rule (`"Tagged<i64>"`). In `keys`, `integer` is a local, not a
+the same rule (`"Tagged<i64>"`). `Named`, `Keyed` and `Paired` write
+each `str` as its literal. In `keys`, `integer` is a local, not a
 UNIT-13 constant, so `[integer, type(2), type(1.0)]` is accepted and
 holds `type(1)` once. Conformance is planned.
 
