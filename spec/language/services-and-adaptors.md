@@ -2,7 +2,8 @@
 
 Status: SVC-1 to SVC-25, SVC-27 to SVC-42 and SVC-44 are agreed.
 SVC-43, SVC-46 and SVC-47 are proposed: SVC-43, a binding with the name
-of an interface; SVC-46, how the two forms of `burst` are written; and
+of an interface or of the alias one is written through; SVC-46, how the
+two forms of `burst` are written; and
 SVC-47, how a reset of a stopped adaptor is written. No rule has the ID
 SVC-26 or SVC-45.
 The [design note](../../explanations/services-and-adaptors.md) gives the
@@ -206,7 +207,10 @@ through the channel bound at that path (SVC-12). Conformance planned.
      keyword only where a declaration begins: where a top-level item of
      a file begins, after `export` there too, and a name follows the
      word. `adaptor` alone is one after `native` as well, and where a
-     declaration of a test begins (TST-1, LEX-10).
+     declaration of a test begins, after `export` there too (TST-1,
+     LEX-10): `export adaptor stub serves wire { ... }` in a test is an
+     adaptor's declaration, and rejects as an exported declaration of a
+     test does (`test.export`).
      `serves`,
      `bind` and `at` are keywords only in their places in an adaptor's
      declaration and in a `bind`. Everywhere else each is an ordinary
@@ -288,7 +292,10 @@ through the channel bound at that path (SVC-12). Conformance planned.
      interface after its result type, or after its parentheses where it
      has none, and an adaptor after its `serves`. A call, a `serves` or
      a `bind` whose generic arguments do not meet an interface's
-     `requires` rejects as a call of such a function does.
+     `requires` rejects as a call of such a function does. SVC-35 says
+     which generic parameters of an interface a `serves` writes, which
+     interfaces an adaptor that declares generic parameters serves, and
+     that such an adaptor declares no type pack.
   8. A `bind` that writes generic arguments applies the adaptor to
      them, as a call that writes them applies a function. It rejects
      where it is written, as that call does, where the arguments do not
@@ -417,15 +424,43 @@ through the channel bound at that path (SVC-12). Conformance planned.
 - **SVC-35.** An adaptor that declares generic parameters writes each
   interface it serves with exactly those parameters as its generic
   arguments: every parameter once, each alone as one argument,
-  in any order, and no other argument. Each is of the kind of the
+  in any order, and no other argument. Every generic parameter of the
+  interface has its argument so written, and none is left to a default
+  (GEN-8d): the adaptor's parameters and the interface's pair off, one
+  for one. Each is of the kind of the
   interface's parameter it is written for, a type or a value (GEN-13a),
   and a value parameter has that parameter's type, its `?` included
   (GEN-13b). So the generic arguments of any call that an interface
   admits give the whole instantiation that serves it, and no two
   instantiations of one adaptor serve one instance (SVC-3b). An adaptor
-  with no generic parameter writes each generic argument of a served
-  interface as a type or a constant expression (GEN-8). Any other
+  with no generic parameter writes every generic argument of a served
+  interface, each as a type or a constant expression (GEN-8), and none
+  is left to a default there either. Any other
   `serves` rejects where the adaptor is declared.
+
+  1. The type of an interface's value parameter is the one it writes,
+     `const n: i64`, or, where it writes none, the one its places give
+     it: a size is an `i64` (TYPE-10). The adaptor's parameter has
+     that type, whether it writes it or writes none. One written with
+     neither `const` nor a type takes its kind from the parameter it is
+     written for, as an argument of a generic type does (GEN-13a), and
+     its type with it.
+  2. Where the interface leaves the type of a value parameter to each
+     call's argument, with a `requires` on `type(N)` or with none
+     (GEN-13b), the adaptor's parameter is written with no type, `<N>`
+     and never `<const N: i64>`, and is written for no parameter of
+     another served interface that gives it one (item 1). It has in
+     each instantiation the type of that call's argument. One that had
+     a type would serve only the calls whose argument has that type.
+  3. A type pack is neither a type nor a value (GEN-13), and a
+     parameter whose kind the interface's signature does not determine
+     is a type or a value as each call supplies it (GEN-13a, item 4,
+     GEN-14b). No parameter of an adaptor is written for either. So an adaptor that
+     declares generic parameters serves no interface that declares one
+     of the two, and declares no type pack of its own. An adaptor with
+     no generic parameter serves an instantiation of such an interface,
+     its arguments written as a call writes them (GEN-8):
+     `adaptor both serves packed<i64, str>`.
 
   A generic argument that a place the adaptor's own parameter stands in
   (GEN-1a), its `requires` (GEN-3, SVC-3b) or its body (GEN-7) does not
@@ -440,8 +475,12 @@ through the channel bound at that path (SVC-12). Conformance planned.
   `subscribe latest<T>(key: str) -> T`,
   `subscribe table<K, V>(key: K) -> V`, each of whose instantiations
   has a K that SVC-42 admits,
-  `feed fixed<const n: i64>() -> list<i64, n>` and
-  `feed item<const n: i64?>() -> i64`:
+  `feed fixed<const n: i64>() -> list<i64, n>`,
+  `feed item<const n: i64?>() -> i64`,
+  `subscribe lately<T, const n: i64 = 5>(key: str) -> list<T, n>`,
+  `feed sized<N>() -> list<i64, N>`,
+  `feed tagged<N>() -> i64 requires type(N) in {i64, str}`,
+  `feed packed<...Ts>() -> tuple<...Ts>` and `feed free<X>() -> i64`:
 
   | Declared | Rejects because |
   | --- | --- |
@@ -451,10 +490,23 @@ through the channel bound at that path (SVC-12). Conformance planned.
   | `adaptor zero<const n: i64> serves fixed<n * 0>` | An argument is built from a parameter: `fixed<0>()` gives no `n` |
   | `adaptor twin<T> serves table<T, T>` | A parameter is written twice |
   | `adaptor numbers<const n: i64> serves item<n>` | A value parameter has a narrower type than the interface's `i64?`: under `bind numbers` the call `item<null>()` would have no instantiation |
+  | `adaptor half<T> serves lately<T>` | A parameter of the interface is left to its default: of the instantiations for `f64` it would serve `lately<f64, 5>` alone, and beside `adaptor whole<T, const n: i64> serves lately<T, n>` both would serve that one |
+  | `adaptor ints<const N: i64> serves tagged<N>` | The interface leaves the type of `N` to the call: under `bind ints` the call `tagged<"a">()` would have no instantiation |
+  | `adaptor texts<const N: str> serves sized<N>` | A size is an `i64` |
+  | `adaptor mix<N> serves sized<N>, tagged<N>` | `sized` gives `N` the type `i64`, and `tagged` leaves its type to the call: `tagged<"a">()` would have no instantiation |
+  | `adaptor wide<...Ts> serves packed<...Ts>` | A type pack: no parameter of an adaptor is written for one |
+  | `adaptor every<X> serves free<X>` | The signature of `free` gives `X` no kind |
 
   `adaptor store<K, V> serves table<K, V>`,
-  `adaptor swapped<V, K> serves table<K, V>` and
-  `adaptor optional<const n: i64?> serves item<n>` are each accepted.
+  `adaptor swapped<V, K> serves table<K, V>`,
+  `adaptor optional<const n: i64?> serves item<n>`,
+  `adaptor whole<T, const n: i64> serves lately<T, n>`,
+  `adaptor five serves lately<f64, 5>`,
+  `adaptor lists<N> serves sized<N>`,
+  `adaptor counted<const N: i64> serves sized<N>`,
+  `adaptor tags<N> serves tagged<N>`,
+  `adaptor both serves packed<i64, str>` and
+  `adaptor one serves free<i64>` are each accepted.
   Conformance planned.
 - **SVC-36.** What is sent crosses whole. A `request`'s argument and a
   `subscribe`'s key are [atomic](#terms) (SVC-42): each tick of one
@@ -730,20 +782,42 @@ through the channel bound at that path (SVC-12). Conformance planned.
   branch of an `if`, in a case of a `switch` or in the body of a loop
   rejects.
 - **SVC-43.** Proposed: in an adaptor nothing hides the name of an
-  interface it serves or of a channel its body calls. No generic
-  parameter or option of the adaptor, and no binding of its body or of
-  a block inside it, takes a name that `serves` writes alone or that
-  the body calls a channel by. One that does rejects where it is
-  declared, where UNIT-12 would let it hide the declaration. So in the
-  body such a name is always the interface's (SVC-10). A name that
-  `serves` writes qualified, `market::ticks`, is not written alone, and
-  leaves `ticks` to a binding.
+  interface it serves or of a channel its body calls, nor an import
+  alias that one of them is written through (UNIT-2). No generic
+  parameter or option of the adaptor, and no binding of its body, takes
+  a name that `serves` writes alone or that the body calls a channel by
+  alone, or an alias that qualifies a name in `serves` or in a channel
+  call of the body: the `market` of `serves market::ticks` and of
+  `market::wire(7)`. One that does rejects where it is
+  declared, where UNIT-12 would let it hide the declaration or the
+  alias. So in the body such a name is always the interface's (SVC-10),
+  and such an alias always the import's.
+
+  1. The bindings of the body are its own, those of every block inside
+     it, and those of every anonymous function written in it: that
+     function's parameters and the bindings of its block alike (FN-14,
+     UNIT-12). No such function assigns an output or calls a channel
+     (SVC-38, SVC-13), and its bindings are held to this rule all the
+     same.
+  2. A name that is written only qualified, the `ticks` of
+     `serves market::ticks` and the `wire` of `market::wire(7)`, is not
+     written alone, and is left to a binding. The alias before it is
+     not.
 
   Proposed illustrations, deliberate rejections, bounded fragments, in
   an adaptor that serves `ticks` and `quotes` and calls `wire`:
   `adaptor a{ticks: i64 = 1} serves ticks`, an option; `var ticks = 1`
-  and `let quotes = other` in the body, locals; and
-  `for wire in items { ... }` there, an iteration binding. Conformance
+  and `let quotes = other` in the body, locals;
+  `for wire in items { ... }` there, an iteration binding; and
+  `map(fn(ticks) => ticks + 1, items)` there, a parameter of an
+  anonymous function, as a `let quotes = 1` in the block of one is. In
+  a file with `use examples.market as market`, for a channel `wire`
+  that `examples.market` exports:
+  `adaptor fix{market: str = "ny"} serves market::ticks`, an option that
+  takes the alias; `let market = 1` in the body of an adaptor that
+  serves `market::ticks`; and the same local in the body of one that
+  calls `market::wire(7)`. In the last two adaptors `let ticks = 1`
+  and `let wire = 1`, each in its own, are accepted. Conformance
   planned.
 
 ## Channels
@@ -840,8 +914,10 @@ through the channel bound at that path (SVC-12). Conformance planned.
      the other the queue merges none of the instance's deltas: none
      that it accepts joins another. SVC-46 proposes how each is
      written. This rule does not say which accepted deltas make a
-     member of `burst`'s list, nor what the member holds for one: core
-     proposes both (CSVC-37).
+     member of `burst`'s list, nor what the member holds for one, nor
+     what the plain call and `conflate` publish for a delta taken
+     where the result holds no value, as that of a temporal child
+     started again holds none (SVC-40): core proposes each (CSVC-37).
 
   Expected observation: three arrivals `a`, `b` and `c`, whole values,
   in that order, are pending when a cycle runs, and none follows.
@@ -890,7 +966,7 @@ through the channel bound at that path (SVC-12). Conformance planned.
      channel call stands in starts none (SVC-40, core's CSVC-13).
      SVC-47 proposes how a reset is written. Core proposes that what
      the call sends to a stopped adaptor is given to nothing, and is no
-     failure (CSVC-40).
+     failure, and what the adaptor is given once it is reset (CSVC-40).
 - **SVC-18.** Sending a value on a channel says nothing of its delivery:
   the call gives no receipt. Where a protocol has one, what serves the
   channel sends it back as an arrival, and the adaptor's graph acts on
@@ -918,6 +994,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
      serves a channel.
   3. Core's contract says what an offer at the bound does: it is
      refused or it waits, as what serves the channel chooses (CSVC-2).
+     Core proposes one exception: an offer of a delta that would join
+     an arrival already pending, and so add none (CSVC-41).
   4. Where the `bind` writes no `max_pending`, as the model's
      `fix_socket` at `"venue.b"` writes none, core proposes that the
      queue has no bound (CSVC-10). Under `conflate` a new arrival
@@ -1008,8 +1086,9 @@ through the channel bound at that path (SVC-12). Conformance planned.
   option.
 
   1. A reset while the adaptor is stopped by the guard starts it again
-     (core's CSVC-13). Core proposes the cycle of that start and what
-     its failure does (CSVC-40).
+     (core's CSVC-13). Core proposes the cycle of that start, what its
+     failure does, and what the adaptor is given of what the call
+     sends in that cycle and after it (CSVC-40).
   2. A reset at any other time does nothing: of an adaptor that is not
      stopped, of one whose channel an HGL adaptor serves, and in a
      cycle in which the call's temporal child is not selected (SVC-40).
@@ -1069,7 +1148,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
   of such a type crosses whole (SVC-36, core's CSVC-20), and
   the result of a receiving form, the one arrival it takes or a
   `burst`'s list of them (SVC-16), is published as a `return` of that
-  result is (TIME-7, core's CSVC-3).
+  result is (TIME-7, core's CSVC-3), but for what SVC-16, item 8,
+  leaves to core.
   A `rolling_window` is published one value at a time and ticks with no
   arrival where a value leaves it (TYPE-11), a `signal` holds nothing,
   and the `?` of `atomic<Quote>?` marks an argument that may be left
@@ -1494,7 +1574,7 @@ adaptor makes and a channel call in a branch that is not selected
 (CSVC-12, CSVC-19), a value that
 crosses a channel whole (CSVC-20), and what a target provides for a
 native adaptor and its life (CSVC-9, CSVC-18, CSVC-30, CSVC-31).
-Core's CSVC-10, CSVC-27, CSVC-32, CSVC-33 and CSVC-35 to CSVC-40 are
+Core's CSVC-10, CSVC-27, CSVC-32, CSVC-33 and CSVC-35 to CSVC-41 are
 proposed there, and a citation of one here agrees nothing: a queue with
 no bound written (CSVC-10), the cycles in which responses that
 wait are delivered (CSVC-27), how a request's entry is published
@@ -1503,8 +1583,9 @@ when a request counts as
 answered (CSVC-35), the cancelling of a removed client's requests
 (CSVC-36), a delta that a native adaptor offers (CSVC-37), the cycle
 of a setting that an HGL adaptor makes (CSVC-38), the offers of a
-native adaptor whose channel nothing calls (CSVC-39), and what the stop
-of a link that flaps leaves, with what a reset does (CSVC-40).
+native adaptor whose channel nothing calls (CSVC-39), what the stop
+of a link that flaps leaves, with what a reset does (CSVC-40), and an
+offer of a delta at the bound that would add no arrival (CSVC-41).
 `response`, `requestor_id`, `request_id` and `channel_status` are
 prelude names
 (UNIT-11). The language owns the declarations, `bind`, the receiving
