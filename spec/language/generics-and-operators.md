@@ -8887,11 +8887,13 @@ returning `dict<str, f64>`:
 `keyed(total, prices, costs)` gives `total` bare, and `costs` fits the
 `each`'s alternatives; the two that name `strip_null(Ps[arg])` supply
 nothing, `Ps[arg]` being unresolved (GEN-35). Of the two that remain, the
-more specific, `dict<K, Ps[arg]>`, resolves the type of `rhs` as `f64`,
-and the call selects the candidate over two `f64`. In a place expecting
-`dict<str, dict<str, f64>>`, that
-candidate's result conflicts with the requested type. The next compatible
-interpretation gives `costs` whole and still splits `prices`.
+more specific, `dict<K, Ps[arg]>`, fits the complete function type (FN-22)
+and resolves the type of `rhs` as `f64`, and the call selects the
+candidate over two `f64`. In a place expecting
+`dict<str, dict<str, f64>>`, that candidate's result conflicts with the
+requested type. The next compatible
+interpretation, from a less specific alternative (FN-23), gives `costs`
+whole and still splits `prices`.
 `keyed(total<f64, dict<str, f64>>, prices, costs)` writes the types first
 and selects that whole-costs interpretation directly.
 
