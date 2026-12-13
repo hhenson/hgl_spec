@@ -486,6 +486,17 @@ struct MyFixLink : FixLinkConnector {
   "compacts the deltas on the queue" above. What a tick whose merged
   deltas leave a required field unset gives is left to a proposal. A
   request is answered when its response is taken.
+- **Answers of about 16:30.** Owner (13 Dec): the default bound is
+  `10_000`. The deltas of a dictionary, a struct, a set and a list
+  merge as they are taken, each until the next would touch a key, a
+  field, a member or a position already merged. A delta has no
+  required field by definition, so a tick of merged deltas leaves none
+  unset: this replaces "left to a proposal" above. Ordinary settings
+  of a status are delivered in order, one in a cycle. A terminal
+  `failed`, the flap guard's included, discards the settings still
+  queued and is delivered next. Arrivals already accepted are still
+  delivered. After the terminal `failed`, further sends are dropped. A
+  reset starts the adaptor again with an empty status queue.
 - **Not designed.** Owner (13 Dec): a stream mode, in which requests
   and replies are independent streams with no time-out, waits for a
   use.
