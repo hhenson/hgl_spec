@@ -430,7 +430,6 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | type | `struct.duplicate_parent` | Struct lists one parent twice (TYPE-3); later parent |
 | type | `struct.inheritance_cycle` | Structs inherit from one another (TYPE-6); a parent of the first struct of the cycle |
 | type | `field.conflict` | Field's type or optionality differs between two parents, or between a struct and a parent (TYPE-4); field, or the later parent |
-| type | `field.default_conflict` | Proposed: field whose type and optionality agree across parents (TYPE-4) has conflicting inherited defaults with no explicit override on the child struct (UNIT-9); the child struct's name |
 | type | `field.not_inherited` | `name = value` names no field of a parent (TYPE-4); name |
 | type | `field.duplicate` | Two members of a struct, or two properties of a native type, share a name (TYPE-4, NATIVE-6); later name |
 | type | `field.recursive` | Field that makes its struct hold itself has no value that ends the recursion, being neither optional nor a collection that may be empty, or holds it through collection elements outside an `atomic<...>`, or gives a struct of its cycle a type built from a generic parameter, or has a default that is neither null nor empty, or a descendant's default removes its null (TYPE-6); field name, or the parent whose argument makes the field hold the struct |

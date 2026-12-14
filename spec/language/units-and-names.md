@@ -2,8 +2,7 @@
 
 Status: agreed module, application, visibility, default-binding, lookup, and
 constant rules. UNIT-15, that no other declaration takes the name
-`scheduled`, and UNIT-16, the code and primary location for a missing
-override of conflicting inherited defaults, are proposed.
+`scheduled`, is proposed.
 
 ## Grammar
 
@@ -119,12 +118,15 @@ admits one as a member name.
   (UNIT-13), a branch that never runs among it: with
   `const fn first() -> i64 => if false { Pt(b: 1).a } else { 1 }`, `a`'s
   default rejects too.
-- **UNIT-9.** Compare inherited defaults by bound expression and canonical type
-  after substitution, before folding. Declaration identity matters; source
-  location, alias spelling, and how a literal is written do not (UNIT-13):
-  `= 1` and `= 1.0` of an `f64` field are one default. Conflicting
-  inherited defaults require an explicit child override; UNIT-16 proposes
-  the code and primary location.
+- **UNIT-9.** Inherited defaults are not compared: two parents may give one
+  field different defaults. What two declarations of a field must agree on is
+  its type and optionality (TYPE-4, `field.conflict`). A struct's default for
+  a field is the last one given, reading its parents as its list writes them
+  and then its own body: a parent that has a default for the field gives the
+  default it itself constructs with, with the arguments the struct gives it,
+  and the struct's own `x: T = v` or `x = v` gives one. A parent that has no
+  default for the field, and a declaration that writes none, give none and
+  remove none (TYPE-5).
 - **UNIT-10.** A name resolves to the nearest binding in scope for it
   (UNIT-12), the first of these that binds it:
   an earlier local or iteration binding of an enclosing block; a parameter of
@@ -239,12 +241,6 @@ admits one as a member name.
 - **UNIT-15.** Proposed: any other declaration of the name `scheduled`
   (TIME-9), an operator, a struct, an enum or a constant, rejects where
   it is declared, as a function of that name does (UNIT-10).
-- **UNIT-16.** Proposed: where a field's type and optionality agree across
-  parents (TYPE-4) and its inherited defaults conflict with no explicit
-  child override (UNIT-9), the rejection has the code
-  `field.default_conflict`, in the category `type`, at the child struct's
-  name. A field whose type or optionality conflicts takes `field.conflict`
-  (TYPE-4) and not this code.
 
 Accepted illustration, complete module:
 
@@ -311,18 +307,37 @@ fragments (UNIT-15): `operator scheduled(value: i64) -> i64`,
 `struct scheduled { value: i64 }`, `enum scheduled { first, second }` and
 `const scheduled: i64 = 2` each reject where they are declared.
 
-Deliberate source rejection, bounded fragment, type-checking (UNIT-9):
+Accepted illustration, complete module (UNIT-9):
 
 ```hgl
+module examples.inherited_default_order
+
 abstract struct Fast { speed: i64 = 2 }
 abstract struct Slow { speed: i64 = 1 }
 struct Cruise : Fast, Slow {}
+struct Esiurc : Slow, Fast {}
+
+abstract struct Root { d: i64 = 0 }
+abstract struct Left : Root { d = 1 }
+abstract struct Right : Root {}
+struct LeftRight : Left, Right {}
+struct RightLeft : Right, Left {}
+
+test inherited_default_order {
+    assert Cruise().speed == 1
+    assert Esiurc().speed == 2
+    assert LeftRight().d == 0
+    assert RightLeft().d == 1
+}
 ```
 
-`Cruise` inherits conflicting defaults for `speed` with no explicit
-override and rejects where it is declared; adding `speed = 2` inside
-`Cruise` is accepted. Proposed illustration (UNIT-16): the rejection has
-the code `field.default_conflict` at `Cruise`. Conformance is planned.
+`Cruise` and `Esiurc` each have the one field `speed`, and the last
+parent's default is its default. `LeftRight` and `RightLeft` each have one
+field `d`, reached through both parents: `Right` writes no default and has
+`Root`'s `0`, the default it constructs with, so `LeftRight` reads `0`
+last, and reading `Right` before `Left` in `RightLeft` leaves `1` last. A
+parent is read whole, with the default it has, however it came by it.
+Conformance is planned.
 
 Accepted illustration, a fragment of that module, a name used before a
 later local takes it (UNIT-10, UNIT-12):
