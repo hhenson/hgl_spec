@@ -119,10 +119,10 @@ chapter.
   An explicit `modified()` also subscribes to every temporal input and
   requires at least one of them to have published this cycle.
   `modified(a, b)` subscribes to the named inputs and requires a publication
-  on at least one of them. An input that counts as modified as its branch
-  starts (CTRL-2), and a window of a duration that a value leaves
-  (TYPE-11), each wake the node and satisfy these tests as a publication
-  on it does. Invalidation of an active or passive input never
+  on at least one of them. An input that counts as modified when its
+  branch starts (CTRL-2), a sampled window and a duration window at an exit
+  (TYPE-11) each satisfy these tests and wake an active reader as a
+  publication does. Invalidation of an active or passive input never
   satisfies a modification test for that input.
   Passivating an input removes it as a wake source. If a probe wakes the
   node in a cycle when passive `data` publishes, `when modified(data)`
@@ -577,7 +577,9 @@ chapter.
   not, `xs[-1]` as `xs` grows, is the result coming to designate another
   endpoint. A key or an index that is not valid, or that selects no
   child of a dictionary or of a list that grows, is the result given the
-  empty designation. An index that is a connection and is outside a
+  empty designation. A reader that selects a new valid window or
+  follows a changed designation to a valid window field samples the
+  window (TYPE-11). An index that is a connection and is outside a
   `list<V, N>` is no designation: it fails the read (GEN-21).
   In a node, a `ref` parameter is passive to what it designates: a
   publication of that endpoint does not wake the node and satisfies no

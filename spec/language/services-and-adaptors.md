@@ -613,9 +613,13 @@ through the channel bound at that path (SVC-12). Conformance planned.
      stops being valid, as in the cycle the argument changes (SVC-5),
      and joins the key the argument holds in the first cycle it is
      valid again.
-  3. A client that joins a key whose stream already holds a value ticks
-     with that value in the cycle it joins, the stream publishing then
-     or not.
+  3. A client that stays on its key receives each tick of the stream
+     in that cycle. A client that joins a key with a valid stream
+     samples it and ticks once in the cycle it joins, whether the
+     stream publishes then or not. The delta follows CTRL-2. For
+     ordinary data it gives what the stream holds. A sampled window,
+     including one inside the value, follows TYPE-11. It has no delta
+     even if its first value arrives in that cycle.
 
   Accepted illustration, in [`examples.services.desk`](#timing), with
   `fn both(a: i64, b: i64) -> i64 => scaled(a) + scaled(b)` added:
@@ -624,7 +628,12 @@ through the channel bound at that path (SVC-12). Conformance planned.
   it ticks with the 30 that the stream holds. `scaled.keys` is `{3}`
   from the second cycle on: until the third the second client's
   argument is not valid, and it holds no key (core's CSVC-29).
-  Conformance planned.
+
+  Accepted illustration, bounded to two clients of one `subscribe`
+  key. Its stream is a `rolling_window<i64, 3>` holding 1, 2 and 3.
+  Let 4 arrive as the second client joins. Both clients tick and read
+  `[2, 3, 4]`. The first has delta 4 and the second has no delta.
+  Both have delta 5 if 5 arrives in the next cycle. Conformance planned.
 - **SVC-42.** The parameter of a `request` and the key of a `subscribe`
   are each one [atomic](#terms) argument with no `?`: neither is ever a
   part of a value, and neither is null.
@@ -1042,11 +1051,10 @@ through the channel bound at that path (SVC-12). Conformance planned.
   `dict<requestor_id, T>`, the [`publish`'s dictionary](#terms): the
   stream of each client, under that client's `requestor_id` (SVC-50).
 
-  1. An entry is its client's stream. It ticks in each cycle the
-     client's argument ticks, with the argument's delta where it has
-     one, and reads as the argument reads (TYPE-16). Nothing is made
-     whole on the way: a tick that sets one field of a struct is that
-     tick of the entry.
+  1. An entry is its client's stream and reads as the argument reads.
+     It joins as SVC-55 says. After the join it ticks with the argument
+     and carries its delta where it has one (TYPE-16), subject to
+     item 5. A tick of one field of a struct is that tick of the entry.
   2. The dictionary is valid from when the adaptor's graph starts, and
      empty then.
   3. It is the only member that the name of a served `publish` gives,
@@ -1057,15 +1065,16 @@ through the channel bound at that path (SVC-12). Conformance planned.
      member of a channel alone (SVC-17).
   4. When a client has an entry is SVC-55's. Core's CSVC-44 gives the
      same type.
-  5. An entry that is a `rolling_window` ticks in a cycle in which a
-     value only leaves it, and may join in a cycle in which no value
-     arrives at it (SVC-55, item 1). In both cycles the dictionary
-     counts as modified and its delta names no entry for it (TYPE-11,
-     CTRL-2). A read of the entry's value reads all that the window
-     holds where the entry is `all_valid`, and fails as any read of a
-     window before that does (`value.unset_read`, TYPE-11). So it
-     fails for a window that holds less than its minimum: one that
-     exits have emptied, and one that joins with fewer values.
+  5. A valid window at any depth in the entry is sampled when the
+     entry joins, or when the window itself joins or becomes valid.
+     It has no delta then, even if a value arrives. It also ticks
+     without a delta when a value only leaves it (TYPE-11). The
+     dictionary counts as modified. Where the entry itself is the
+     window, its key is absent from `updated` (CTRL-2).
+     A read of the window's value gives all it holds where the window
+     is `all_valid`. A plain read fails with `value.unset_read` below
+     its minimum (TYPE-11), including when exits have emptied it or
+     it joins with fewer values.
      SVC-53, item 7, says what of it crosses a feedback.
 - **SVC-55.** A client of a `publish` has an entry of the `publish`'s
   dictionary (SVC-52) while its argument is valid (TIME-1), and none
@@ -1074,7 +1083,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
   1. A client joins in the first cycle its argument is valid, with
      what the argument then holds. One that is built with its argument
      already valid joins in the cycle it is built, though the argument
-     publishes nothing in it (CTRL-2). Until it joins it has no entry.
+     publishes nothing in it (CTRL-2). The join samples each valid window
+     in the argument (SVC-52, item 5). Until it joins it has no entry.
   2. A client's removal reaches the adaptor as the removal of its
      entry, which names its `requestor_id`, and as nothing else. A
      client in a child that a temporal `if`, a `switch` or a `map`
@@ -1836,21 +1846,17 @@ through the channel bound at that path (SVC-12). Conformance planned.
   7. A `rolling_window` in the dictionary, an entry or at any depth
      in one, crosses the feedback as it would cross any feedback
      (core's CSVC-5, item 6): the adaptor reads a window of the same
-     type in its place. One cycle after an entry joins, or a window
-     at a depth in one joins or becomes valid, the adaptor's window
-     is given all that the
-     client's held in the cycle before, each value as having arrived
-     one smallest step after it arrived at the client's. In that
-     cycle the dictionary counts as modified,
-     and its delta has for the entry what that of an adaptor with no
-     feedback had one cycle before: for an entry that is a window, no
-     entry where no value arrived (SVC-52, item 5). A value that
-     arrived at the client's window earlier is in no delta. After
-     that the feedback delivers each
-     value that arrives at the client's window, one cycle later, and
-     nothing where a value only leaves: each value leaves the
-     adaptor's window by that window's own rule (TYPE-11), one cycle
-     after it left the client's. So the adaptor reads in each cycle
+     type in its place. Whenever an entry samples a window (SVC-52,
+     item 5), the adaptor receives that sample one smallest step later,
+     even if nothing arrived. It receives all the values held, including
+     any arrival in the sampled cycle, with each arrival time shifted
+     forward by one smallest step. The dictionary counts as modified.
+     The window has no delta, so an entry that is itself a window
+     contributes no update for its key. Each ordinary arrival crosses
+     as an arrival one cycle later. The feedback delivers nothing
+     when a value only leaves. Each value leaves the adaptor's window
+     by that window's own rule (TYPE-11), one cycle after it left
+     the client's. So the adaptor reads in each cycle
      what it would have read with no feedback one cycle before,
      `all_valid` included.
 
@@ -1934,13 +1940,19 @@ through the channel bound at that path (SVC-12). Conformance planned.
   item 5). `count_of` counts the entry from that cycle, and a read of
   the entry's value gives `[1.0, 2.0, 3.0]` there: the entry is
   `all_valid` from its join. From its join on, `book` reads in each
-  cycle what the other adaptor read one cycle before. Expected
-  observation of an
-  exit, for a `publish` of a `rolling_window<f64, 3us, 0s>` served in
-  the same two ways: values that arrive at a client's window at 0us
-  and at 1us leave it at 4us and at 5us. The adaptor that reads
-  through the feedback reads them arrive at 1us and at 2us and leave
-  at 5us and at 6us, and the feedback delivers nothing for either
+  cycle what the other adaptor read one cycle before.
+
+  Now let 4.0 arrive at T and 5.0 at T + 1us instead. The direct
+  entry at T and `book`'s at T + 1us each join with `[2.0, 3.0, 4.0]`
+  and no delta. Each dictionary ticks without an update for that key.
+  The next tick has delta 5.0 at T + 1us and T + 2us respectively.
+
+  For a `publish` of a `rolling_window<f64, 3us, 0s>` served in the
+  same two ways, let the first value arrive at 0us as the client
+  joins and the second at 1us. They leave at 4us and at 5us. The
+  adaptor that reads through the feedback samples the first at 1us
+  with no delta and receives the second as an arrival at 2us. They
+  leave at 5us and at 6us. The feedback delivers nothing for either
   exit. With the client built at 2us instead, its window holding
   both values, that adaptor's entry joins at 3us holding both, as
   having arrived at 1us and at 2us, and they leave it at 5us and at
