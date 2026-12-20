@@ -215,29 +215,43 @@ chapter.
   cycle is one change of the result. The writes of one evaluation
   accumulate into the value the result holds when the evaluation ends,
   and a read of `out` between them gives what the writes so far have
-  made. The result has one delta in the cycle, the net change from what
-  it held before the evaluation to that value, whatever the writes were
-  and in whatever order (core's END-5 gives it for each type). Writes
-  that cancel, a member added and then removed, are in no delta, and an
-  evaluation all of whose writes cancel is no tick. A key, a member, a
-  position or a field that one write removes and a later one sets is one
-  change. No write follows an `invalidate` in one evaluation. After
-  `invalidate(p)`, of `out` or of a place in it, a write that gives a
-  value to `p`, to a part of `p`, or to a whole that holds `p` where the
-  write names `p`, is an error, a `return` with a value among them:
-  after `invalidate(out.b)`, `out.a = 1` is written, and `out.b = 2`,
-  `out = Pair(a: 1, b: 2)` and `out = delta<Pair>(b: 2)` are the error.
+  made. The result has one delta in the cycle, and no delta records the
+  writes one by one. It names what a write of the evaluation gave a
+  value and still holds it when the evaluation ends, with that value,
+  one equal to the value held before among them (TIME-1), and what held
+  a value before the evaluation and holds none after it (core's END-5
+  gives it for each type). What one write adds and a later one removes
+  is not in it. What one write removes and a later one sets again is no
+  error: a dictionary's key, a list's position and a field are then in
+  the delta as set, and a set's member that was held is in it neither
+  as added nor as removed. An evaluation whose writes so leave nothing
+  to publish and change no validity publishes nothing, is no tick, and
+  wakes no reader. No write follows an `invalidate` in one evaluation.
+  After `invalidate(p)`, of `out` or of a place in it, a write that
+  gives a value to `p`, to a part of `p`, or to a whole that holds `p`
+  where the value written gives `p` one, is an error. A complete value
+  gives each part of it a value, and a delta the parts it names. An
+  assignment, a compound one among them, and a `return` with a value
+  are writes, and so is a call that takes the place as a `var` endpoint
+  (FN-15) where it gives a value; a second `invalidate` gives none. For
+  a struct result with the fields `bid` and `ask`: after
+  `invalidate(out.bid)`, `out.ask = 1.0` is written, and
+  `out.bid = 2.0`, `out = Quote(bid: 2.0, ask: 1.0)` and
+  `out = delta<Quote>(bid: 2.0)` are the error.
   The compiler rejects the write (`out.write_after_invalidate`) where it
   and the `invalidate` stand in one handler and every path to the write
   passes the `invalidate`. Any other fails as the program runs, at the
   write (`value.write_after_invalidate`): one after an `invalidate`
-  under an `if` or in an earlier handler of the evaluation (TIME-3), and
-  one of a delta made as the program runs. A write and then an
-  `invalidate` is no error: the place ends not valid, which is the
-  cycle's change, and what was written is not published (core's END-4).
-  To end with one field set and another not valid, the node sets the one
-  and invalidates the other, `out.a = 1` and `invalidate(out.b)` (core's
-  END-11), and the cycle's delta names both (TYPE-16i). In
+  under an `if` or in an earlier handler of the evaluation (TIME-3), one
+  of a delta made as the program runs that names the invalidated part,
+  and one by such a call. A write and then an `invalidate` is no error:
+  the place ends not valid, and what was written is not published
+  (core's END-4). That is the cycle's change where the place was valid
+  before the evaluation. Where it was not, nothing changed, and no
+  reader is woken. To end with one field set and another not valid, the
+  node sets the one and invalidates the other, `out.ask = 1.0` and
+  `invalidate(out.bid)` (core's END-11), and the cycle's delta names
+  both (TYPE-16i). In
   a hook, `return value` and `out = value` take a complete value of the
   result's type T, published whole, or a `delta<T>` (TYPE-16), published as
   that change; so does a source's `yield` (SOURCE-1). The place expects T
@@ -275,8 +289,8 @@ chapter.
   nothing for it (TST-5). A struct, a tuple and a `list<V, N>` are valid where a
   child is (TIME-9), and such a delta of one, `delta<Quote>()`, sets no
   child and removes none: it changes no validity, and is never a tick.
-  A delta that removes a field of a struct or a position of a tuple
-  (TYPE-16i) and leaves a child valid ticks. One that leaves no child
+  A delta that removes a valid field of a struct or a valid position of
+  a tuple (TYPE-16i) and leaves a child valid ticks. One that leaves no child
   valid invalidates the struct or the tuple and is no tick, as of a
   list. One that has no
   child, `tuple<>`, a struct with no field or a `list<V, 0>`, is as an
@@ -285,7 +299,7 @@ chapter.
   `delta<tuple<>>` is `tuple<>` (TYPE-16): `()` is the value and its delta
   alike. A delta whose every
   entry is ignored, the removal of a key, a member or a position that is
-  not held (TYPE-16), names no change too, and ticks only where it makes
+  not held or of a field that is not valid (TYPE-16), names no change too, and ticks only where it makes
   the value valid: `delta<set<i64>>(removed: [9])` on a valid set that
   does not hold 9 is no tick. A collection published whole is published
   as its change from what the result holds. Each entry of a dictionary and

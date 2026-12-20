@@ -621,7 +621,8 @@ and the `...` of a `value_tuple_member` stand for.
      `delta<dict<str, i64>>` are two types, and
      `delta<atomic<list<i64>?>>` and `delta<list<i64>?>` are two.
   2. Such a delta is no T: a held complete value is not a delta, and
-     neither converts to the other.
+     neither converts to the other. A tuple alone is given where its
+     delta is expected (TYPE-16d).
   3. It is atomic: it has properties, none is assigned, and as a
      temporal value it publishes whole, so its own delta is itself.
 
@@ -749,7 +750,7 @@ and the `...` of a `value_tuple_member` stand for.
      `tuple<delta<A>?, delta<B>?>` is a value where a
      `delta<tuple<A, B>>` is expected (EXPR-5): it is that delta's
      `updated`, with nothing removed, as a `delta<V>` is a value where a
-     `delta<V?>` is expected (TYPE-16g).
+     `delta<V?>` is expected (TYPE-16g). It is a widening (GEN-5d).
 
   Accepted illustration and deliberate rejections, complete module:
 
@@ -1065,9 +1066,9 @@ and the `...` of a `value_tuple_member` stand for.
   2. It is named whatever unset it: `invalidate(out.b)` in a hook
      (TIME-7, core's END-11), a delta written with it in `removed`, or
      the connection given for the field becoming not valid (TYPE-4).
-  3. A delta that removes a field or a position and leaves another valid
-     ticks. One that leaves none valid makes the struct or the tuple not
-     valid, and is no tick (TIME-7).
+  3. A delta that removes a valid field or position and leaves another
+     valid ticks. One that leaves none valid makes the struct or the
+     tuple not valid, and is no tick (TIME-7).
   4. A name in a struct's `removed` that is no field of the struct is
      not ignored (TYPE-16h): a [constant](#terms) one rejects
      (`member.unknown`), and one made as the program runs fails the
@@ -1122,19 +1123,27 @@ and the `...` of a `value_tuple_member` stand for.
 
   fn b_trace(tick: i64) -> bool => b_valid(src(tick))
 
+  fn dropped(name: str) -> Pair {
+      when modified(name) { return delta<Pair>(removed: [name]) }
+  }
+
   test delta_struct_removed {
       let gone: set<str> = ["b"]
       assert lost(delta<Pair>(a: 1, removed: ["b"])) == gone
       assert delta<Pair>(a: 1, removed: ["b"]).b == null
       assert eval src(tick: [1, 2]) == [Pair(a: 9, b: 9), delta<Pair>(a: 1, removed: ["b"])]
       assert eval b_trace(tick: [1, 2]) == [true, false]
+      assert raises("value.no_field") {
+          let got = eval dropped(name: ["c"])
+      }
   }
   ```
 
   In cycle 2 `src` sets `a` and unsets `b`, and the cycle's delta names
   both: `a` is 1, and `b` lost its value. `b_valid` reads `b` as not
   valid from then. `both` gives `b` a value and removes it, and
-  `stranger` removes `c`, no field of `Pair`.
+  `stranger` removes `c`, no field of `Pair`. `dropped` makes its delta
+  as the program runs, and its write fails for `"c"`.
 
   Accepted illustration and deliberate rejections, complete module:
 
@@ -1155,8 +1164,26 @@ and the `...` of a `value_tuple_member` stand for.
       return delta<tuple<f64, i64>>(removed: [2])
   }
 
+  fn src(tick: i64) -> tuple<f64, i64> {
+      inject out
+      when {
+          if tick == 1 {
+              out = (9.0, 9)
+          } else {
+              out[0] = 1.0
+              invalidate(out[1])
+          }
+      }
+  }
+
   fn second_valid(pair: tuple<f64, i64>) -> bool {
       when modified(pair) { return valid(pair[1]) }
+  }
+
+  fn second_trace(tick: i64) -> bool => second_valid(src(tick))
+
+  fn dropped(slot: i64) -> tuple<f64, i64> {
+      when modified(slot) { return delta<tuple<f64, i64>>(removed: [slot]) }
   }
 
   test delta_tuple_removed {
@@ -1165,16 +1192,20 @@ and the `...` of a `value_tuple_member` stand for.
       assert lost(delta<tuple<f64, i64>>(updated: (1.0, null), removed: [1])) == gone
       assert lost((1.0, null)) == none
       assert first((1.0, null)) == 1.0
-      assert eval second_valid(pair: [(9.0, 9), delta<tuple<f64, i64>>(updated: (1.0, null), removed: [1])]) == [true, false]
+      assert eval src(tick: [1, 2]) == [(9.0, 9), delta<tuple<f64, i64>>(updated: (1.0, null), removed: [1])]
+      assert eval second_trace(tick: [1, 2]) == [true, false]
+      assert raises("value.index_out_of_range") {
+          let got = eval dropped(slot: [2])
+      }
   }
   ```
 
   `(1.0, null)` is a `tuple<f64?, i64?>`, given where the tuple's delta
-  is expected: its `updated`, with nothing removed. The delta of the
-  second cycle changes position 0 and removes position 1, which
-  `second_valid` then reads as not valid. `both` gives position 1 a
-  value and removes it, and `outside` removes position 2 of a tuple of
-  two.
+  is expected: its `updated`, with nothing removed. In cycle 2 `src`
+  sets position 0 and unsets position 1, and the cycle's delta names
+  both. `second_valid` reads position 1 as not valid from then. `both`
+  gives position 1 a value and removes it, and `outside` removes
+  position 2 of a tuple of two, as `dropped` does as the program runs.
 
 Accepted illustration, complete module:
 
