@@ -439,11 +439,12 @@ and the `...` of a `value_tuple_member` stand for.
   that of `rolling_window<list<i64>?, 3>` gives
   `delta<atomic<list<i64>?>>(value: [1, 2])` for a list and
   `delta<atomic<list<i64>?>>()` for a null.
-  `removed_value` of it gives the V itself, null included, as it is never
-  part of a delta.
+  A departure never contributes to the window's delta. When
+  `removed_value` reports one, it gives the V itself, null included.
   A reader given the held state of a valid window samples it.
   For that reader the window ticks once, counts as modified
-  and wakes its active dependants (TIME-3). The sample has no delta.
+  and wakes its active dependants (TIME-3). The sample has no delta
+  and reports no removal.
   A value arriving in that cycle appears exactly once in the sample,
   even if it is the first or displaces the oldest. A whole read gives
   the held values when the window is `all_valid` (ERR-14). Readers
@@ -456,13 +457,15 @@ and the `...` of a `value_tuple_member` stand for.
   returns that window, the result carries the sample (CTRL-2, CTRL-7,
   CTRL-13). If the child makes a fresh window, its first publication
   is an arrival. A mapped result then has an update for that key.
-  A reader that first selects a valid entry samples its window. This
-  holds even for a fixed key when its entry first appears. Thus a
-  new entry can have an arrival in the dictionary's delta while the
-  reader selecting it has no window delta.
-  Other samples include following a changed reference to a struct
-  with a window field (TIME-10) and joining a `subscribe` stream or a
-  `publish` dictionary (SVC-37, SVC-52). The first delivery of held
+  Whenever a selection or designation brings a reader to a valid
+  window it was not already following, the reader samples it
+  (TIME-10). This includes returning to a window after another
+  selection or an empty designation. Even a constant key or index
+  selects anew when a dictionary entry or a position in a growing
+  list appears or reappears. The collection's delta can thus carry
+  an arrival while the reader selecting the child has no window delta.
+  Other samples include gaining a valid `subscribe` stream and joining
+  a `publish` dictionary (SVC-37, SVC-52). The first delivery of held
   state through a feedback is a sample. A feedback following a window
   from the start delivers its first ordinary arrival as a delta
   (core's CSVC-5).
@@ -474,12 +477,15 @@ and the `...` of a `value_tuple_member` stand for.
   (`payload.unguarded`). A window of a tick count ticks only at an
   arrival or a sample. A place for its delta alone is admitted and
   the read fails with `value.unset_read` at a sample (ERR-14).
-  Core's `removed_value` of a window is the value that left it in the
-  cycle. In a window of a tick count it is the oldest value an arrival
-  pushes out. In one of a duration it is the value that leaves by age,
-  whether or not a value arrives then. It takes its form from its
-  place as `delta_value` does, and gives an `err` where no value left
-  (ERR-14). A read of it whose place is not a `result` rejects for every
+  For a reader already following the window, `removed_value` gives
+  `ok` of the value that left in the cycle. In a window of a tick
+  count this is the oldest value an arrival pushes out. In one of a
+  duration it is the value that leaves by age, whether or not a
+  value arrives then. Where no value left, or for a reader sampling
+  the window in that cycle, `removed_value` gives an `err` coded
+  `value.unset_read` (ERR-14). This holds even when a value is
+  displaced or expires in the sampled cycle.
+  A read of it whose place is not a `result` rejects for every
   window (`payload.unguarded`), since in most cycles no value leaves. A
   node publishes a V to a window, an arrival, and nothing else (TIME-7).
   `valid` of a window is true once it holds a value, fewer than its
@@ -1365,7 +1371,10 @@ fn outside(open: bool, w: rolling_window<i64, 3>) -> i64? => change(selected(ope
 
 For `open: [false, _, _, true, _]` and `w: [1, 2, 3, 4, 5]`, `outside`
 gives `[_, _, _, null, 5]`. The fourth cycle wakes `change`. It can
-read `[2, 3, 4]` as the value, and its delta read gives null. With
+read `[2, 3, 4]` as the value, and its delta read gives null. A
+`removed_value` read of the selected window gives an `err` coded
+`value.unset_read` then and `ok(2)` next. A reader following `w`
+from the start gets `ok(1)` and `ok(2)` in those cycles. With
 `w: [1, 2, 3, _, 4]` the sample holds `[1, 2, 3]` and `outside` gives
 `[_, _, _, null, 4]`. With `w: [_, _, _, 4, 5]`, the first value
 arrives at selection. The sample holds just 4. It is valid, below
@@ -1378,7 +1387,16 @@ at key 1, the dictionary's `updated` gives 4 and then 5 for that
 key. A reader selecting the entry at the fixed key 1 ticks both
 times, first with no window delta and then with delta 5. If the
 child instead returns an outer window as 4 arrives, the dictionary
-ticks with no update for key 1 and then with 5. Conformance planned.
+ticks with no update for key 1 and then with 5.
+
+Accepted observations (TIME-10). With valid windows at keys 1 and 2,
+a key sequence `[1, 2, 1, 1]` samples in the first three cycles.
+The last 1 keeps the same selection and gives no tick of its own.
+At a fixed key 1, removal and reinsertion of the entry give a new
+sample on reinsertion. A reader at index 2 of a growing list of
+windows likewise samples when that position gains a valid window,
+including after the list shrinks to two positions and grows again.
+Conformance planned.
 
 Accepted expression fragments, zoned datetimes (TYPE-2); London's clocks go
 forward an hour at 01:00 UTC on 29 March 2026:

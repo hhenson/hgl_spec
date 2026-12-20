@@ -154,9 +154,10 @@ argument. A result's failure is raised by the place the result is given
   (CTRL-2). A modified endpoint of any other type that admits the
   read gives `ok` in the `result` form.
   `removed_value` of a window is read only where its place expects
-  `result<V, error>`, V the window's value type: it gives `ok` of the
-  value that left the window in the cycle, or that `err` where none left
-  (TYPE-11).
+  `result<V, error>`, V the window's value type. At a sample or where
+  no value left it gives an `err` coded `value.unset_read`. A reader
+  already following the window gets `ok` of the value that left in
+  the cycle, even when another reader samples it (TYPE-11).
 - **ERR-15.** A function that can fail declares `result<T, error>` as its
   result. That result takes its form from its place wherever it is given
   (EXPR-5): what a call of the function gives, what a call of an operator,
@@ -648,7 +649,7 @@ permits the read (TIME-1, TIME-9, FN-16).
 | `outcome` where `T?` is expected, compared with `null` among them where T is not nullable | The same | The T, or null for a failure | None |
 | `parts[i]` where `result<T, error>` is expected | A child of a type with children read when it runs (ERR-14) | `ok` of its value; `err` coded `value.unset_read` for a child that is not valid | None |
 | `delta_value(x)` where `result<delta<T>, error>` is expected | An endpoint (ERR-14) | `ok` of the delta; `err` coded `value.unset_read` where the endpoint has no delta in the cycle | None |
-| `removed_value(x)` | A window, where `result<V, error>` is expected (ERR-14) | `ok` of the value that left; `err` coded `value.unset_read` where none left | `payload.unguarded` elsewhere |
+| `removed_value(x)` | A window, where `result<V, error>` is expected (ERR-14) | `err` coded `value.unset_read` at a sample or where no value left, otherwise `ok` of the value that left | `payload.unguarded` elsewhere |
 | `error(message: text, code: code)` | A `str`, and a `str?` | An `error` | `type.mismatch`; `error_code.unknown` for a `code` written as a string literal that is no accepted code of its module (ERR-4, ERR-16) |
 | `capture(callable, args...)` | A temporal call | `.value` and `.error` connections | `capture.phase`, `capture.output_field` |
 
