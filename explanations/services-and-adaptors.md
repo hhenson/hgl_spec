@@ -507,7 +507,7 @@ struct MyFixLink : FixLinkConnector {
   reset starts the adaptor again with an empty status queue.
 - **Not designed.** Owner (13 Dec): a stream mode, in which requests
   and replies are independent streams with no time-out, waits for a
-  use.
+  use. The decision of 20 Dec on `publish`, below, replaces it.
 
 ## Decisions of 2026-12-20
 
@@ -584,6 +584,63 @@ struct MyFixLink : FixLinkConnector {
   what is offered or assigned to a channel that nothing calls, and the
   calls of a stop and of a reset. The record is on hgl_spec#481 and
   hgl_core#566.
+- **`publish`.** Owner (20 Dec): "There is one more service type we did
+  not discuss, that would be what I propose we call publish. This
+  would be a service that takes a ticking input with no output." And:
+  "No keys (if we need that we can accept a dict), but requestor id's
+  would make sense. The implementation is similar to request reply and
+  resolves the pending item we had for streaming request/reply. I.e.
+  not required anymore, replaced with publish, where the impl will
+  support requestor_id and the stream to publish. How the impl decides
+  to combine the independent requestors is the impl's problem to
+  resolve." An adaptor serves it, as it serves every service: "the pub
+  is connected to an adaptor impl, this will receive the publish
+  inputs as input and can connect the stream as it seems fit, so from
+  an adaptor impl it may not connect it to a sink, it may be to a
+  compute node or a connector or a sink." It has no queue and no
+  back-pressure: "If there is a need for back-pressure this should be
+  part of the service design, not a framework feature. The graph will
+  only proceed one tick at a time, back pressure is an implementation
+  issue (i.e. if we pass the inputs over to a connector)", and "if not
+  there is no possibility to backup." This replaces the stream mode of
+  13 Dec, which is not designed. Owner (20 Dec, on five points of the
+  first text): it is declared `publish audit(event: Event)`, and a
+  client writes `audit(event)` as a statement (SVC-51). Its parameter
+  is of any temporal type, and the adaptor reads each tick as it is
+  published (SVC-54). The adaptor reads `audit.event`, a
+  `dict<requestor_id, Event>`, "as per other services": the member
+  takes the parameter's name, and no fixed word (SVC-52). A client has
+  an entry from its first valid value, and the entry leaves when the
+  client goes away (SVC-55). What is published reaches the adaptor in
+  the same cycle, or one cycle later through a feedback where an
+  output of the same adaptor depends on it, as for a `subscribe` and a
+  `request` (SVC-53). Core's CSVC-44 to CSVC-47 give the run's part.
+  Of the temporal types only a `signal` is kept out: it is the value
+  of no entry of a dictionary and has no delta (SVC-54). A
+  `rolling_window` is published. Owner (20 Dec), on one that crosses a
+  feedback: "The simplest way I can think of is replication, i.e. a
+  feedback accepts the delta (the additions) and forwards them on to
+  the source adaptor of the feedback, where it implements the window
+  with the same settings (it will run one engine tick behind as per
+  design), and we only need to enter the addition change (which is
+  possible). The removals will be natural as per the standard
+  implementation of the window protocol." (SVC-53, item 7; core's
+  CSVC-5.) Owner (20 Dec), on what the far end has of the values a
+  window held before it first crossed: "A feedback in hgraph uses the
+  copy_input -> output logic to prepare itself, this would sample the
+  state initially and then copy the deltas. This means that asked the
+  delta it would say nothing (it the state did not tick), but asked
+  the value it would hold [1.0, 2.0, 3.0], we need to follow the same
+  behaviour whenever we hit these window sampled type issues. We
+  can't show the "delta" as a value, we can mark the dependencies as
+  ticked, but delta returns nothing when there is no actual "tick" on
+  windows. This is a compromise, but the best solution I can think of
+  unless anyone disagrees with the assessment." So the far window is
+  given what the near one held, counts as modified and has no delta
+  (TYPE-11). Owner (20 Dec), on giving each sampled value as having
+  arrived one smallest step after it arrived at the near window, which
+  keeps the far window one step behind in its exits and in
+  `all_valid`: "yes that makes sense (the time-shift)".
 
 
 ## Rules this touches

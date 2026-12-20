@@ -99,7 +99,8 @@ chapter.
   the nodes it depends on, and the least where it depends on none. A cycle
   evaluates nodes in rank order, and the order of two nodes of one rank is
   undefined. A feedback is an edge whose value is delivered in the cycle
-  after the one it is published in: for its rank a node does not depend
+  after the one it is published in, a `rolling_window` in it as core's
+  CSVC-5 says: for its rank a node does not depend
   on what reaches it through one. No source text writes a feedback
   (EXPR-4). The run inserts one where a service's timing requires it and
   nowhere else (SVC-23, SVC-24), and core schedules the cycle that

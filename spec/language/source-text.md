@@ -129,8 +129,9 @@ endpoint delta error
   `case`, `default`, `in`, `each`, `without`, `unbounded`, `properties`,
   `associative`, `commutative`, `identity`, `suppress_warning`, and
   `timeout`;
-  `feed`, `subscribe`, `request`, `channel`, and `adaptor`, each where a
-  top-level item of a file begins, after `export` and, for `adaptor`,
+  `feed`, `subscribe`, `request`, `publish`, `channel`, and `adaptor`,
+  each where a top-level item of a file begins, after `export` and,
+  for `adaptor`,
   after `native` there too, and `adaptor` where a declaration of a test
   begins, after `export` there too (TST-1), and only where a name
   follows the word,
