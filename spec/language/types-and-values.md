@@ -427,10 +427,10 @@ and the `...` of a `value_tuple_member` stand for.
   window takes at most one value a cycle, so each value leaves in a cycle
   of its own, and an exit and an arrival in one cycle are one tick. When
   the last value leaves, the window is empty.
-  A window's delta (TYPE-16) is the value that arrived in the cycle, and
-  is read before the window is `all_valid` as after. That of a window of
-  a nullable V is `delta<atomic<V>>`: the nullable's own delta,
-  `delta<f64?>`, for a scalar V, and the atomic's optional,
+  A reader following arrivals sees the value that arrived in the cycle
+  as the window's delta (TYPE-16), even before the window is `all_valid`.
+  For a nullable V the delta is `delta<atomic<V>>`. This is the nullable's
+  own delta, `delta<f64?>`, for a scalar V, and the atomic's optional,
   `delta<atomic<list<i64>?>>`, for a composite one. It holds what
   arrived, a null among them, so that a null that arrives is told from no
   change where the delta is a struct's field, a tuple's position or a
@@ -439,38 +439,56 @@ and the `...` of a `value_tuple_member` stand for.
   that of `rolling_window<list<i64>?, 3>` gives
   `delta<atomic<list<i64>?>>(value: [1, 2])` for a list and
   `delta<atomic<list<i64>?>>()` for a null.
-  `removed_value` of it gives the V itself, null included, as it is never
-  part of a delta. In a cycle in which a
-  value only leaves a window of a duration, the window ticks and has no
-  delta: `delta_value` of it there gives an `err` where its place takes a
-  `result`, and null where its place takes a `delta<T>?` (ERR-14). In
-  the cycle its branch starts a window, of a duration or of a tick
-  count, counts as modified and has no delta either, a value arriving
-  then or not (CTRL-2), and `delta_value` of it gives the same there.
-  A reader that is given a window by what it holds, and not by a value
-  that arrives, has it as a branch that starts has it: the window
-  counts as modified, what it holds is read as its value, and it has
-  no delta, since no held value is a delta. It is so at a branch's
-  start (CTRL-2), at the join of an entry of a `publish`'s dictionary
-  (SVC-52, item 5), and at a feedback's first delivery of a window
-  (core's CSVC-5). At the last two a value that arrives with what is
-  held is the window's delta, as at a branch's start it is not.
-  In no other cycle is a temporal value that has a delta (TYPE-16), as
-  a `signal` has not, modified with no
-  delta. A read of the delta of a window of a
-  duration whose place is neither rejects (`payload.unguarded`): an
-  arrival may be missing at its tick, and a place for the delta alone has
-  nothing to hold then. One of a window of a tick count is
-  not rejected: away from the three places named above it ticks only
-  at an arrival. Where its reader is given it by what it holds, that read
-  gives the value that arrives with what is held, where one is its
-  delta, and where none is it finds no delta, and fails with
-  `value.unset_read` (ERR-14). Core's `removed_value` of a
-  window is the value that left it in the cycle: in one of a tick count,
-  the oldest an arrival pushes out; in one of a duration, the one that
-  leaves by age, a value arriving then or not. It takes its form from its
-  place as `delta_value` does, and gives an `err` where no value left
-  (ERR-14). A read of it whose place is not a `result` rejects for every
+  A departure never contributes to the window's delta. When
+  `removed_value` reports one, it gives the V itself, null included.
+  A reader given the held state of a valid window samples it.
+  For that reader the window ticks once, counts as modified
+  and wakes its active dependants (TIME-3). The sample has no delta
+  and reports no removal.
+  A value arriving in that cycle appears exactly once in the sample,
+  even if it is the first or displaces the oldest. A whole read gives
+  the held values when the window is `all_valid` (ERR-14). Readers
+  already following the window get that arrival as their delta.
+  This applies wherever a window is sampled, at any depth. Its parent
+  counts as modified and has a delta with no update for that child
+  (CTRL-2, ERR-14).
+  A branch samples a valid outer window when it starts, including one
+  that becomes valid in that cycle. If the branch or a mapped child
+  returns that window, the result carries the sample (CTRL-2, CTRL-7,
+  CTRL-13). If the child makes a fresh window, its first publication
+  is an arrival. A mapped result then has an update for that key.
+  Whenever a selection or designation brings a reader to a valid
+  window it was not already following, the reader samples it
+  (TIME-10). This includes returning to a window after another
+  selection or an empty designation. A constant key selects an entry
+  when it appears or reappears. A constant index selects a position
+  when a growing list brings it into bounds. The collection's delta
+  can carry an arrival while the reader selecting the child has no
+  window delta.
+  The same selection rule applies to a `subscribe` client (SVC-37).
+  A present key can select a window before it is valid. If the
+  selection stays the same, the first ordinary arrival keeps its delta.
+  A `publish` entry samples valid windows on each join (SVC-52).
+  The first delivery of held state through a feedback is a sample.
+  A feedback following a window from the start delivers its first
+  ordinary arrival as a delta (core's CSVC-5).
+  A window of a duration also ticks without a delta when a value only
+  leaves it. At either tick without a delta, `delta_value` gives an `err`
+  where its place takes a `result` and null where it takes a `delta<T>?`
+  (ERR-14).
+  A place for the delta alone rejects a duration window's delta
+  (`payload.unguarded`). A window of a tick count ticks only at an
+  arrival or a sample. A place for its delta alone is admitted and
+  the read fails with `value.unset_read` at a sample (ERR-14).
+  For a reader already following the window, `removed_value` gives
+  `ok` of the value that left in the cycle. In a window of a tick
+  count this is the oldest value an arrival pushes out. In one of a
+  duration it is the value that leaves by age, whether or not a
+  value arrives then. Where no value left, or for a reader sampling
+  the window in that cycle, `removed_value` gives an `err` coded
+  `value.unset_read` (ERR-14). This holds even when a value is
+  displaced or expires in the sampled cycle.
+  A read of it whose place is not a `result` rejects for every
   window (`payload.unguarded`), since in most cycles no value leaves. A
   node publishes a V to a window, an arrival, and nothing else (TIME-7).
   `valid` of a window is true once it holds a value, fewer than its
@@ -479,10 +497,9 @@ and the `...` of a `value_tuple_member` stand for.
   tick count, Min values; of a duration, values whose arrival times, from
   the oldest held to the newest, span at least Min. A minimum of `0s` is
   held by the first value, and an empty window is not all valid, whatever
-  its minimum. So a window of a duration becomes all valid only at an
-  arrival, or at a feedback's first delivery of it, where what it is
-  given spans its minimum (core's CSVC-5), and may stop being all valid
-  at an exit. A window's value, read
+  its minimum. A reader can first see an all valid window at an
+  arrival or at a sample that holds the minimum. A window of a duration
+  may stop being all valid at an exit. A window's value, read
   in a hook or given to a lifted helper (FN-12), is a `list<V>` of the
   values held, oldest first.
   A read of it before the window is `all_valid` fails with
@@ -1337,6 +1354,58 @@ plain read of the delta of a window of a duration, and the same in
 `departure`, a plain read of `removed_value` (TYPE-11,
 `payload.unguarded`). With the window of ticks the first is admitted,
 and the second rejects still. Conformance is planned.
+
+Accepted illustration, complete module (TYPE-11, CTRL-13). A reader
+outside a branch observes the selected window.
+
+```hgl
+module examples.window_sample
+
+fn selected(open: bool, w: rolling_window<i64, 3>) -> rolling_window<i64, 3> {
+    if open { w }
+}
+
+fn change(w: rolling_window<i64, 3>) -> i64? {
+    when modified(w) { return delta_value(w) }
+}
+
+fn outside(open: bool, w: rolling_window<i64, 3>) -> i64? => change(selected(open, w))
+```
+
+For `open: [false, _, _, true, _]` and `w: [1, 2, 3, 4, 5]`, `outside`
+gives `[_, _, _, null, 5]`. The fourth cycle wakes `change`. It can
+read `[2, 3, 4]` as the value, and its delta read gives null. A
+`removed_value` read of the selected window gives an `err` coded
+`value.unset_read` then and `ok(2)` next. A reader following `w`
+from the start gets `ok(1)` and `ok(2)` in those cycles. With
+`w: [1, 2, 3, _, 4]` the sample holds `[1, 2, 3]` and `outside` gives
+`[_, _, _, null, 4]`. With `w: [_, _, _, 4, 5]`, the first value
+arrives at selection. The sample holds just 4. It is valid, below
+its minimum, and `outside` gives `[_, _, _, null, 5]`.
+
+Accepted observations (CTRL-2, CTRL-7). A fresh window made in a
+child receives 4 and then 5. A reader following that window from
+the start gets deltas 4 and 5. If the child produces a new entry
+at key 1, the dictionary's `updated` gives 4 and then 5 for that
+key. A reader selecting the entry at the fixed key 1 ticks both
+times, first with no window delta and then with delta 5. If the
+child instead returns an outer window as 4 arrives, the dictionary
+ticks with no update for key 1 and then with 5.
+
+Accepted observations (TIME-10). With valid windows at keys 1 and 2,
+a key sequence `[1, 2, 1, 1]` samples in the first three cycles.
+The last 1 keeps the same selection and gives no tick of its own.
+At a fixed key 1 the reader samples again on reinsertion of the entry.
+A reader at index 2 samples when a growing list brings that index
+into bounds with a valid window, including after shrinking to two
+positions and growing again. If position 2 is already selected but
+its window is invalid, an arrival of 4 gives delta 4. Clearing it
+without shrinking the list leaves it selected, so a later arrival
+of 8 gives delta 8. Likewise, if a selected struct has a valid
+`tag: i64` and an invalid `prices: rolling_window<f64, 3>`, the first
+arrival of 4.0 at `prices` gives the field delta 4.0 and the struct
+delta includes `prices: 4.0`.
+Conformance planned.
 
 Accepted expression fragments, zoned datetimes (TYPE-2); London's clocks go
 forward an hour at 01:00 UTC on 29 March 2026:

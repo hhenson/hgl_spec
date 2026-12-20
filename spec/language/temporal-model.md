@@ -119,10 +119,10 @@ chapter.
   An explicit `modified()` also subscribes to every temporal input and
   requires at least one of them to have published this cycle.
   `modified(a, b)` subscribes to the named inputs and requires a publication
-  on at least one of them. An input that counts as modified as its branch
-  starts (CTRL-2), and a window of a duration that a value leaves
-  (TYPE-11), each wake the node and satisfy these tests as a publication
-  on it does. Invalidation of an active or passive input never
+  on at least one of them. An input that counts as modified when its
+  branch starts (CTRL-2), a sampled window and a duration window at an exit
+  (TYPE-11) each satisfy these tests and wake an active reader as a
+  publication does. Invalidation of an active or passive input never
   satisfies a modification test for that input.
   Passivating an input removes it as a wake source. If a probe wakes the
   node in a cycle when passive `data` publishes, `when modified(data)`
@@ -567,18 +567,30 @@ chapter.
   until the result is given a live designation. Where the result is given
   the live designation it holds, that gives the reader no tick: it goes on
   observing the endpoint, a publication of it in that cycle included.
-  A child that core's temporal candidate reads from a structural
-  dictionary or list, by a key or an index that is a connection or by a
-  constant index below zero of a list that grows (GEN-21), is observed
-  the same way. An ordinary reader of the read observes the child the
-  key or the index then selects as the reader above observes the
-  endpoint designated. Another child coming to be selected, as the key
-  or the index ticks or as the collection changes under one that does
-  not, `xs[-1]` as `xs` grows, is the result coming to designate another
-  endpoint. A key or an index that is not valid, or that selects no
-  child of a dictionary or of a list that grows, is the result given the
-  empty designation. An index that is a connection and is outside a
-  `list<V, N>` is no designation: it fails the read (GEN-21).
+  An ordinary reader observes a child selected by core's temporal
+  candidate as it observes a designated endpoint (GEN-21a). For
+  structural dictionaries and growing lists this holds whether the
+  key or index is constant or is itself a connection. For fixed lists
+  it holds when the index is a connection. An invalid key or index,
+  a missing key or an index outside a growing list gives the empty
+  designation.
+  An index that is a connection and is outside a `list<V, N>` fails
+  the read (GEN-21b).
+  A selection's designation can change when the key or index changes
+  or becomes valid, when a dictionary entry appears or reappears,
+  or when a growing list brings an index into bounds or shifts it
+  to another position, as with `xs[-1]` when `xs` grows.
+  When a selection or a `ref` result first designates an endpoint or
+  changes to it from another endpoint or the empty designation, the
+  reader ticks with its held state if the endpoint is valid. The
+  reader samples every valid window at any depth in that state,
+  whether it observes the endpoint itself or projects a child
+  (TYPE-11, FN-16).
+  Setting or clearing the value of an in-bounds list position does
+  not by itself change the designation (TIME-1). While the reader
+  follows the same endpoint, an ordinary arrival that makes a window
+  valid keeps its delta. The window may be the endpoint itself or a
+  child at any depth.
   In a node, a `ref` parameter is passive to what it designates: a
   publication of that endpoint does not wake the node and satisfies no
   test of the parameter, and the endpoint operations given the parameter
