@@ -716,8 +716,11 @@ Local source/native declaration matching is defined in the native chapter.
   with the code `binding.immutable`.
   `out = items[idx]` designates as `return items[idx]` does, and is
   rejected where the `return` would be; otherwise `out` of a `ref` result
-  is as a `ref` parameter is: the endpoint operations take it,
-  `delta_value` aside, and a read of its value rejects.
+  is as a `ref` parameter is, but that it is the node's own result
+  (TIME-9): the endpoint operations take it, `delta_value` and `modified`
+  aside, and a read of its value rejects. `modified(out)` rejects as it
+  does for any result (`out.tick_read`), and `delta_value(out)` with
+  `ref.read`; so it is of a place in it.
 - **FN-17.** A parameter may take a function, so that a declaration
   calls or composes what its caller chooses. The function is fixed
   where the call is compiled, and is no value.

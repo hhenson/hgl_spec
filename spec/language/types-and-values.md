@@ -750,7 +750,11 @@ and the `...` of a `value_tuple_member` stand for.
      `tuple<delta<A>?, delta<B>?>` is a value where a
      `delta<tuple<A, B>>` is expected (EXPR-5): it is that delta's
      `updated`, with nothing removed, as a `delta<V>` is a value where a
-     `delta<V?>` is expected (TYPE-16g). It is a widening (GEN-5d).
+     `delta<V?>` is expected (TYPE-16g). It is a widening (GEN-5d). A
+     result's `return`, `out = value` and `yield`, and a trace's cell
+     (TST-5), expect the tuple, and take as its delta a value that is no
+     such tuple (TIME-7): a `tuple<f64?, i64?>`, written out or held,
+     is so given to a `tuple<f64, i64>` result.
 
   Accepted illustration and deliberate rejections, complete module:
 
@@ -932,8 +936,10 @@ and the `...` of a `value_tuple_member` stand for.
      that null in a delta's place always means that nothing was
      published there, and a published null is its empty form,
      `delta<i64?>()` or `delta<atomic<list<i64>?>>()`.
-  2. In a tuple's position or a struct's field, null leaves the position
-     or the field as it was, and `delta<i64?>()` sets it to null, as
+  2. In a position of a tuple's `updated` or in a struct's field, null
+     leaves the position or the field as it was where `removed` does not
+     name it, and where it does the position or the field lost its
+     value (TYPE-16i). `delta<i64?>()` sets it to null, as
      `delta<atomic<list<i64>?>>()` does.
   3. A `delta<V>` is a value where a `delta<V?>` is expected, as a T is
      where a `T?` is (TYPE-14).
@@ -1065,7 +1071,8 @@ and the `...` of a `value_tuple_member` stand for.
      valid after it.
   2. It is named whatever unset it: `invalidate(out.b)` in a hook
      (TIME-7, core's END-11), a delta written with it in `removed`, or
-     the connection given for the field becoming not valid (TYPE-4).
+     the connection given for the field or the position becoming not
+     valid (TYPE-5, EXPR-8).
   3. A delta that removes a valid field or position and leaves another
      valid ticks. One that leaves none valid makes the struct or the
      tuple not valid, and is no tick (TIME-7).
@@ -1182,6 +1189,14 @@ and the `...` of a `value_tuple_member` stand for.
 
   fn second_trace(tick: i64) -> bool => second_valid(src(tick))
 
+  fn partial(tick: i64) -> tuple<f64, i64> {
+      inject out
+      when {
+          let half: tuple<f64?, i64?> = (1.0, null)
+          if tick == 1 { out = (9.0, 9) } else { out = half }
+      }
+  }
+
   fn dropped(slot: i64) -> tuple<f64, i64> {
       when modified(slot) { return delta<tuple<f64, i64>>(removed: [slot]) }
   }
@@ -1194,6 +1209,7 @@ and the `...` of a `value_tuple_member` stand for.
       assert first((1.0, null)) == 1.0
       assert eval src(tick: [1, 2]) == [(9.0, 9), delta<tuple<f64, i64>>(updated: (1.0, null), removed: [1])]
       assert eval second_trace(tick: [1, 2]) == [true, false]
+      assert eval partial(tick: [1, 2]) == [(9.0, 9), (1.0, null)]
       assert raises("value.index_out_of_range") {
           let got = eval dropped(slot: [2])
       }
@@ -1203,7 +1219,11 @@ and the `...` of a `value_tuple_member` stand for.
   `(1.0, null)` is a `tuple<f64?, i64?>`, given where the tuple's delta
   is expected: its `updated`, with nothing removed. In cycle 2 `src`
   sets position 0 and unsets position 1, and the cycle's delta names
-  both. `second_valid` reads position 1 as not valid from then. `both`
+  both. `second_valid` reads position 1 as not valid from then. In
+  cycle 2 `partial` gives `out`, which expects a `tuple<f64, i64>`, a
+  held `tuple<f64?, i64?>`: it is no such tuple, and is taken as the
+  delta (TIME-7), so position 0 is set and position 1 keeps its 9. The
+  expectation's `(1.0, null)` is that delta too. `both`
   gives position 1 a value and removes it, and `outside` removes
   position 2 of a tuple of two, as `dropped` does as the program runs.
 
