@@ -689,9 +689,12 @@ Local source/native declaration matching is defined in the native chapter.
   window that is a child of a `ref` parameter or of `out`
   of a `ref` result, a field of a struct given by `ref`, is set aside as
   `delta_value` is: a read of it there rejects with `ref.read`.
-  Where a read rejects with `ref.read`, that is its only code. Neither
-  admission (TIME-1, TIME-4, TIME-5) nor the place of the read (TYPE-11)
-  is checked.
+  In a handler's condition, in its body or in `stop`, `ref.read` is the
+  only code for these reads. In `start` a read of a `ref` parameter or
+  a child of one rejects with `input.lifecycle` alone (TIME-5), and a
+  read of `out` or a place in it with `out.lifecycle` alone (TIME-7).
+  None of these reads is checked for admission (TIME-1, TIME-4, TIME-5)
+  or for the place of the read (TYPE-11).
   A `return` to a `ref` result is given an expression that names an
   endpoint: a temporal input of the node, `ref` or not, or a child of one,
   `items[idx]`. Returning a whole `ref` parameter samples its current
@@ -721,9 +724,9 @@ Local source/native declaration matching is defined in the native chapter.
   rejected where the `return` would be; otherwise `out` of a `ref` result
   is as a `ref` parameter is, but that it is the node's own result
   (TIME-9): the endpoint operations take it, `delta_value` and `modified`
-  aside, and a read of its value rejects. `modified(out)` rejects as it
-  does for any result (`out.tick_read`), and `delta_value(out)` with
-  `ref.read`; so it is of a place in it.
+  aside, and a read of its value rejects. In a `when` or in `stop`,
+  `modified(out)` rejects as it does for any result (`out.tick_read`),
+  and `delta_value(out)` with `ref.read`. The same holds for a place in it.
 - **FN-17.** A parameter may take a function, so that a declaration
   calls or composes what its caller chooses. The function is fixed
   where the call is compiled, and is no value.
@@ -1438,8 +1441,8 @@ Local source/native declaration matching is defined in the native chapter.
   endpoint operation of core given a parameter there, `valid(floor)` or
   `delta_value(floor)`, rejects (`endpoint.argument`, TIME-9), and one
   given a `ref` parameter as any other: `delta_value(low)` of a
-  `ref low` has that code in a condition, and `ref.read` in a hook,
-  where the operation may stand. The
+  `ref low` has that code in an `expect` condition, and `ref.read`
+  in a `when` or in `stop`. The
   code is a string literal that is an accepted code of the module
   (`error_code.unknown`, ERR-16), and a line that lists none is
   incomplete (`syntax.expected_token`). An `expect` takes no part in selection

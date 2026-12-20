@@ -972,7 +972,7 @@ fn reads(quote: Quote, ref low: Quote) -> Quote {
         # expect-error(phase, "payload.unguarded")
         let incoming: result<i64, error> = delta_value(quote.prices)
         # expect-error(phase, "payload.unguarded")
-        let price: i64 = out.bid
+        let price: i64 = quote.bid
     }
 }
 
@@ -1002,7 +1002,7 @@ test own_tick {
 `book` and `changed` read the tick of their own result between two
 writes, and reject. In `reads`, no guard can admit `delta_value(out.prices)`
 (TIME-9), and no `result` place can admit `removed_value(low.prices)`
-(FN-16). Only the reads of `quote.prices` and `out.bid` reject for lack
+(FN-16). Only the reads of `quote.prices` and `quote.bid` reject for lack
 of a guard (TIME-1).
 
 `raised` reads `out` after its write, when it holds `step`, and the cycle
