@@ -531,6 +531,21 @@ struct MyFixLink : FixLinkConnector {
   queue. The example's channel is then written with the result
   `atomic<Msg>`, whose delta is the message, so that `msgs` stays a
   list of messages.
+- **Everything sent is a delta.** Owner (20 Dec), of a stub that is
+  given `a: 1` and then `b: 1`: "a burst would have seen a:1, b:1
+  then so would have a normal non-burst reader." What a stub assigns
+  arrives as its deltas, and no arrival replaces the value that a
+  result holds: a plain reader and a reader of `burst` are given the
+  same deltas. A service that is to replace a value sends the
+  removals. A native adaptor's queue then holds deltas only: a whole
+  value that is offered is held as its full delta, and collapses with
+  the deltas beside it as any delta does.
+- **An offer at the bound.** Owner (20 Dec): "We can't be sure it will
+  collapse and so we have to assume it won't." A delta offered when
+  the queue is at its bound is refused or waits, as any offer there,
+  whether or not it would collapse. Of a bound of one, the owner:
+  "a queue of length 1 (blocking) is effectively delta by delta and
+  they never collapse. The collapsing queue is obviously different."
 - **`max_burst`.** Owner (20 Dec): it is not compared with the default
   bound. A larger value is accepted and never reached.
 - **Status.** Owner (20 Dec): a native adaptor gets a terminal `failed`
