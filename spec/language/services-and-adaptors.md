@@ -1050,15 +1050,21 @@ through the channel bound at that path (SVC-12). Conformance planned.
   3. It is the only member that the name of a served `publish` gives,
      and nothing is assigned to that name: `audit = x` rejects. The
      parameter may be named `status`, which SVC-48 keeps from a
-     channel's parameter: `status` is a member of a channel alone.
+     channel's parameter: for `publish audit(status: i64)`,
+     `audit.status` is the dictionary. The status of a link is a
+     member of a channel alone (SVC-17).
   4. When a client has an entry is SVC-55's. Core's CSVC-44 gives the
      same type.
   5. An entry that is a `rolling_window` ticks in a cycle in which a
      value only leaves it, and may join in a cycle in which no value
      arrives at it (SVC-55, item 1). In both cycles the dictionary
-     counts as modified and its delta names no entry for it, and what
-     the window holds is read as its value (TYPE-11, CTRL-2). SVC-53,
-     item 7, says what of it crosses a feedback.
+     counts as modified and its delta names no entry for it (TYPE-11,
+     CTRL-2). A read of the entry's value reads all that the window
+     holds where the entry is `all_valid`, and fails as any read of a
+     window before that does (`value.unset_read`, TYPE-11). So it
+     fails for a window that holds less than its minimum: one that
+     exits have emptied, and one that joins with fewer values.
+     SVC-53, item 7, says what of it crosses a feedback.
 - **SVC-55.** A client of a `publish` has an entry of the `publish`'s
   dictionary (SVC-52) while its argument is valid (TIME-1), and none
   while it is not. Nothing else of a client reaches the adaptor.
@@ -1179,10 +1185,12 @@ through the channel bound at that path (SVC-12). Conformance planned.
      what it assigns, whatever that tick leaves unset. For a struct
      `Pair` that has two fields, `a` and `b`, each an `i64`, a stub
      whose result ticks `delta<Pair>(a: 1)` in one cycle and
-     `delta<Pair>(b: 2)` in the next makes two arrivals, as a native
-     adaptor that offers the two does, and after the first the call's
-     result holds no `b`. So the call alone and `burst` are given the
-     same deltas: where the
+     `delta<Pair>(b: 2)` in the next makes two arrivals, and after the
+     first the call's result holds no `b`. So does a native adaptor
+     that offers the two, where a cycle takes the first before the
+     second is accepted: one accepted while the first is pending may
+     collapse into it (item 8). So the call alone and `burst` are
+     given the same deltas: where the
      dictionary that an HGL adaptor assigns gains `"a"` in one cycle
      and `"b"` in a later one, the call alone ticks with each, and the
      members of `burst`'s lists are those two deltas. An arrival
@@ -1899,22 +1907,31 @@ through the channel bound at that path (SVC-12). Conformance planned.
   `seen` depends on `recent.prices`, so `book` reads it through a
   feedback. Expected observation: a client is built at T, in a child
   that a temporal `if` builds, with a window that already holds 1.0,
-  2.0 and 3.0, and 4.0 arrives at that window at T + 2us. The
-  smallest step is 1us (core's CRUN-3).
+  2.0 and 3.0, and 4.0, 5.0, 6.0 and 7.0 arrive at that window at
+  T + 2us, T + 3us, T + 4us and T + 5us. The smallest step is 1us
+  (core's CRUN-3).
 
-  | Cycle | An adaptor that serves `recent` alone reads | `book` reads |
+  | Cycle | The entry of an adaptor that serves `recent` alone | The entry of `book` |
   | --- | --- | --- |
-  | T | The entry joins, and holds 1.0, 2.0 and 3.0 | Nothing |
-  | T + 2us | The entry holds 2.0, 3.0 and 4.0 | Nothing |
-  | T + 3us | No tick | The entry joins, and holds 4.0 |
+  | T | Joins, and holds 1.0, 2.0 and 3.0 | None |
+  | T + 2us | Holds 2.0, 3.0 and 4.0 | None |
+  | T + 3us | Holds 3.0, 4.0 and 5.0 | Joins, and holds 4.0 |
+  | T + 4us | Holds 4.0, 5.0 and 6.0 | Holds 4.0 and 5.0 |
+  | T + 5us | Holds 5.0, 6.0 and 7.0 | Holds 4.0, 5.0 and 6.0 |
 
-  The two read the same once three values have arrived after the
-  join. Expected observation of an exit, for a `publish` of a
-  `rolling_window<f64, 3us, 0s>` served in the same two ways: values
-  that arrive at a client's window at 0us and at 1us leave it at 4us
-  and at 5us. The adaptor that reads through the feedback reads them
-  arrive at 1us and at 2us and leave at 5us and at 6us, and the
-  feedback delivers nothing for either exit. Conformance planned.
+  Until T + 5us `book`'s entry is valid and not `all_valid`: `book`
+  counts it, and a read of its value fails (SVC-52, item 5). From
+  T + 5us, three values having arrived after the join, the entry
+  holds in each cycle what the other adaptor's held one cycle
+  before. Expected observation of an
+  exit, for a `publish` of a `rolling_window<f64, 3us, 0s>` served in
+  the same two ways: values that arrive at a client's window at 0us
+  and at 1us leave it at 4us and at 5us. The adaptor that reads
+  through the feedback reads them arrive at 1us and at 2us and leave
+  at 5us and at 6us, and the feedback delivers nothing for either
+  exit. At its second exit each entry ticks and is left valid, empty
+  and not `all_valid`, and a read of its value fails. Conformance
+  planned.
 - **SVC-39.** A run's graph has no cycle of connections once every
   feedback of SVC-23 and SVC-24 is in place. The graph judged is the
   whole of it: the entry's and each bound adaptor's, with each client
