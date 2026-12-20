@@ -19,7 +19,7 @@ short reading of that rule and adds none.
 | Path | A compile-time `str` that names one instance of an interface | SVC-3 |
 | Instance | An interface, with its generic arguments, at one path, or at none: its default instance | SVC-3 |
 | Bound | Of an instance: an adaptor that a `bind` names serves it | SVC-11 |
-| Arrival | What enters a run through a channel: a delta of its result type, which for a scalar, and for an atomic that is not nullable, is the value. One may stand for several that a native adaptor offered (SVC-16, items 7 and 8) | SVC-16, SVC-19 |
+| Arrival | What enters a run through a channel: a delta of its result type, which for a scalar, and for an `atomic<V>` whose V is not nullable, is the value. One may stand for several that a native adaptor offered (SVC-16, items 7 and 8) | SVC-16, SVC-19 |
 | Pending | Of an arrival: held, on a native adaptor's queue or by the run, and not yet delivered | SVC-16, SVC-20 |
 | Answered | Of a request: it has its one response, its adaptor's or its time-out's | SVC-7 |
 | Atomic | Of an argument: of a type whose connection has no children, `atomic<V>` or a type that is its own `atomic`, so that it is never a part of a value | SVC-42, TYPE-9 |
@@ -109,8 +109,8 @@ also declares the structs `Tick`, `Order`, `Ack` and `Msg`, the graphs
 is all that one cycle sends, or that one arrival brings: it holds a
 list of orders or of replies, each with its request's [key](#terms),
 and the keys of `quotes` that joined and that left. The channel's
-result is an `atomic<Msg>`: each arrival is one whole message, and the
-delta of an `atomic<Msg>` is the message (TYPE-16), so the list that
+result is an `atomic<Msg>`: each arrival is a delta of an
+`atomic<Msg>`, which is the message (TYPE-16), so the list that
 `burst` gives is of the messages that arrived (SVC-16).
 `outbound` makes one `Msg` in a cycle, of every request that joined
 `place.requests` in it, with its key, and of the changes of the keys in
@@ -697,7 +697,7 @@ through the channel bound at that path (SVC-12). Conformance planned.
      the adaptor serves (SVC-13, item 4): nothing would take it, and
      core has the instance hold none (CSVC-39). A call in a child
      that is not selected still names its instance, whose arrivals
-     gather meanwhile (SVC-40).
+     are still held meanwhile (SVC-40, item 4, core's CSVC-19).
 - **SVC-10.** An adaptor is a declared unit,
   `adaptor name{options} serves a, b, c { ... }`, whose body is one graph
   that serves every interface it names: one implementation may serve
@@ -948,7 +948,13 @@ through the channel bound at that path (SVC-12). Conformance planned.
      `"a"` in one cycle and `"b"` in a later one, the call alone ticks
      with each, and the members of `burst`'s lists are those two deltas.
      No arrival replaces what a result holds: what serves a channel
-     removes what is to go, by a delta that names it. `burst` applies no
+     removes what is to go, by a delta that names it. An HGL adaptor's
+     graph does so wherever the connection it assigns loses a part:
+     published whole as `{"a": 1}` and then as `{"b": 2}`, that
+     connection drops `"a"` (TIME-7), so the second arrival sets `"b"`
+     and removes `"a"`, and both readers end with `{"b": 2}`, as the
+     connection does. A native adaptor that offers those two whole
+     values removes nothing (item 8). `burst` applies no
      member to anything and keeps no value of R: what the members change
      is for the graph that reads the list to apply. `burst` has this one
      form, and a take publishes at most one list. It admits an R that
@@ -980,8 +986,9 @@ through the channel bound at that path (SVC-12). Conformance planned.
      another type collapses, a scalar's and an atomic's among them: each
      value of such a type that is accepted is an arrival. No delta joins
      an arrival that was pending when a cycle under way began (core's
-     CSVC-20, item 6). The arrivals that an HGL adaptor makes are held
-     by the run, on no such queue, and none collapses (core's CSVC-12).
+     CSVC-20, item 6). No arrival that an HGL adaptor makes collapses:
+     collapsing is the queue's, and an HGL adaptor has none (core's
+     CSVC-12).
      Under `conflate` arrivals merge instead, conflict or none, until
      the call takes them (core's CSVC-11). No form merges as it takes.
      The plain call takes one arrival in a cycle, and it and `conflate`
@@ -1134,8 +1141,9 @@ through the channel bound at that path (SVC-12). Conformance planned.
      CSVC-20). At the bound no offer is accepted, that of a delta that
      would collapse among them. So collapsing needs room on the queue:
      under `max_pending: 1` one pending arrival fills the queue, and
-     each delta is delivered as it was offered, none collapsed. One that
-     is refused, or that waits, counts for nothing. Item 4 has the
+     each delta that is accepted is an arrival of its own, none
+     collapsed. An offer that is refused, or that waits, counts for
+     nothing. Item 4 has the
      exception for `conflate`.
   4. Where the `bind` writes no `max_pending`, as the model's
      `fix_socket` at `"venue.b"` writes none, the queue has core's
@@ -1496,10 +1504,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
   An HGL adaptor makes an arrival only where what it assigns has a
   whole value to read (SVC-36), and so none for a tick that leaves a
   field unset, where a native adaptor may offer such a delta and its
-  call takes it (SVC-16, item 8). A call sends, and a
-  tick makes an arrival, only where the call's argument, or the
-  connection an HGL adaptor assigns, has a whole value to read (SVC-36,
-  core's CSVC-20). SVC-40 says what a call in a temporal child sends.
+  call takes it (SVC-16, item 8). A call sends only where its
+  argument has a whole value to read (SVC-36, core's CSVC-20). SVC-40 says what a call in a temporal child sends.
 - **SVC-39.** A run's graph has no cycle of connections once every
   feedback of SVC-23 and SVC-24 is in place. The graph judged is the
   whole of it: the entry's and each bound adaptor's, with each client

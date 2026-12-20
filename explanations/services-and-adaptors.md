@@ -539,7 +539,10 @@ struct MyFixLink : FixLinkConnector {
   same deltas. A service that is to replace a value sends the
   removals. A native adaptor's queue then holds deltas only: a whole
   value that is offered is held as its full delta, and collapses with
-  the deltas beside it as any delta does.
+  the delta before it and with later deltas, as any delta does. Under
+  `conflate` too it merges as its full delta and replaces nothing.
+  This replaces, for a stub, "a whole value arrives as a full delta"
+  above: a stub's arrival is the delta of what it assigns.
 - **An offer at the bound.** Owner (20 Dec): "We can't be sure it will
   collapse and so we have to assume it won't." A delta offered when
   the queue is at its bound is refused or waits, as any offer there,
@@ -566,8 +569,8 @@ struct MyFixLink : FixLinkConnector {
   in which responses are delivered, how a request's entry is published,
   what a value sent gives what serves the channel, the cancelling of a
   removed client's requests, the cycle of a setting that a stub makes,
-  the offers of an adaptor whose channel nothing calls, and the calls
-  of a stop and of a reset. The record is on hgl_spec#481 and
+  what is offered or assigned to a channel that nothing calls, and the
+  calls of a stop and of a reset. The record is on hgl_spec#481 and
   hgl_core#566.
 
 
