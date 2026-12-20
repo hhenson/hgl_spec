@@ -368,10 +368,12 @@ let px_b = quotes{path: "venue.b"}("ABC")
   a graph.
 - **SVC-31.** Owner: the implementation has the options as fields, a start, a
   stop, and, where the channel has an input (SVC-14), one entry for it.
-  Where the channel has an output it is given a way to send a value of the
-  output type into the run. Owner (review): the run calls start, stop and the
-  input entry one at a time, and none of them may block; the channel
-  contract passes no handle to HGL. Owner (review): a trying send and
+  Where the channel has an output it is given a way to send into the run.
+  What it sends is a delta of the output type, the value for a scalar and
+  for an atomic that is not nullable (20 Dec, "Everything sent is a
+  delta" below). Owner (review): the run calls start, stop and the input entry one at a time,
+  and none of them may block; the channel contract passes no handle to
+  HGL. Owner (review): a trying send and
   setting the status may be called from any thread, and a blocking send
   from any thread but one the run is calling start, stop or the input entry
   on; after stop they do nothing; a failed start fails the run's start
@@ -544,9 +546,11 @@ struct MyFixLink : FixLinkConnector {
   whose values are to replace one another declares an atomic result:
   each arrival is then the value, and none collapses with another. A
   stub follows TIME-7 as any node does: where its connection is
-  published whole, the tick's delta carries the removals. A stub can
-  make any arrival a native adaptor can, a delta that leaves a field
-  unset among them. The rule of 13 Dec, that a stub's tick is an
+  published whole, the tick's delta carries the removals. Each
+  tick of what a stub assigns is an arrival, whatever it leaves unset.
+  A publication that changes nothing is no tick (TIME-7) and makes
+  none, where a native adaptor's offer of a delta that names nothing is
+  an arrival. The rule of 13 Dec, that a stub's tick is an
   arrival only where it leaves a whole value to read, is dropped for
   arrivals, and stays for what a call sends. This replaces "a whole
   value arrives as a full delta" above.
