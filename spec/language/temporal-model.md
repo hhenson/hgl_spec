@@ -219,21 +219,28 @@ chapter.
   records the writes one by one. The delta is given by what the result
   held before the evaluation and what it holds after it, and by one
   thing more for what carries a value (core's END-5 gives it for each
-  type). Each of a result that publishes whole, a dictionary's key, a
-  list's or a tuple's position and a field is in it as set, with its
+  type). Each of the result, a dictionary's key, a list's or a tuple's
+  position and a field that publishes whole is in it as set, with its
   last value, where a write of the evaluation gave it a value and it
   holds one when the evaluation ends: a value equal to the one held
-  before counts (TIME-1). A key, a position or a field is in it as removed where it
-  held a value before the evaluation and holds none after it. A set's
-  member is in it as added where the set did not hold it before and
-  holds it after, as removed where the set held it before and does not
-  hold it after, and else not at all. So what was not held before, and
-  one write adds and a later one removes, is not in the delta. Added
-  again after that, it is: a valid empty set given 2, losing 2 and given
-  2 again publishes `added: [2]`. What one write removes and a later one
-  sets again is no error: a dictionary's key, a list's or a tuple's
-  position and a field are then in the delta as set, and a set's member
-  that was held before is in it neither as added nor as removed. An
+  before counts (TIME-1). One that has parts of its own is in it with
+  its own delta, by these same cases, where that names a change: a
+  dictionary's key whose `Pair` has `a` set to 1 and loses a valid `b`
+  carries `delta<Pair>(a: 1, removed: ["b"])` (TYPE-16c). A key, a
+  position or a field is in it as removed where it held a value before
+  the evaluation and holds none after it. A set's member is in it as
+  added where the set did not hold it before and holds it after, as
+  removed where the set held it before and does not hold it after, and
+  else not at all. So what was not held before, and one write adds and
+  a later one removes, is not in the delta. Added again after that, it
+  is: a valid empty set given 2, losing 2 and given 2 again publishes
+  `added: [2]`. What one write removes and a later one sets again is no
+  error. Where it is still held when the evaluation ends, a
+  dictionary's key, a list's or a tuple's position and a field are in
+  the delta as set, and a set's member that was held before is in it
+  neither as added nor as removed. Removed once more, it is in the
+  delta as removed: a set that held 2, losing 2, given 2 and losing it
+  again publishes `removed: [2]`. An
   evaluation whose writes so leave nothing to publish and change no
   validity publishes nothing, is no tick, and wakes no reader. Validity
   is part of what the result holds: a set that was not valid, given a
@@ -245,8 +252,8 @@ chapter.
   that holds `p` is that error where the value written gives `p` one. A
   complete value gives a value to each part it has. A delta gives one
   to what it sets, and none to what it names in `removed` or leaves
-  out; one given to a `list<V>`, a dictionary or a set that is not valid
-  makes it valid and empty whatever it names, and so gives it one. An
+  out. One that names no change makes a wholly invalidated `list<V>`,
+  dictionary or set valid and empty, and so gives it one. An
   assignment, a compound one among them, and a `return` with a value
   are writes, and so is a call that takes the place as a `var` endpoint
   (FN-15) where it gives a value; a second `invalidate` gives none. For
@@ -261,25 +268,27 @@ chapter.
   (`out.write_after_invalidate`) where it and the `invalidate` stand in
   one handler, every path to it passes the `invalidate`, and what is
   written shows that it gives `p` or a part of `p` a value, whatever
-  the program decides as it runs. That takes two things. No index or
-  key that is no constant (UNIT-13) decides whether the place written
-  and `p` meet. And the value gives that value whatever it holds: a
-  complete value, to the place it is given to and to each part its
-  type always has, as a `Quote` has its `bid`, and not to what a
-  `Quote?`, a `list<V>` or a dictionary may leave out; a delta written
-  out, `delta<T>(...)`, where no entry that is no
-  [constant](types-and-values.md#terms) decides it, and no held delta;
-  a compound assignment, to its place and to nothing else. Any other fails as the program runs,
-  at the write (`value.write_after_invalidate`): one after an
-  `invalidate` under an `if` or in an earlier handler of the evaluation
-  (TIME-3), one that what is written does not show, and one by such a
-  call. A write and
-  then an `invalidate` is no error: the place ends not valid, and what
-  was written is not published (core's END-4). That is the cycle's
-  change where the place was valid before the evaluation. Where it was
-  not, the place has not changed, and the two wake no reader of it;
-  what else the evaluation writes is published as it is. To end with
-  one field set and another not valid, the node sets the one and
+  the program decides as it runs. That takes two things. What is
+  written fixes that the place written and `p` meet: no index or key
+  that is no constant (UNIT-13) decides it, and no index that counts
+  from the end of a list that grows (EXPR-7), as `out[-1]` does after
+  `invalidate(out[0])`. And the value gives that value whatever it
+  holds: a complete value, to the place it is given to and to each
+  part its type always has, as a `Quote` has its `bid`, and not to what
+  a `Quote?`, a `list<V>` or a dictionary may leave out; a delta
+  written out, `delta<T>(...)`, where no entry that is no
+  [constant](types-and-values.md#terms) and no entry's value that may
+  be null decides it, and no held delta; a compound assignment, to its
+  place and to nothing else. Any other fails as the program runs, at
+  the write (`value.write_after_invalidate`): one after an `invalidate`
+  under an `if` or in an earlier handler of the evaluation (TIME-3),
+  one that what is written does not show, and one by such a call. A
+  write and then an `invalidate` is no error: the place ends not valid,
+  and what was written is not published (core's END-4). That is the
+  cycle's change where the place was valid before the evaluation. Where
+  it was not, the place has not changed, and the two wake no reader of
+  it; what else the evaluation writes is published as it is. To end
+  with one field set and another not valid, the node sets the one and
   invalidates the other, `out.ask = 1.0` and `invalidate(out.bid)`
   (core's END-11), and the cycle's delta names `ask` as set and, where
   `bid` was valid before the evaluation, `bid` as removed (TYPE-16i). In
@@ -474,8 +483,11 @@ chapter.
   delta, and what it is, is settled when the evaluation ends (TIME-7),
   so `delta_value` and `modified` reject for `out` and for a place in it
   (`out.tick_read`), in a handler's condition, in its body and in
-  `stop`, and `removed_value` of the node's own window result rejects
-  with them. `out` of a `ref` result is no exception for `modified`.
+  `stop`, and `removed_value` of a window that is `out` or a place in
+  it rejects with them. That is the code whatever place the read stands
+  in: what TYPE-11 asks of the place of a window's `delta_value` and
+  `removed_value` (`payload.unguarded`) it asks of a read that is none
+  of these. `out` of a `ref` result is no exception for `modified`.
   `delta_value` of it or of a place in it, and `removed_value` of a
   window that is a child of it, reject as FN-16 has them (`ref.read`):
   a reference has no delta in any evaluation. `last_modified(out)`
