@@ -1,13 +1,7 @@
 # Services and adaptors
 
-Status: SVC-1 to SVC-25, SVC-27 to SVC-42 and SVC-44 are agreed.
-SVC-43 and SVC-46 to SVC-49 are proposed: SVC-43, a binding with the name
-of an interface or of the alias one is written through; SVC-46, how the
-two forms of `burst` are written;
-SVC-47, how a reset of a stopped adaptor is written; SVC-48, a name
-that no channel's parameter takes; and SVC-49, how an HGL adaptor sets
-the status of a channel it serves. No rule has the ID
-SVC-26 or SVC-45.
+Status: SVC-1 to SVC-25, SVC-27 to SVC-44 and SVC-47 to SVC-49 are
+agreed. No rule has the ID SVC-26, SVC-45 or SVC-46.
 The [design note](../../explanations/services-and-adaptors.md) gives the
 reasons.
 
@@ -25,7 +19,7 @@ short reading of that rule and adds none.
 | Path | A compile-time `str` that names one instance of an interface | SVC-3 |
 | Instance | An interface, with its generic arguments, at one path, or at none: its default instance | SVC-3 |
 | Bound | Of an instance: an adaptor that a `bind` names serves it | SVC-11 |
-| Arrival | A value that enters a run through a channel | SVC-16, SVC-19 |
+| Arrival | What enters a run through a channel: a delta of its result type, which for a scalar, and for an `atomic<V>` whose V is not nullable, is the value. One may stand for several that a native adaptor offered (SVC-16, items 7 and 8) | SVC-16, SVC-19 |
 | Pending | Of an arrival: held, on a native adaptor's queue or by the run, and not yet delivered | SVC-16, SVC-20 |
 | Answered | Of a request: it has its one response, its adaptor's or its time-out's | SVC-7 |
 | Atomic | Of an argument: of a type whose connection has no children, `atomic<V>` or a type that is its own `atomic`, so that it is never a part of a value | SVC-42, TYPE-9 |
@@ -72,9 +66,11 @@ bind_target = ( IDENTIFIER | qualified_name ), [ generic_arguments ],
 interface_reference = ( IDENTIFIER | qualified_name ), [ generic_arguments ],
                       operator_configuration ;
 output_assignment = ( IDENTIFIER | qualified_name ), "=", expression ;
+status_assignment = ( IDENTIFIER | qualified_name ), ".", member_name,
+                    "=", expression ;
 ```
 
-`callable_name` and `qualified_name` are in
+`callable_name`, `qualified_name` and `member_name` are in
 [units and names](units-and-names.md), `configuration_parameters` in
 [functions](functions-and-phases.md), `generic_parameters`,
 `generic_arguments` and `requires_clause` in
@@ -87,7 +83,10 @@ receiving form (SVC-16) and a member read through an interface's name
 are written with the productions of expressions. An `output_assignment`
 is a statement of an adaptor's body whose name resolves to an interface
 the adaptor serves (SVC-10, UNIT-10): `ticks = x` is then one, and no
-`assignment` (EXPR-3). The
+`assignment` (EXPR-3). A statement of the form of a
+`status_assignment` is one where its name resolves to an interface,
+and SVC-49 says which are accepted: the `status` of a channel that
+the adaptor serves. The
 first braces of a `bind_statement` are the options of `bind` itself
 (SVC-20), and those after the name the adaptor's (SVC-11).
 
@@ -98,18 +97,20 @@ first braces of a `bind_statement` are the options of `bind` itself
 | `feed` | No input, one shared output | Any number |
 | `subscribe` | A stream for each key; equal keys share one | Any number |
 | `request` | One request, one correlated response | Any number |
-| `channel` | The link to the outside: at most one input and one output | One, in an adaptor |
+| `channel` | The link to the outside: at most one input and one output | At most one, an adaptor |
 | `adaptor ... serves ...` | An HGL graph that implements interfaces | |
 | `native adaptor ... serves ...` | Target code that implements a `channel` | |
 | `bind ... [at "path"]` | Chooses an implementation; in applications and tests only | |
 
-Accepted illustration, a fragment of a module `examples.market`, which
-also declares the structs `Tick`, `Order`, `Ack` and `Msg`, the graphs
-`outbound`, `ticks_of`, `quotes_of` and `acks_of`, and an entry
-`strategy` that it exports. A `Msg`
-is all that one cycle sends, or that one arrival brings: it holds a
-list of orders or of replies, each with its request's [key](#terms),
-and the keys of `quotes` that joined and that left.
+Accepted illustration, a fragment of a module `examples.market`, with
+the bodies of its graphs and of its entry `strategy` left out. A `Msg`
+is all that one cycle sends, or that one arrival brings: it holds
+orders or replies, each with its request's [key](#terms), the keys of
+`quotes` that joined and that left, and the ticks and prices that
+came. The channel's
+result is an `atomic<Msg>`: each arrival is a delta of an
+`atomic<Msg>`, which is the message (TYPE-16), so the list that
+`burst` gives is of the messages that arrived (SVC-16).
 `outbound` makes one `Msg` in a cycle, of every request that joined
 `place.requests` in it, with its key, and of the changes of the keys in
 use. `quotes_of` reads both of its arguments: it gives an entry for each
@@ -123,7 +124,46 @@ export feed ticks() -> Tick
 export subscribe quotes(symbol: str) -> f64
 export request place{timeout: duration = 5s}(order: atomic<Order>) -> response<atomic<Order>, Ack>
 
-channel fix_channel(send: Msg) -> Msg
+channel fix_channel(send: Msg) -> atomic<Msg>
+
+struct Tick {
+    symbol: str
+    price: f64
+}
+
+struct Order {
+    symbol: str
+    quantity: i64
+    price: f64
+}
+
+struct Ack {
+    accepted: bool
+}
+
+struct Sent {
+    key: tuple<requestor_id, request_id>
+    order: Order
+}
+
+struct Reply {
+    key: tuple<requestor_id, request_id>
+    ack: Ack
+}
+
+struct Msg {
+    orders: list<Sent>
+    replies: list<Reply>
+    joined: set<str>
+    left: set<str>
+    ticks: list<Tick>
+    prices: dict<str, f64>
+}
+
+fn outbound(requests: dict<tuple<requestor_id, request_id>, atomic<Order>>, keys: set<str>) -> Msg { /* body left out */ }
+fn ticks_of(msgs: atomic<list<Msg>>) -> Tick { /* body left out */ }
+fn quotes_of(msgs: atomic<list<Msg>>, keys: set<str>) -> dict<str, f64> { /* body left out */ }
+fn acks_of(msgs: atomic<list<Msg>>) -> dict<tuple<requestor_id, request_id>, result<Ack, error>> { /* body left out */ }
 
 export adaptor fix serves ticks, quotes, place {
     let msgs = burst(fix_channel(outbound(place.requests, quotes.keys)))
@@ -133,9 +173,12 @@ export adaptor fix serves ticks, quotes, place {
 }
 
 export native adaptor fix_socket{host: str, port: i64} serves fix_channel
+
+export fn strategy() -> i64 { /* an entry that calls the services; body left out */ }
 ```
 
-Accepted illustration, an application over it, which binds the adaptor
+Accepted illustration, an application over [`examples.market`](#model),
+which binds the adaptor
 and its channel twice, once at the default instance and once at a path:
 
 ```hgl
@@ -151,9 +194,9 @@ bind market::fix_socket{host: "fix-b.example", port: 9876} at "venue.b"
 run market::strategy()
 ```
 
-Accepted illustration, a fragment of a graph of that module, with
-`order` a connection of `atomic<Order>`. A client calls a service as it
-calls a function:
+Accepted illustration, a fragment of a graph of [`examples.market`](#model),
+which declares `ticks`, `quotes` and `place`, with `order` a connection
+of `atomic<Order>`. A client calls a service as it calls a function:
 
 ```hgl
 let last = ticks()
@@ -365,7 +408,7 @@ through the channel bound at that path (SVC-12). Conformance planned.
   marker type names a request: the parameter's type is the request's
   own (SVC-42).
 
-  Expected observation, in `examples.services.desk` below, with
+  Expected observation, in [`examples.services.desk`](#timing), with
   `doubled` bound to an adaptor that answers each request three cycles
   after it reads it: a client's argument publishes 4, and 4 again in
   the next cycle. They are two requests with two keys, both outstanding
@@ -421,7 +464,7 @@ through the channel bound at that path (SVC-12). Conformance planned.
   however the adaptor published them, one by one or together, is
   delivered in a later cycle, which core schedules (CSVC-7). No adaptor
   publishes the response of a time-out, so SVC-22 and SVC-24 give it no
-  cycle. Core proposes the cycle that delivers one, and the cycle of
+  cycle. Core gives the cycle that delivers one, and the cycle of
   each response that waits (CSVC-27). The order in which the responses
   that wait are delivered is not guaranteed: the run makes a light best
   effort at the order their requests were sent, and a program relies on
@@ -529,16 +572,21 @@ through the channel bound at that path (SVC-12). Conformance planned.
   `subscribe`'s key are [atomic](#terms) (SVC-42): each tick of one
   gives a whole value, and none is a part of a request or of a key.
   Everything else that is sent goes by a channel: a tick of a channel
-  call's argument, or of what an HGL adaptor assigns to a channel, that
-  leaves the connection no whole value to read (TIME-1) sends nothing
-  and makes no arrival, and is no failure. The next tick that leaves a
-  whole value crosses (core's CSVC-20). Core says how a value that
-  crosses is carried: as a delta value, which for an atomic is the
-  value.
+  call's argument that leaves the connection no whole value to read
+  (TIME-1) sends nothing, and is no failure. The next tick that leaves
+  a whole value is sent (core's CSVC-20). That is so whatever serves
+  the channel: a native adaptor's entry for what is sent takes a value
+  of the parameter's type (core's CSVC-9), and an HGL adaptor reads the
+  same. This rule is of what a call sends, and of nothing that comes
+  back. An arrival is a delta of the result type, and no such test is
+  made of it: a tick of what an HGL adaptor assigns is an arrival
+  whatever it leaves unset, as a native adaptor's offer is (SVC-16,
+  item 7).
 
-  Accepted illustration, bounded fragment: with
-  `struct Pair { a: i64, b: i64 }` and `channel pairs(send: Pair)`, the
-  argument of the adaptor's call `pairs(pair)` publishes
+  Accepted illustration, bounded fragment: with a struct `Pair` that
+  has two fields, `a` and `b`, each an `i64`, and
+  `channel pairs(send: Pair)`, the argument of the adaptor's call
+  `pairs(pair)` publishes
   `delta<Pair>(a: 1)` in one cycle and `delta<Pair>(b: 2)` in the next.
   The first cycle sends nothing. The second sends one value,
   `Pair(a: 1, b: 2)`. Conformance planned.
@@ -557,7 +605,7 @@ through the channel bound at that path (SVC-12). Conformance planned.
      with that value in the cycle it joins, the stream publishing then
      or not.
 
-  Accepted illustration, in `examples.services.desk` below, with
+  Accepted illustration, in [`examples.services.desk`](#timing), with
   `fn both(a: i64, b: i64) -> i64 => scaled(a) + scaled(b)` added:
   `eval both(a: [3], b: [_, _, 3])` is `[_, _, 60]`. The second client
   joins the key 3 in the third cycle, where `desk` publishes nothing:
@@ -606,8 +654,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
      held in a `result<Resp, error>`, and the result types of a `feed`
      and of a `subscribe` are not narrowed here.
 
-  Accepted illustration, bounded fragments, for
-  `struct Pair { a: i64, b: i64 }`:
+  Accepted illustration, bounded fragments, for a struct `Pair` that
+  has two fields, `a` and `b`, each an `i64`:
   `subscribe held(key: atomic<Pair>) -> i64`, whose adaptor reads
   `held.keys` as a `set<Pair>`,
   `request summed{timeout: duration = 1s}(pair: atomic<Pair>) -> response<atomic<Pair>, i64>`,
@@ -633,14 +681,16 @@ through the channel bound at that path (SVC-12). Conformance planned.
   | `feed ticks() -> T` | Nothing | A connection of T |
   | `subscribe quotes(symbol: K) -> V` | `quotes.keys`, a set of K's [value type](#terms): the keys in use | A dictionary from that type to V: the stream of each key |
   | `request place(order: Req) -> response<Req, Resp>` | `place.requests`, a dictionary of the outstanding requests, each the value of an entry under its [key](#terms) | A dictionary of outcomes under the same keys: an entry is the response of its request |
-  | `channel wire(send: S) -> R`, served in HGL (SVC-28) | What is sent on it, a connection of S | A connection of R: each tick is one arrival (SVC-25), but for a tick that leaves no whole value (item 7) |
+  | `channel wire(send: S) -> R`, served in HGL (SVC-28) | What is sent on it, a connection of S | A connection of R: each tick is one arrival (SVC-25), but where no call names the instance (item 7) |
 
   1. A key is in `keys` while one client or more holds it. A key that
      the dictionary has and `keys` has not reaches no client.
   2. A request is outstanding from when it is sent until it is
-     [answered](#terms), by the adaptor or by its time-out (SVC-7), and
-     then leaves `requests`. The adaptor learns of a time-out as that
-     removal.
+     [answered](#terms), by the adaptor or by its time-out (SVC-7), or
+     is cancelled, its client removed (item 4). Its entry then leaves
+     `requests`, and core gives the cycle, which may be the one after
+     (CSVC-15, CSVC-25, CSVC-36). The adaptor learns of a time-out,
+     and of a cancellation, as that removal.
   3. A response is taken where its entry ticks, for the request whose
      key the entry has. One for a key that is not outstanding is
      dropped, and is no failure: a reply that comes after its request
@@ -650,7 +700,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
      its own, and core gives none twice (CSVC-14). The run takes an
      entry by its key and knows nothing of where the adaptor had the
      outcome from. Matching what comes back from outside with a key is
-     the adaptor's graph's: in the model the key goes out with each
+     the adaptor's graph's: in [`examples.market`](#model) the key goes
+     out with each
      order and comes back with its reply.
   4. A client in a child that a temporal `if`, a `switch` or a `map`
      builds (CTRL-2, CTRL-7) joins when the child is built and leaves
@@ -659,8 +710,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
      the adaptor sees as it sees a time-out, as a removal, and no
      response is delivered to a removed child. A request whose
      time-out is due in the cycle of the removal has timed out (core's
-     CSVC-28). Core proposes the cycles, and that a reply whose entry
-     ticks in the cycle of the removal is not taken (CSVC-36). A `feed`
+     CSVC-28). Core gives the cycles, and has a reply whose entry
+     ticks in the cycle of the removal not taken (CSVC-36). A `feed`
      has nothing to join or leave.
   5. `requestor_id` and `request_id` are core's opaque types: a value
      of either is compared and held in a key, and a program neither
@@ -669,7 +720,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
      `request_id`, and a request's key is the tuple of the two. The
      request is the value of its entry and part of no key, so its type
      is any that SVC-42 admits. `map` over `requests` gives an adaptor
-     each request, as `desk` below reads them, and what it answers may
+     each request, as `desk` of [`examples.services.desk`](#timing) reads them,
+     and what it answers may
      hold the request. Core gives the types of `requests` and of the
      dictionary assigned for a `request`,
      `dict<tuple<requestor_id, request_id>, Req>` and
@@ -677,17 +729,23 @@ through the channel bound at that path (SVC-12). Conformance planned.
      (CSVC-6).
   6. An adaptor that serves a channel reads nothing where the channel
      has no parameter, and assigns nothing where it has no result type
-     (SVC-14). SVC-32 gives the member it reads through. SVC-49
-     proposes a status that it may assign all the same.
-  7. A value crosses a channel whole (SVC-36, core's CSVC-20), which
-     excepts the table's "each tick": a tick that leaves the assigned
-     connection no whole value to read (TIME-1) is no arrival, and
-     such a tick of a channel call's argument sends nothing (SVC-25).
-     Core proposes that a value sent is published to what an HGL
-     adaptor reads as a `return` of it is (TIME-7), and that one which
-     leaves nothing to publish, an empty list sent after an empty list,
-     is given to nothing that serves the channel, native or HGL
-     (CSVC-33).
+     (SVC-14). SVC-32 gives the member it reads through. It may
+     assign a status all the same (SVC-49).
+  7. A call sends a value whole (SVC-36, core's CSVC-20): a tick of a
+     channel call's argument that leaves it no whole value to read
+     (TIME-1) sends nothing (SVC-25).
+     A value sent is published to what an HGL adaptor reads as a
+     `return` of it is (TIME-7), and one which leaves nothing to
+     publish, an empty list sent after an empty list, is given to
+     nothing that serves the channel, native or HGL (core's CSVC-33).
+     No such test is made of what the adaptor assigns: each tick of it
+     is an arrival, that tick's delta, whatever it leaves unset
+     (SVC-16, item 7). The table's "each tick" has one exception.
+     A tick is no arrival where no call names the instance that
+     the adaptor serves (SVC-13, item 4): nothing would take it, and
+     core has the instance hold none (CSVC-39). A call in a child
+     that is not selected still names its instance, whose arrivals
+     are still held meanwhile (SVC-40, item 4, core's CSVC-19).
 - **SVC-10.** An adaptor is a declared unit,
   `adaptor name{options} serves a, b, c { ... }`, whose body is one graph
   that serves every interface it names: one implementation may serve
@@ -706,7 +764,9 @@ through the channel bound at that path (SVC-12). Conformance planned.
      for a `request` (SVC-9). The name of a channel the body calls gives
      `status` (SVC-17). Any other member rejects, but for those that
      SVC-32 and SVC-33 give, and so does a member read through the
-     name of an interface the adaptor neither serves nor calls. Such a
+     name of an interface the adaptor neither serves nor calls. The
+     `status` of a channel that the adaptor serves is assigned, and is
+     not read (SVC-49). Such a
      read binds no candidate of `getattr_` (GEN-19c).
   4. `name = expression` assigns the output of the served interface
      `name`, a connection of the type SVC-9 gives it. The name is
@@ -715,13 +775,16 @@ through the channel bound at that path (SVC-12). Conformance planned.
      `market::ticks = ...` (UNIT-2).
   5. That statement is an `output_assignment`, and no assignment of
      EXPR-3: the name is no binding and no place. It is the left side
-     of nothing else, takes no index, member or compound operator
-     there, and is read only through its members (item 3).
+     of nothing else and takes no index, member or compound operator
+     there, but for the `status` of a channel that the adaptor serves
+     (SVC-49), and is read only through its members (item 3).
      This item and item 3 are for a name that resolves to the interface
-     (UNIT-10). Where a binding of the adaptor hides it (UNIT-12),
-     `ticks = 2` is EXPR-3's assignment to that binding, `ticks.keys`
-     reads the binding, and the output is left unassigned (item 6).
-     SVC-43 proposes that no binding does.
+     (UNIT-10). No binding of the adaptor hides a name that `serves`
+     writes alone (SVC-43). One that is written only qualified is left
+     to a binding: where an adaptor serves `market::ticks` and declares
+     a local `ticks`, `ticks = 2` is EXPR-3's assignment to that local
+     and `ticks.keys` reads it, and `market::ticks = x` assigns the
+     output.
   6. Each served interface's output is assigned exactly once, a served
      channel's with no result type aside (SVC-9). One never assigned, or
      assigned twice, rejects. SVC-38 says where the assignment
@@ -778,7 +841,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
       the one instantiation they give, in use or not: it is checked
       where the `bind` is written (SVC-3b).
 
-  Deliberate rejections, in the application of the model: with
+  Deliberate rejections, in the application of [`examples.market`](#model),
+  `examples.market.live`: with
   `bind market::fix at "venue.b"` left out, `quotes{path: "venue.b"}`
   is called and not bound (admission); a second `bind market::fix`
   serves `ticks` twice at the default instance (admission);
@@ -793,13 +857,14 @@ through the channel bound at that path (SVC-12). Conformance planned.
   A channel call in its body that writes no `path` names the channel's
   instance at the path the adaptor is bound at, the default instance
   where it is bound at none, and one that writes a `path` names that
-  instance. In the model, `fix` at `"venue.b"` sends and receives
+  instance. In [`examples.market`](#model), `fix` at `"venue.b"` sends
+  and receives
   through the `fix_socket` bound at `"venue.b"`.
 - **SVC-38.** The assignment of an output (SVC-10) is a statement of
   the adaptor's body itself, and stands in no block inside it: one in a
   branch of an `if`, in a case of a `switch` or in the body of a loop
   rejects.
-- **SVC-43.** Proposed: in an adaptor nothing hides the name of an
+- **SVC-43.** In an adaptor nothing hides the name of an
   interface it serves or of a channel its body calls, nor an import
   alias that one of them is written through (UNIT-2). No generic
   parameter or option of the adaptor, and no binding of its body, takes
@@ -822,7 +887,7 @@ through the channel bound at that path (SVC-12). Conformance planned.
      written alone, and is left to a binding. The alias before it is
      not.
 
-  Proposed illustrations, deliberate rejections, bounded fragments, in
+  Deliberate rejections, bounded fragments, in
   an adaptor that serves `ticks` and `quotes` and calls `wire`:
   `adaptor a{ticks: i64 = 1} serves ticks`, an option; `var ticks = 1`
   and `let quotes = other` in the body, locals;
@@ -856,11 +921,15 @@ through the channel bound at that path (SVC-12). Conformance planned.
      one there, and says what is counted then.
   3. A client never holds a channel: it goes through a `feed`, a
      `subscribe` or a `request` of an adaptor that calls it.
-  4. An instance of a channel has one caller, the graph of one bound
-     adaptor. Admission fails where two call one instance. Each binding
-     of an adaptor is a graph of its own, and so is each instantiation
-     of a generic one (SVC-3b): two of one declaration that call one
-     instance fail as two adaptors do.
+  4. An instance of a channel has at most one caller, the graph of
+     one bound adaptor. Admission fails where two call one instance.
+     Each binding of an adaptor is a graph of its own, and so is each
+     instantiation of a generic one (SVC-3b): two of one declaration
+     that call one instance fail as two adaptors do. An instance that
+     is bound and that nothing calls is admitted, and what serves it
+     is started all the same (SVC-11, item 10). Nothing takes from
+     it: core has it hold no arrival, whatever a native adaptor
+     offers to it or an HGL adaptor assigns (CSVC-39).
 - **SVC-14.** A `channel` has at most one input and at most one output.
   The adaptor that calls it chooses how to carry several kinds of
   message, by an enum or a struct. A channel with no input is called
@@ -872,13 +941,14 @@ through the channel bound at that path (SVC-12). Conformance planned.
   serves it (SVC-30), and the way it is received to the adaptor that
   calls it (SVC-16).
 - **SVC-16.** The adaptor that calls a channel chooses how its
-  [arrivals](#terms) are received, where it writes the call.
+  [arrivals](#terms) are received, where it writes the call. The table
+  writes the forms for the `fix_channel` of [`examples.market`](#model).
 
   | Use | Delivery | Type, for an output type R |
   | --- | --- | --- |
-  | `fix_channel(x)` | One group of arrivals in a cycle: one arrival, or the deltas that are taken together with it (item 8). Each group in a later cycle than the one before | R |
-  | `burst(fix_channel(x))` | All that is [pending](#terms), once in a cycle, in arrival order | `atomic<list<R>>` |
-  | `conflate(fix_channel(x))` | The pending arrivals as one when the cycle runs: the most recent whole value, those before it dropped, with the deltas since merged into it | R |
+  | `fix_channel(x)` | One arrival in a cycle, each in a later cycle than the one before | R |
+  | `burst(fix_channel(x))` | All that is [pending](#terms), once in a cycle, in arrival order: a delta for each arrival (item 7) | `atomic<list<delta<R>>>` |
+  | `conflate(fix_channel(x))` | The pending arrivals as one when the cycle runs: merged in arrival order, the later winning where two change one thing, so for a scalar or an atomic the most recent alone | R |
 
   1. `burst` and `conflate` are forms that take the channel call
      itself, and no connection: each is the callee of a call, in an
@@ -907,53 +977,91 @@ through the channel bound at that path (SVC-12). Conformance planned.
      no `max_pending`, as that of an HGL adaptor never does, gives this
      item nothing to compare. No bound applies to what an HGL adaptor's
      arrivals accumulate to (core's CSVC-12), and a native adaptor's
-     queue then has a default bound (CSVC-10).
+     queue then has a default bound (CSVC-10), with which no
+     `max_burst` is compared: one above it is accepted, and is never
+     reached, since a cycle takes no more than is pending.
   5. The adaptor that serves the channel does nothing for these: they
      apply to the channel's pending arrivals where the call takes them. Core's
      [services contract](https://github.com/hhenson/hgl_core/blob/main/spec/services.md)
      says how (CSVC-3).
   6. A channel with no output has nothing to receive: `burst` or
      `conflate` of its call rejects.
-  7. `burst` admits an R that is an ordinary value type (TYPE-12),
-     which its list holds whole. `burst` of the call of a channel whose
-     R is none, an `atomic<list<i64>>`, rejects: `atomic<list<R>>` is
-     then no type. This rule does not say which output types the call
-     alone and `conflate` receive: SVC-41 gives the types a channel
-     carries.
-  8. A native adaptor may offer a delta of the result type (core's
-     CSVC-20). Each one accepted is an arrival, held on the queue as
-     offered: the queue merges none, but under `conflate`, where
-     deltas merge until the call takes them (core's CSVC-11). The call
-     merges as it takes, and what it takes together is a group:
-     core's tick of a take (CSVC-20, item 5). A group is no tick of
-     the result: whether the result ticks for one is TIME-7's and
-     core's (CSVC-3). The plain call takes one group in a cycle: the
-     earliest arrival and, where that is a delta of a dictionary, a
-     struct, a set or a list, the deltas after it, until none that
-     the cycle may take is left or the next would name a key, a
-     field, a member or a position already merged, which begins the
-     next group. So two deltas of a dictionary that name different
-     keys are two arrivals, taken in one cycle. The deltas of no
-     other type merge, and no whole value: one is a group of its own.
-     No delta joins a group of a cycle that had begun when it was
-     accepted. Core says what each structure's delta names, and
-     proposes it for a change of a list's size (CSVC-20, items 5 and
-     6). `burst` has two forms.
-     Under one its list has what every group so formed of what it
-     takes gives, and under the other what every delta gives: none
-     merges. Either way a take publishes at most one list. SVC-46 proposes how
-     each is written. The plain call and `conflate` publish a group
-     of deltas as that change (TIME-7), whatever it leaves unset: a
-     delta has no required field (TYPE-16), and none is held back.
-     That holds where the result holds no value too, as that of a
-     temporal child started again holds none (SVC-40): it then holds
-     what the group names, and no more (core's CSVC-3). This rule
-     does not say what a member of `burst`'s list holds for a delta:
-     core proposes it (CSVC-37). A whole value taken where the result
-     holds none is published whole (core's CSVC-20, item 4).
+  7. `burst`'s list holds deltas: each member is a `delta<R>` (TYPE-16),
+     one for each arrival taken, in order, as it was held. Every arrival
+     is a delta, whatever serves the channel (core's CSVC-20). A native
+     adaptor offers deltas of the result type and nothing else (item
+     8). An arrival that an HGL adaptor makes is the delta of a tick of
+     what it assigns, whatever that tick leaves unset. For a struct
+     `Pair` that has two fields, `a` and `b`, each an `i64`, a stub
+     whose result ticks `delta<Pair>(a: 1)` in one cycle and
+     `delta<Pair>(b: 2)` in the next makes two arrivals, as a native
+     adaptor that offers the two does, and after the first the call's
+     result holds no `b`. So the call alone and `burst` are given the
+     same deltas: where the
+     dictionary that an HGL adaptor assigns gains `"a"` in one cycle
+     and `"b"` in a later one, the call alone ticks with each, and the
+     members of `burst`'s lists are those two deltas. An arrival
+     changes what it names and nothing else: what serves a channel
+     removes a key or a member that is to go by a delta that names it.
+     An HGL adaptor's graph does so wherever the connection it assigns
+     loses a part: published whole as `{"a": 1}` and then as
+     `{"b": 2}`, that connection drops `"a"` (TIME-7), so the second
+     arrival sets `"b"` and removes `"a"`, and both readers end with
+     `{"b": 2}`, as the connection does. A service whose values are to
+     replace one another declares an atomic result. For
+     `channel book_whole() -> atomic<dict<str, i64>>` each arrival is the
+     dictionary, the delta of an atomic being its value: none
+     collapses with another, each take leaves the result holding that
+     dictionary alone, and `burst` gives an
+     `atomic<list<dict<str, i64>>>`. `burst` applies no member to
+     anything and keeps no value of R: what the members change is for
+     the graph that reads the list to apply. `burst` has this one
+     form, and a take publishes at most one list. It admits an R that
+     has a delta, so that `atomic<list<delta<R>>>` is a type, and one
+     that has none rejects as `delta<R>` written does (TYPE-16). Where
+     `delta<R>` is R itself, as for a scalar, or the V of an
+     `atomic<V>` whose V is not nullable, the members are the values
+     that arrived: for `channel lists() -> atomic<list<i64>>`,
+     `burst(lists())` is an `atomic<list<list<i64>>>`. This rule does
+     not say which output types the call alone and `conflate` receive:
+     SVC-41 gives the types a channel carries.
+  8. A native adaptor offers deltas of the result type, and nothing else
+     (core's CSVC-20): for a scalar, and for an `atomic<V>` whose V is
+     not nullable, the delta is the value. Its queue holds what was
+     offered, and collapses deltas as it fills: a delta of a dictionary,
+     a struct, a set or a list that is accepted joins the last pending
+     arrival where the two do not conflict, and adds no arrival.
+     Otherwise it is an arrival of its own. Two conflict where the later
+     names a key, a field, a member or a position that the earlier
+     names, and core says what each structure's delta names: a list's
+     delta whose `size_modified` is not null names every position
+     (CSVC-20, item 5). So two deltas of a dictionary that name
+     different keys are one arrival, and a third that names one of those
+     keys again is a second. Collapsing is required and is the only
+     behaviour: no queue keeps each delta as offered, and every
+     implementation holds the same arrivals. No delta of another type
+     collapses, a scalar's and an atomic's among them: each value of
+     such a type that is accepted is an arrival. No delta joins an
+     arrival that was pending when a cycle under way began (core's
+     CSVC-20, item 6). No arrival that an HGL adaptor makes collapses:
+     collapsing is the queue's, and an HGL adaptor has none (core's
+     CSVC-12). Under `conflate` arrivals merge instead, conflict or
+     none, until the call takes them (core's CSVC-11). No form merges as
+     it takes. The plain call takes one arrival in a cycle, and it and
+     `conflate` publish what they take as that change (TIME-7), whatever
+     it leaves unset: a delta has no required field (TYPE-16), and none
+     is held back. That holds where the result holds no value too, as
+     that of a temporal child started again holds none (SVC-40): it then
+     holds what the delta names, and no more (core's CSVC-3).
 
-  Expected observation: three arrivals `a`, `b` and `c`, whole values,
-  in that order, are pending when a cycle runs, and none follows.
+  Expected observation, for the `fix_channel` of [`examples.market`](#model),
+  whose result
+  is an `atomic<Msg>`: its native adaptor's offers of three messages
+  `a`, `b` and `c`, in that order, are accepted before a cycle
+  begins, with nothing pending before them, and none follows. Under
+  the call alone and under `burst` three arrivals are then pending,
+  and under `conflate` one, `c` (core's CSVC-11). A member of
+  `burst`'s list is a message.
 
   | Use | That cycle | The next | The one after |
   | --- | --- | --- | --- |
@@ -962,12 +1070,67 @@ through the channel bound at that path (SVC-12). Conformance planned.
   | `burst{max_burst: 2}(fix_channel(x))` | `[a, b]` | `[c]` | No tick |
   | `conflate(fix_channel(x))` | `c` | No tick | No tick |
 
+  Expected observation, deltas: for `channel book() -> dict<str, i64>`
+  with a native adaptor bound, the adaptor offers
+  `delta<dict<str, i64>>(updated: ["a": 1])`, then
+  `delta<dict<str, i64>>(updated: ["b": 2])`, then
+  `delta<dict<str, i64>>(updated: ["a": 3])`, each accepted before a
+  cycle begins, with nothing pending before them. Under the call
+  alone and under `burst` the second collapses into the first, and
+  the third names `"a"` again: two arrivals are pending. Under
+  `conflate` each merges into the one pending (core's CSVC-11).
+
+  | Use | That cycle | The next |
+  | --- | --- | --- |
+  | `book()` | The first arrival: `"a"` and `"b"` are modified | The second: `"a"` is modified |
+  | `burst(book())` | `[delta<dict<str, i64>>(updated: ["a": 1, "b": 2]), delta<dict<str, i64>>(updated: ["a": 3])]` | No tick |
+  | `conflate(book())` | One arrival, the three merged, the later `"a"` winning: `"a"` and `"b"` are modified | No tick |
+
+  The list is the same in every implementation. Bound with
+  `max_pending: 2`, all three offers are accepted under the call
+  alone and under `burst`: the bound counts the two arrivals
+  (SVC-20). A fourth offer made before the cycle, of a delta that sets
+  `"c"`, is then refused or waits, though it names no key of the
+  second arrival and would collapse into it: the queue is at its
+  bound. Under `conflate` the bound refuses nothing (SVC-20, item
+  4). No arrival here replaces the dictionary: `"b"` stays. An
+  adaptor that is to drop `"b"` offers a delta that removes it, and a
+  service that is to replace the dictionary declares an atomic
+  result.
+
+  Expected observation, replacement: for
+  `channel book_whole() -> atomic<dict<str, i64>>` with a native
+  adaptor bound, the adaptor offers `{"a": 1}` and then `{"b": 2}`,
+  each a delta of the atomic, which is its value, and each accepted
+  before a cycle begins, with nothing pending before them. Neither
+  collapses.
+
+  | Use | That cycle | The next |
+  | --- | --- | --- |
+  | `book_whole()` | `{"a": 1}` | `{"b": 2}`: the result holds that dictionary alone |
+  | `burst(book_whole())` | `[{"a": 1}, {"b": 2}]`, an `atomic<list<dict<str, i64>>>` | No tick |
+  | `conflate(book_whole())` | `{"b": 2}`: the later replaced the one pending | No tick |
+
+  Expected observation, an HGL adaptor:
+  `channel book() -> dict<str, i64>` is served by a stub
+  that assigns a dictionary which gains `"a": 1` in one cycle and
+  `"b": 1` in the next, with the call selected in neither (SVC-40).
+  Two arrivals are pending when the call is next selected, the
+  deltas that set `"a"` and that set `"b"`, and they do not
+  collapse. `burst(book())` then gives
+  `[delta<dict<str, i64>>(updated: ["a": 1]), delta<dict<str, i64>>(updated: ["b": 1])]`
+  in that cycle, and `book()` the first in it and the second in the
+  next. Both readers are given the same deltas, and a graph that
+  applies the list's members holds what the result of `book()`
+  holds, `{"a": 1, "b": 1}`.
+
   Conformance planned.
 - **SVC-17.** A channel reports the state of its link, so that the
   adaptor that calls it sees it.
 
   1. The adaptor reads it through the channel's name, as it reads
-     `quotes.keys`: `fix_channel.status`, a connection of core's enum
+     `quotes.keys`: for the `fix_channel` of [`examples.market`](#model),
+     `fix_channel.status`, a connection of core's enum
      `channel_status` (CSVC-4).
 
      | Member | Meaning |
@@ -995,19 +1158,28 @@ through the channel bound at that path (SVC-12). Conformance planned.
      has the code `channel.flapping` (core's CSVC-34). That `failed`
      is terminal: the settings that still wait are discarded, and it
      is delivered next. Arrivals already accepted stay pending, and
-     are taken as any are (core's CSVC-40).
-  6. An adaptor so stopped stays stopped until it is reset. Only an
-     adaptor that the guard stopped is started again, and only an
+     are taken as any are (core's CSVC-40). A native adaptor may
+     also end itself, with a terminal `failed` and an error of its
+     own: core gives it a way to, beside its status setter (CSVC-9).
+     The limit is not applied to that `failed`, which waits behind
+     no setting and keeps the adaptor's error, however many settings
+     wait (core's CSVC-40, item 7). The rest holds of it as of the
+     final `failed` of a link that flaps: the settings that still
+     wait are discarded, it is delivered next, arrivals already
+     accepted stay pending, and its adaptor stays stopped until a
+     reset (item 6).
+  6. An adaptor that a terminal `failed` ended stays stopped until it
+     is reset. Only such an adaptor is started again, and only an
      explicit reset starts it: the start of a temporal child that its
      channel call stands in starts none (SVC-40, core's CSVC-13).
      While it is stopped what the call sends is dropped, and is no
      failure, and so is what the adaptor's own code sends. A reset
-     starts it with an empty queue of settings (core's CSVC-40). What
-     a reset does that comes while the final `failed` still waits is
-     core's proposal: it starts nothing, so that the final `failed` is
-     always delivered. Core proposes too the cycle of the start and
-     what the adaptor is given in it (CSVC-42). SVC-47 proposes how a
-     reset is written.
+     starts it with an empty queue of settings (core's CSVC-40). One
+     that comes while the terminal `failed` still waits starts
+     nothing and is not kept, so that the terminal `failed` is always
+     delivered. Core gives too the cycle of the start and what the
+     adaptor is given in it (CSVC-42). SVC-47 says how a reset is
+     written.
 - **SVC-18.** Sending a value on a channel says nothing of its delivery:
   the call gives no receipt. Where a protocol has one, what serves the
   channel sends it back as an arrival, and the adaptor's graph acts on
@@ -1022,24 +1194,29 @@ through the channel bound at that path (SVC-12). Conformance planned.
   instance it serves on a queue of its own, which the part of it that
   the compiler supplies fills and bounds outside any cycle (core's
   CSVC-2). The bound on that queue is an option of `bind` itself,
-  written in braces after the word:
+  written in braces after the word, as the application of
+  [`examples.market`](#model) writes it:
   `bind{max_pending: 10_000} market::fix_socket{host: "fix.example", port: 9876}`.
 
   1. `max_pending` is an `i64` more than zero, value code as an
-     adaptor's option is (SVC-11). It bounds what the target code of
-     the native adaptor that the `bind` binds has offered and no cycle
-     has yet taken, and nothing else.
+     adaptor's option is (SVC-11). It bounds the arrivals that the
+     target code of the native adaptor that the `bind` binds has
+     offered and no cycle has yet taken, and nothing else.
   2. An HGL adaptor has no such queue, and no bound applies to the
      arrivals it makes (core's CSVC-12). `max_pending` on a `bind` of
      an adaptor that is not native rejects, whether or not the adaptor
      serves a channel.
-  3. Core's contract says what an offer at the bound does: it is
-     refused or it waits, as what serves the channel chooses (CSVC-2).
-     A delta that is accepted is an arrival, and counts against the
-     bound while it is pending, as any does (core's CSVC-2, CSVC-20).
-     One that is refused, or that waits, counts for nothing. Item 4
-     has the exception for `conflate`.
-  4. Where the `bind` writes no `max_pending`, as the model's
+  3. Core's contract says what an offer at the bound does: it is refused
+     or it waits, as what serves the channel chooses (CSVC-2). The bound
+     counts arrivals, and not the deltas offered: a delta that collapses
+     into a pending arrival adds none (SVC-16, item 8, core's CSVC-2,
+     CSVC-20). At the bound no offer is accepted, that of a delta that
+     would collapse among them. So collapsing needs room on the queue:
+     under `max_pending: 1` one pending arrival fills the queue, and
+     each delta that is accepted is an arrival of its own, none
+     collapsed. An offer that is refused, or that waits, counts for
+     nothing. Item 4 has the exception for `conflate`.
+  4. Where the `bind` writes no `max_pending`, as that application's
      `fix_socket` at `"venue.b"` writes none, the queue has core's
      default bound, `10_000` (CSVC-10). Under
      `conflate` a new arrival
@@ -1056,10 +1233,11 @@ through the channel bound at that path (SVC-12). Conformance planned.
   `channel orders(batch: Msg)`. No member name is fixed: the declaration
   gives it. The adaptor assigns the channel's result by the channel's
   name, `wire = ...`, as it assigns any output (SVC-10). A channel with
-  no parameter gives it no such member. SVC-48 proposes a name that no
+  no parameter gives it no such member. SVC-48 gives a name that no
   channel's parameter takes.
 - **SVC-33.** The adaptor that calls a channel reads the error beside a
-  `failed` status (SVC-17) as `fix_channel.error`, a connection of
+  `failed` status (SVC-17) as `fix_channel.error` (for the `fix_channel`
+  of [`examples.market`](#model)), a connection of
   `error`. It ticks, with that setting's error, in each cycle in which a
   setting of `failed` is delivered (core's CSVC-13). A `failed`
   delivered after another, with no other setting between, is a tick of
@@ -1072,11 +1250,11 @@ through the channel bound at that path (SVC-12). Conformance planned.
   serves is `connected` from the start of the run, and stays so unless
   the adaptor sets another. An HGL adaptor may set the status of the
   channel it serves, a `failed` with its error among them, so that a
-  test simulates a failure of the link. This rule gives the setting no
-  written form, and SVC-49 proposes one. It is delivered in a later
-  cycle than the one it is set in (core's CSVC-13), and core proposes
-  which (CSVC-38).
-- **SVC-48.** Proposed: a channel's parameter is not named `status`:
+  test simulates a failure of the link. SVC-49 gives the setting its
+  written form. It is delivered in a later cycle than the one it is
+  set in (core's CSVC-13): the next, one smallest step later (core's
+  CSVC-38).
+- **SVC-48.** A channel's parameter is not named `status`:
   `channel wire(status: i64) -> i64` rejects where it is declared.
   `error` names no parameter as it is, a reserved word (LEX-9).
 
@@ -1093,22 +1271,17 @@ through the channel bound at that path (SVC-12). Conformance planned.
   3. The parameter of a `subscribe` or of a `request` gives no member,
      and may be named `status`: `subscribe held(status: str) -> i64`
      is accepted.
-- **SVC-49.** Proposed: an HGL adaptor sets the status of a channel it
+- **SVC-49.** An HGL adaptor sets the status of a channel it
   serves (SVC-34) by assigning the channel's `status`,
   `wire.status = link`, the member by which an adaptor that calls a
-  channel reads it (SVC-17).
+  channel reads it (SVC-17). The statement is a `status_assignment`
+  of the chapter's [grammar](#grammar).
 
-  ```ebnf
-  status_assignment = ( IDENTIFIER | qualified_name ), ".", member_name,
-                      "=", expression ;
-  ```
-
-  1. This rule proposes one more alternative of the `statement` of
-     [control flow](control-flow-and-sources.md), beside
-     `output_assignment`, and that production writes it, marked as
-     proposed: a block's statement may be a
-     `status_assignment`. It is one only where its name resolves to an
-     interface (UNIT-10): `wire.status = link`, and
+  1. A `status_assignment` is one more alternative of the `statement`
+     of [control flow](control-flow-and-sources.md), beside
+     `output_assignment`: a block's statement may be one. It is one
+     only where its name resolves to an interface (UNIT-10):
+     `wire.status = link`, and
      `market::wire.status = link` for a channel read through an alias
      (UNIT-2). Where a binding
      hides the name (UNIT-12), `p.status = 1` for a local `p` of a
@@ -1125,7 +1298,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
      one equal to the tick before it among them (core's CSVC-13): an
      `ok` of a member sets that status, and an `err` sets `failed` with
      its error (core's CSVC-4). So one cycle makes at most one setting
-     of an instance.
+     of an instance. Each is an ordinary setting: an HGL adaptor makes
+     no terminal `failed` (SVC-17, core's CSVC-40).
   4. An `ok` of `failed` gives the setting no error. Its tick is an
      execution failure (ERR-1), and sets nothing.
   5. The statement stands where an `output_assignment` stands: in an
@@ -1149,21 +1323,24 @@ through the channel bound at that path (SVC-12). Conformance planned.
      (SVC-48), as `wire = ...` assigns the one and `wire(x)` calls the
      other.
 
-  Proposed illustration, bounded fragment: in the module of the
-  stubbed test below, `echo` is written with a second statement,
+  Accepted illustration, bounded fragment: in
+  [`examples.services.wire`](#simulation-and-tests), `echo` is
+  written with a second statement,
   `wire.status = link(wire.send)`, for a graph
   `link(sent: i64) -> result<channel_status, error>` whose result
   ticks once, an `err` of an error `e1`, in the cycle `sent` first
   ticks. `listener` reads `wire.status` as `connected` in the first
-  cycle (SVC-34). In a later cycle, which core proposes is the next,
-  one smallest step later (CSVC-38), `wire.status` ticks `failed` and
+  cycle (SVC-34). In the next cycle, one smallest step later (core's
+  CSVC-38), `wire.status` ticks `failed` and
   `wire.error` ticks `e1` (SVC-33). Written instead as
   `heard = wire(count_of(wire.status))`, for a graph `count_of` wired
   to its argument, `listener` sends what it works out from the status,
   and admission still finds no cycle (item 7).
 
-  Proposed deliberate rejections, source checking, bounded fragments
-  in that module: in `echo`, `wire.status = link(wire.send)` written
+  Deliberate rejections, source checking, bounded fragments
+  in [`examples.services.wire`](#simulation-and-tests), for a
+  graph `link(sent: i64) -> result<channel_status, error>`: in `echo`,
+  `wire.status = link(wire.send)` written
   twice, and written once as
   `if wire.send > 0 { wire.status = link(wire.send) }`, in a block
   (item 5); in `echo`, `wire.error = failures(wire.send)`, for a graph
@@ -1171,76 +1348,45 @@ through the channel bound at that path (SVC-12). Conformance planned.
   (item 2); and in `listener`, `wire.status = link(7)`, a channel that
   it calls and does not serve (item 2).
 
-  Proposed expected observation: with a `link` whose result ticks
+  Expected observation: in
+  [`examples.services.wire`](#simulation-and-tests), with `echo`
+  written with `wire.status = link(wire.send)`, for a graph
+  `link(sent: i64) -> result<channel_status, error>` whose result ticks
   `ok(.failed)` in the cycle `sent` first ticks, the run has an
   execution failure in that cycle (item 4), and `listener` reads no
   `failed`. Conformance planned.
 - **SVC-44.** The limit on a native adaptor's status changes
   (SVC-17, SVC-20) is written as `bind`'s option `max_status_pending`,
-  beside `max_pending`:
+  beside `max_pending`, for the `fix_socket` of [`examples.market`](#model):
   `bind{max_pending: 10_000, max_status_pending: 50} market::fix_socket{host: "fix.example", port: 9876}`.
   It is an `i64` more than zero, value code as `max_pending` is: the
   number of settings of the instance's status waiting for delivery, on
   a queue of their own, at which one more stops the adaptor (core's
-  CSVC-34). A `bind` that writes none has 100. On a `bind` of an
+  CSVC-34). A `bind` that writes none has 100. The limit is for the
+  settings that the adaptor makes with its status setter: the terminal
+  `failed` with which a native adaptor ends itself is not counted
+  against it, and is not replaced by the `channel.flapping` one
+  (SVC-17, item 5, core's CSVC-40). On a `bind` of an
   adaptor that is not native it rejects.
-- **SVC-46.** Proposed: the two forms of `burst` (SVC-16) are written
-  with an option of `burst`, `merge`: a `bool` that is `true` where it
-  is not written, known at admission as `max_burst` is.
-
-  1. `burst(wire(x))`, as `burst{merge: true}(wire(x))`, gives what
-     every group that its take forms gives (SVC-16, item 8): the take
-     merges the deltas that core's CSVC-20 has merge (items 5 and 6),
-     and nothing else.
-  2. `burst{merge: false}(wire(x))` merges nothing as it takes (core's
-     CSVC-20, item 5): each delta that it takes is a group of its
-     own. The option
-     changes that call's merging and nothing else: it does not say
-     what the list holds, and it changes nothing on the queue.
-  3. In either form the list holds whole values of the result type
-     (SVC-16, item 7), and `max_burst` counts the arrivals taken, each
-     delta as offered (SVC-16, item 2). An offer that is refused
-     (SVC-20) makes none. Core proposes which groups give the list a
-     member, and the value that the list holds for one (CSVC-37). What
-     a group that leaves no whole value of the result type gives the
-     list, a first `delta<Pair>(a: 1)` for a `Pair` whose `b` nothing
-     has set, is part of that proposal: this rule does not say, and
-     promises no member for each delta taken.
-  4. `merge` changes nothing for a channel that an HGL adaptor serves:
-     its arrivals are whole values, and none merges.
-
-  Proposed illustration, bounded fragment: a channel's result type is
-  `dict<str, i64>`, and a native adaptor offers deltas that update
-  `"a"`, then `"b"`, then `"a"` again, before a cycle begins. All three
-  are accepted, three arrivals, and each leaves a whole dictionary.
-  Under `burst(wire(x))` the list has two members, the first two deltas
-  as one group and the third. Under `burst{merge: false}(wire(x))` it
-  has three. Bound instead with `max_pending: 2`, and offered by the
-  kind of offer that returns at once (core's CSVC-2), the first two
-  fill the queue and the third is refused (SVC-20), in both forms:
-  each accepted delta counts against the bound while it is pending. The list then has
-  one member under `burst(wire(x))` and two under
-  `burst{merge: false}(wire(x))`. With a result type of `set<str>` and
-  two accepted deltas, `delta<set<str>>(added: ["a"])` and then
-  `delta<set<str>>(added: ["b"])`, the list has one member under
-  `burst(wire(x))`, the two as one group, and two under
-  `burst{merge: false}(wire(x))`.
-  Conformance planned.
-- **SVC-47.** Proposed: a reset of a native adaptor that the flap guard
-  stopped (SVC-17) is written as an option of the channel call,
-  `reset`: `fix_channel{reset: again}(x)`. Its argument is a
+- **SVC-47.** A reset of a native adaptor that a terminal `failed`
+  ended (SVC-17) is written as an option of the channel call,
+  `reset`: for the `fix_channel` of [`examples.market`](#model),
+  `fix_channel{reset: again}(x)`. Its argument is a
   connection, taken as a `signal` parameter takes one (TYPE-12): each
   tick of it is a reset, whatever it holds. No declaration writes
   `reset`: every channel has it, as every interface has `path`
   (SVC-3). This excepts SVC-11, item 5, which gives a call no other
   option.
 
-  1. A reset while the adaptor is stopped by the guard starts it again
-     (core's CSVC-13), with an empty queue of settings (core's
-     CSVC-40). Core proposes that one before the final `failed` is
-     delivered starts nothing, the cycle of the start, what its
-     failure does, and what the adaptor is given of what the call
-     sends in that cycle and after it (CSVC-42).
+  1. A reset while the adaptor is so stopped starts it again (core's
+     CSVC-13), with an empty queue of settings (core's CSVC-40). One
+     before the terminal `failed` is delivered starts nothing. A reset
+     sends nothing of itself. What the call sends in the cycle in
+     which a reset starts the adaptor is given to nothing: where
+     `again` and `x` tick together, that tick of `x` is dropped. The
+     adaptor is given what the call sends from the next cycle on
+     (SVC-25). Core gives the cycle of the start and what its failure
+     does (CSVC-42).
   2. A reset at any other time does nothing: of an adaptor that is not
      stopped, of one whose channel an HGL adaptor serves, and in a
      cycle in which the call's temporal child is not selected (SVC-40).
@@ -1248,12 +1394,13 @@ through the channel bound at that path (SVC-12). Conformance planned.
      and `fix_channel.error` (SVC-33), and its graph makes the
      connection that ticks.
 
-  Proposed illustration, bounded fragment: in the model, `fix` written
+  Accepted illustration, bounded fragment: in [`examples.market`](#model),
+  `fix` written
   with `fix_channel{reset: again}(...)`, for an `again` that its graph
   ticks thirty seconds after `fix_channel.error` ticks with the code
   `channel.flapping`, resets its socket thirty seconds after the cycle
   that delivers the final `failed` (SVC-33). The delay runs from that
-  delivery, and not from the guard's stop: the final `failed` is
+  delivery, and not from the stop of the adaptor: the final `failed` is
   delivered next, in a cycle that begins after it is set, and the
   settings that waited before it are discarded (core's CSVC-40).
   Conformance planned.
@@ -1284,11 +1431,12 @@ through the channel bound at that path (SVC-12). Conformance planned.
      its branch's (CTRL-2, CTRL-13).
 
   Accepted illustration, bounded fragment: in `listener` of
-  `examples.services.wire` below, with `socket` bound,
+  [`examples.services.wire`](#simulation-and-tests), with
+  `socket` bound,
   `heard = if open { wire(7) }`, for a connection `open` of `bool` that
   is true, then false, then true. The body composes one call of `wire`,
   and the second start of the child is the same call. `socket`, which
-  the flap guard does not stop here (SVC-17), is given
+  no terminal `failed` ends here (SVC-17), is given
   7 in the first cycle and again in the cycle `open` is true again, and
   nothing between. While `open` is false `heard` is not valid (CTRL-13),
   what `socket` offers stays pending (CSVC-19), and `wire.status` ticks
@@ -1299,11 +1447,12 @@ through the channel bound at that path (SVC-12). Conformance planned.
   each written with no `rolling_window` and no `signal` at any depth,
   the argument of a `delta` aside (TYPE-12), and the parameter's
   is no `T?` of a T that is no ordinary value type (TYPE-14). A value
-  of such a type crosses whole (SVC-36, core's CSVC-20), and
+  of the parameter's type is sent whole (SVC-36, core's CSVC-20), an
+  arrival is a delta of the result type (SVC-16, item 7), and
   the result of a receiving form, what it takes in a cycle or a
   `burst`'s list (SVC-16), is published as a `return` of that
-  result is (TIME-7, core's CSVC-3). What a member of `burst`'s list
-  holds for a delta is core's proposal (SVC-16, item 8).
+  result is (TIME-7, core's CSVC-3). A member of `burst`'s list is a
+  delta of the result type (SVC-16, item 7).
   A `rolling_window` is published one value at a time and ticks with no
   arrival where a value leaves it (TYPE-11), a `signal` holds nothing,
   and the `?` of `atomic<Quote>?` marks an argument that may be left
@@ -1319,7 +1468,7 @@ through the channel bound at that path (SVC-12). Conformance planned.
   `batches<rolling_window<i64, 2>>` rejects and `batches<i64>` does
   not. The call alone and
   `conflate` then receive every channel's output, and `burst` every one
-  that is an ordinary value type (SVC-16).
+  that has a delta (SVC-16, TYPE-16).
 
 ## Timing
 
@@ -1339,8 +1488,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
   This rule alone times what a client sends, the requests of a
   `request` included. Core says what reaches the adaptor of a
   request whose time-out is due in the cycle a feedback delivers it
-  (CSVC-25), and proposes it for one whose client is removed in that
-  cycle (CSVC-36).
+  (CSVC-25), and of one whose client is removed in that cycle
+  (CSVC-36).
 
   1. An output depends on an input where a path of connections in the
      adaptor's graph leads from the input's member, `keys` or `requests`
@@ -1369,9 +1518,9 @@ through the channel bound at that path (SVC-12). Conformance planned.
   response, by the request's own output. The table is for a request
   that is still outstanding in the cycle the table has it reach the
   adaptor, and for a response the adaptor publishes. Core says what a
-  time-out due by that cycle leaves to reach the adaptor (CSVC-25), and
-  proposes what a client removed by it leaves (CSVC-36) and the cycle of
-  a time-out's response (CSVC-27).
+  time-out due by that cycle leaves to reach the adaptor (CSVC-25),
+  what a client removed by it leaves (CSVC-36), and the cycle of a
+  time-out's response (CSVC-27).
 
   | The output assigned for the `request` | The request reaches the adaptor (SVC-23) | The response reaches the client |
   | --- | --- | --- |
@@ -1401,7 +1550,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
      smallest step after the cycle that published it (CSVC-5), so it
      runs in simulation as it does in real time (core's CRUN-4).
 
-  In the model, `quotes` depends on `quotes.keys` through `quotes_of`,
+  In [`examples.market`](#model), `quotes` depends on `quotes.keys`
+  through `quotes_of`,
   which reads them, so `fix` sees a new key one cycle after a client
   joins it. `place` does not depend on `place.requests`: they reach
   `acks_of` only through `fix_channel`, and no other output reads them.
@@ -1409,7 +1559,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
   every other sent in that cycle, and its response is delivered in the
   cycle its reply arrives: the third row.
 
-  Expected observation, the same adaptor with one line changed:
+  Expected observation, `fix` of [`examples.market`](#model) with one line
+  changed, where `count_of` is a graph wired to its argument:
 
   | `fix` is written with | The request reaches `fix` | The response reaches the client | Row |
   | --- | --- | --- | --- |
@@ -1422,19 +1573,26 @@ through the channel bound at that path (SVC-12). Conformance planned.
   planned.
 - **SVC-25.** The output of a channel never depends on its input in the
   same cycle, whether a native adaptor or an HGL one serves it. What is
-  sent on a channel reaches what serves it in the cycle it is sent, and
-  what that sends back is an arrival, delivered in a later cycle
-  (SVC-19). A native adaptor that the flap guard has stopped is the
-  exception: what is sent reaches nothing until a reset starts it again
-  (SVC-17, item 6). So an adaptor has the same cycle counts with its
-  channel served in HGL as it has with it served natively, where the
-  two make the same arrivals and no guard has stopped the native one.
-  An HGL adaptor makes an arrival only of a whole value (SVC-36), and
-  so none for a delta that leaves a field unset, which a native
-  adaptor may offer and its call takes (SVC-16, item 8). A call sends, and a
-  tick makes an arrival, only where the call's argument, or the
-  connection an HGL adaptor assigns, has a whole value to read (SVC-36,
-  core's CSVC-20). SVC-40 says what a call in a temporal child sends.
+  sent on a channel and reaches what serves it reaches it in the cycle
+  it is sent, and what that sends back is an arrival, delivered in a
+  later cycle (SVC-19). Two sends reach nothing. One that leaves
+  nothing to publish is given to neither kind of adaptor (SVC-9, item
+  7, core's CSVC-33). And a native adaptor that a terminal `failed`
+  has ended is given nothing until a reset has started it again
+  (SVC-17, item 6): the sends of the cycle in which the reset starts
+  it are dropped too, and it is given what the call sends from the
+  next cycle on (core's CSVC-42). So an adaptor has the same cycle
+  counts with its channel served in HGL as it has with it served
+  natively, where the two make the same arrivals and no terminal
+  `failed` has ended the native one.
+  Each tick of what an HGL adaptor assigns, where a call names the
+  instance (SVC-9, item 7), is an arrival, whatever it leaves unset
+  (SVC-16, item 7). A publication that changes nothing is no tick
+  (TIME-7) and makes none, where a native adaptor's offer of a delta
+  that names nothing, accepted with none pending, is an arrival
+  (core's CSVC-20), which `burst` gives as a member. A call sends
+  only where its argument has a whole value to read (SVC-36, core's
+  CSVC-20). SVC-40 says what a call in a temporal child sends.
 - **SVC-39.** A run's graph has no cycle of connections once every
   feedback of SVC-23 and SVC-24 is in place. The graph judged is the
   whole of it: the entry's and each bound adaptor's, with each client
@@ -1444,7 +1602,7 @@ through the channel bound at that path (SVC-12). Conformance planned.
 
   1. A feedback is no step of a cycle, and nor is an arrival: the step
      from what serves a channel to the result of its call (SVC-25).
-     SVC-49 proposes the same of a status that an HGL adaptor sets.
+     The same holds of a status that an HGL adaptor sets (SVC-49).
   2. Every other connection is a step. Among them are what a client
      sends, to the `keys` or `requests` it joins; what an adaptor
      assigns, to each client that reads it; and what is sent on a
@@ -1541,7 +1699,7 @@ the response carries. Bound to an adaptor that never assigns an entry,
 `asked(value: [1])` has one response, the `Err` of its time-out
 (SVC-7), and it fails the node that reads its `i64` (ERR-15). The
 time-out is due one second after the request's cycle (core's CSVC-25),
-and core proposes the cycle that delivers its response (CSVC-27). Under
+and core gives the cycle that delivers its response (CSVC-27). Under
 `desk`
 itself, whose `doubled` reads `doubled.requests`, a client written
 `doubled{timeout: 1us}(value)` has its time-out due in the cycle the
@@ -1568,7 +1726,7 @@ Conformance planned.
 
 - **SVC-27.** An adaptor that calls no channel is ordinary HGL. It runs
   in simulation, under `eval`, as it runs in real time, and needs
-  nothing more: the `desk` module above.
+  nothing more: [`examples.services.desk`](#timing).
 - **SVC-28.** A channel is stubbed by binding an HGL adaptor that serves
   it. The adaptor that calls the channel runs unchanged, and a test
   binds a stub the same way (SVC-11), one it declares itself among
@@ -1646,9 +1804,9 @@ serving `wire` (admission, SVC-11); `fn tapped() -> i64 => wire(1)`, a
 channel called outside an adaptor, a second `wire(8)` in `listener`,
 and `for i in 0..<2 { let got = wire(i) }` there, which composes two calls
 (SVC-13); `let got = wire(7)` followed by `heard = conflate(got)`, a
-form given a binding, `burst{max_burst: n}(wire(7))` for an `n` that
-`listener` reads from the store where its graph is built, and `burst`
-of the call of a `channel lists() -> atomic<list<i64>>` (SVC-16);
+form given a binding, and `burst{max_burst: n}(wire(7))` for an `n`
+that `listener` reads from the store where its graph is built
+(SVC-16);
 `channel wide(a: i64, b: i64) -> i64` (SVC-14);
 `heard = if open { wire(7) } else { wire(8) }` in `listener`, for a
 connection `open` of `bool`, two sites of one channel (SVC-40);
@@ -1683,11 +1841,14 @@ not native (SVC-20). Conformance planned.
      provider supplies it (NATIVE-4, NATIVE-7).
   5. The typed interface the target code implements is derived from the
      channel's signature (SVC-14): where the channel has a parameter, an
-     input entry that takes its type, and where it has a result type, a
-     way to send a value of that type into the run.
+     input entry that takes its type, and where it has a result type
+     R, a way to offer a `delta<R>` into the run (SVC-16, item 8): the
+     value for a scalar, and for an `atomic<V>` whose V is not nullable.
 
-  Accepted illustration, the selected part for `socket` of the module
-  above:
+  Accepted illustration, the selected part for `socket` of
+  [`examples.services.wire`](#simulation-and-tests), which
+  declares `channel wire(send: i64) -> i64` and
+  `export native adaptor socket{host: str, port: i64 = 9000} serves wire`:
 
   ```hgl
   module examples.services.wire part provider
@@ -1710,10 +1871,13 @@ not native (SVC-20). Conformance planned.
   given, and what it must do, is core's
   [services contract](https://github.com/hhenson/hgl_core/blob/main/spec/services.md)
   (CSVC-9): its options, a start and a stop, one entry for the input
-  where the channel has one, a way to send a value of the output type
-  into the run where it has one, and a way to set the status. The last
-  two, with the queue they fill and its bound, are the part of the
-  adaptor that the compiler supplies (SVC-20). The channel contract
+  where the channel has one, a way to offer a delta of the output type
+  into the run where it has one, which is the value for a scalar and
+  for an `atomic<V>` whose V is not nullable, a way to set the status,
+  and a way to end itself with a terminal `failed` (SVC-17). The last
+  three, with
+  the queues they fill and their bounds, are the part of the adaptor
+  that the compiler supplies (SVC-20). The channel contract
   passes no handle to HGL: what
   the link holds, a socket or a session, stays in target code (TIME-6,
   NATIVE-6).
@@ -1737,24 +1901,23 @@ that flaps and what its terminal `failed` leaves (CSVC-34, CSVC-40),
 the arrival an HGL
 adaptor makes and a channel call in a branch that is not selected
 (CSVC-12, CSVC-19), a value that
-crosses a channel whole (CSVC-20), and what a target provides for a
+a call sends whole (CSVC-20), and what a target provides for a
 native adaptor and its life (CSVC-9, CSVC-18, CSVC-30, CSVC-31).
 Core owns too the default bound of a queue with none written
 (CSVC-10), and when a request counts as answered (CSVC-35).
-Core's CSVC-27, CSVC-32, CSVC-33, CSVC-36 to CSVC-39 and CSVC-42
-are proposed there, and a
-citation of one here agrees nothing: the cycles in which responses that
-wait are delivered (CSVC-27), how a request's entry is published
-(CSVC-32), what a value sent gives what serves the channel (CSVC-33),
-the cancelling of a removed client's requests
-(CSVC-36), the member that `burst`'s list holds for a delta
-(CSVC-37), the cycle
-of a setting that an HGL adaptor makes (CSVC-38), the offers of a
-native adaptor whose channel nothing calls (CSVC-39), and when the
-`stop` of a link that flaps and the `start` of a reset are called,
-with a reset that comes before the final `failed` is delivered and
-what the call sends in the cycle of the reset (CSVC-42). In CSVC-20
-one sentence is proposed: what a change of a list's size names.
+Core owns as well the cycles in which responses that wait are
+delivered (CSVC-27), how a request's entry is published (CSVC-32),
+what a value sent gives what serves the channel (CSVC-33), the
+cancelling of a removed client's requests (CSVC-36), the cycle of a
+setting that an HGL adaptor makes (CSVC-38), what is offered or
+assigned to an instance of a channel that nothing calls (CSVC-39),
+and when the `stop` of
+an adaptor that a terminal `failed` ends and the `start` of a reset
+are called, with a reset that comes before the terminal `failed` is
+delivered and what the call sends in the cycle of the reset
+(CSVC-42). The collapsing of deltas on a native adaptor's queue, what
+two deltas conflict in, and the delta that an HGL adaptor's arrival
+is are core's too (CSVC-3, CSVC-20).
 `response`, `requestor_id`, `request_id` and `channel_status` are
 prelude names
 (UNIT-11). The language owns the declarations, `bind`, the receiving

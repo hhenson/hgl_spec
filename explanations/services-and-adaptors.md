@@ -19,6 +19,12 @@ marked **Owner (13 Dec)**. Where one replaces an item above, the item
 stands as the session of 2026-12-12 left it, and the later decision
 holds.
 
+The owner decided the points then left open on 2026-12-20, with the
+operator. They are listed under
+[Decisions of 2026-12-20](#decisions-of-2026-12-20) and marked
+**Owner (20 Dec)**, on the same terms: an earlier item stands as it was
+left, and the later decision holds.
+
 The C++ in the last section is an illustration of the shape a target must
 give. It is here because the session fixed it; a chapter would state the
 contract and leave the symbols to the target.
@@ -362,10 +368,12 @@ let px_b = quotes{path: "venue.b"}("ABC")
   a graph.
 - **SVC-31.** Owner: the implementation has the options as fields, a start, a
   stop, and, where the channel has an input (SVC-14), one entry for it.
-  Where the channel has an output it is given a way to send a value of the
-  output type into the run. Owner (review): the run calls start, stop and the
-  input entry one at a time, and none of them may block; the channel
-  contract passes no handle to HGL. Owner (review): a trying send and
+  Where the channel has an output it is given a way to send into the run.
+  What it sends is a delta of the output type, the value for a scalar and
+  for an atomic that is not nullable (20 Dec, "Everything sent is a
+  delta" below). Owner (review): the run calls start, stop and the input entry one at a time,
+  and none of them may block; the channel contract passes no handle to
+  HGL. Owner (review): a trying send and
   setting the status may be called from any thread, and a blocking send
   from any thread but one the run is calling start, stop or the input entry
   on; after stop they do nothing; a failed start fails the run's start
@@ -500,6 +508,83 @@ struct MyFixLink : FixLinkConnector {
 - **Not designed.** Owner (13 Dec): a stream mode, in which requests
   and replies are independent streams with no time-out, waits for a
   use.
+
+## Decisions of 2026-12-20
+
+- **The queue collapses.** Owner (20 Dec): "The queue holds delta
+  values, deltas can be collapsed when the result does not conflict, a
+  burst is a drain of the queue into a list to provide to the user.
+  Whilst queuing the deltas can collapse." Collapsing is required
+  whenever the result does not conflict, so that every implementation
+  queues the same deltas, and it is the only behaviour: there is no
+  uncollapsed form. A list delta whose `size_modified` is not null
+  names every position, which is the conflict rule for a change of a
+  list's size. Merging is then the queue's, as it fills, and not the
+  take's: this replaces "merges successive deltas into one tick" as
+  the push node takes, and "each delta sits in the queue as offered",
+  in the answers of 13:00 and of 16:30 above.
+- **`burst`.** Owner (20 Dec): "burst is a list of deltas, the delta is
+  held in the list. Its application is the receiver's responsibility."
+  The members of the list are `delta<T>` for every adaptor, and a
+  whole value arrives as a full delta. This replaces `atomic<list<R>>`
+  in SVC-16 above. `burst` has one form, which replaces the two forms
+  of the answers of 11:30. The drain into the list is delta by delta,
+  as a mental picture: an implementation may give a list view over the
+  queue. The example's channel is then written with the result
+  `atomic<Msg>`, whose delta is the message, so that `msgs` stays a
+  list of messages.
+- **Everything sent is a delta.** Owner (20 Dec), of a stub that is
+  given `a: 1` and then `b: 1`: "a burst would have seen a:1, b:1
+  then so would have a normal non-burst reader." What a stub assigns
+  arrives as its deltas, one for each tick, and a plain reader and a
+  reader of `burst` are given the same deltas. And of the queue: "The
+  queue is only provided deltas. This is a channel specific
+  constraint. The channel could be configured as atomic<dict<...>>, in
+  which case we stream full dicts, since the delta of an atomic is its
+  value." A native adaptor offers deltas of its channel's result type
+  and nothing else, so no whole value is held on its queue. A service
+  whose values are to replace one another declares an atomic result:
+  each arrival is then the value, and none collapses with another. A
+  stub follows TIME-7 as any node does: where its connection is
+  published whole, the tick's delta carries the removals. Each
+  tick of what a stub assigns, where a call names the instance, is an
+  arrival, whatever it leaves unset. A publication that changes
+  nothing is no tick (TIME-7) and makes none, where a native adaptor's
+  offer of a delta that names nothing, accepted with none pending, is
+  an arrival. The rule of 13 Dec, that a stub's tick is an
+  arrival only where it leaves a whole value to read, is dropped for
+  arrivals, and stays for what a call sends. This replaces "a whole
+  value arrives as a full delta" above.
+- **An offer at the bound.** Owner (20 Dec): "We can't be sure it will
+  collapse and so we have to assume it won't." A delta offered when
+  the queue is at its bound is refused or waits, as any offer there,
+  whether or not it would collapse. Of a bound of one, the owner:
+  "a queue of length 1 (blocking) is effectively delta by delta and
+  they never collapse. The collapsing queue is obviously different."
+- **`max_burst`.** Owner (20 Dec): it is not compared with the default
+  bound. A larger value is accepted and never reached.
+- **Status.** Owner (20 Dec): a native adaptor gets a terminal `failed`
+  of its own, and what the answers of 16:30 say of a terminal `failed`
+  covers it. A reset is an option of the channel call,
+  `fix_channel{reset: again}(x)`, with `again` a signal. A reset
+  before the terminal `failed` is delivered starts nothing and is not
+  kept: the `failed` is always delivered. A reset sends nothing of
+  itself, and the restarted adaptor gets the next value sent. A stub
+  sets its status with `wire.status = link`, where `link` is a
+  `result<channel_status, error>`. A channel parameter named `status`
+  is rejected where it is declared.
+- **A removed client.** Owner (20 Dec): a removal cancels every reply
+  in its cycle, whatever the ranks.
+- **Names.** Owner (20 Dec): in an adaptor, a name that hides an
+  interface it serves or a channel it calls is rejected.
+- **Accepted as proposed.** Owner (20 Dec): core's rules for the cycles
+  in which responses are delivered, how a request's entry is published,
+  what a value sent gives what serves the channel, the cancelling of a
+  removed client's requests, the cycle of a setting that a stub makes,
+  what is offered or assigned to a channel that nothing calls, and the
+  calls of a stop and of a reset. The record is on hgl_spec#481 and
+  hgl_core#566.
+
 
 ## Rules this touches
 
