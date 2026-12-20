@@ -519,7 +519,8 @@ struct MyFixLink : FixLinkConnector {
   names every position, which is the conflict rule for a change of a
   list's size. Merging is then the queue's, as it fills, and not the
   take's: this replaces "merges successive deltas into one tick" as
-  the push node takes, in the answers of 13:00 and of 16:30 above.
+  the push node takes, and "each delta sits in the queue as offered",
+  in the answers of 13:00 and of 16:30 above.
 - **`burst`.** Owner (20 Dec): "burst is a list of deltas, the delta is
   held in the list. Its application is the receiver's responsibility."
   The members of the list are `delta<T>` for every adaptor, and a
