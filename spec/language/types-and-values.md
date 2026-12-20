@@ -16,8 +16,8 @@ first uses it.
 | Ordinary value type | A type written with no `rolling_window`, `atomic` or `signal` at any depth, but inside the argument of a `delta`, which is any type: `delta<atomic<list<i64>?>>` is an ordinary value type. A dictionary's value is any type too, and the dictionary is an ordinary value type only where its value is one | TYPE-12 |
 | Type of its own | Of a delta: a type the language has for that T alone, read by its properties, as a set's delta is. Other deltas are a type the language already has, as a scalar's, which is the scalar | TYPE-16 |
 | Optional | Of a delta: the delta of a nullable ordinary value type or of an `atomic<W?>`. It is a type of its own with the one property `value`, which holds what was published, a null among them | TYPE-16 |
-| Constant | Of an entry written in a property's sequence in a delta's constructor, a position, a key or a member: given as a compile-time constant, whose value the compiler sees, `updated: [0: 5]` | TYPE-16 |
-| Malformed | Of a delta: it names one member, key or position both as added or updated and as removed | TYPE-16 |
+| Constant | Of an entry written in a property's sequence in a delta's constructor, a position, a key, a member or a field's name: given as a compile-time constant, whose value the compiler sees, `updated: [0: 5]` | TYPE-16 |
+| Malformed | Of a delta: it names one member, key, position or field both as added or updated and as removed | TYPE-16 |
 
 ## Grammar
 
@@ -564,15 +564,16 @@ and the `...` of a `value_tuple_member` stand for.
   | A list's delta: its positions | `delta.index_bounds`; `value.index_out_of_range` | TYPE-16f |
   | A published null | | TYPE-16g |
   | A [malformed](#terms) delta, and a change that is ignored | `delta.overlap` | TYPE-16h |
+  | What lost its value in a struct's and a tuple's delta | `member.unknown`; `value.no_field`; `delta.index_bounds`; `value.index_out_of_range` | TYPE-16i |
 
   TYPE-16a. **Where the delta is another type, or none.** For most T
   the change is a value the language already has a type for, and
   `delta<T>` is that type.
 
   1. For most T it is another type the language has: `delta<f64>` is
-     `f64`, and `delta<tuple<f64, i64>>` is `tuple<f64?, i64?>`, a tuple
-     as any other.
-  2. A tuple's delta is an ordinary tuple, and is written as one is.
+     `f64`, and `delta<atomic<list<i64>>>` is `list<i64>`.
+  2. `delta<tuple<>>` is `tuple<>`: it has no position that could
+     change.
   3. The table gives these, and the T that have no delta.
 
   | T | `delta<T>` |
@@ -581,7 +582,7 @@ and the `...` of a `value_tuple_member` stand for.
   | `V?`, V no ordinary value type, as `rolling_window<f64, 5>?` | `delta<V>`: the `?` marks an argument or a field that may be left out (TYPE-14), and is no part of what is published |
   | `atomic<V>`, V not nullable | V: an atomic publishes whole |
   | `rolling_window<V, Max, Min>` | V: the value that arrived; for a nullable V, `delta<atomic<V>>`, the [optional](#terms) of the row for `atomic<W?>` (`delta<V>` for a scalar V, by TYPE-9), so that a null that arrives is told from no change (TYPE-11) |
-  | `tuple<A, B>` | `tuple<delta<A>?, delta<B>?>`: each position's delta, null where it did not change |
+  | `tuple<>` | `tuple<>`: `()` is the value and its delta alike |
   | `signal` | None: `delta.unsupported_shape` |
   | `Type`, or a type that holds one | Proposed, TYPE-19: none, `delta.unsupported_shape` |
 
@@ -592,8 +593,6 @@ and the `...` of a `value_tuple_member` stand for.
 
   const fn nudged(change: delta<f64>) -> f64 => change + 1.0
 
-  const fn first(change: delta<tuple<f64, i64>>) -> f64? => change[0]
-
   const fn whole(change: delta<atomic<list<i64>>>) -> list<i64> => change
 
   const fn arrival(change: delta<rolling_window<i64, 2>>) -> i64 => change
@@ -603,23 +602,22 @@ and the `...` of a `value_tuple_member` stand for.
 
   test delta_other_types {
       assert nudged(1.0) == 2.0
-      assert first((1.0, null)) == 1.0
       assert whole([1, 2]) == [1, 2]
       assert arrival(3) == 3
   }
   ```
 
-  Each parameter's type is another type: an `f64`, a
-  `tuple<f64?, i64?>`, a `list<i64>` and an `i64`, and each call gives
-  a value of it. A `signal` has no delta.
+  Each parameter's type is another type: an `f64`, a `list<i64>` and an
+  `i64`, and each call gives a value of it. A `signal` has no delta.
 
   TYPE-16b. **A delta that is a type of its own.** A collection's
   change is no collection: it says what was added and what was removed.
   Such a delta is a type the language has for that T alone.
 
-  1. A nullable's, an `atomic<W?>`'s, a list's, a set's, a dictionary's,
-     and a struct's delta is a type of its own, which keeps T whole in
-     its identity: `delta<dict<str, f64>>` and
+  1. A nullable's, an `atomic<W?>`'s, a list's, a set's, a dictionary's
+     and a struct's delta, and that of a tuple with a position, is a
+     type of its own, which keeps T whole in its identity:
+     `delta<dict<str, f64>>` and
      `delta<dict<str, i64>>` are two types, and
      `delta<atomic<list<i64>?>>` and `delta<list<i64>?>` are two.
   2. Such a delta is no T: a held complete value is not a delta, and
@@ -675,12 +673,13 @@ and the `...` of a `value_tuple_member` stand for.
   | `list<V>`, `list<V, N>` | A type of its own, with the properties `updated`, a `dict<i64, delta<V>>` of each changed position with its delta, `removed`, a `set<i64>` of the positions that lost their value, and `size_modified`, an `i64?`: the new size where the size changed, else null, and as written a negative count to reduce it by |
   | `set<K>` | A type of its own, with the properties `added` and `removed`, each a `set<K>` |
   | `dict<K, V>` | A type of its own, with the properties `updated`, a `dict<K, delta<V>>` of each key added or changed with its delta, and `removed`, a `set<K>` |
-  | A struct | A type of its own, with a property for each field `name: F`, of the same name and of type `delta<F>?`: null where the field did not change |
+  | A struct | A type of its own, with a property for each field `name: F`, of the same name and of type `delta<F>?`: null where the field did not change or lost its value; and the property `removed`, a `set<str>` of the names of the fields that lost their value (TYPE-16i) |
+  | `tuple<A, B>` | A type of its own, with the properties `updated`, a `tuple<delta<A>?, delta<B>?>` of each position's delta, null where the position did not change or lost its value, and `removed`, a `set<i64>` of the positions that lost their value (TYPE-16i) |
 
   1. A scalar W's `atomic<W?>` takes the row for `V?` (TYPE-9): its
      `value` is a `delta<W>?`, a `W?` too, as `delta<W>` is W.
-  2. A list's and a dictionary's delta name their changes `updated`, and
-     not `modified`, which is the endpoint operation.
+  2. A list's, a dictionary's and a tuple's delta name their changes
+     `updated`, and not `modified`, which is the endpoint operation.
   3. A read of a name that is no property rejects (`member.unknown`,
      EXPR-7).
 
@@ -727,15 +726,18 @@ and the `...` of a `value_tuple_member` stand for.
      name: `delta<set<i64>>(added: [1, 2], removed: [3])`,
      `delta<list<i64>>(updated: [0: 4], removed: [1])`,
      `delta<dict<i64, i64>>(updated: [7: 10], removed: [9])`,
-     `delta<Quote>(bid: 1.0)`, `delta<i64?>(value: 7)`,
+     `delta<Quote>(bid: 1.0)`, `delta<Quote>(bid: 1.0, removed: ["ask"])`,
+     `delta<tuple<f64, i64>>(updated: (1.0, null), removed: [1])`,
+     `delta<i64?>(value: 7)`,
      `delta<atomic<list<i64>?>>(value: [1, 2])`.
   2. An argument that names no property of the delta rejects
      (`delta.argument_name`), and one given twice rejects
      (`delta.duplicate_argument`).
   3. A property left out is empty, or null for a struct's field, a
-     nullable's or an atomic's `value`, and a list's `size_modified`.
-  4. A delta that is another type the language has (a scalar's, a
-     tuple's, a window's of a non-nullable V, or the delta of an
+     nullable's or an atomic's `value`, and a list's `size_modified`. A
+     tuple's `updated` left out is null at each position.
+  4. A delta that is another type the language has (a scalar's, that
+     of `tuple<>`, a window's of a non-nullable V, or the delta of an
      `atomic<V>` with a non-nullable V, which is V) has no constructor:
      `delta<T>(...)` for such a T rejects (`delta.argument_name`), where
      it names a property and in the empty form alike, and the value is
@@ -743,6 +745,11 @@ and the `...` of a `value_tuple_member` stand for.
   5. The delta of a window of a nullable V is written as TYPE-11 gives
      it: `delta<f64?>(value: 3.0)` for a scalar V, and
      `delta<atomic<list<i64>?>>(value: [1, 2])` for a composite one.
+  6. A tuple's delta is written as a tuple too. A
+     `tuple<delta<A>?, delta<B>?>` is a value where a
+     `delta<tuple<A, B>>` is expected (EXPR-5): it is that delta's
+     `updated`, with nothing removed, as a `delta<V>` is a value where a
+     `delta<V?>` is expected (TYPE-16g).
 
   Accepted illustration and deliberate rejections, complete module:
 
@@ -997,8 +1004,10 @@ and the `...` of a `value_tuple_member` stand for.
   delta cannot both change and remove one thing. One that removes what
   is not there is no error: that removal does nothing.
 
-  1. A delta that names one member, key or position both as added or
-     updated and as removed is malformed.
+  1. A delta that names one member, key, position or field both as
+     added or updated and as removed is malformed. So is a struct's that
+     gives a field a delta and names it in `removed`, and a tuple's
+     whose `updated` gives a position one that `removed` names.
   2. A constant one is rejected (`delta.overlap`).
   3. A run makes no check, and what it does with one is undefined.
   4. Two keys, or two members, that a delta names are one where its
@@ -1008,7 +1017,8 @@ and the `...` of a `value_tuple_member` stand for.
      and is no failure, as one that names a member a set does not hold
      is.
   6. So is one that names a position of a list that holds no value,
-     never set or already removed.
+     never set or already removed, and one that names a field of a
+     struct or a position of a tuple that is not valid.
   7. Published, a delta that names no change, `delta<set<i64>>()` or one
      whose every entry is so ignored, ticks only where it makes the
      value valid (TIME-7).
@@ -1043,6 +1053,128 @@ and the `...` of a `value_tuple_member` stand for.
   Removing `"z"`, which the set does not hold, is no tick: `_`. The
   first `delta<set<str>>()` makes the set valid and empty, and ticks;
   the second does not. Removing position 1 a second time is ignored.
+
+  TYPE-16i. **What lost its value in a struct's and a tuple's delta.** A
+  field can lose its value while another field keeps its own, and a
+  reader that keeps a copy from deltas has to be told. A struct's and a
+  tuple's delta name what lost its value in `removed`, as a list's does.
+
+  1. A struct's `removed` holds the name of each field, and a tuple's
+     the position of each, that was valid before the cycle and is not
+     valid after it.
+  2. It is named whatever unset it: `invalidate(out.b)` in a hook
+     (TIME-7, core's END-11), a delta written with it in `removed`, or
+     the connection given for the field becoming not valid (TYPE-4).
+  3. A delta that removes a field or a position and leaves another valid
+     ticks. One that leaves none valid makes the struct or the tuple not
+     valid, and is no tick (TIME-7).
+  4. A name in a struct's `removed` that is no field of the struct is
+     not ignored (TYPE-16h): a [constant](#terms) one rejects
+     (`member.unknown`), and one made as the program runs fails the
+     write that publishes the delta (`value.no_field`).
+  5. A position in a tuple's `removed` is taken as one of a fixed
+     list's is (TYPE-16f): a constant one below zero or at or past the
+     tuple's size rejects (`delta.index_bounds`), and one made as the
+     program runs fails the write (`value.index_out_of_range`).
+  6. A tuple's delta is read by its properties, and has no position of
+     its own: `change.updated[0]` is the first position's delta.
+  7. A struct with a field of its own named `removed` keeps that name
+     for the field, in its delta's constructor and in a read. What such
+     a delta removed is neither written nor read by name.
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.delta_struct_removed
+
+  struct Pair {
+      a: i64
+      b: i64
+  }
+
+  const fn lost(change: delta<Pair>) -> set<str> => change.removed
+
+  const fn both() -> delta<Pair> {
+      # expect-error(type, "delta.overlap")
+      return delta<Pair>(b: 2, removed: ["b"])
+  }
+
+  const fn stranger() -> delta<Pair> {
+      # expect-error(name, "member.unknown")
+      return delta<Pair>(removed: ["c"])
+  }
+
+  fn src(tick: i64) -> Pair {
+      inject out
+      when {
+          if tick == 1 {
+              out = Pair(a: 9, b: 9)
+          } else {
+              out.a = 1
+              invalidate(out.b)
+          }
+      }
+  }
+
+  fn b_valid(pair: Pair) -> bool {
+      when modified(pair) { return valid(pair.b) }
+  }
+
+  fn b_trace(tick: i64) -> bool => b_valid(src(tick))
+
+  test delta_struct_removed {
+      let gone: set<str> = ["b"]
+      assert lost(delta<Pair>(a: 1, removed: ["b"])) == gone
+      assert delta<Pair>(a: 1, removed: ["b"]).b == null
+      assert eval src(tick: [1, 2]) == [Pair(a: 9, b: 9), delta<Pair>(a: 1, removed: ["b"])]
+      assert eval b_trace(tick: [1, 2]) == [true, false]
+  }
+  ```
+
+  In cycle 2 `src` sets `a` and unsets `b`, and the cycle's delta names
+  both: `a` is 1, and `b` lost its value. `b_valid` reads `b` as not
+  valid from then. `both` gives `b` a value and removes it, and
+  `stranger` removes `c`, no field of `Pair`.
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.delta_tuple_removed
+
+  const fn lost(change: delta<tuple<f64, i64>>) -> set<i64> => change.removed
+
+  const fn first(change: delta<tuple<f64, i64>>) -> f64? => change.updated[0]
+
+  const fn both() -> delta<tuple<f64, i64>> {
+      # expect-error(type, "delta.overlap")
+      return delta<tuple<f64, i64>>(updated: (1.0, 2), removed: [1])
+  }
+
+  const fn outside() -> delta<tuple<f64, i64>> {
+      # expect-error(type, "delta.index_bounds")
+      return delta<tuple<f64, i64>>(removed: [2])
+  }
+
+  fn second_valid(pair: tuple<f64, i64>) -> bool {
+      when modified(pair) { return valid(pair[1]) }
+  }
+
+  test delta_tuple_removed {
+      let gone: set<i64> = [1]
+      let none: set<i64> = []
+      assert lost(delta<tuple<f64, i64>>(updated: (1.0, null), removed: [1])) == gone
+      assert lost((1.0, null)) == none
+      assert first((1.0, null)) == 1.0
+      assert eval second_valid(pair: [(9.0, 9), delta<tuple<f64, i64>>(updated: (1.0, null), removed: [1])]) == [true, false]
+  }
+  ```
+
+  `(1.0, null)` is a `tuple<f64?, i64?>`, given where the tuple's delta
+  is expected: its `updated`, with nothing removed. The delta of the
+  second cycle changes position 0 and removes position 1, which
+  `second_valid` then reads as not valid. `both` gives position 1 a
+  value and removes it, and `outside` removes position 2 of a tuple of
+  two.
 
 Accepted illustration, complete module:
 

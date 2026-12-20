@@ -211,7 +211,33 @@ chapter.
   reads nor writes it, and a `return` with a value stands in neither `start`
   nor `stop`. A node that publishes when the graph starts schedules itself
   in `start` and writes in its first scheduled evaluation. No write means no
-  tick; whole-output invalidation is explicit and distinct from silence. In
+  tick; whole-output invalidation is explicit and distinct from silence. A
+  cycle is one change of the result. The writes of one evaluation
+  accumulate into the value the result holds when the evaluation ends,
+  and a read of `out` between them gives what the writes so far have
+  made. The result has one delta in the cycle, the net change from what
+  it held before the evaluation to that value, whatever the writes were
+  and in whatever order (core's END-5 gives it for each type). Writes
+  that cancel, a member added and then removed, are in no delta, and an
+  evaluation all of whose writes cancel is no tick. A key, a member, a
+  position or a field that one write removes and a later one sets is one
+  change. No write follows an `invalidate` in one evaluation. After
+  `invalidate(p)`, of `out` or of a place in it, a write that gives a
+  value to `p`, to a part of `p`, or to a whole that holds `p` where the
+  write names `p`, is an error, a `return` with a value among them:
+  after `invalidate(out.b)`, `out.a = 1` is written, and `out.b = 2`,
+  `out = Pair(a: 1, b: 2)` and `out = delta<Pair>(b: 2)` are the error.
+  The compiler rejects the write (`out.write_after_invalidate`) where it
+  and the `invalidate` stand in one handler and every path to the write
+  passes the `invalidate`. Any other fails as the program runs, at the
+  write (`value.write_after_invalidate`): one after an `invalidate`
+  under an `if` or in an earlier handler of the evaluation (TIME-3), and
+  one of a delta made as the program runs. A write and then an
+  `invalidate` is no error: the place ends not valid, which is the
+  cycle's change, and what was written is not published (core's END-4).
+  To end with one field set and another not valid, the node sets the one
+  and invalidates the other, `out.a = 1` and `invalidate(out.b)` (core's
+  END-11), and the cycle's delta names both (TYPE-16i). In
   a hook, `return value` and `out = value` take a complete value of the
   result's type T, published whole, or a `delta<T>` (TYPE-16), published as
   that change; so does a source's `yield` (SOURCE-1). The place expects T
@@ -248,7 +274,11 @@ chapter.
   marks nothing `modified`, wakes no subscriber, and a trace records
   nothing for it (TST-5). A struct, a tuple and a `list<V, N>` are valid where a
   child is (TIME-9), and such a delta of one, `delta<Quote>()`, sets no
-  child: it changes no validity, and is never a tick. One that has no
+  child and removes none: it changes no validity, and is never a tick.
+  A delta that removes a field of a struct or a position of a tuple
+  (TYPE-16i) and leaves a child valid ticks. One that leaves no child
+  valid invalidates the struct or the tuple and is no tick, as of a
+  list. One that has no
   child, `tuple<>`, a struct with no field or a `list<V, 0>`, is as an
   empty collection is: its value given whole, or its delta, makes it valid
   and ticks where it is not valid, and is no tick where it is.
@@ -750,6 +780,69 @@ both positions and wakes a subscriber with a valid empty list.
 The `Quote` above written
 `delta<Quote>()` sets no field: one that is not valid stays so, and
 nothing ticks. Conformance planned.
+
+Accepted illustration and deliberate rejection, complete module, several
+writes in one evaluation and a write after an `invalidate` (TIME-7):
+
+```hgl
+module examples.write_after_invalidate
+
+fn cleared(step: i64) -> i64 {
+    inject out
+    when {
+        invalidate(out)
+        # expect-error(phase, "out.write_after_invalidate")
+        out = step
+    }
+}
+
+fn gated(step: i64, clear: bool) -> i64 {
+    inject out
+    when {
+        if clear { invalidate(out) }
+        out = step
+    }
+}
+
+fn replaced(step: i64) -> dict<str, i64> {
+    inject out
+    when {
+        if step == 1 { return ["a": 9, "b": 9] }
+        return ["a": 1]
+    }
+}
+
+fn churned(step: i64) -> set<i64> {
+    inject out
+    when {
+        if step == 1 { return [1] }
+        out = delta<set<i64>>(added: [2, 3])
+        out = delta<set<i64>>(removed: [1, 2])
+    }
+}
+
+test write_after_invalidate {
+    assert eval gated(step: [1, 2], clear: [false, false]) == [1, 2]
+    assert raises("value.write_after_invalidate") {
+        let got = eval gated(step: [1], clear: [true])
+    }
+    assert eval replaced(step: [1, 2]) == [["a": 9, "b": 9], delta<dict<str, i64>>(updated: ["a": 1], removed: ["b"])]
+    assert eval churned(step: [1, 2, 3]) == [[1], delta<set<i64>>(added: [3], removed: [1]), _]
+}
+```
+
+`cleared` rejects: every path to its write passes the `invalidate`.
+`gated` is accepted, and its write fails in a cycle in which `clear` is
+true. `replaced` is what a node writes in place of an invalidation and a
+write: the new value whole, which is published as its change from what
+the result holds. `churned` writes twice in a cycle:
+
+| Cycle | The set before | The two writes | The set after | The cycle's delta |
+| --- | --- | --- | --- | --- |
+| 2 | `[1]` | 2 and 3 added; 1 and 2 removed | `[3]` | 3 added and 1 removed. Nothing of 2 |
+| 3 | `[3]` | 2 added, 3 held; 2 removed, 1 not held | `[3]` | None: no tick |
+
+Conformance planned.
 
 Accepted illustration, complete module, a wake that lands with an input's
 tick (TIME-9):
