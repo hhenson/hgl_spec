@@ -1050,31 +1050,38 @@ through the channel bound at that path (SVC-12). Conformance planned.
   7. `burst`'s list holds deltas: each member is a `delta<R>` (TYPE-16),
      one for each arrival taken, in order, as it was held. Every arrival
      is a delta, whatever serves the channel (core's CSVC-20). A whole
-     value that a native adaptor offers is held as its full delta, the
-     `delta<R>` that names all that the value holds and removes nothing,
-     and has no other form (item 8). An arrival that an HGL adaptor
-     makes is the delta of what it assigns: what the ticks of that
-     connection changed since the arrival before it, or since the start
-     for the first. So the call alone and `burst` are given the same
-     deltas: where the dictionary that an HGL adaptor assigns gains
-     `"a"` in one cycle and `"b"` in a later one, the call alone ticks
-     with each, and the members of `burst`'s lists are those two deltas.
-     No arrival replaces what a result holds: what serves a channel
-     removes what is to go, by a delta that names it. An HGL adaptor's
-     graph does so wherever the connection it assigns loses a part:
-     published whole as `{"a": 1}` and then as `{"b": 2}`, that
-     connection drops `"a"` (TIME-7), so the second arrival sets `"b"`
-     and removes `"a"`, and both readers end with `{"b": 2}`, as the
-     connection does. A native adaptor that offers those two whole
-     values removes nothing (item 8). `burst` applies no
-     member to anything and keeps no value of R: what the members change
-     is for the graph that reads the list to apply. `burst` has this one
-     form, and a take publishes at most one list. It admits an R that
-     has a delta, so that `atomic<list<delta<R>>>` is a type, and one
-     that has none rejects as `delta<R>` written does (TYPE-16). Where
-     `delta<R>` is R itself, as for a scalar, or the V of an `atomic<V>`
-     whose V is not nullable, the members are the values that arrived:
-     for `channel lists() -> atomic<list<i64>>`, `burst(lists())` is an
+     value that a native adaptor offers is held as its full delta, and
+     has no other form (item 8): the `delta<R>` that is the change which
+     a publication of the value makes to a connection that holds none
+     (TIME-7, core's CSVC-3). It names all that the value holds, and its
+     `removed` is empty, so a dictionary's and a set's remove nothing. A
+     `list<V>`'s has the value's size as its `size_modified`, so applied
+     to a longer list it drops the tail (TYPE-16). An arrival that an
+     HGL adaptor makes is the delta of what it assigns: what the ticks
+     of that connection changed since the arrival before it, and for
+     the first the full delta of the value then read (core's CSVC-20,
+     item 4). So the call alone and `burst` are given the same
+     deltas: where the dictionary that an HGL adaptor assigns
+     gains `"a"` in one cycle and `"b"` in a later one, the call alone
+     ticks with each, and the members of `burst`'s lists are those two
+     deltas. No arrival is published whole: each changes what it names,
+     and what serves a channel removes a key or a member that is to go
+     by a delta that names it. An HGL adaptor's graph does so wherever
+     the connection it assigns loses a part: published whole as
+     `{"a": 1}` and then as `{"b": 2}`, that connection drops `"a"`
+     (TIME-7),
+     so the second arrival sets `"b"` and removes `"a"`, and both
+     readers end with `{"b": 2}`, as the connection does. A native
+     adaptor that offers those two dictionaries whole removes no key
+     (item 8). `burst` applies no member to anything and keeps no value
+     of R: what the members change is for the graph that reads the list
+     to apply. `burst` has this one form, and a take publishes at most
+     one list. It admits an R that has a delta, so that
+     `atomic<list<delta<R>>>` is a type, and one that has none rejects
+     as `delta<R>` written does (TYPE-16). Where `delta<R>` is R itself,
+     as for a scalar, or the V of an `atomic<V>` whose V is not
+     nullable, the members are the values that arrived: for
+     `channel lists() -> atomic<list<i64>>`, `burst(lists())` is an
      `atomic<list<list<i64>>>`. This rule does not say which output
      types the call alone and `conflate` receive: SVC-41 gives the types
      a channel carries.
@@ -1092,23 +1099,24 @@ through the channel bound at that path (SVC-12). Conformance planned.
      different keys are one arrival, and a third that names one of those
      keys again is a second. A whole value collapses as its full delta
      does: the dictionary `{"a": 1}` offered whole and then a delta that
-     sets `"b"` are one arrival, which sets both. Collapsing is required
-     and is the only behaviour: no queue keeps each delta as offered,
-     and every implementation holds the same arrivals. No delta of
-     another type collapses, a scalar's and an atomic's among them: each
-     value of such a type that is accepted is an arrival. No delta joins
-     an arrival that was pending when a cycle under way began (core's
-     CSVC-20, item 6). No arrival that an HGL adaptor makes collapses:
-     collapsing is the queue's, and an HGL adaptor has none (core's
-     CSVC-12).
-     Under `conflate` arrivals merge instead, conflict or none, until
-     the call takes them (core's CSVC-11). No form merges as it takes.
-     The plain call takes one arrival in a cycle, and it and `conflate`
-     publish what they take as that change (TIME-7), whatever it leaves
-     unset: a delta has no required field (TYPE-16), and none is held
-     back. That holds where the result holds no value too, as that of a
-     temporal child started again holds none (SVC-40): it then holds
-     what the delta names, and no more (core's CSVC-3).
+     sets `"b"` are one arrival, which sets both. A list offered whole
+     has a `size_modified`, and so collapses with no delta that names a
+     position. Collapsing is required and is the only behaviour: no
+     queue keeps each delta as offered, and every implementation holds
+     the same arrivals. No delta of another type collapses, a scalar's
+     and an atomic's among them: each value of such a type that is
+     accepted is an arrival. No delta joins an arrival that was pending
+     when a cycle under way began (core's CSVC-20, item 6). No arrival
+     that an HGL adaptor makes collapses: collapsing is the queue's, and
+     an HGL adaptor has none (core's CSVC-12). Under `conflate` arrivals
+     merge instead, conflict or none, until the call takes them (core's
+     CSVC-11). No form merges as it takes. The plain call takes one
+     arrival in a cycle, and it and `conflate` publish what they take as
+     that change (TIME-7), whatever it leaves unset: a delta has no
+     required field (TYPE-16), and none is held back. That holds where
+     the result holds no value too, as that of a temporal child started
+     again holds none (SVC-40): it then holds what the delta names, and
+     no more (core's CSVC-3).
 
   Expected observation, for the model's `fix_channel`, whose result
   is an `atomic<Msg>`: its native adaptor's offers of three messages
@@ -1255,8 +1263,7 @@ through the channel bound at that path (SVC-12). Conformance planned.
      under `max_pending: 1` one pending arrival fills the queue, and
      each delta that is accepted is an arrival of its own, none
      collapsed. An offer that is refused, or that waits, counts for
-     nothing. Item 4 has the
-     exception for `conflate`.
+     nothing. Item 4 has the exception for `conflate`.
   4. Where the `bind` writes no `max_pending`, as the model's
      `fix_socket` at `"venue.b"` writes none, the queue has core's
      default bound, `10_000` (CSVC-10). Under
@@ -1615,10 +1622,12 @@ through the channel bound at that path (SVC-12). Conformance planned.
   natively, where the two make the same arrivals and no terminal
   `failed` has ended the native one.
   An HGL adaptor makes an arrival only where what it assigns has a
-  whole value to read (SVC-36), and so none for a tick that leaves a
-  field unset, where a native adaptor may offer such a delta and its
-  call takes it (SVC-16, item 8). A call sends only where its
-  argument has a whole value to read (SVC-36, core's CSVC-20). SVC-40 says what a call in a temporal child sends.
+  whole value to read (SVC-36), and so none for a tick that leaves no
+  whole value to read, as one that leaves unset a field whose type is
+  not nullable (TIME-1). A native adaptor may offer such a delta, and
+  its call takes it (SVC-16, item 8). A call sends only where its
+  argument has a whole value to read (SVC-36, core's CSVC-20). SVC-40
+  says what a call in a temporal child sends.
 - **SVC-53.** Proposed: What a client publishes reaches the adaptor as
   a key or a request does (SVC-23): `published` (SVC-52) is an input
   of that rule's test, as `keys` and `requests` are.
