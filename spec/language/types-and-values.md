@@ -465,11 +465,13 @@ and the `...` of a `value_tuple_member` stand for.
   when a growing list brings it into bounds. The collection's delta
   can carry an arrival while the reader selecting the child has no
   window delta.
-  Other samples include gaining a valid `subscribe` stream and joining
-  a `publish` dictionary (SVC-37, SVC-52). The first delivery of held
-  state through a feedback is a sample. A feedback following a window
-  from the start delivers its first ordinary arrival as a delta
-  (core's CSVC-5).
+  The same selection rule applies to a `subscribe` client (SVC-37).
+  A present key can select a window before it is valid. If the
+  selection stays the same, the first ordinary arrival keeps its delta.
+  A `publish` entry samples valid windows on each join (SVC-52).
+  The first delivery of held state through a feedback is a sample.
+  A feedback following a window from the start delivers its first
+  ordinary arrival as a delta (core's CSVC-5).
   A window of a duration also ticks without a delta when a value only
   leaves it. At either tick without a delta, `delta_value` gives an `err`
   where its place takes a `result` and null where it takes a `delta<T>?`

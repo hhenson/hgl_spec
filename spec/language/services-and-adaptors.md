@@ -613,15 +613,17 @@ through the channel bound at that path (SVC-12). Conformance planned.
      stops being valid, as in the cycle the argument changes (SVC-5),
      and joins the key the argument holds in the first cycle it is
      valid again.
-  3. A client already following a valid stream on its key receives
-     each tick in the cycle it occurs. Whenever the client gains a
-     valid stream, it samples it and ticks once in that cycle, even
-     without a publication. This happens both on joining a key with a
-     valid stream and when the stream for a key the client holds
-     becomes valid, for the first time or again. For ordinary data
-     the delta gives what the stream holds (CTRL-2). A window at any
-     depth in the sample has no delta, even on its first arrival
-     (TYPE-11).
+  3. When the selection first designates an endpoint or changes to
+     one (TIME-10), the client samples that endpoint if it is valid
+     in that cycle. This includes a missing key appearing with a
+     valid entry. The sample gives one tick, even without a
+     publication. For ordinary data the delta gives what the stream
+     holds (CTRL-2). A window at any depth in the sample has no
+     delta, even on its first arrival (TYPE-11).
+     A key can be present with an invalid endpoint. The client
+     already follows that endpoint. While the selection stays the
+     same, the client receives each tick in the cycle it occurs.
+     An ordinary arrival that makes a window valid keeps its delta.
 
   Accepted illustration, in [`examples.services.desk`](#timing), with
   `fn both(a: i64, b: i64) -> i64 => scaled(a) + scaled(b)` added:
@@ -635,10 +637,19 @@ through the channel bound at that path (SVC-12). Conformance planned.
   key. Its stream is a `rolling_window<i64, 3>` holding 1, 2 and 3.
   Let 4 arrive as the second client joins. Both clients tick and read
   `[2, 3, 4]`. The first has delta 4 and the second has no delta.
-  Both have delta 5 if 5 arrives in the next cycle. Now let both
-  clients hold the key before the entry appears, with 4 its first
-  value. Both tick with no window delta when it appears and both
-  get delta 5 next. Conformance planned.
+  Both have delta 5 if 5 arrives in the next cycle. Conformance planned.
+
+  Accepted observations (EXPR-9, TIME-10). A client holds key 1
+  from 0us. Its result is a `rolling_window<i64, 3>`. In both
+  cases 4 and 5 arrive at 1us and 2us. Conformance planned.
+
+  - The adaptor assigns `[1: w, 2: other]`, where `w` and `other`
+    are connections of `rolling_window<i64, 3>`. At 0us `other`
+    is valid and `w` has never published. Both keys are present.
+    The client already follows `w` and gets deltas 4 and 5.
+  - The assigned dictionary lacks key 1 at 0us. The entry first
+    appears with 4 at 1us. The client samples the window then,
+    ticking with no window delta. It gets delta 5 at 2us.
 - **SVC-42.** The parameter of a `request` and the key of a `subscribe`
   are each one [atomic](#terms) argument with no `?`: neither is ever a
   part of a value, and neither is null.
