@@ -583,9 +583,10 @@ through the channel bound at that path (SVC-12). Conformance planned.
   whatever it leaves unset, as a native adaptor's offer is (SVC-16,
   item 7).
 
-  Accepted illustration, bounded fragment: with
-  `struct Pair { a: i64, b: i64 }` and `channel pairs(send: Pair)`, the
-  argument of the adaptor's call `pairs(pair)` publishes
+  Accepted illustration, bounded fragment: with a struct `Pair` that
+  has two fields, `a` and `b`, each an `i64`, and
+  `channel pairs(send: Pair)`, the argument of the adaptor's call
+  `pairs(pair)` publishes
   `delta<Pair>(a: 1)` in one cycle and `delta<Pair>(b: 2)` in the next.
   The first cycle sends nothing. The second sends one value,
   `Pair(a: 1, b: 2)`. Conformance planned.
@@ -653,8 +654,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
      held in a `result<Resp, error>`, and the result types of a `feed`
      and of a `subscribe` are not narrowed here.
 
-  Accepted illustration, bounded fragments, for
-  `struct Pair { a: i64, b: i64 }`:
+  Accepted illustration, bounded fragments, for a struct `Pair` that
+  has two fields, `a` and `b`, each an `i64`:
   `subscribe held(key: atomic<Pair>) -> i64`, whose adaptor reads
   `held.keys` as a `set<Pair>`,
   `request summed{timeout: duration = 1s}(pair: atomic<Pair>) -> response<atomic<Pair>, i64>`,
@@ -990,12 +991,13 @@ through the channel bound at that path (SVC-12). Conformance planned.
      is a delta, whatever serves the channel (core's CSVC-20). A native
      adaptor offers deltas of the result type and nothing else (item
      8). An arrival that an HGL adaptor makes is the delta of a tick of
-     what it assigns, whatever that tick leaves unset. For
-     `struct Pair { a: i64, b: i64 }`, a stub whose result ticks
-     `delta<Pair>(a: 1)` in one cycle and `delta<Pair>(b: 2)` in the
-     next makes two arrivals, as a native adaptor that offers the two
-     does, and after the first the call's result holds no `b`. So the
-     call alone and `burst` are given the same deltas: where the
+     what it assigns, whatever that tick leaves unset. For a struct
+     `Pair` that has two fields, `a` and `b`, each an `i64`, a stub
+     whose result ticks `delta<Pair>(a: 1)` in one cycle and
+     `delta<Pair>(b: 2)` in the next makes two arrivals, as a native
+     adaptor that offers the two does, and after the first the call's
+     result holds no `b`. So the call alone and `burst` are given the
+     same deltas: where the
      dictionary that an HGL adaptor assigns gains `"a"` in one cycle
      and `"b"` in a later one, the call alone ticks with each, and the
      members of `burst`'s lists are those two deltas. An arrival
@@ -1583,8 +1585,12 @@ through the channel bound at that path (SVC-12). Conformance planned.
   counts with its channel served in HGL as it has with it served
   natively, where the two make the same arrivals and no terminal
   `failed` has ended the native one.
-  An HGL adaptor makes any arrival that a native adaptor may offer,
-  one for each tick of what it assigns (SVC-16, item 7). A call sends
+  Each tick of what an HGL adaptor assigns, where a call names the
+  instance (SVC-9, item 7), is an arrival, whatever it leaves unset
+  (SVC-16, item 7). A publication that changes nothing is no tick
+  (TIME-7) and makes none, where a native adaptor's offer of a delta
+  that names nothing, accepted with none pending, is an arrival
+  (core's CSVC-20), which `burst` gives as a member. A call sends
   only where its argument has a whole value to read (SVC-36, core's
   CSVC-20). SVC-40 says what a call in a temporal child sends.
 - **SVC-39.** A run's graph has no cycle of connections once every
@@ -1835,8 +1841,9 @@ not native (SVC-20). Conformance planned.
      provider supplies it (NATIVE-4, NATIVE-7).
   5. The typed interface the target code implements is derived from the
      channel's signature (SVC-14): where the channel has a parameter, an
-     input entry that takes its type, and where it has a result type, a
-     way to send a value of that type into the run.
+     input entry that takes its type, and where it has a result type
+     R, a way to offer a `delta<R>` into the run (SVC-16, item 8): the
+     value for a scalar, and for an `atomic<V>` whose V is not nullable.
 
   Accepted illustration, the selected part for `socket` of
   [`examples.services.wire`](#simulation-and-tests), which
@@ -1864,9 +1871,11 @@ not native (SVC-20). Conformance planned.
   given, and what it must do, is core's
   [services contract](https://github.com/hhenson/hgl_core/blob/main/spec/services.md)
   (CSVC-9): its options, a start and a stop, one entry for the input
-  where the channel has one, a way to send a value of the output type
-  into the run where it has one, a way to set the status, and a way to
-  end itself with a terminal `failed` (SVC-17). The last three, with
+  where the channel has one, a way to offer a delta of the output type
+  into the run where it has one, which is the value for a scalar and
+  for an `atomic<V>` whose V is not nullable, a way to set the status,
+  and a way to end itself with a terminal `failed` (SVC-17). The last
+  three, with
   the queues they fill and their bounds, are the part of the adaptor
   that the compiler supplies (SVC-20). The channel contract
   passes no handle to HGL: what
