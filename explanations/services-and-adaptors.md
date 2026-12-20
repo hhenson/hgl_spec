@@ -598,11 +598,19 @@ struct MyFixLink : FixLinkConnector {
   only proceed one tick at a time, back pressure is an implementation
   issue (i.e. if we pass the inputs over to a connector)", and "if not
   there is no possibility to backup." This replaces the stream mode of
-  13 Dec, which is not designed. The declaration's form, the types of
-  its parameter, the member an adaptor reads, how a client's removal
-  reaches the adaptor and the cycle of what is published are
-  proposals that the owner reviews, each a rule of its own (SVC-51 to
-  SVC-55, core's CSVC-44 to CSVC-47).
+  13 Dec, which is not designed. Owner (20 Dec, on five points of the
+  first text): it is declared `publish audit(event: Event)`, and a
+  client writes `audit(event)` as a statement (SVC-51). Its parameter
+  is of any temporal type, and the adaptor reads each tick as it is
+  published (SVC-54). The adaptor reads `audit.event`, a
+  `dict<requestor_id, Event>`, "as per other services": the member
+  takes the parameter's name, and no fixed word (SVC-52). A client has
+  an entry from its first valid value, and the entry leaves when the
+  client goes away (SVC-55). What is published reaches the adaptor in
+  the same cycle, or one cycle later through a feedback where an
+  output of the same adaptor depends on it, as for a `subscribe` and a
+  `request` (SVC-53). Core's CSVC-44 to CSVC-47 give the run's part.
+  That no `rolling_window` is published is a proposal (SVC-56).
 
 
 ## Rules this touches
