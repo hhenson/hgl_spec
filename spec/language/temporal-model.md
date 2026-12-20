@@ -252,8 +252,8 @@ chapter.
   that holds `p` is that error where the value written gives `p` one. A
   complete value gives a value to each part it has. A delta gives one
   to what it sets, and none to what it names in `removed` or leaves
-  out. One that names no change makes a wholly invalidated `list<V>`,
-  dictionary or set valid and empty, and so gives it one. An
+  out. One that names no change (TYPE-16h) makes a wholly invalidated
+  `list<V>`, dictionary or set valid and empty, and so gives it one. An
   assignment, a compound one among them, and a `return` with a value
   are writes, and so is a call that takes the place as a `var` endpoint
   (FN-15) where it gives a value; a second `invalidate` gives none. For
@@ -484,10 +484,12 @@ chapter.
   so `delta_value` and `modified` reject for `out` and for a place in it
   (`out.tick_read`), in a handler's condition, in its body and in
   `stop`, and `removed_value` of a window that is `out` or a place in
-  it rejects with them. That is the code whatever place the read stands
-  in: what TYPE-11 asks of the place of a window's `delta_value` and
-  `removed_value` (`payload.unguarded`) it asks of a read that is none
-  of these. `out` of a `ref` result is no exception for `modified`.
+  it rejects with them. A read rejected with `out.tick_read` has that
+  code alone, whatever its guard or place. The admission checks
+  (TIME-1, TIME-4, TIME-5) and the checks on the place of a window's
+  `delta_value` or `removed_value` (TYPE-11) apply only to reads the
+  endpoint otherwise permits.
+  `out` of a `ref` result is no exception for `modified`.
   `delta_value` of it or of a place in it, and `removed_value` of a
   window that is a child of it, reject as FN-16 has them (`ref.read`):
   a reference has no delta in any evaluation. `last_modified(out)`
@@ -955,6 +957,25 @@ fn changed(step: i64) -> dict<i64, i64> {
     }
 }
 
+struct Quote {
+    bid: i64
+    prices: rolling_window<i64, 2>
+}
+
+fn reads(quote: Quote, ref low: Quote) -> Quote {
+    inject out
+    when {
+        # expect-error(phase, "out.tick_read")
+        let d: result<i64, error> = delta_value(out.prices)
+        # expect-error(phase, "ref.read")
+        let old: i64 = removed_value(low.prices)
+        # expect-error(phase, "payload.unguarded")
+        let incoming: result<i64, error> = delta_value(quote.prices)
+        # expect-error(phase, "payload.unguarded")
+        let price: i64 = out.bid
+    }
+}
+
 fn raised(step: i64) -> i64 {
     inject out
     when {
@@ -979,10 +1000,15 @@ test own_tick {
 ```
 
 `book` and `changed` read the tick of their own result between two
-writes, and reject. `raised` reads `out` after its write: it holds
-`step`, and the cycle publishes `step + 1`, once. In `stamp` the write
-does not move `last_modified(out)`, so the two reads are equal in each
-cycle. Conformance planned.
+writes, and reject. In `reads`, no guard can admit `delta_value(out.prices)`
+(TIME-9), and no `result` place can admit `removed_value(low.prices)`
+(FN-16). Only the reads of `quote.prices` and `out.bid` reject for lack
+of a guard (TIME-1).
+
+`raised` reads `out` after its write, when it holds `step`, and the cycle
+publishes `step + 1` once. In `stamp` the write does not move
+`last_modified(out)`, so the two reads are equal in each cycle.
+Conformance planned.
 
 Accepted illustration, complete module, a wake that lands with an input's
 tick (TIME-9):

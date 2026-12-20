@@ -390,7 +390,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | phase | `out.tick_read` | `delta_value` or `modified` given `out` or a place in it, or `removed_value` given a window that is `out` or a place in it, in a handler's condition, in its body or in `stop`, whatever place the read stands in (TIME-9); the argument. Of a `ref` result, `modified` alone: `delta_value` of its `out` or of a place in it, and `removed_value` of a window that is a child of it, are `ref.read` (FN-16) |
 | phase | `out.write_after_invalidate` | An assignment, a compound one among them, or a `return` with a value, where what is written shows that it gives a value to `out`, or to a place in it, that an `invalidate` in the same handler has invalidated on every path to the write, or to a part of that place: what is written fixes that the two places meet, by no index or key that is no constant and no index that counts from the end of a list that grows, and the value gives it whatever it holds (TIME-7); the write |
 | phase | `input.lifecycle` | A temporal input read, or given to an endpoint operation, in `start`, or given to `activate` or `passivate` in `stop` (TIME-5); the use |
-| phase | `payload.unguarded` | Payload read under manual admission, in a `when` or in `stop`, that no guard dominates (TIME-4, TIME-5); or a read of a child at a constant index or a field that nothing admits, or of a struct, a tuple or a fixed list whole that its `all_valid` does not admit (TIME-1); or, of a window that is neither `out` nor a place in it, whose read is `out.tick_read` (TIME-9), a read of the delta of one of a duration whose place is neither a `result` nor a `delta<T>?`, or of `removed_value` of any whose place is not a `result` (TYPE-11); read |
+| phase | `payload.unguarded` | A payload read under manual admission in a `when` or in `stop` that no guard dominates (TIME-4, TIME-5), a read without admission of a field or of a child at a constant index, a whole read of a struct, tuple or fixed list that its `all_valid` does not admit (TIME-1), `delta_value` of a window of a duration where the place takes neither a `result` nor a `delta<T>?`, or `removed_value` of any window where the place takes no `result` (TYPE-11); read. This code excludes every read rejected with `out.tick_read` (TIME-9) or `ref.read` (FN-16) |
 | phase | `ref.read` | The value or the `delta_value` of a `ref` parameter, of a child of one, or of `out` of a `ref` result or a place in it, read (FN-16), or the `removed_value` of a window that is a child of one; the read. `modified` of `out` of a `ref` result, or of a place in it, is `out.tick_read` (TIME-9) |
 | phase | `endpoint.argument` | Fixed endpoint parameter or borrowed pack entry given what is no temporal input of its function, no child of one, and neither `out` nor a place in it (TIME-9, FN-15), or `all_valid` given neither a type with children (a list, tuple, struct or dictionary, or the nullable of one) nor a window (TIME-9); argument |
 | type | `schedule.duration_bounds` | A wake asked for with a `duration` that is not more than zero, other than a zero in `start`, whose value the compiler sees (TIME-8); the duration |
@@ -634,6 +634,9 @@ fail. Deliberate rejection: `return parts[1]` in either, a child at a
 constant index that nothing admits (`payload.unguarded`). Conformance planned.
 
 ## Result forms
+
+The rows for `delta_value` and `removed_value` assume the endpoint
+permits the read (TIME-1, TIME-9, FN-16).
 
 | Form | Operand | Gives | Rejects |
 | --- | --- | --- | --- |

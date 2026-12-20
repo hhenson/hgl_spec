@@ -689,6 +689,9 @@ Local source/native declaration matching is defined in the native chapter.
   window that is a child of a `ref` parameter or of `out`
   of a `ref` result, a field of a struct given by `ref`, is set aside as
   `delta_value` is: a read of it there rejects with `ref.read`.
+  Where a read rejects with `ref.read`, that is its only code. Neither
+  admission (TIME-1, TIME-4, TIME-5) nor the place of the read (TYPE-11)
+  is checked.
   A `return` to a `ref` result is given an expression that names an
   endpoint: a temporal input of the node, `ref` or not, or a child of one,
   `items[idx]`. Returning a whole `ref` parameter samples its current
