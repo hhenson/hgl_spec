@@ -531,6 +531,24 @@ struct MyFixLink : FixLinkConnector {
   queue. The example's channel is then written with the result
   `atomic<Msg>`, whose delta is the message, so that `msgs` stays a
   list of messages.
+- **Everything sent is a delta.** Owner (20 Dec), of a stub that is
+  given `a: 1` and then `b: 1`: "a burst would have seen a:1, b:1
+  then so would have a normal non-burst reader." What a stub assigns
+  arrives as its deltas, and no arrival replaces the value that a
+  result holds: a plain reader and a reader of `burst` are given the
+  same deltas. A service that is to replace a value sends the
+  removals. A native adaptor's queue then holds deltas only: a whole
+  value that is offered is held as its full delta, and collapses with
+  the delta before it and with later deltas, as any delta does. Under
+  `conflate` too it merges as its full delta and replaces nothing.
+  This replaces, for a stub, "a whole value arrives as a full delta"
+  above: a stub's arrival is the delta of what it assigns.
+- **An offer at the bound.** Owner (20 Dec): "We can't be sure it will
+  collapse and so we have to assume it won't." A delta offered when
+  the queue is at its bound is refused or waits, as any offer there,
+  whether or not it would collapse. Of a bound of one, the owner:
+  "a queue of length 1 (blocking) is effectively delta by delta and
+  they never collapse. The collapsing queue is obviously different."
 - **`max_burst`.** Owner (20 Dec): it is not compared with the default
   bound. A larger value is accepted and never reached.
 - **Status.** Owner (20 Dec): a native adaptor gets a terminal `failed`
@@ -551,8 +569,8 @@ struct MyFixLink : FixLinkConnector {
   in which responses are delivered, how a request's entry is published,
   what a value sent gives what serves the channel, the cancelling of a
   removed client's requests, the cycle of a setting that a stub makes,
-  the offers of an adaptor whose channel nothing calls, and the calls
-  of a stop and of a reset. The record is on hgl_spec#481 and
+  what is offered or assigned to a channel that nothing calls, and the
+  calls of a stop and of a reset. The record is on hgl_spec#481 and
   hgl_core#566.
 - **`publish`.** Owner (20 Dec): "There is one more service type we did
   not discuss, that would be what I propose we call publish. This
