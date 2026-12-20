@@ -1,8 +1,8 @@
 # Services and adaptors
 
 Status: SVC-1 to SVC-25, SVC-27 to SVC-44 and SVC-47 to SVC-50 are
-agreed. SVC-51, SVC-52 and SVC-53 are proposed. No rule has the ID
-SVC-26, SVC-45 or SVC-46.
+agreed. SVC-51 to SVC-55 are proposed. No rule has the ID SVC-26,
+SVC-45 or SVC-46.
 The [design note](../../explanations/services-and-adaptors.md) gives the
 reasons.
 
@@ -226,7 +226,7 @@ through the channel bound at that path (SVC-12). Conformance planned.
      `feed(1)` calls one.
   8. A `publish` has one parameter and no result type (SVC-50). SVC-51
      proposes how it is written, its keyword and its options among
-     that.
+     that, and SVC-54 the types of its parameter.
 - **SVC-3.** An interface's identity is nominal, `(module, name)`, as an
   operator's is (GEN-4). A [path](#terms) tells one bound
   [instance](#terms) of it from another.
@@ -652,9 +652,13 @@ through the channel bound at that path (SVC-12). Conformance planned.
      no order among them.
   5. Nothing stands between a client and the adaptor. The language and
      core hold no queue of what is published, no bound on it and no
-     option for one, and nothing is dropped or merged and nothing waits for room: each
-     tick of a client's stream is the adaptor's to read in one cycle.
-     SVC-53 proposes which. Where the adaptor's body sends what it
+     option for one: nothing is dropped or merged for want of room,
+     and nothing waits for it. Each tick of a client's stream is the
+     adaptor's to read in one cycle, and SVC-53 proposes which. A
+     feedback is no queue, and the end of a run is as for any
+     fed-back value: what a feedback has not delivered when the run
+     ends is not delivered, and no cycle runs for it (core's
+     CSVC-43). Where the adaptor's body sends what it
      reads on a channel, that sending has the channel's rules (SVC-18,
      SVC-25), and whatever buffering the link needs is its
      implementation's.
@@ -676,9 +680,7 @@ through the channel bound at that path (SVC-12). Conformance planned.
   2. A `publish` declares no result type and no configuration
      parameter, and its parameter is a plain one, as SVC-2, item 5,
      has it. Each other form rejects where it is declared.
-  3. T is any type that a parameter of a temporal function has, with
-     no `?`: a client always gives a stream. T is not narrowed to an
-     atomic type, as a request's is (SVC-42).
+  3. The types that T may be are SVC-54's proposal.
   4. A client calls a `publish` as it calls a function that declares
      no result (FN-7): the call is a statement of composition,
      `audit(event)`, or `audit{path: "b"}(event)` for the instance at a
@@ -691,16 +693,43 @@ through the channel bound at that path (SVC-12). Conformance planned.
      name as any service is (SVC-3a).
 
   Proposed illustration, bounded fragments, in a module that declares
-  `struct Event { who: str, what: str }`:
+  a struct `Event` of two fields, `who` and `what`, each a `str`:
   `export publish audit(event: Event)`, and
   `export publish marks(by_symbol: dict<str, f64>)`, whose clients
   publish under keys (SVC-50). In a graph, with `event` a connection of
   `Event`, `audit(event)` is a client.
   Proposed rejections: `publish audit(event: Event) -> i64`, a result
   type; `publish audit{level: i64 = 1}(event: Event)`, a configuration
-  parameter; `publish audit()`, no parameter;
-  `publish audit(event: Event?)`, a `?`; and `let sent = audit(event)`
-  in a graph, a call where a value is needed. Conformance planned.
+  parameter; `publish audit()`, no parameter; and
+  `let sent = audit(event)` in a graph, a call where a value is
+  needed. Conformance planned.
+- **SVC-54.** Proposed: The parameter of a `publish` is of a type that
+  a channel carries (SVC-41), with no `?`.
+
+  1. The type is written with no `rolling_window` and no `signal` at
+     any depth, the argument of a `delta` aside (TYPE-12). An adaptor
+     reads what is published as the entries of a dictionary (SVC-52).
+     A `signal` is the value of no entry and has no delta (TYPE-12,
+     TYPE-16). A `rolling_window` ticks where a value leaves it, with
+     no delta for an entry to tick with (TYPE-11).
+  2. It has no `?`: a client always gives a stream.
+  3. It is not narrowed to an atomic type, as a request's is
+     (SVC-42). A struct, a dictionary or a list is published as it
+     ticks, a tick of one field among them (SVC-52).
+  4. A `publish` that declares another type rejects where it is
+     declared. Where the type is written with a generic parameter of
+     the `publish`, alone or at any depth, each instantiation is
+     tested, wherever a call, a `serves` or a `bind` gives its
+     arguments, as SVC-41 tests a channel's (GEN-1a).
+
+  Proposed illustration, bounded fragments: the two declarations of
+  SVC-51's, and `publish filed(event: atomic<Event>)`, an atomic type.
+  Proposed rejections: `publish beats(beat: signal)`;
+  `publish recent(prices: rolling_window<f64, 5>)`;
+  `publish held(by_symbol: dict<str, rolling_window<f64, 5>>)`, a
+  window at depth; `publish audit(event: Event?)`, a `?`; and, for
+  `publish sent<T>(value: T)`, the instantiation `sent<signal>`,
+  where `sent<i64>` is accepted. Conformance planned.
 
 ## Adaptors
 
@@ -937,33 +966,49 @@ through the channel bound at that path (SVC-12). Conformance planned.
 - **SVC-52.** Proposed: An adaptor that serves
   `publish audit(event: T)` reads `audit.published`, a read-only
   connection of `dict<requestor_id, T>`: the stream of each client,
-  under that client's `requestor_id` (SVC-50).
+  under that client's `requestor_id` (SVC-50). This excepts SVC-10,
+  item 3, which gives the name of a served service the members `keys`
+  and `requests` and rejects any other.
 
-  1. A client has an entry while its argument is valid (TIME-1). The
-     entry is the client's stream: it ticks in each cycle the argument
-     ticks, with the argument's delta, and reads as the argument reads
-     (TYPE-16). Nothing is made whole on the way: a tick that sets one field of a
-     struct is that tick of the entry.
-  2. A client joins in the first cycle its argument is valid, with
-     what the argument then holds. Until then it has no entry.
-  3. A client's removal reaches the adaptor as the removal of its
+  1. An entry is its client's stream. It ticks in each cycle the
+     client's argument ticks, with the argument's delta, and reads as
+     the argument reads (TYPE-16). Nothing is made whole on the way: a
+     tick that sets one field of a struct is that tick of the entry.
+  2. `published` is valid from when the adaptor's graph starts, and
+     empty then.
+  3. `published` is the only member that the name of a served
+     `publish` gives, and nothing is assigned to that name:
+     `audit = x` rejects.
+  4. When a client has an entry is SVC-55's proposal. Core's CSVC-44
+     proposes the same type.
+- **SVC-55.** Proposed: A client of a `publish` has an entry of
+  `published` (SVC-52) while its argument is valid (TIME-1), and none
+  while it is not. Nothing else of a client reaches the adaptor.
+
+  1. A client joins in the first cycle its argument is valid, with
+     what the argument then holds. One that is built with its argument
+     already valid joins in the cycle it is built, though the argument
+     publishes nothing in it (CTRL-2). Until it joins it has no entry.
+  2. A client's removal reaches the adaptor as the removal of its
      entry, which names its `requestor_id`, and as nothing else. A
      client in a child that a temporal `if`, a `switch` or a `map`
      builds leaves when the child is removed (SVC-9, item 4). No last
      value is published for it.
-  4. A client whose argument stops being valid leaves in that cycle,
+  3. An entry that leaves in a cycle does not tick in it. Where the
+     argument ticks in the cycle its client is removed, the adaptor
+     reads the removal alone: one delta of a dictionary does not both
+     update and remove a key (TYPE-16).
+  4. A client that is removed while it has no entry, its argument
+     never valid or no longer valid, changes nothing in `published`,
+     and the adaptor reads nothing of it.
+  5. A client whose argument stops being valid leaves in that cycle,
      and joins again, under the same `requestor_id`, in the first cycle
      the argument is valid, as a client of a `subscribe` leaves and
      joins its key (SVC-37).
-  5. A `requestor_id` is one client's for as long as that client is
+  6. A `requestor_id` is one client's for as long as that client is
      built, and no other client of the run has it then or later
      (core's CSVC-14). So an adaptor may hold state under it.
-  6. `published` is valid from when the adaptor's graph starts, and
-     empty then.
-  7. `published` is the only member that the name of a served
-     `publish` gives (SVC-10, item 3), and nothing is assigned to that
-     name: `audit = x` rejects.
-  8. Core's CSVC-44 proposes the same type, and the cycles.
+  7. Core's CSVC-45 and CSVC-47 propose the same.
 
 ## Channels
 
@@ -981,8 +1026,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
      graph shows it, it fails the graph's construction (RUN-4). This
      item says nothing of a call in a temporal child: SVC-40 admits
      one there, and says what is counted then.
-  3. A client never holds a channel: it goes through a `feed`, a
-     `subscribe` or a `request` of an adaptor that calls it.
+  3. A client never holds a channel: it goes through a service of an
+     adaptor that calls it.
   4. An instance of a channel has at most one caller, the graph of
      one bound adaptor. Admission fails where two call one instance.
      Each binding of an adaptor is a graph of its own, and so is each
@@ -1632,31 +1677,45 @@ through the channel bound at that path (SVC-12). Conformance planned.
   a key or a request does (SVC-23): `published` (SVC-52) is an input
   of that rule's test, as `keys` and `requests` are.
 
-  1. Where no output that the adaptor assigns depends on `published`,
-     the adaptor reads each tick of an entry, each entry that joins
-     and each that leaves in the cycle it happens. A `publish` has no
-     output of its own, so an adaptor that serves nothing else, or
-     whose other outputs do not depend on `published`, adds no cycle.
-  2. Where an output of the adaptor depends on it, that of a `feed`, a
+  1. Where no output that the adaptor assigns for a service depends on
+     `published`, the adaptor reads each tick of an entry, each entry
+     that joins and each that leaves in the cycle it happens. A
+     `publish` has no output of its own, so an adaptor that serves no
+     other service, or whose outputs do not depend on `published`,
+     adds no cycle.
+  2. Where such an output depends on it, that of a `feed`, a
      `subscribe` or a `request` which the adaptor also serves,
      `published` is delivered through a feedback (TIME-2): the adaptor
      sees in one cycle the dictionary's delta of the cycle before.
-  3. The feedback delays joins, ticks and removals alike, and changes
+  3. The outputs judged are those that SVC-23, item 2, judges: what
+     the adaptor assigns for the services it serves. The result that
+     it assigns for a channel it serves (SVC-32) is not one. Each tick
+     of that result is an arrival, delivered in a later cycle, and no
+     step of a cycle (SVC-39, item 1): in an adaptor that serves
+     `audit` and a channel `wire`, `wire = count_of(audit.published)`
+     adds no feedback. A path through a channel call is no dependence
+     either (SVC-23, item 1).
+  4. The feedback delays joins, ticks and removals alike, and changes
      nothing else: the delta of each cycle is delivered, in order, one
-     cycle later (core's CSVC-5), and none is dropped or merged with
-     another.
-  4. What a client publishes, to the `published` it joins, is a step
+     cycle later (core's CSVC-5), and none is merged with another. One
+     that the run's end comes before is not delivered, and no cycle
+     runs for it: what a client publishes in a cycle that no cycle of
+     the run follows does not reach an adaptor that reads `published`
+     through a feedback (core's CSVC-46).
+  5. What a client publishes, to the `published` it joins, is a step
      of a cycle of connections, as what a client sends is (SVC-39,
      item 2).
-  5. A path through a channel call is no dependence (SVC-23, item 1).
-     An adaptor that sends what it reads on a channel sends it in the
-     cycle it reads it (SVC-25).
+  6. What the adaptor's graph does with what it reads, and when, is
+     its own (SVC-50, item 3): it may send it on a channel in that
+     cycle, hold it in a node, or put the channel call in a temporal
+     child (SVC-40). A send is timed from its channel call (SVC-25).
 
   Proposed illustration, bounded fragment, in the module of SVC-51's,
-  which also declares `struct Batch { events: list<Event> }` and the
-  graphs `batch_of`, which gives one `Batch` in each cycle an entry
-  ticks, of the events of those entries, and `count_of`, which counts
-  the entries:
+  which also declares a struct `Batch` of one field, `events`, a
+  `list<Event>`, and two graphs. The result of `batch_of` is a
+  connection of `atomic<Batch>`: one `Batch` in each cycle an entry
+  ticks, of the events of those entries. `count_of` counts the
+  entries.
 
   ```hgl
   export feed seen() -> i64
@@ -1672,16 +1731,17 @@ through the channel bound at that path (SVC-12). Conformance planned.
   Proposed observation: client A is in the run's graph, and client B
   in a child that a temporal `if` builds in the second cycle and
   removes in the fourth. A publishes in the first cycle and B in the
-  second.
+  second, each a whole event: the tick sets both fields.
 
   | `journal` is written | A's entry joins | B's entry joins | B's entry leaves |
   | --- | --- | --- | --- |
   | As above: `seen` depends on `audit.published` | Second cycle | Third | Fifth |
   | With `serves audit` alone, and no last line | First cycle | Second | Fourth |
 
-  In each row the `Batch` that holds an event is sent on `journal_wire`
-  in the cycle the adaptor reads its entry join or tick, and B's
-  leaving sends none: no entry ticks then. Conformance planned.
+  In each row `batch_of` gives the `Batch` that holds an event in the
+  cycle `journal` reads its entry join, and `journal` sends it on
+  `journal_wire` in that cycle (SVC-25). B's leaving sends none: no
+  entry ticks then. Conformance planned.
 - **SVC-39.** A run's graph has no cycle of connections once every
   feedback of SVC-23 and SVC-24 is in place. The graph judged is the
   whole of it: the entry's and each bound adaptor's, with each client
@@ -2004,8 +2064,8 @@ two deltas conflict in, the full delta of a whole value and the delta
 that an HGL adaptor's arrival is are core's too (CSVC-3, CSVC-20).
 Core owns the `requestor_id` of a
 `publish`'s client and that the run holds no queue for one (CSVC-43),
-and CSVC-44 proposes the type and the cycles of what its adaptor
-reads.
+and CSVC-44 to CSVC-47 propose the type of what its adaptor reads,
+a client's entry and the cycles.
 `response`, `requestor_id`, `request_id` and `channel_status` are
 prelude names
 (UNIT-11). The language owns the declarations, `bind`, the receiving

@@ -594,10 +594,11 @@ struct MyFixLink : FixLinkConnector {
   only proceed one tick at a time, back pressure is an implementation
   issue (i.e. if we pass the inputs over to a connector)", and "if not
   there is no possibility to backup." This replaces the stream mode of
-  13 Dec, which is not designed. The declaration's form, the member an
-  adaptor reads, how a client's removal reaches the adaptor and the
-  cycle of what is published are proposals that the owner reviews
-  (SVC-51 to SVC-53, core's CSVC-44).
+  13 Dec, which is not designed. The declaration's form, the types of
+  its parameter, the member an adaptor reads, how a client's removal
+  reaches the adaptor and the cycle of what is published are
+  proposals that the owner reviews, each a rule of its own (SVC-51 to
+  SVC-55, core's CSVC-44 to CSVC-47).
 
 
 ## Rules this touches
