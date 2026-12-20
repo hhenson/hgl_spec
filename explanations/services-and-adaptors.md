@@ -547,9 +547,10 @@ struct MyFixLink : FixLinkConnector {
   each arrival is then the value, and none collapses with another. A
   stub follows TIME-7 as any node does: where its connection is
   published whole, the tick's delta carries the removals. Each
-  tick of what a stub assigns is an arrival, whatever it leaves unset.
-  A publication that changes nothing is no tick (TIME-7) and makes
-  none, where a native adaptor's offer of a delta that names nothing is
+  tick of what a stub assigns, where a call names the instance, is an
+  arrival, whatever it leaves unset. A publication that changes
+  nothing is no tick (TIME-7) and makes none, where a native adaptor's
+  offer of a delta that names nothing, accepted with none pending, is
   an arrival. The rule of 13 Dec, that a stub's tick is an
   arrival only where it leaves a whole value to read, is dropped for
   arrivals, and stays for what a call sends. This replaces "a whole

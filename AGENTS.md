@@ -20,3 +20,8 @@
 - Keep target symbols, build details, implementation status, historical context,
   and experiment records outside this repository. It must stand alone.
 - Change a rule and its affected examples together. Preserve stable rule IDs.
+- An example declares every name it uses in its own code block. Where it
+  cannot, it names the rule or the example module that declares the name, as
+  a link to the heading that holds it:
+  `[SVC-51](services-and-adaptors.md#interfaces)`. "Above", "below" and "the
+  module of SVC-51's" are no reference.
