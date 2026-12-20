@@ -693,6 +693,8 @@ Local source/native declaration matching is defined in the native chapter.
   only code for these reads. In `start` a read of a `ref` parameter or
   a child of one rejects with `input.lifecycle` alone (TIME-5), and a
   read of `out` or a place in it with `out.lifecycle` alone (TIME-7).
+  Elsewhere the rules for a read in that place apply to a `ref`
+  parameter or to `out` of a `ref` result too (TIME-5, FN-20).
   None of these reads is checked for admission (TIME-1, TIME-4, TIME-5)
   or for the place of the read (TYPE-11).
   A `return` to a `ref` result is given an expression that names an

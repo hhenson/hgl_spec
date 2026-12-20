@@ -620,9 +620,9 @@ and the `...` of a `value_tuple_member` stand for.
      `delta<dict<str, f64>>` and
      `delta<dict<str, i64>>` are two types, and
      `delta<atomic<list<i64>?>>` and `delta<list<i64>?>` are two.
-  2. Such a delta is no T: a held complete value is not a delta, and
-     neither converts to the other. A tuple alone is given where its
-     delta is expected (TYPE-16d).
+  2. Such a delta and T are distinct, and neither converts to the
+     other. Only a tuple of the type of `updated` widens to a tuple's
+     delta (TYPE-16c, TYPE-16d).
   3. It is atomic: it has properties, none is assigned, and as a
      temporal value it publishes whole, so its own delta is itself.
 
@@ -746,15 +746,17 @@ and the `...` of a `value_tuple_member` stand for.
   5. The delta of a window of a nullable V is written as TYPE-11 gives
      it: `delta<f64?>(value: 3.0)` for a scalar V, and
      `delta<atomic<list<i64>?>>(value: [1, 2])` for a composite one.
-  6. A tuple's delta is written as a tuple too. A
-     `tuple<delta<A>?, delta<B>?>` is a value where a
-     `delta<tuple<A, B>>` is expected (EXPR-5): it is that delta's
-     `updated`, with nothing removed, as a `delta<V>` is a value where a
-     `delta<V?>` is expected (TYPE-16g). It is a widening (GEN-5d). A
-     result's `return`, `out = value` and `yield`, and a trace's cell
-     (TST-5), expect the tuple, and take as its delta a value that is no
-     such tuple (TIME-7): a `tuple<f64?, i64?>`, written out or held,
-     is so given to a `tuple<f64, i64>` result.
+  6. Where the delta of a tuple with positions is expected, a tuple
+     written out takes the type of the delta's `updated` (TYPE-16c).
+     For `delta<tuple<A, B>>` each entry is taken as its position's
+     type in `tuple<delta<A>?, delta<B>?>` (EXPR-5, EXPR-8). A held
+     tuple must already have that type. In either case the tuple
+     widens to the delta with that `updated` and nothing removed
+     (GEN-5d). For a tuple publication, a `return`, `out = value`,
+     `yield` or trace cell (TST-5) first expects the complete tuple
+     (TIME-7). Only where the value does not fit that type does the
+     place expect the delta, as for `(1.0, null)` given to a
+     `tuple<f64, i64>` result.
 
   Accepted illustration and deliberate rejections, complete module:
 
@@ -1015,8 +1017,14 @@ and the `...` of a `value_tuple_member` stand for.
      added or updated and as removed is malformed. So is a struct's that
      gives a field a delta and names it in `removed`, and a tuple's
      whose `updated` gives a position one that `removed` names.
-  2. A constant one is rejected (`delta.overlap`).
-  3. A run makes no check, and what it does with one is undefined.
+  2. The compiler rejects an overlap (`delta.overlap`) where
+     [constant](#terms) entries name the same member, key or list
+     position both ways. For a struct or tuple it rejects only where a
+     constant entry in `removed` names a field or position and the
+     compiler can tell that the field's property or the position in
+     `updated` cannot be null (TYPE-16g).
+  3. A run makes no overlap check. What it does with a malformed delta
+     is undefined.
   4. Two keys, or two members, that a delta names are one where its
      collection takes them as one, and not by their sameness as
      constants (UNIT-13).
@@ -1102,6 +1110,9 @@ and the `...` of a `value_tuple_member` stand for.
 
   const fn lost(change: delta<Pair>) -> set<str> => change.removed
 
+  const fn remove_b(change: i64?) -> delta<Pair> =>
+      delta<Pair>(b: change, removed: ["b"])
+
   const fn both() -> delta<Pair> {
       # expect-error(type, "delta.overlap")
       return delta<Pair>(b: 2, removed: ["b"])
@@ -1136,6 +1147,7 @@ and the `...` of a `value_tuple_member` stand for.
 
   test delta_struct_removed {
       let gone: set<str> = ["b"]
+      assert lost(remove_b(null)) == gone
       assert lost(delta<Pair>(a: 1, removed: ["b"])) == gone
       assert delta<Pair>(a: 1, removed: ["b"]).b == null
       assert eval src(tick: [1, 2]) == [Pair(a: 9, b: 9), delta<Pair>(a: 1, removed: ["b"])]
@@ -1148,7 +1160,9 @@ and the `...` of a `value_tuple_member` stand for.
 
   In cycle 2 `src` sets `a` and unsets `b`, and the cycle's delta names
   both: `a` is 1, and `b` lost its value. `b_valid` reads `b` as not
-  valid from then. `both` gives `b` a value and removes it, and
+  valid from then. `remove_b` is accepted because `change` may be null.
+  With null it only removes `b`. A non-null argument makes the delta
+  malformed (TYPE-16h). `both` gives `b` a value and removes it, and
   `stranger` removes `c`, no field of `Pair`. `dropped` makes its delta
   as the program runs, and its write fails for `"c"`.
 
@@ -1160,6 +1174,11 @@ and the `...` of a `value_tuple_member` stand for.
   const fn lost(change: delta<tuple<f64, i64>>) -> set<i64> => change.removed
 
   const fn first(change: delta<tuple<f64, i64>>) -> f64? => change.updated[0]
+
+  const fn complete(pair: tuple<f64, i64>) -> delta<tuple<f64, i64>> {
+      # expect-error(type, "type.mismatch")
+      return pair
+  }
 
   const fn both() -> delta<tuple<f64, i64>> {
       # expect-error(type, "delta.overlap")
@@ -1206,6 +1225,7 @@ and the `...` of a `value_tuple_member` stand for.
       let none: set<i64> = []
       assert lost(delta<tuple<f64, i64>>(updated: (1.0, null), removed: [1])) == gone
       assert lost((1.0, null)) == none
+      assert lost((1.0, 2)) == none
       assert first((1.0, null)) == 1.0
       assert eval src(tick: [1, 2]) == [(9.0, 9), delta<tuple<f64, i64>>(updated: (1.0, null), removed: [1])]
       assert eval second_trace(tick: [1, 2]) == [true, false]
@@ -1216,9 +1236,10 @@ and the `...` of a `value_tuple_member` stand for.
   }
   ```
 
-  `(1.0, null)` is a `tuple<f64?, i64?>`, given where the tuple's delta
-  is expected: its `updated`, with nothing removed. In cycle 2 `src`
-  sets position 0 and unsets position 1, and the cycle's delta names
+  In `lost`, both `(1.0, null)` and `(1.0, 2)` take the type of
+  `updated`, `tuple<f64?, i64?>`, with nothing removed. `complete`
+  rejects because `pair` already has type `tuple<f64, i64>` (TYPE-16d).
+  In cycle 2 `src` sets position 0 and unsets position 1, and its delta names
   both. `second_valid` reads position 1 as not valid from then. In
   cycle 2 `partial` gives `out`, which expects a `tuple<f64, i64>`, a
   held `tuple<f64?, i64?>`: it is no such tuple, and is taken as the
