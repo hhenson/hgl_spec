@@ -505,7 +505,7 @@ struct MyFixLink : FixLinkConnector {
   reset starts the adaptor again with an empty status queue.
 - **Not designed.** Owner (13 Dec): a stream mode, in which requests
   and replies are independent streams with no time-out, waits for a
-  use.
+  use. The decision of 20 Dec on `publish`, below, replaces it.
 
 ## Decisions of 2026-12-20
 
@@ -554,6 +554,29 @@ struct MyFixLink : FixLinkConnector {
   the offers of an adaptor whose channel nothing calls, and the calls
   of a stop and of a reset. The record is on hgl_spec#481 and
   hgl_core#566.
+- **`publish`.** Owner (20 Dec): "There is one more service type we did
+  not discuss, that would be what I propose we call publish. This
+  would be a service that takes a ticking input with no output." And:
+  "No keys (if we need that we can accept a dict), but requestor id's
+  would make sense. The implementation is similar to request reply and
+  resolves the pending item we had for streaming request/reply. I.e.
+  not required anymore, replaced with publish, where the impl will
+  support requestor_id and the stream to publish. How the impl decides
+  to combine the independent requestors is the impl's problem to
+  resolve." An adaptor serves it, as it serves every service: "the pub
+  is connected to an adaptor impl, this will receive the publish
+  inputs as input and can connect the stream as it seems fit, so from
+  an adaptor impl it may not connect it to a sink, it may be to a
+  compute node or a connector or a sink." It has no queue and no
+  back-pressure: "If there is a need for back-pressure this should be
+  part of the service design, not a framework feature. The graph will
+  only proceed one tick at a time, back pressure is an implementation
+  issue (i.e. if we pass the inputs over to a connector)", and "if not
+  there is no possibility to backup." This replaces the stream mode of
+  13 Dec, which is not designed. The declaration's form, the member an
+  adaptor reads, how a client's removal reaches the adaptor and the
+  cycle of what is published are proposals that the owner reviews
+  (SVC-51 to SVC-53, core's CSVC-44).
 
 
 ## Rules this touches
