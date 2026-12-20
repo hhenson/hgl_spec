@@ -614,9 +614,17 @@ struct MyFixLink : FixLinkConnector {
   the same cycle, or one cycle later through a feedback where an
   output of the same adaptor depends on it, as for a `subscribe` and a
   `request` (SVC-53). Core's CSVC-44 to CSVC-47 give the run's part.
-  The type is one that a channel carries: a `signal` and a
-  `rolling_window` are the value of no entry that ticks with a delta
-  (SVC-54, the architect's reading of 20 Dec).
+  Of the temporal types only a `signal` is kept out: it is the value
+  of no entry of a dictionary and has no delta (SVC-54). A
+  `rolling_window` is published. Owner (20 Dec), on one that crosses a
+  feedback: "The simplest way I can think of is replication, i.e. a
+  feedback accepts the delta (the additions) and forwards them on to
+  the source adaptor of the feedback, where it implements the window
+  with the same settings (it will run one engine tick behind as per
+  design), and we only need to enter the addition change (which is
+  possible). The removals will be natural as per the standard
+  implementation of the window protocol." (SVC-53, item 7; core's
+  CSVC-5.)
 
 
 ## Rules this touches
