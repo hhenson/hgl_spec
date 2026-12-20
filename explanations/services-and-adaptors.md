@@ -534,18 +534,22 @@ struct MyFixLink : FixLinkConnector {
 - **Everything sent is a delta.** Owner (20 Dec), of a stub that is
   given `a: 1` and then `b: 1`: "a burst would have seen a:1, b:1
   then so would have a normal non-burst reader." What a stub assigns
-  arrives as its deltas, and no arrival is a whole value published
-  over what a result holds: a plain reader and a reader of `burst` are
-  given the same deltas. A service that is to replace a value sends
-  the removals. A native adaptor's queue then holds deltas only: a
-  whole value that is offered is held as its full delta, the change
-  that a publication of it makes to a connection that holds none, and
-  collapses with the delta before it and with later deltas, as any
-  delta does. A dictionary's or a set's full delta removes nothing,
-  and a list's carries the list's size. Under `conflate` too a whole
-  value merges as its full delta. This replaces, for a stub, "a whole
-  value arrives as a full delta" above: a stub's arrival is the delta
-  of what it assigns.
+  arrives as its deltas, one for each tick, and a plain reader and a
+  reader of `burst` are given the same deltas. And of the queue: "The
+  queue is only provided deltas. This is a channel specific
+  constraint. The channel could be configured as atomic<dict<...>>, in
+  which case we stream full dicts, since the delta of an atomic is its
+  value." A native adaptor offers deltas of its channel's result type
+  and nothing else, so no whole value is held on its queue. A service
+  whose values are to replace one another declares an atomic result:
+  each arrival is then the value, and none collapses with another. A
+  stub follows TIME-7 as any node does: where its connection is
+  published whole, the tick's delta carries the removals. A stub can
+  make any arrival a native adaptor can, a delta that leaves a field
+  unset among them. The rule of 13 Dec, that a stub's tick is an
+  arrival only where it leaves a whole value to read, is dropped for
+  arrivals, and stays for what a call sends. This replaces "a whole
+  value arrives as a full delta" above.
 - **An offer at the bound.** Owner (20 Dec): "We can't be sure it will
   collapse and so we have to assume it won't." A delta offered when
   the queue is at its bound is refused or waits, as any offer there,
