@@ -421,7 +421,9 @@ struct MyFixLink : FixLinkConnector {
   time each request was received for example, and is not guaranteed.
   This replaces "in arrival order" in SVC-8. A response and a time-out
   in one cycle: the response wins. A time-out due in the cycle its
-  client is removed wins over the removal.
+  client is removed wins over the removal. The
+  [decision of 20 Dec](#decisions-of-2026-12-20) replaces this last
+  point.
 - **The bound.** Owner (13 Dec): `max_pending` bounds only the queue
   that a native adaptor's external thread fills toward the graph. That
   queue, and the logic of its bound, belong to the part of the native
@@ -573,8 +575,13 @@ struct MyFixLink : FixLinkConnector {
   sets its status with `wire.status = link`, where `link` is a
   `result<channel_status, error>`. A channel parameter named `status`
   is rejected where it is declared.
-- **A removed client.** Owner (20 Dec): a removal cancels every reply
-  in its cycle, whatever the ranks.
+- **A removed client.** The owner (20 Dec) gave removal priority
+  over both a reply and a time-out in the same cycle, whatever the
+  ranks. "If not removed and no result then time-out can proceed."
+  This replaces the tie with removal decided on 13 Dec. The run
+  knows the deadline at the start of the cycle. The entry leaves
+  `requests` then, even through a feedback, before the run knows
+  whether the client will leave or the adaptor will reply.
 - **Names.** Owner (20 Dec): in an adaptor, a name that hides an
   interface it serves or a channel it calls is rejected.
 - **Accepted as proposed.** Owner (20 Dec): core's rules for the cycles
