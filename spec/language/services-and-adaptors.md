@@ -1670,7 +1670,10 @@ through the channel bound at that path (SVC-12). Conformance planned.
      of a function is.
   2. The outputs judged are all those the adaptor assigns, of the same
      service as the input and of every other it serves: a client can
-     close a loop through two of them.
+     close a loop through two of them. The result that it assigns for
+     a channel it serves (SVC-32) is not one of them: where it reaches
+     the channel's call it does so as an arrival, which is no step of
+     a cycle (SVC-39, item 1).
   3. An input that some output depends on is delivered to the adaptor
      through a [feedback](#terms) (TIME-2): the adaptor sees in one
      cycle what was sent in the cycle before. Every other input it sees
@@ -1773,14 +1776,13 @@ through the channel bound at that path (SVC-12). Conformance planned.
      `published` is delivered through a feedback (TIME-2): the adaptor
      sees in one cycle the dictionary's delta of the cycle before.
   3. The outputs judged are those that SVC-23, item 2, judges: what
-     the adaptor assigns for the services it serves. The result that
-     it assigns for a channel it serves (SVC-32) is not one. Each tick
-     of that result is an arrival, delivered in a later cycle, and no
-     step of a cycle (SVC-39, item 1): in an adaptor that serves
-     `audit` and a channel `wire`, `wire = count_of(audit.published)`,
-     for a graph `count_of` wired to its argument, adds no feedback.
-     A path through a channel call is no dependence
-     either (SVC-23, item 1).
+     the adaptor assigns for the services it serves, and not the
+     result that it assigns for a channel it serves. In an adaptor
+     that serves `audit` and a channel `wire`,
+     `wire = count_of(audit.published)`, for a graph `count_of` wired
+     to its argument, adds no feedback, whether or not anything calls
+     `wire`. A path through a channel call is no dependence either
+     (SVC-23, item 1).
   4. The feedback delays joins, ticks and removals alike, and changes
      nothing else: the delta of each cycle is delivered, in order, one
      cycle later (core's CSVC-5), and none is merged with another. One
