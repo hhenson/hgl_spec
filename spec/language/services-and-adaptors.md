@@ -450,22 +450,22 @@ through the channel bound at that path (SVC-12). Conformance planned.
      declared default where it is declared, and a call's where the call
      is checked, or, where only the building of the graph gives its
      value, it fails the graph's construction (RUN-4).
-  5. The run enforces the time-out, and no adaptor does. A request is
-     [answered](#terms) once: by a response the run takes from what its
-     adaptor assigns (SVC-9), or, where it has none when its time-out
-     has passed, by an `Err` the run gives (core's CSVC-7).
-  6. So a request has exactly one response, but for one whose client is
-     removed first (SVC-9) and one whose response is not yet delivered
-     when the run ends (RUN-4, core's CRUN-2).
+  5. The run alone enforces the time-out. It [answers](#terms) a
+     request at most once, with a reply it takes from the adaptor
+     (SVC-9) or with the `Err` of a time-out (core's CSVC-7).
+     A cancelled request has no answer.
+  6. The call receives exactly one response per request unless
+     the client is removed (SVC-9) or the run ends (RUN-4, core's
+     CRUN-2) before delivery (SVC-8). In either case the run drops
+     any response still awaiting delivery.
   7. Core's
-     [services contract](https://github.com/hhenson/hgl_core/blob/main/spec/services.md)
-     gives the rest, and this rule states none of it: the cycle a
-     time-out is due in (CSVC-25); that a response whose entry ticks in
-     that cycle is the request's response, and the time-out then gives
-     none (CSVC-26); that a request is answered in the cycle its
-     response is taken, which may be earlier than the cycle that
-     response is [delivered](#terms) in (CSVC-35); and the code of a
-     time-out's error (CSVC-16).
+     [services contract](https://github.com/hhenson/hgl_core/blob/main/spec/services.md#time-outs-and-responses)
+     gives the order for an outstanding request in one cycle (CSVC-26).
+     Cancellation takes precedence over a reply, and a reply over a
+     time-out. Core also gives the cycle a time-out is due in (CSVC-25)
+     and its error code (CSVC-16). A request is answered in the cycle
+     the run takes its response, even if the response is
+     [delivered](#terms) later (CSVC-35).
 - **SVC-8.** Each response belongs to its request, and a call is
   delivered at most one response in a cycle: the others wait. A response
   that the adaptor publishes, whose call has none waiting, is delivered
@@ -800,40 +800,33 @@ through the channel bound at that path (SVC-12). Conformance planned.
   | --- | --- | --- |
   | `feed ticks() -> T` | Nothing | A connection of T |
   | `subscribe quotes(symbol: K) -> V` | `quotes.keys`, a set of K's [value type](#terms): the keys in use | A dictionary from that type to V: the stream of each key |
-  | `request place(order: Req) -> response<Req, Resp>` | `place.requests`, a dictionary of the outstanding requests, each the value of an entry under its [key](#terms) | A dictionary of outcomes under the same keys: an entry is the response of its request |
+  | `request place(order: Req) -> response<Req, Resp>` | `place.requests`, a dictionary of requests under their [keys](#terms) (item 2) | A dictionary of outcomes under the same keys (item 3) |
   | `publish audit(event: T)` | `audit.event`, a dictionary from `requestor_id` to T: the stream of each client under its `requestor_id`. The member has the parameter's name (SVC-52) | Nothing |
   | `channel wire(send: S) -> R`, served in HGL (SVC-28) | What is sent on it, a connection of S | A connection of R: each tick is one arrival (SVC-25), but where no call names the instance (item 7) |
 
   1. A key is in `keys` while one client or more holds it. A key that
      the dictionary has and `keys` has not reaches no client.
   2. A request is outstanding from when it is sent until it is
-     [answered](#terms), by the adaptor or by its time-out (SVC-7), or
-     is cancelled, its client removed (item 4). Its entry then leaves
-     `requests`, and core gives the cycle, which may be the one after
-     (CSVC-15, CSVC-25, CSVC-36). The adaptor learns of a time-out,
-     and of a cancellation, as that removal.
-  3. A response is taken where its entry ticks, for the request whose
-     key the entry has. One for a key that is not outstanding is
-     dropped, and is no failure: a reply that comes after its request
-     timed out, or after its client was removed, does not answer that
-     request. It answers no other either, a later request of the same
-     client with an equal value among them: every request has a key of
-     its own, and core gives none twice (CSVC-14). The run takes an
-     entry by its key and knows nothing of where the adaptor had the
-     outcome from. Matching what comes back from outside with a key is
-     the adaptor's graph's: in [`examples.market`](#model) the key goes
-     out with each
-     order and comes back with its reply.
+     [answered](#terms) (SVC-7) or cancelled (item 4). Core gives the
+     cycles in which its entry joins and leaves `requests` (CSVC-6,
+     CSVC-15, CSVC-25, CSVC-36). The entry alone does not say whether
+     the request is outstanding.
+  3. When an entry ticks in what the adaptor assigns, the run takes
+     the reply for the outstanding request with that key (core's
+     CSVC-26). If there is no such request, the run drops the reply
+     without failure. A reply after a time-out or a cancellation
+     cannot answer a later request, even one from the same client
+     with the same value. Core gives no request key twice (CSVC-14).
+     The run matches by key alone. The adaptor's graph matches an
+     outside reply to its key. In [`examples.market`](#model) the key
+     goes out with each order and comes back with its reply.
   4. A client in a child that a temporal `if`, a `switch` or a `map`
      builds (CTRL-2, CTRL-7) joins when the child is built and leaves
      when it is removed. Its key leaves `keys` unless another client
-     still holds it. Its outstanding requests leave `requests`, which
-     the adaptor sees as it sees a time-out, as a removal, and no
-     response is delivered to a removed child. A request whose
-     time-out is due in the cycle of the removal has timed out (core's
-     CSVC-28). Core gives the cycles, and has a reply whose entry
-     ticks in the cycle of the removal not taken (CSVC-36). A `feed`
-     has nothing to join or leave.
+     still holds it. Removal cancels all the client's outstanding
+     requests for the whole cycle, even one whose time-out is due
+     in that cycle (core's CSVC-26, CSVC-36). No response reaches
+     the removed child. A `feed` has nothing to join or leave.
   5. `requestor_id` and `request_id` are core's opaque types: a value
      of either is compared and held in a key, and a program neither
      constructs one nor does arithmetic on it. The run gives each
@@ -871,6 +864,15 @@ through the channel bound at that path (SVC-12). Conformance planned.
   8. A `publish` has no output, and its adaptor assigns nothing for
      it (SVC-50). SVC-55 says when a client has an entry of what the
      adaptor reads.
+
+  Expected observation (SVC-7, SVC-9 items 2 to 4). A child of a `map`
+  sends a request through a [feedback](#terms). The adaptor reads
+  the request and keeps its key. The entry leaves `requests` at the
+  start of the cycle in which the time-out is due (CSVC-25). In that
+  cycle the adaptor replies under that key and the child is removed
+  at a later rank. The request is cancelled. The run takes no reply
+  and gives no time-out error. Had the child stayed, the run would
+  have taken the reply. Conformance planned.
 - **SVC-10.** An adaptor is a declared unit,
   `adaptor name{options} serves a, b, c { ... }`, whose body is one graph
   that serves every interface it names: one implementation may serve
@@ -2245,10 +2247,10 @@ flaps (CSVC-4, CSVC-13, CSVC-21, CSVC-22), the scheduling of fed-back
 values (CSVC-5), `requestor_id`, `request_id`, a request's key and the
 types of what an adaptor reads and assigns (CSVC-6, CSVC-14, CSVC-23,
 CSVC-24),
-`response<Req, Resp>`, the cycle and the `err` of a time-out, its tie
-with a reply, and the delivery of responses at most one in a cycle in
-no guaranteed order (CSVC-7, CSVC-15 to CSVC-17, CSVC-25, CSVC-26), a
-time-out due where its client is removed (CSVC-28), a client that holds
+`response<Req, Resp>`, the cycle and the `err` of a time-out, the
+priority of cancellation, reply and time-out, and the delivery of
+responses at most one in a cycle in no guaranteed order (CSVC-7,
+CSVC-15 to CSVC-17, CSVC-25, CSVC-26), a client that holds
 no key while its argument is not valid (CSVC-29), the measure of a link
 that flaps and what its terminal `failed` leaves (CSVC-34, CSVC-40),
 the arrival an HGL
