@@ -460,10 +460,11 @@ and the `...` of a `value_tuple_member` stand for.
   Whenever a selection or designation brings a reader to a valid
   window it was not already following, the reader samples it
   (TIME-10). This includes returning to a window after another
-  selection or an empty designation. Even a constant key or index
-  selects anew when a dictionary entry or a position in a growing
-  list appears or reappears. The collection's delta can thus carry
-  an arrival while the reader selecting the child has no window delta.
+  selection or an empty designation. A constant key selects an entry
+  when it appears or reappears. A constant index selects a position
+  when a growing list brings it into bounds. The collection's delta
+  can carry an arrival while the reader selecting the child has no
+  window delta.
   Other samples include gaining a valid `subscribe` stream and joining
   a `publish` dictionary (SVC-37, SVC-52). The first delivery of held
   state through a feedback is a sample. A feedback following a window
@@ -1392,10 +1393,16 @@ ticks with no update for key 1 and then with 5.
 Accepted observations (TIME-10). With valid windows at keys 1 and 2,
 a key sequence `[1, 2, 1, 1]` samples in the first three cycles.
 The last 1 keeps the same selection and gives no tick of its own.
-At a fixed key 1, removal and reinsertion of the entry give a new
-sample on reinsertion. A reader at index 2 of a growing list of
-windows likewise samples when that position gains a valid window,
-including after the list shrinks to two positions and grows again.
+At a fixed key 1 the reader samples again on reinsertion of the entry.
+A reader at index 2 samples when a growing list brings that index
+into bounds with a valid window, including after shrinking to two
+positions and growing again. If position 2 is already selected but
+its window is invalid, an arrival of 4 gives delta 4. Clearing it
+without shrinking the list leaves it selected, so a later arrival
+of 8 gives delta 8. Likewise, if a selected struct has a valid
+`tag: i64` and an invalid `prices: rolling_window<f64, 3>`, the first
+arrival of 4.0 at `prices` gives the field delta 4.0 and the struct
+delta includes `prices: 4.0`.
 Conformance planned.
 
 Accepted expression fragments, zoned datetimes (TYPE-2); London's clocks go

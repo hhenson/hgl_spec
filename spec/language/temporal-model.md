@@ -576,14 +576,21 @@ chapter.
   designation.
   An index that is a connection and is outside a `list<V, N>` fails
   the read (GEN-21b).
-  The selection can change when the key or index changes or when
-  the collection changes, as with `xs[-1]` when `xs` grows. Each time
-  a key or index gains a valid entry or position, including after
-  removal or invalidation, the reader ticks with its held state.
-  A reader that gains a valid window by selection or through a
-  changed `ref` result samples it (TYPE-11). This applies at any
-  depth in the selected or designated endpoint, whether the reader
-  observes the composite or projects a child (FN-16).
+  A selection's designation can change when the key or index changes
+  or becomes valid, when a dictionary entry appears or reappears,
+  or when a growing list brings an index into bounds or shifts it
+  to another position, as with `xs[-1]` when `xs` grows.
+  When a selection or a `ref` result first designates an endpoint or
+  changes to it from another endpoint or the empty designation, the
+  reader ticks with its held state if the endpoint is valid. The
+  reader samples every valid window at any depth in that state,
+  whether it observes the endpoint itself or projects a child
+  (TYPE-11, FN-16).
+  Setting or clearing the value of an in-bounds list position does
+  not by itself change the designation (TIME-1). While the reader
+  follows the same endpoint, an ordinary arrival that makes a window
+  valid keeps its delta. The window may be the endpoint itself or a
+  child at any depth.
   In a node, a `ref` parameter is passive to what it designates: a
   publication of that endpoint does not wake the node and satisfies no
   test of the parameter, and the endpoint operations given the parameter
