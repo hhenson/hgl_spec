@@ -610,7 +610,9 @@ struct MyFixLink : FixLinkConnector {
   the same cycle, or one cycle later through a feedback where an
   output of the same adaptor depends on it, as for a `subscribe` and a
   `request` (SVC-53). Core's CSVC-44 to CSVC-47 give the run's part.
-  That no `rolling_window` is published is a proposal (SVC-56).
+  The type is one that a channel carries: a `signal` and a
+  `rolling_window` are the value of no entry that ticks with a delta
+  (SVC-54, the architect's reading of 20 Dec).
 
 
 ## Rules this touches

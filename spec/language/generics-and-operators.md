@@ -6791,7 +6791,7 @@ expression; group a constant expression that uses them as operand data.
   | --- | --- |
   | In a hook, a child of a type with children, `parts[i]` or `quote.bid`, a `ref` parameter's child among them (ERR-14, TIME-9, FN-16) | No call: it is an endpoint, and ERR-14 says how its payload is read |
   | A property of a capability (TIME-8), of a native type (NATIVE-6) or of a `delta<T>` (TYPE-16); `.value` and `.error` of a result (ERR-3) or of a capture (ERR-7) | No call: each is the language's own form, and takes no candidate |
-  | In an adaptor's body, a member read through the name of an interface it serves or of a channel it calls, `quotes.keys` or `fix_channel.status` (SVC-10) | No call: each is the language's own form, and takes no candidate |
+  | In an adaptor's body, a member read through the name of an interface it serves or of a channel it calls, `quotes.keys`, `audit.event` or `fix_channel.status` (SVC-10, SVC-52) | No call: each is the language's own form, and takes no candidate |
 
   Accepted illustration, complete module:
 

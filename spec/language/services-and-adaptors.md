@@ -1,8 +1,7 @@
 # Services and adaptors
 
 Status: SVC-1 to SVC-25, SVC-27 to SVC-44 and SVC-47 to SVC-55 are
-agreed. SVC-56 is proposed. No rule has the ID SVC-26, SVC-45 or
-SVC-46.
+agreed. No rule has the ID SVC-26, SVC-45 or SVC-46.
 The [design note](../../explanations/services-and-adaptors.md) gives the
 reasons.
 
@@ -755,17 +754,20 @@ through the channel bound at that path (SVC-12). Conformance planned.
   parameter; `publish audit()`, no parameter; and
   `let sent = audit(event)` in a graph, a call where a value is
   needed. Conformance planned.
-- **SVC-54.** The parameter of a `publish` is of any type that a
-  temporal parameter of a function has, a `signal` aside, with no `?`.
+- **SVC-54.** The parameter of a `publish` is of a type that
+  a channel carries (SVC-41), with no `?`.
 
-  1. It is not narrowed to an atomic type, as a request's is
+  1. The type is written with no `rolling_window` and no `signal` at
+     any depth, the argument of a `delta` aside (TYPE-12). An adaptor
+     reads what is published as the entries of a dictionary (SVC-52).
+     A `signal` is the value of no entry and has no delta (TYPE-12,
+     TYPE-16). A `rolling_window` ticks where a value leaves it, with
+     no delta for an entry to tick with (TYPE-11).
+  2. It has no `?`: a client always gives a stream.
+  3. It is not narrowed to an atomic type, as a request's is
      (SVC-42). A struct, a dictionary or a list is published as it
      ticks, a tick of one field among them (SVC-52).
-  2. It has no `?`: a client always gives a stream.
-  3. It is no `signal`. An adaptor reads what is published as the
-     entries of a dictionary (SVC-52), and a `signal` is the value of
-     no entry and has no delta (TYPE-12, TYPE-16).
-  4. A `publish` that declares a `signal` or a `?` rejects where it is
+  4. A `publish` that declares another type rejects where it is
      declared. Where the type is written with a generic parameter of
      the `publish`, alone or at any depth, each instantiation is
      tested, wherever a call, a `serves` or a `bind` gives its
@@ -776,24 +778,12 @@ through the channel bound at that path (SVC-12). Conformance planned.
   `publish audit(event: Event)`,
   `publish marks(by_symbol: dict<str, f64>)`, and
   `publish filed(event: atomic<Event>)`, an atomic type.
-  Deliberate rejections, for that `Event`:
-  `publish beats(beat: signal)`; `publish audit(event: Event?)`, a
-  `?`; and, for `publish sent<T>(value: T)`, the instantiation
-  `sent<signal>`, where `sent<i64>` is accepted. Conformance planned.
-- **SVC-56.** Proposed: The type of a `publish`'s parameter is written
-  with no `rolling_window` at any depth, the argument of a `delta`
-  aside (TYPE-12), as a channel's types are (SVC-41). This narrows
-  SVC-54. A `rolling_window` ticks where a value leaves it, with no
-  delta for an entry of the `publish`'s dictionary to tick with
-  (TYPE-11, SVC-52). A `publish` that declares one rejects where it is
-  declared, and a generic one where an instantiation gives it one, as
-  SVC-54, item 4, tests a `signal`.
-
-  Proposed rejections:
+  Deliberate rejections, for that `Event`: `publish beats(beat: signal)`;
   `publish recent(prices: rolling_window<f64, 5>)`;
   `publish held(by_symbol: dict<str, rolling_window<f64, 5>>)`, a
-  window at depth; and, for `publish sent<T>(value: T)`, the
-  instantiation `sent<rolling_window<f64, 5>>`. Conformance planned.
+  window at depth; `publish audit(event: Event?)`, a `?`; and, for
+  `publish sent<T>(value: T)`, the instantiation `sent<signal>`,
+  where `sent<i64>` is accepted. Conformance planned.
 
 ## Adaptors
 
