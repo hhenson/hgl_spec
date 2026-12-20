@@ -625,7 +625,22 @@ struct MyFixLink : FixLinkConnector {
   design), and we only need to enter the addition change (which is
   possible). The removals will be natural as per the standard
   implementation of the window protocol." (SVC-53, item 7; core's
-  CSVC-5.)
+  CSVC-5.) Owner (20 Dec), on what the far end has of the values a
+  window held before it first crossed: "A feedback in hgraph uses the
+  copy_input -> output logic to prepare itself, this would sample the
+  state initially and then copy the deltas. This means that asked the
+  delta it would say nothing (it the state did not tick), but asked
+  the value it would hold [1.0, 2.0, 3.0], we need to follow the same
+  behaviour whenever we hit these window sampled type issues. We
+  can't show the "delta" as a value, we can mark the dependencies as
+  ticked, but delta returns nothing when there is no actual "tick" on
+  windows. This is a compromise, but the best solution I can think of
+  unless anyone disagrees with the assessment." So the far window is
+  given what the near one held, counts as modified and has no delta
+  (TYPE-11). Owner (20 Dec), on giving each sampled value as having
+  arrived one smallest step after it arrived at the near window, which
+  keeps the far window one step behind in its exits and in
+  `all_valid`: "yes that makes sense (the time-shift)".
 
 
 ## Rules this touches

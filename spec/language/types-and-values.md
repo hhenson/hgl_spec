@@ -447,15 +447,23 @@ and the `...` of a `value_tuple_member` stand for.
   the cycle its branch starts a window, of a duration or of a tick
   count, counts as modified and has no delta either, a value arriving
   then or not (CTRL-2), and `delta_value` of it gives the same there.
+  A reader that is given a window by what it holds, and not by a value
+  that arrives, has it as a branch that starts has it: the window
+  counts as modified, what it holds is read as its value, and it has
+  no delta, since no held value is a delta. It is so at a branch's
+  start (CTRL-2), at the join of an entry of a `publish`'s dictionary
+  (SVC-52, item 5), and at a feedback's first delivery of a window
+  (core's CSVC-5). At the last two a value that arrives with what is
+  held is the window's delta, as at a branch's start it is not.
   In no other cycle is a temporal value that has a delta (TYPE-16), as
   a `signal` has not, modified with no
   delta. A read of the delta of a window of a
   duration whose place is neither rejects (`payload.unguarded`): an
   arrival may be missing at its tick, and a place for the delta alone has
   nothing to hold then. One of a window of a tick count is
-  not rejected: it ticks only at an arrival. In the cycle its branch
-  starts that read finds no delta, and fails with `value.unset_read`
-  (ERR-14). Core's `removed_value` of a
+  not rejected: it ticks only at an arrival. Where its reader is given
+  it by what it holds, that read finds no delta, and fails with
+  `value.unset_read` (ERR-14). Core's `removed_value` of a
   window is the value that left it in the cycle: in one of a tick count,
   the oldest an arrival pushes out; in one of a duration, the one that
   leaves by age, a value arriving then or not. It takes its form from its

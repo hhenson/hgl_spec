@@ -1817,8 +1817,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
      `wire`. A path through a channel call is no dependence either
      (SVC-23, item 1).
   4. The feedback delays joins, ticks and removals alike, and changes
-     nothing else but for a `rolling_window` (item 7): the delta of
-     each cycle is delivered, in order, one
+     nothing else, a `rolling_window` being delivered as item 7 says:
+     the delta of each cycle is delivered, in order, one
      cycle later (core's CSVC-5), and none is merged with another. One
      that the run's end comes before is not delivered, and no cycle
      runs for it: what a client publishes in a cycle that no cycle of
@@ -1832,19 +1832,25 @@ through the channel bound at that path (SVC-12). Conformance planned.
      cycle, hold it in a node, or put the channel call in a temporal
      child (SVC-40). A send is timed from its channel call (SVC-25).
   7. A `rolling_window` in the dictionary, an entry or at any depth
-     in one, crosses the feedback by its arrivals alone, as it would
-     cross any feedback (core's CSVC-5, item 6). The feedback delivers
-     each value that arrives at a client's window, one cycle later, to
-     a window of the same type, which the adaptor reads in its place.
-     It delivers nothing where a value only leaves (SVC-52, item 5):
-     each value leaves the adaptor's window by that window's own rule
-     (TYPE-11), one cycle after it left the client's. A value that
-     arrived at a client's window before the cycle its entry joins is
-     not delivered. So an entry that is a window, and joins in a cycle
-     in which no value arrives at it, joins what the adaptor reads in
-     the cycle after its next arrival, holding that value alone. A
-     client that is removed before then has had no entry there, and
-     the adaptor reads nothing of it (SVC-55, item 4).
+     in one, crosses the feedback as it would cross any feedback
+     (core's CSVC-5, item 6): the adaptor reads a window of the same
+     type in its place. One cycle after an entry joins, or a window
+     at a depth in one joins or becomes valid, the adaptor's window
+     is given all that the
+     client's held in the cycle before, each value as having arrived
+     one smallest step after it arrived at the client's. In that
+     cycle the dictionary counts as modified,
+     and its delta has for the entry what that of an adaptor with no
+     feedback had one cycle before: for an entry that is a window, no
+     entry where no value arrived (SVC-52, item 5). A value that
+     arrived at the client's window earlier is in no delta. After
+     that the feedback delivers each
+     value that arrives at the client's window, one cycle later, and
+     nothing where a value only leaves: each value leaves the
+     adaptor's window by that window's own rule (TYPE-11), one cycle
+     after it left the client's. So the adaptor reads in each cycle
+     what it would have read with no feedback one cycle before,
+     `all_valid` included.
 
   Accepted illustration, bounded fragment, with the bodies of its two
   graphs left out. The result of `batch_of` is a connection of
@@ -1907,29 +1913,36 @@ through the channel bound at that path (SVC-12). Conformance planned.
   `seen` depends on `recent.prices`, so `book` reads it through a
   feedback. Expected observation: a client is built at T, in a child
   that a temporal `if` builds, with a window that already holds 1.0,
-  2.0 and 3.0, and 4.0, 5.0, 6.0 and 7.0 arrive at that window at
-  T + 2us, T + 3us, T + 4us and T + 5us. The smallest step is 1us
-  (core's CRUN-3).
+  2.0 and 3.0, and 4.0, 5.0 and 6.0 arrive at that window at
+  T + 2us, T + 3us and T + 4us. The smallest step is 1us
+  (core's CRUN-3). An empty cell is a cycle in which the entry does
+  not tick.
 
   | Cycle | The entry of an adaptor that serves `recent` alone | The entry of `book` |
   | --- | --- | --- |
-  | T | Joins, and holds 1.0, 2.0 and 3.0 | None |
-  | T + 2us | Holds 2.0, 3.0 and 4.0 | None |
-  | T + 3us | Holds 3.0, 4.0 and 5.0 | Joins, and holds 4.0 |
-  | T + 4us | Holds 4.0, 5.0 and 6.0 | Holds 4.0 and 5.0 |
-  | T + 5us | Holds 5.0, 6.0 and 7.0 | Holds 4.0, 5.0 and 6.0 |
+  | T | Joins, and holds 1.0, 2.0 and 3.0. No delta | None |
+  | T + 1us | | Joins, and holds 1.0, 2.0 and 3.0. No delta |
+  | T + 2us | Holds 2.0, 3.0 and 4.0. Delta 4.0 | |
+  | T + 3us | Holds 3.0, 4.0 and 5.0. Delta 5.0 | Holds 2.0, 3.0 and 4.0. Delta 4.0 |
+  | T + 4us | Holds 4.0, 5.0 and 6.0. Delta 6.0 | Holds 3.0, 4.0 and 5.0. Delta 5.0 |
+  | T + 5us | | Holds 4.0, 5.0 and 6.0. Delta 6.0 |
 
-  Until T + 5us `book`'s entry is valid and not `all_valid`: `book`
-  counts it, and a read of its value fails (SVC-52, item 5). From
-  T + 5us, three values having arrived after the join, the entry
-  holds in each cycle what the other adaptor's held one cycle
-  before. Expected observation of an
+  In the cycle an entry joins, its adaptor's dictionary counts as
+  modified and the dictionary's delta names no entry for it (SVC-52,
+  item 5). `count_of` counts the entry from that cycle, and a read of
+  the entry's value gives `[1.0, 2.0, 3.0]` there: the entry is
+  `all_valid` from its join. From its join on, `book` reads in each
+  cycle what the other adaptor read one cycle before. Expected
+  observation of an
   exit, for a `publish` of a `rolling_window<f64, 3us, 0s>` served in
   the same two ways: values that arrive at a client's window at 0us
   and at 1us leave it at 4us and at 5us. The adaptor that reads
   through the feedback reads them arrive at 1us and at 2us and leave
   at 5us and at 6us, and the feedback delivers nothing for either
-  exit. At its second exit each entry ticks and is left valid, empty
+  exit. With the client built at 2us instead, its window holding
+  both values, that adaptor's entry joins at 3us holding both, as
+  having arrived at 1us and at 2us, and they leave it at 5us and at
+  6us. At its second exit each entry ticks and is left valid, empty
   and not `all_valid`, and a read of its value fails. Conformance
   planned.
 - **SVC-39.** A run's graph has no cycle of connections once every

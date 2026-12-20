@@ -151,7 +151,8 @@ argument. A result's failure is raised by the place the result is given
   that counts so has none (CTRL-2). Of them only a window is modified in
   a cycle and has no delta in it: one of a duration in a tick in which a
   value only leaves it (TYPE-11), and one of a duration or of a tick
-  count as its branch starts. For every other of them the `result`
+  count as its branch starts, and in the other places where a reader
+  is given one by what it holds (TYPE-11). For every other of them the `result`
   form is `ok` where it is modified, so generic code may read the delta
   of a T it does not know in that form. A parent's delta has no entry
   for a child that is a window with no delta (CTRL-2).
