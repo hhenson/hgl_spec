@@ -946,9 +946,10 @@ through the channel bound at that path (SVC-12). Conformance planned.
      `list<V>`'s has the value's size as its `size_modified`, so applied
      to a longer list it drops the tail (TYPE-16). An arrival that an
      HGL adaptor makes is the delta of what it assigns: what the ticks
-     of that connection changed since the arrival before it, or since
-     the start for the first. So the call alone and `burst` are given
-     the same deltas: where the dictionary that an HGL adaptor assigns
+     of that connection changed since the arrival before it, and for
+     the first the full delta of the value then read (core's CSVC-20,
+     item 4). So the call alone and `burst` are given the same
+     deltas: where the dictionary that an HGL adaptor assigns
      gains `"a"` in one cycle and `"b"` in a later one, the call alone
      ticks with each, and the members of `burst`'s lists are those two
      deltas. No arrival is published whole: each changes what it names,
