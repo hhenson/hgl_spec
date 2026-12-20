@@ -226,7 +226,9 @@ chapter.
   the delta as set, and a set's member that was held is in it neither
   as added nor as removed. An evaluation whose writes so leave nothing
   to publish and change no validity publishes nothing, is no tick, and
-  wakes no reader. No write follows an `invalidate` in one evaluation.
+  wakes no reader. Validity is part of what the result holds: a set
+  that was not valid, given a member and then losing it, ends valid and
+  empty, and ticks once. No write follows an `invalidate` in one evaluation.
   After `invalidate(p)`, of `out` or of a place in it, a write that
   gives a value to `p`, to a part of `p`, or to a whole that holds `p`
   where the value written gives `p` one, is an error. A complete value
@@ -436,6 +438,14 @@ chapter.
   A parameter marked `var`, `var target: endpoint<T>`, takes `out` or a
   place in it and no input: the mark says the function writes the output
   (FN-15).
+  A node does not read its own result's tick. The cycle's delta exists
+  when the evaluation ends (TIME-7), so `delta_value` and `modified`
+  reject for `out` and for a place in it (`out.tick_read`), in a
+  handler's condition, in its body and in `stop`, and `removed_value` of
+  the node's own window result rejects with them. `last_modified(out)`
+  is not moved by the writes of the evaluation that reads it. `out`, a
+  part of it, `valid(out)` and `all_valid(out)` read what the writes so
+  far have made.
   An entry of the node's own temporal input pack designates that input
   when forwarded (FN-19). Binding an endpoint requires no validity guard.
   The native may use it during this synchronous call and must not retain it.
@@ -857,6 +867,59 @@ the result holds. `churned` writes twice in a cycle:
 | 3 | `[3]` | 2 added, 3 held; 2 removed, 1 not held | `[3]` | None: no tick |
 
 Conformance planned.
+
+Accepted illustration and deliberate rejections, complete module, a
+node's reads of its own result (TIME-9):
+
+```hgl
+module examples.own_tick
+
+fn book(step: i64) -> dict<i64, i64> {
+    inject out
+    when {
+        out = delta<dict<i64, i64>>(updated: [8: step])
+        # expect-error(phase, "out.tick_read")
+        if modified(out) { out = delta<dict<i64, i64>>(removed: [8]) }
+    }
+}
+
+fn changed(step: i64) -> dict<i64, i64> {
+    inject out
+    when {
+        out = delta<dict<i64, i64>>(updated: [8: step])
+        # expect-error(phase, "out.tick_read")
+        return delta_value(out)
+    }
+}
+
+fn raised(step: i64) -> i64 {
+    inject out
+    when {
+        out = step
+        if valid(out) { out = out + 1 }
+    }
+}
+
+fn stamp(step: i64) -> bool {
+    inject out
+    when {
+        let before = last_modified(out)
+        out = true
+        return last_modified(out) == before
+    }
+}
+
+test own_tick {
+    assert eval raised(step: [1, 2]) == [2, 3]
+    assert eval stamp(step: [1, 2]) == [true, true]
+}
+```
+
+`book` and `changed` read the tick of their own result between two
+writes, and reject. `raised` reads `out` after its write: it holds
+`step`, and the cycle publishes `step + 1`, once. In `stamp` the write
+does not move `last_modified(out)`, so the two reads are equal in each
+cycle. Conformance planned.
 
 Accepted illustration, complete module, a wake that lands with an input's
 tick (TIME-9):
