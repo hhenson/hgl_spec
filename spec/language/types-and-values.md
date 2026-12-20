@@ -461,8 +461,10 @@ and the `...` of a `value_tuple_member` stand for.
   duration whose place is neither rejects (`payload.unguarded`): an
   arrival may be missing at its tick, and a place for the delta alone has
   nothing to hold then. One of a window of a tick count is
-  not rejected: it ticks only at an arrival. Where its reader is given
-  it by what it holds, that read finds no delta, and fails with
+  not rejected: away from the three places named above it ticks only
+  at an arrival. Where its reader is given it by what it holds, that read
+  gives the value that arrives with what is held, where one is its
+  delta, and where none is it finds no delta, and fails with
   `value.unset_read` (ERR-14). Core's `removed_value` of a
   window is the value that left it in the cycle: in one of a tick count,
   the oldest an arrival pushes out; in one of a duration, the one that
@@ -478,7 +480,9 @@ and the `...` of a `value_tuple_member` stand for.
   the oldest held to the newest, span at least Min. A minimum of `0s` is
   held by the first value, and an empty window is not all valid, whatever
   its minimum. So a window of a duration becomes all valid only at an
-  arrival, and may stop being all valid at an exit. A window's value, read
+  arrival, or at a feedback's first delivery of it, where what it is
+  given spans its minimum (core's CSVC-5), and may stop being all valid
+  at an exit. A window's value, read
   in a hook or given to a lifted helper (FN-12), is a `list<V>` of the
   values held, oldest first.
   A read of it before the window is `all_valid` fails with
