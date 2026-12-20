@@ -105,13 +105,12 @@ has no production for a `publish`'s declaration: SVC-51 proposes one.
 | `native adaptor ... serves ...` | Target code that implements a `channel` | |
 | `bind ... [at "path"]` | Chooses an implementation; in applications and tests only | |
 
-Accepted illustration, a fragment of a module `examples.market`, which
-also declares the structs `Tick`, `Order`, `Ack` and `Msg`, the graphs
-`outbound`, `ticks_of`, `quotes_of` and `acks_of`, and an entry
-`strategy` that it exports. A `Msg`
-is all that one cycle sends, or that one arrival brings: it holds a
-list of orders or of replies, each with its request's [key](#terms),
-and the keys of `quotes` that joined and that left. The channel's
+Accepted illustration, a fragment of a module `examples.market`, with
+the bodies of its graphs and of its entry `strategy` left out. A `Msg`
+is all that one cycle sends, or that one arrival brings: it holds
+orders or replies, each with its request's [key](#terms), the keys of
+`quotes` that joined and that left, and the ticks and prices that
+came. The channel's
 result is an `atomic<Msg>`: each arrival is a delta of an
 `atomic<Msg>`, which is the message (TYPE-16), so the list that
 `burst` gives is of the messages that arrived (SVC-16).
@@ -130,6 +129,45 @@ export request place{timeout: duration = 5s}(order: atomic<Order>) -> response<a
 
 channel fix_channel(send: Msg) -> atomic<Msg>
 
+struct Tick {
+    symbol: str
+    price: f64
+}
+
+struct Order {
+    symbol: str
+    quantity: i64
+    price: f64
+}
+
+struct Ack {
+    accepted: bool
+}
+
+struct Sent {
+    key: tuple<requestor_id, request_id>
+    order: Order
+}
+
+struct Reply {
+    key: tuple<requestor_id, request_id>
+    ack: Ack
+}
+
+struct Msg {
+    orders: list<Sent>
+    replies: list<Reply>
+    joined: set<str>
+    left: set<str>
+    ticks: list<Tick>
+    prices: dict<str, f64>
+}
+
+fn outbound(requests: dict<tuple<requestor_id, request_id>, atomic<Order>>, keys: set<str>) -> Msg { /* body left out */ }
+fn ticks_of(msgs: atomic<list<Msg>>) -> Tick { /* body left out */ }
+fn quotes_of(msgs: atomic<list<Msg>>, keys: set<str>) -> dict<str, f64> { /* body left out */ }
+fn acks_of(msgs: atomic<list<Msg>>) -> dict<tuple<requestor_id, request_id>, result<Ack, error>> { /* body left out */ }
+
 export adaptor fix serves ticks, quotes, place {
     let msgs = burst(fix_channel(outbound(place.requests, quotes.keys)))
     ticks = ticks_of(msgs)
@@ -138,9 +176,12 @@ export adaptor fix serves ticks, quotes, place {
 }
 
 export native adaptor fix_socket{host: str, port: i64} serves fix_channel
+
+export fn strategy() -> i64 { /* an entry that calls the services; body left out */ }
 ```
 
-Accepted illustration, an application over it, which binds the adaptor
+Accepted illustration, an application over [`examples.market`](#model),
+which binds the adaptor
 and its channel twice, once at the default instance and once at a path:
 
 ```hgl
@@ -156,9 +197,9 @@ bind market::fix_socket{host: "fix-b.example", port: 9876} at "venue.b"
 run market::strategy()
 ```
 
-Accepted illustration, a fragment of a graph of that module, with
-`order` a connection of `atomic<Order>`. A client calls a service as it
-calls a function:
+Accepted illustration, a fragment of a graph of [`examples.market`](#model),
+which declares `ticks`, `quotes` and `place`, with `order` a connection
+of `atomic<Order>`. A client calls a service as it calls a function:
 
 ```hgl
 let last = ticks()
@@ -374,7 +415,7 @@ through the channel bound at that path (SVC-12). Conformance planned.
   marker type names a request: the parameter's type is the request's
   own (SVC-42).
 
-  Expected observation, in `examples.services.desk` below, with
+  Expected observation, in [`examples.services.desk`](#timing), with
   `doubled` bound to an adaptor that answers each request three cycles
   after it reads it: a client's argument publishes 4, and 4 again in
   the next cycle. They are two requests with two keys, both outstanding
@@ -570,7 +611,7 @@ through the channel bound at that path (SVC-12). Conformance planned.
      with that value in the cycle it joins, the stream publishing then
      or not.
 
-  Accepted illustration, in `examples.services.desk` below, with
+  Accepted illustration, in [`examples.services.desk`](#timing), with
   `fn both(a: i64, b: i64) -> i64 => scaled(a) + scaled(b)` added:
   `eval both(a: [3], b: [_, _, 3])` is `[_, _, 60]`. The second client
   joins the key 3 in the third cycle, where `desk` publishes nothing:
@@ -761,7 +802,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
      its own, and core gives none twice (CSVC-14). The run takes an
      entry by its key and knows nothing of where the adaptor had the
      outcome from. Matching what comes back from outside with a key is
-     the adaptor's graph's: in the model the key goes out with each
+     the adaptor's graph's: in [`examples.market`](#model) the key goes
+     out with each
      order and comes back with its reply.
   4. A client in a child that a temporal `if`, a `switch` or a `map`
      builds (CTRL-2, CTRL-7) joins when the child is built and leaves
@@ -781,7 +823,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
      `request_id`, and a request's key is the tuple of the two. The
      request is the value of its entry and part of no key, so its type
      is any that SVC-42 admits. `map` over `requests` gives an adaptor
-     each request, as `desk` below reads them, and what it answers may
+     each request, as `desk` of [`examples.services.desk`](#timing) reads them,
+     and what it answers may
      hold the request. Core gives the types of `requests` and of the
      dictionary assigned for a `request`,
      `dict<tuple<requestor_id, request_id>, Req>` and
@@ -904,7 +947,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
       the one instantiation they give, in use or not: it is checked
       where the `bind` is written (SVC-3b).
 
-  Deliberate rejections, in the application of the model: with
+  Deliberate rejections, in the application of [`examples.market`](#model),
+  `examples.market.live`: with
   `bind market::fix at "venue.b"` left out, `quotes{path: "venue.b"}`
   is called and not bound (admission); a second `bind market::fix`
   serves `ticks` twice at the default instance (admission);
@@ -919,7 +963,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
   A channel call in its body that writes no `path` names the channel's
   instance at the path the adaptor is bound at, the default instance
   where it is bound at none, and one that writes a `path` names that
-  instance. In the model, `fix` at `"venue.b"` sends and receives
+  instance. In [`examples.market`](#model), `fix` at `"venue.b"` sends
+  and receives
   through the `fix_socket` bound at `"venue.b"`.
 - **SVC-38.** The assignment of an output (SVC-10) is a statement of
   the adaptor's body itself, and stands in no block inside it: one in a
@@ -1048,7 +1093,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
   serves it (SVC-30), and the way it is received to the adaptor that
   calls it (SVC-16).
 - **SVC-16.** The adaptor that calls a channel chooses how its
-  [arrivals](#terms) are received, where it writes the call.
+  [arrivals](#terms) are received, where it writes the call. The table
+  writes the forms for the `fix_channel` of [`examples.market`](#model).
 
   | Use | Delivery | Type, for an output type R |
   | --- | --- | --- |
@@ -1163,7 +1209,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
      again holds none (SVC-40): it then holds what the delta names, and
      no more (core's CSVC-3).
 
-  Expected observation, for the model's `fix_channel`, whose result
+  Expected observation, for the `fix_channel` of [`examples.market`](#model),
+  whose result
   is an `atomic<Msg>`: its native adaptor's offers of three messages
   `a`, `b` and `c`, in that order, are accepted before a cycle
   begins, with nothing pending before them, and none follows. Under
@@ -1207,7 +1254,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
   stays. An adaptor that is to drop `"b"` offers a delta that
   removes it.
 
-  Expected observation, an HGL adaptor: `book` is served by a stub
+  Expected observation, an HGL adaptor:
+  `channel book() -> dict<str, i64>` is served by a stub
   that assigns a dictionary which gains `"a": 1` in one cycle and
   `"b": 1` in the next, with the call selected in neither (SVC-40).
   Two arrivals are pending when the call is next selected, the
@@ -1224,7 +1272,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
   adaptor that calls it sees it.
 
   1. The adaptor reads it through the channel's name, as it reads
-     `quotes.keys`: `fix_channel.status`, a connection of core's enum
+     `quotes.keys`: for the `fix_channel` of [`examples.market`](#model),
+     `fix_channel.status`, a connection of core's enum
      `channel_status` (CSVC-4).
 
      | Member | Meaning |
@@ -1288,7 +1337,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
   instance it serves on a queue of its own, which the part of it that
   the compiler supplies fills and bounds outside any cycle (core's
   CSVC-2). The bound on that queue is an option of `bind` itself,
-  written in braces after the word:
+  written in braces after the word, as the application of
+  [`examples.market`](#model) writes it:
   `bind{max_pending: 10_000} market::fix_socket{host: "fix.example", port: 9876}`.
 
   1. `max_pending` is an `i64` more than zero, value code as an
@@ -1309,7 +1359,7 @@ through the channel bound at that path (SVC-12). Conformance planned.
      each delta that is accepted is an arrival of its own, none
      collapsed. An offer that is refused, or that waits, counts for
      nothing. Item 4 has the exception for `conflate`.
-  4. Where the `bind` writes no `max_pending`, as the model's
+  4. Where the `bind` writes no `max_pending`, as that application's
      `fix_socket` at `"venue.b"` writes none, the queue has core's
      default bound, `10_000` (CSVC-10). Under
      `conflate` a new arrival
@@ -1329,7 +1379,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
   no parameter gives it no such member. SVC-48 gives a name that no
   channel's parameter takes.
 - **SVC-33.** The adaptor that calls a channel reads the error beside a
-  `failed` status (SVC-17) as `fix_channel.error`, a connection of
+  `failed` status (SVC-17) as `fix_channel.error` (for the `fix_channel`
+  of [`examples.market`](#model)), a connection of
   `error`. It ticks, with that setting's error, in each cycle in which a
   setting of `failed` is delivered (core's CSVC-13). A `failed`
   delivered after another, with no other setting between, is a tick of
@@ -1415,8 +1466,9 @@ through the channel bound at that path (SVC-12). Conformance planned.
      (SVC-48), as `wire = ...` assigns the one and `wire(x)` calls the
      other.
 
-  Accepted illustration, bounded fragment: in the module of the
-  stubbed test below, `echo` is written with a second statement,
+  Accepted illustration, bounded fragment: in
+  [`examples.services.wire`](#simulation-and-tests), `echo` is
+  written with a second statement,
   `wire.status = link(wire.send)`, for a graph
   `link(sent: i64) -> result<channel_status, error>` whose result
   ticks once, an `err` of an error `e1`, in the cycle `sent` first
@@ -1429,7 +1481,9 @@ through the channel bound at that path (SVC-12). Conformance planned.
   and admission still finds no cycle (item 7).
 
   Deliberate rejections, source checking, bounded fragments
-  in that module: in `echo`, `wire.status = link(wire.send)` written
+  in [`examples.services.wire`](#simulation-and-tests), for a
+  graph `link(sent: i64) -> result<channel_status, error>`: in `echo`,
+  `wire.status = link(wire.send)` written
   twice, and written once as
   `if wire.send > 0 { wire.status = link(wire.send) }`, in a block
   (item 5); in `echo`, `wire.error = failures(wire.send)`, for a graph
@@ -1437,13 +1491,16 @@ through the channel bound at that path (SVC-12). Conformance planned.
   (item 2); and in `listener`, `wire.status = link(7)`, a channel that
   it calls and does not serve (item 2).
 
-  Expected observation: with a `link` whose result ticks
+  Expected observation: in
+  [`examples.services.wire`](#simulation-and-tests), with `echo`
+  written with `wire.status = link(wire.send)`, for a graph
+  `link(sent: i64) -> result<channel_status, error>` whose result ticks
   `ok(.failed)` in the cycle `sent` first ticks, the run has an
   execution failure in that cycle (item 4), and `listener` reads no
   `failed`. Conformance planned.
 - **SVC-44.** The limit on a native adaptor's status changes
   (SVC-17, SVC-20) is written as `bind`'s option `max_status_pending`,
-  beside `max_pending`:
+  beside `max_pending`, for the `fix_socket` of [`examples.market`](#model):
   `bind{max_pending: 10_000, max_status_pending: 50} market::fix_socket{host: "fix.example", port: 9876}`.
   It is an `i64` more than zero, value code as `max_pending` is: the
   number of settings of the instance's status waiting for delivery, on
@@ -1456,7 +1513,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
   adaptor that is not native it rejects.
 - **SVC-47.** A reset of a native adaptor that a terminal `failed`
   ended (SVC-17) is written as an option of the channel call,
-  `reset`: `fix_channel{reset: again}(x)`. Its argument is a
+  `reset`: for the `fix_channel` of [`examples.market`](#model),
+  `fix_channel{reset: again}(x)`. Its argument is a
   connection, taken as a `signal` parameter takes one (TYPE-12): each
   tick of it is a reset, whatever it holds. No declaration writes
   `reset`: every channel has it, as every interface has `path`
@@ -1479,7 +1537,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
      and `fix_channel.error` (SVC-33), and its graph makes the
      connection that ticks.
 
-  Accepted illustration, bounded fragment: in the model, `fix` written
+  Accepted illustration, bounded fragment: in [`examples.market`](#model),
+  `fix` written
   with `fix_channel{reset: again}(...)`, for an `again` that its graph
   ticks thirty seconds after `fix_channel.error` ticks with the code
   `channel.flapping`, resets its socket thirty seconds after the cycle
@@ -1515,7 +1574,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
      its branch's (CTRL-2, CTRL-13).
 
   Accepted illustration, bounded fragment: in `listener` of
-  `examples.services.wire` below, with `socket` bound,
+  [`examples.services.wire`](#simulation-and-tests), with
+  `socket` bound,
   `heard = if open { wire(7) }`, for a connection `open` of `bool` that
   is true, then false, then true. The body composes one call of `wire`,
   and the second start of the child is the same call. `socket`, which
@@ -1633,7 +1693,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
      smallest step after the cycle that published it (CSVC-5), so it
      runs in simulation as it does in real time (core's CRUN-4).
 
-  In the model, `quotes` depends on `quotes.keys` through `quotes_of`,
+  In [`examples.market`](#model), `quotes` depends on `quotes.keys`
+  through `quotes_of`,
   which reads them, so `fix` sees a new key one cycle after a client
   joins it. `place` does not depend on `place.requests`: they reach
   `acks_of` only through `fix_channel`, and no other output reads them.
@@ -1641,7 +1702,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
   every other sent in that cycle, and its response is delivered in the
   cycle its reply arrives: the third row.
 
-  Expected observation, the same adaptor with one line changed:
+  Expected observation, `fix` of [`examples.market`](#model) with one line
+  changed, where `count_of` is a graph wired to its argument:
 
   | `fix` is written with | The request reaches `fix` | The response reaches the client | Row |
   | --- | --- | --- | --- |
@@ -1875,7 +1937,7 @@ Conformance planned.
 
 - **SVC-27.** An adaptor that calls no channel is ordinary HGL. It runs
   in simulation, under `eval`, as it runs in real time, and needs
-  nothing more: the `desk` module above.
+  nothing more: [`examples.services.desk`](#timing).
 - **SVC-28.** A channel is stubbed by binding an HGL adaptor that serves
   it. The adaptor that calls the channel runs unchanged, and a test
   binds a stub the same way (SVC-11), one it declares itself among
@@ -1993,8 +2055,10 @@ not native (SVC-20). Conformance planned.
      input entry that takes its type, and where it has a result type, a
      way to send a value of that type into the run.
 
-  Accepted illustration, the selected part for `socket` of the module
-  above:
+  Accepted illustration, the selected part for `socket` of
+  [`examples.services.wire`](#simulation-and-tests), which
+  declares `channel wire(send: i64) -> i64` and
+  `export native adaptor socket{host: str, port: i64 = 9000} serves wire`:
 
   ```hgl
   module examples.services.wire part provider
