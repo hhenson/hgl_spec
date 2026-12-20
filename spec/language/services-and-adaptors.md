@@ -733,13 +733,23 @@ through the channel bound at that path (SVC-12). Conformance planned.
      `fn(Event)` for `publish audit(event: Event)`, and is given by its
      name as any service is (SVC-3a).
 
-  Proposed illustration, bounded fragments, in a module that declares
-  a struct `Event` of two fields, `who` and `what`, each a `str`:
-  `export publish audit(event: Event)`, and
-  `export publish marks(by_symbol: dict<str, f64>)`, whose clients
-  publish under keys (SVC-50). In a graph, with `event` a connection of
-  `Event`, `audit(event)` is a client.
-  Proposed rejections: `publish audit(event: Event) -> i64`, a result
+  Proposed illustration, bounded fragment:
+
+  ```hgl
+  struct Event {
+      who: str
+      what: str
+  }
+
+  export publish audit(event: Event)
+  export publish marks(by_symbol: dict<str, f64>)
+  ```
+
+  The clients of `marks` publish under keys (SVC-50). In a graph of
+  that module, with `event` a connection of `Event`, `audit(event)` is
+  a client.
+  Proposed rejections, in that module:
+  `publish audit(event: Event) -> i64`, a result
   type; `publish audit{level: i64 = 1}(event: Event)`, a configuration
   parameter; `publish audit()`, no parameter; and
   `let sent = audit(event)` in a graph, a call where a value is
@@ -763,9 +773,12 @@ through the channel bound at that path (SVC-12). Conformance planned.
      tested, wherever a call, a `serves` or a `bind` gives its
      arguments, as SVC-41 tests a channel's (GEN-1a).
 
-  Proposed illustration, bounded fragments: the two declarations of
-  SVC-51's, and `publish filed(event: atomic<Event>)`, an atomic type.
-  Proposed rejections: `publish beats(beat: signal)`;
+  Proposed illustration, bounded fragments, for the struct `Event`
+  that the illustration of [SVC-51](#interfaces) declares:
+  `publish audit(event: Event)`,
+  `publish marks(by_symbol: dict<str, f64>)`, and
+  `publish filed(event: atomic<Event>)`, an atomic type.
+  Proposed rejections, for that `Event`: `publish beats(beat: signal)`;
   `publish recent(prices: rolling_window<f64, 5>)`;
   `publish held(by_symbol: dict<str, rolling_window<f64, 5>>)`, a
   window at depth; `publish audit(event: Event?)`, a `?`; and, for
@@ -1754,8 +1767,9 @@ through the channel bound at that path (SVC-12). Conformance planned.
      it assigns for a channel it serves (SVC-32) is not one. Each tick
      of that result is an arrival, delivered in a later cycle, and no
      step of a cycle (SVC-39, item 1): in an adaptor that serves
-     `audit` and a channel `wire`, `wire = count_of(audit.published)`
-     adds no feedback. A path through a channel call is no dependence
+     `audit` and a channel `wire`, `wire = count_of(audit.published)`,
+     for a graph `count_of` wired to its argument, adds no feedback.
+     A path through a channel call is no dependence
      either (SVC-23, item 1).
   4. The feedback delays joins, ticks and removals alike, and changes
      nothing else: the delta of each cycle is delivered, in order, one
@@ -1772,17 +1786,28 @@ through the channel bound at that path (SVC-12). Conformance planned.
      cycle, hold it in a node, or put the channel call in a temporal
      child (SVC-40). A send is timed from its channel call (SVC-25).
 
-  Proposed illustration, bounded fragment, in the module of SVC-51's,
-  which also declares a struct `Batch` of one field, `events`, a
-  `list<Event>`, and two graphs. The result of `batch_of` is a
-  connection of `atomic<Batch>`: one `Batch` in each cycle an entry
-  ticks, of the events of those entries. `count_of` counts the
-  entries.
+  Proposed illustration, bounded fragment, with the bodies of its two
+  graphs left out. The result of `batch_of` is a connection of
+  `atomic<Batch>`: one `Batch` in each cycle an entry ticks, of the
+  events of those entries. `count_of` counts the entries.
 
   ```hgl
+  export publish audit(event: Event)
   export feed seen() -> i64
 
+  struct Event {
+      who: str
+      what: str
+  }
+
+  struct Batch {
+      events: list<Event>
+  }
+
   channel journal_wire(send: atomic<Batch>)
+
+  fn batch_of(published: dict<requestor_id, Event>) -> atomic<Batch> { /* body left out */ }
+  fn count_of(published: dict<requestor_id, Event>) -> i64 { /* body left out */ }
 
   export adaptor journal serves audit, seen {
       journal_wire(batch_of(audit.published))
@@ -1797,7 +1822,7 @@ through the channel bound at that path (SVC-12). Conformance planned.
 
   | `journal` is written | A's entry joins | B's entry joins | B's entry leaves |
   | --- | --- | --- | --- |
-  | As above: `seen` depends on `audit.published` | Second cycle | Third | Fifth |
+  | As the fragment has it: `seen` depends on `audit.published` | Second cycle | Third | Fifth |
   | With `serves audit` alone, and no last line | First cycle | Second | Fourth |
 
   In each row `batch_of` gives the `Batch` that holds an event in the
