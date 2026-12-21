@@ -19,6 +19,12 @@ marked **Owner (13 Dec)**. Where one replaces an item above, the item
 stands as the session of 2026-12-12 left it, and the later decision
 holds.
 
+The owner decided the points then left open on 2026-12-20, with the
+operator. They are listed under
+[Decisions of 2026-12-20](#decisions-of-2026-12-20) and marked
+**Owner (20 Dec)**, on the same terms: an earlier item stands as it was
+left, and the later decision holds.
+
 The C++ in the last section is an illustration of the shape a target must
 give. It is here because the session fixed it; a chapter would state the
 contract and leave the symbols to the target.
@@ -362,10 +368,12 @@ let px_b = quotes{path: "venue.b"}("ABC")
   a graph.
 - **SVC-31.** Owner: the implementation has the options as fields, a start, a
   stop, and, where the channel has an input (SVC-14), one entry for it.
-  Where the channel has an output it is given a way to send a value of the
-  output type into the run. Owner (review): the run calls start, stop and the
-  input entry one at a time, and none of them may block; the channel
-  contract passes no handle to HGL. Owner (review): a trying send and
+  Where the channel has an output it is given a way to send into the run.
+  What it sends is a delta of the output type, the value for a scalar and
+  for an atomic that is not nullable (20 Dec, "Everything sent is a
+  delta" below). Owner (review): the run calls start, stop and the input entry one at a time,
+  and none of them may block; the channel contract passes no handle to
+  HGL. Owner (review): a trying send and
   setting the status may be called from any thread, and a blocking send
   from any thread but one the run is calling start, stop or the input entry
   on; after stop they do nothing; a failed start fails the run's start
@@ -413,7 +421,9 @@ struct MyFixLink : FixLinkConnector {
   time each request was received for example, and is not guaranteed.
   This replaces "in arrival order" in SVC-8. A response and a time-out
   in one cycle: the response wins. A time-out due in the cycle its
-  client is removed wins over the removal.
+  client is removed wins over the removal. The
+  [decision of 20 Dec](#decisions-of-2026-12-20) replaces this last
+  point.
 - **The bound.** Owner (13 Dec): `max_pending` bounds only the queue
   that a native adaptor's external thread fills toward the graph. That
   queue, and the logic of its bound, belong to the part of the native
@@ -499,7 +509,146 @@ struct MyFixLink : FixLinkConnector {
   reset starts the adaptor again with an empty status queue.
 - **Not designed.** Owner (13 Dec): a stream mode, in which requests
   and replies are independent streams with no time-out, waits for a
-  use.
+  use. The decision of 20 Dec on `publish`, below, replaces it.
+
+## Decisions of 2026-12-20
+
+- **The queue collapses.** Owner (20 Dec): "The queue holds delta
+  values, deltas can be collapsed when the result does not conflict, a
+  burst is a drain of the queue into a list to provide to the user.
+  Whilst queuing the deltas can collapse." Collapsing is required
+  whenever the result does not conflict, so that every implementation
+  queues the same deltas, and it is the only behaviour: there is no
+  uncollapsed form. A list delta whose `size_modified` is not null
+  names every position, which is the conflict rule for a change of a
+  list's size. Merging is then the queue's, as it fills, and not the
+  take's: this replaces "merges successive deltas into one tick" as
+  the push node takes, and "each delta sits in the queue as offered",
+  in the answers of 13:00 and of 16:30 above.
+- **`burst`.** Owner (20 Dec): "burst is a list of deltas, the delta is
+  held in the list. Its application is the receiver's responsibility."
+  The members of the list are `delta<T>` for every adaptor, and a
+  whole value arrives as a full delta. This replaces `atomic<list<R>>`
+  in SVC-16 above. `burst` has one form, which replaces the two forms
+  of the answers of 11:30. The drain into the list is delta by delta,
+  as a mental picture: an implementation may give a list view over the
+  queue. The example's channel is then written with the result
+  `atomic<Msg>`, whose delta is the message, so that `msgs` stays a
+  list of messages.
+- **Everything sent is a delta.** Owner (20 Dec), of a stub that is
+  given `a: 1` and then `b: 1`: "a burst would have seen a:1, b:1
+  then so would have a normal non-burst reader." What a stub assigns
+  arrives as its deltas, one for each tick, and a plain reader and a
+  reader of `burst` are given the same deltas. And of the queue: "The
+  queue is only provided deltas. This is a channel specific
+  constraint. The channel could be configured as atomic<dict<...>>, in
+  which case we stream full dicts, since the delta of an atomic is its
+  value." A native adaptor offers deltas of its channel's result type
+  and nothing else, so no whole value is held on its queue. A service
+  whose values are to replace one another declares an atomic result:
+  each arrival is then the value, and none collapses with another. A
+  stub follows TIME-7 as any node does: where its connection is
+  published whole, the tick's delta carries the removals. Each
+  tick of what a stub assigns, where a call names the instance, is an
+  arrival, whatever it leaves unset. A publication that changes
+  nothing is no tick (TIME-7) and makes none, where a native adaptor's
+  offer of a delta that names nothing, accepted with none pending, is
+  an arrival. The rule of 13 Dec, that a stub's tick is an
+  arrival only where it leaves a whole value to read, is dropped for
+  arrivals, and stays for what a call sends. This replaces "a whole
+  value arrives as a full delta" above.
+- **An offer at the bound.** Owner (20 Dec): "We can't be sure it will
+  collapse and so we have to assume it won't." A delta offered when
+  the queue is at its bound is refused or waits, as any offer there,
+  whether or not it would collapse. Of a bound of one, the owner:
+  "a queue of length 1 (blocking) is effectively delta by delta and
+  they never collapse. The collapsing queue is obviously different."
+- **`max_burst`.** Owner (20 Dec): it is not compared with the default
+  bound. A larger value is accepted and never reached.
+- **Status.** Owner (20 Dec): a native adaptor gets a terminal `failed`
+  of its own, and what the answers of 16:30 say of a terminal `failed`
+  covers it. A reset is an option of the channel call,
+  `fix_channel{reset: again}(x)`, with `again` a signal. A reset
+  before the terminal `failed` is delivered starts nothing and is not
+  kept: the `failed` is always delivered. A reset sends nothing of
+  itself, and the restarted adaptor gets the next value sent. A stub
+  sets its status with `wire.status = link`, where `link` is a
+  `result<channel_status, error>`. A channel parameter named `status`
+  is rejected where it is declared.
+- **A removed client.** The owner (20 Dec) gave removal priority
+  over both a reply and a time-out in the same cycle, whatever the
+  ranks. "If not removed and no result then time-out can proceed."
+  This replaces the tie with removal decided on 13 Dec. The run
+  knows the deadline at the start of the cycle. The entry leaves
+  `requests` then, even through a feedback, before the run knows
+  whether the client will leave or the adaptor will reply.
+- **Names.** Owner (20 Dec): in an adaptor, a name that hides an
+  interface it serves or a channel it calls is rejected.
+- **Accepted as proposed.** Owner (20 Dec): core's rules for the cycles
+  in which responses are delivered, how a request's entry is published,
+  what a value sent gives what serves the channel, the cancelling of a
+  removed client's requests, the cycle of a setting that a stub makes,
+  what is offered or assigned to a channel that nothing calls, and the
+  calls of a stop and of a reset. The record is on hgl_spec#481 and
+  hgl_core#566.
+- **`publish`.** Owner (20 Dec): "There is one more service type we did
+  not discuss, that would be what I propose we call publish. This
+  would be a service that takes a ticking input with no output." And:
+  "No keys (if we need that we can accept a dict), but requestor id's
+  would make sense. The implementation is similar to request reply and
+  resolves the pending item we had for streaming request/reply. I.e.
+  not required anymore, replaced with publish, where the impl will
+  support requestor_id and the stream to publish. How the impl decides
+  to combine the independent requestors is the impl's problem to
+  resolve." An adaptor serves it, as it serves every service: "the pub
+  is connected to an adaptor impl, this will receive the publish
+  inputs as input and can connect the stream as it seems fit, so from
+  an adaptor impl it may not connect it to a sink, it may be to a
+  compute node or a connector or a sink." It has no queue and no
+  back-pressure: "If there is a need for back-pressure this should be
+  part of the service design, not a framework feature. The graph will
+  only proceed one tick at a time, back pressure is an implementation
+  issue (i.e. if we pass the inputs over to a connector)", and "if not
+  there is no possibility to backup." This replaces the stream mode of
+  13 Dec, which is not designed. Owner (20 Dec, on five points of the
+  first text): it is declared `publish audit(event: Event)`, and a
+  client writes `audit(event)` as a statement (SVC-51). Its parameter
+  is of any temporal type, and the adaptor reads each tick as it is
+  published (SVC-54). The adaptor reads `audit.event`, a
+  `dict<requestor_id, Event>`, "as per other services": the member
+  takes the parameter's name, and no fixed word (SVC-52). A client has
+  an entry from its first valid value, and the entry leaves when the
+  client goes away (SVC-55). What is published reaches the adaptor in
+  the same cycle, or one cycle later through a feedback where an
+  output of the same adaptor depends on it, as for a `subscribe` and a
+  `request` (SVC-53). Core's CSVC-44 to CSVC-47 give the run's part.
+  Of the temporal types only a `signal` is kept out: it is the value
+  of no entry of a dictionary and has no delta (SVC-54). A
+  `rolling_window` is published. Owner (20 Dec), on one that crosses a
+  feedback: "The simplest way I can think of is replication, i.e. a
+  feedback accepts the delta (the additions) and forwards them on to
+  the source adaptor of the feedback, where it implements the window
+  with the same settings (it will run one engine tick behind as per
+  design), and we only need to enter the addition change (which is
+  possible). The removals will be natural as per the standard
+  implementation of the window protocol." (SVC-53, item 7; core's
+  CSVC-5.) Owner (20 Dec), on what the far end has of the values a
+  window held before it first crossed: "A feedback in hgraph uses the
+  copy_input -> output logic to prepare itself, this would sample the
+  state initially and then copy the deltas. This means that asked the
+  delta it would say nothing (it the state did not tick), but asked
+  the value it would hold [1.0, 2.0, 3.0], we need to follow the same
+  behaviour whenever we hit these window sampled type issues. We
+  can't show the "delta" as a value, we can mark the dependencies as
+  ticked, but delta returns nothing when there is no actual "tick" on
+  windows. This is a compromise, but the best solution I can think of
+  unless anyone disagrees with the assessment." So the far window is
+  given what the near one held, counts as modified and has no delta
+  (TYPE-11). Owner (20 Dec), on giving each sampled value as having
+  arrived one smallest step after it arrived at the near window, which
+  keeps the far window one step behind in its exits and in
+  `all_valid`: "yes that makes sense (the time-shift)".
+
 
 ## Rules this touches
 

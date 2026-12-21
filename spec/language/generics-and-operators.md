@@ -50,10 +50,10 @@ first uses it.
 | Requested output | The result type a call asks for, where it asks for one: what the generic arguments it writes say of the result, `parsed<i64>("a")`, then what its place expects of it. For an operator given as a function, the function type's result | GEN-2, GEN-8, FN-17 |
 | Option | What a call gives by name beyond the operator's parameters: a generic value parameter, which can select among candidates, or a parameter a candidate declares of its own, in its braces or in its parentheses. The call writes it in braces after the callee or after a symbol, `opt{fast: true}(1)`, `a /{zero: .ieee} b`, or, but for one declared in braces, as a named argument, `ratio(a, b, zero: .error)` | GEN-6, GEN-8, FN-18, EXPR-10, EXPR-14 |
 | Condition | A `requires` clause, or a term of one: an operator's, a candidate's, a function's or a struct's | GEN-3 |
-| Widened | Of an argument taken as a wider type than its own: a T as `T?`, a delta as the delta of the nullable, a struct as one it inherits from, any value as `any` | TYPE-14, TYPE-16, TYPE-3, TYPE-8 |
+| Widened | Of an argument taken as a wider type than its own: a T as `T?`, a delta as the delta of the nullable, a tuple of its positions' deltas as the tuple's delta, a struct as one it inherits from, any value as `any` | TYPE-14, TYPE-16, TYPE-3, TYPE-8 |
 | Read | Of a `T?` given where a T is expected, or a `result<T, error>` given where a T or a `T?` is: its value is taken. A null fails the read; a failure is raised or, as a `T?`, is null | ERR-12, ERR-15 |
 | Whole | Of a `T?` or a `result<T, error>` operand: given as it is, and not read | ERR-12, ERR-15 |
-| Integer literal | `1`: an `i64`, or an `f64` where its place expects one. Taking it as an `f64` is no widening: that word is for the four widenings above | EXPR-5 |
+| Integer literal | `1`: an `i64`, or an `f64` where its place expects one. Taking it as an `f64` is no widening: that word is for the five widenings above | EXPR-5 |
 | Inline sequence literal | Brackets written where the value is used, `[8, 13]`: a list, or a set or a dictionary where the place expects one | EXPR-9 |
 | Generic parameter | A name a declaration writes in `<...>`: a type parameter; a value parameter, `const N: i64`, which is a constant; or a type pack, `...Ts` | GEN-1, GEN-13 |
 | Generic argument | What a generic parameter is in a call or an application: written after the name, `count<i64>(3)`; given by name, as an option is, `div_(a, b, zero: .error)`; resolved from the place and the arguments; bound by a `requires`; or the default of a value parameter the call leaves out | GEN-2, GEN-3, GEN-8 |
@@ -1581,7 +1581,7 @@ expression; group a constant expression that uses them as operand data.
   | An argument fits | By |
   | --- | --- |
   | As the type it is. A list of a fixed size fits a declared sized list pattern, `list<T, N>`, and a declared unsized one, `list<T>`, alike; a parameter an argument decided takes that type alone | TYPE-10, GEN-2b |
-  | Widened: to a `T?`; a delta's, to the delta of the nullable; to a struct its type inherits from; to `any`. These four are the widenings R5 compares | TYPE-14, TYPE-16, TYPE-3, TYPE-8 |
+  | Widened: to a `T?`; a delta's, to the delta of the nullable; a `tuple<delta<A>?, delta<B>?>`, to the `delta<tuple<A, B>>`; to a struct its type inherits from; to `any`. These five are the widenings R5 compares | TYPE-14, TYPE-16, TYPE-3, TYPE-8 |
   | Read: a `T?` as its T; a `result<T, error>` as its T or its `T?`; a read that is checked when it runs, in the form the parameter expects | ERR-12, ERR-15, ERR-14 |
   | From its parameter's type: a literal, a constructor, an enum member written `.member`, or a tuple or a collection written out, which the expected type contextualizes. An integer literal so fits an `f64` (R3) | EXPR-5, EXPR-8, EXPR-9, TYPE-5, TYPE-7 |
   | In composition, a connection given to a value candidate, as lifting passes it: its value, an `atomic<S>` as its S, a window as the list it reads as | FN-6, FN-11, FN-12, TYPE-9, TYPE-11 |
@@ -2137,7 +2137,7 @@ expression; group a constant expression that uses them as operand data.
   that widens it.
 
   1. A candidate that takes an argument as the type it is outranks one
-     for which the argument is widened, by one of the four widenings of
+     for which the argument is widened, by one of the five widenings of
      GEN-5d.
   2. A tuple or a collection written out in the call (EXPR-8, EXPR-9) is
      compared so too, whatever type it has with none expected: a
@@ -6791,7 +6791,7 @@ expression; group a constant expression that uses them as operand data.
   | --- | --- |
   | In a hook, a child of a type with children, `parts[i]` or `quote.bid`, a `ref` parameter's child among them (ERR-14, TIME-9, FN-16) | No call: it is an endpoint, and ERR-14 says how its payload is read |
   | A property of a capability (TIME-8), of a native type (NATIVE-6) or of a `delta<T>` (TYPE-16); `.value` and `.error` of a result (ERR-3) or of a capture (ERR-7) | No call: each is the language's own form, and takes no candidate |
-  | In an adaptor's body, a member read through the name of an interface it serves or of a channel it calls, `quotes.keys` or `fix_channel.status` (SVC-10) | No call: each is the language's own form, and takes no candidate |
+  | In an adaptor's body, a member read through the name of an interface it serves or of a channel it calls, `quotes.keys`, `audit.event` or `fix_channel.status` (SVC-10, SVC-52) | No call: each is the language's own form, and takes no candidate |
 
   Accepted illustration, complete module:
 

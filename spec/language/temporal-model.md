@@ -99,7 +99,8 @@ chapter.
   the nodes it depends on, and the least where it depends on none. A cycle
   evaluates nodes in rank order, and the order of two nodes of one rank is
   undefined. A feedback is an edge whose value is delivered in the cycle
-  after the one it is published in: for its rank a node does not depend
+  after the one it is published in, a `rolling_window` in it as core's
+  CSVC-5 says: for its rank a node does not depend
   on what reaches it through one. No source text writes a feedback
   (EXPR-4). The run inserts one where a service's timing requires it and
   nowhere else (SVC-23, SVC-24), and core schedules the cycle that
@@ -118,10 +119,10 @@ chapter.
   An explicit `modified()` also subscribes to every temporal input and
   requires at least one of them to have published this cycle.
   `modified(a, b)` subscribes to the named inputs and requires a publication
-  on at least one of them. An input that counts as modified as its branch
-  starts (CTRL-2), and a window of a duration that a value leaves
-  (TYPE-11), each wake the node and satisfy these tests as a publication
-  on it does. Invalidation of an active or passive input never
+  on at least one of them. An input that counts as modified when its
+  branch starts (CTRL-2), a sampled window and a duration window at an exit
+  (TYPE-11) each satisfy these tests and wake an active reader as a
+  publication does. Invalidation of an active or passive input never
   satisfies a modification test for that input.
   Passivating an input removes it as a wake source. If a probe wakes the
   node in a cycle when passive `data` publishes, `when modified(data)`
@@ -211,15 +212,113 @@ chapter.
   reads nor writes it, and a `return` with a value stands in neither `start`
   nor `stop`. A node that publishes when the graph starts schedules itself
   in `start` and writes in its first scheduled evaluation. No write means no
-  tick; whole-output invalidation is explicit and distinct from silence. In
+  tick; whole-output invalidation is explicit and distinct from silence. A
+  cycle is one change of the result. The writes of one evaluation
+  accumulate into the value the result holds when the evaluation ends,
+  and a read of `out` between them gives what the writes so far have
+  made. The result has at most one delta in the cycle, and no delta
+  records the writes one by one. The delta is given by what the result
+  held before the evaluation and what it holds after it, and by one
+  thing more for what carries a value (core's END-5 gives it for each
+  type). Where the result or a part of it publishes whole, is written
+  in the evaluation and ends valid, its delta is that of the last value
+  written (TYPE-16), even where that value equals the one held before
+  (TIME-1).
+  A dictionary entry, list or tuple position, or struct field that
+  ends valid is in the parent's delta as set, with its own delta,
+  where that delta names a change or makes the child valid. These rules
+  apply at each level. Writing 7 and then null to key 0 of a `dict<i64, i64?>`
+  gives `updated: [0: delta<i64?>()]`. A null written last to an
+  `atomic<list<i64>?>` gives `delta<atomic<list<i64>?>>()` (TYPE-16g).
+  A key whose `Pair` has `a` set to 1 and loses a valid `b` carries
+  `delta<Pair>(a: 1, removed: ["b"])` (TYPE-16c).
+  A new key 1 given an empty `set<i64>` is in `updated` as
+  `1: delta<set<i64>>()` even in a dictionary that was already valid.
+  Giving that key the empty set again changes nothing. A key, a
+  position or a field is in the delta as removed where it held a value
+  before the evaluation and holds none after it. A set's member is in it as
+  added where the set did not hold it before and holds it after, as
+  removed where the set held it before and does not hold it after, and
+  else not at all. So what was not held before, and one write adds and
+  a later one removes, is not in the delta. Added again after that, it
+  is: a valid empty set given 2, losing 2 and given 2 again publishes
+  `added: [2]`. What one write removes and a later one sets again is no
+  error. Where it is still held when the evaluation ends, a
+  dictionary's key, a list's or a tuple's position and a field are in
+  the delta as set, and a set's member that was held before is in it
+  neither as added nor as removed. Removed once more, it is in the
+  delta as removed: a set that held 2, losing 2, given 2 and losing it
+  again publishes `removed: [2]`. An
+  evaluation whose writes so leave nothing to publish and change no
+  validity publishes nothing, is no tick, and wakes no reader. Validity
+  is part of what the result holds: a set that was not valid, given a
+  member and then losing it, ends valid and empty, and ticks once. No
+  write follows an `invalidate` in one evaluation.
+  After `invalidate(p)`, of `out` or of a place in it, a write that
+  gives a value to `p` or to a part of `p` is an error: it would make
+  valid again what the evaluation has invalidated. A write to a whole
+  that holds `p` is that error where the value written gives `p` one. A
+  complete value gives a value to each part it has. A delta gives one
+  to what it sets, and none to what it names in `removed` or leaves
+  out. One that names no change (TYPE-16h) makes a wholly invalidated
+  `list<V>`, dictionary or set valid and empty, and so gives it one. An
+  assignment, a compound one among them, and a `return` with a value
+  are writes, and so is a call that takes the place as a `var` endpoint
+  (FN-15) where it gives a value; a second `invalidate` gives none.
+  For a `ref` result, `return x` and `out = x` each give `out` a
+  designation, even an empty or expired one (FN-16, TIME-10). After
+  `invalidate(out)` in the same evaluation either is the error, whatever
+  `x` designates and whatever the endpoint designated holds.
+  For a struct result with the fields `bid` and `ask`: after
+  `invalidate(out.bid)`, `out.ask = 1.0` and
+  `out = delta<Quote>(ask: 1.0, removed: ["bid"])` are written, and
+  `out.bid = 2.0`, `out = Quote(bid: 2.0, ask: 1.0)` and
+  `out = delta<Quote>(bid: 2.0)` are the error. After `invalidate(out)`
+  of a `set<i64>` result, `out = delta<set<i64>>(removed: [1])` is the
+  error; of that struct result, `out = delta<Quote>()` is written.
+  The compiler rejects an assignment or a `return`
+  (`out.write_after_invalidate`) where it and the `invalidate` stand in
+  one handler, every path to it passes the `invalidate`, and what is
+  written shows that it gives `p` or a part of `p` a value, whatever
+  the program decides as it runs. That takes two things. What is
+  written fixes that the place written and `p` meet: no index or key
+  that is no constant (UNIT-13) decides it, and no index that counts
+  from the end of a list that grows (EXPR-7), as `out[-1]` does after
+  `invalidate(out[0])`. And the value gives that value whatever it
+  holds: a complete value, to the place it is given to and to each
+  part its type always has, as a `Quote` has its `bid`, and not to what
+  a `Quote?`, a `list<V>` or a dictionary may leave out; a delta
+  written out, `delta<T>(...)`, where no entry that is no
+  [constant](types-and-values.md#terms) and no entry's value that may
+  be null decides it, and no held delta; a compound assignment, to its
+  place and to nothing else. A designation always gives the whole
+  `ref` result a value for this check, so only the handler and the
+  paths to the write decide whether the compiler rejects it.
+  Any other violation fails at the write as the program runs
+  (`value.write_after_invalidate`). This includes a write after an
+  `invalidate` on only some paths to it or in an earlier handler of
+  the evaluation (TIME-3), a write whose overlap is known only at run
+  time and a write by a call that takes the place as a `var` endpoint. A
+  write and then an `invalidate` is no error: the place ends not valid,
+  and what was written is not published (core's END-4). That is the
+  cycle's change where the place was valid before the evaluation. Where
+  it was not, the place has not changed, and the two wake no reader of
+  it; what else the evaluation writes is published as it is. To end
+  with one field set and another not valid, the node sets the one and
+  invalidates the other, `out.ask = 1.0` and `invalidate(out.bid)`
+  (core's END-11), and the cycle's delta names `ask` as set and, where
+  `bid` was valid before the evaluation, `bid` as removed (TYPE-16i). In
   a hook, `return value` and `out = value` take a complete value of the
   result's type T, published whole, or a `delta<T>` (TYPE-16), published as
   that change; so does a source's `yield` (SOURCE-1). The place expects T
   (EXPR-5), so a value that is a T is published whole: `return []` for a
   `list<i64>` result publishes the empty list, and `return null` for an
   `i64?` result a null, as `return delta<i64?>()` does. A value that is no
-  T and is a `delta<T>` is published as that change,
-  `return delta<list<i64>>(updated: [0: 5])`. Where TYPE-16 gives
+  T is taken as where a `delta<T>` is expected (EXPR-5), and is
+  published as that change: `return delta<list<i64>>(updated: [0: 5])`,
+  and, for a `tuple<f64, i64>` result, a `tuple<f64?, i64?>`, written
+  out as `(1.0, null)` or held, which is that delta's `updated`
+  (TYPE-16d). Where TYPE-16 gives
   `delta<T>` as T itself, as it does for a scalar, `delta<T>` is T and the
   two are one.
   A delta that names no change, `delta<set<i64>>()`,
@@ -248,14 +347,18 @@ chapter.
   marks nothing `modified`, wakes no subscriber, and a trace records
   nothing for it (TST-5). A struct, a tuple and a `list<V, N>` are valid where a
   child is (TIME-9), and such a delta of one, `delta<Quote>()`, sets no
-  child: it changes no validity, and is never a tick. One that has no
+  child and removes none: it changes no validity, and is never a tick.
+  A delta that removes a valid field of a struct or a valid position of
+  a tuple (TYPE-16i) and leaves a child valid ticks. One that leaves no child
+  valid invalidates the struct or the tuple and is no tick, as of a
+  list. One that has no
   child, `tuple<>`, a struct with no field or a `list<V, 0>`, is as an
   empty collection is: its value given whole, or its delta, makes it valid
   and ticks where it is not valid, and is no tick where it is.
   `delta<tuple<>>` is `tuple<>` (TYPE-16): `()` is the value and its delta
   alike. A delta whose every
   entry is ignored, the removal of a key, a member or a position that is
-  not held (TYPE-16), names no change too, and ticks only where it makes
+  not held or of a field that is not valid (TYPE-16), names no change too, and ticks only where it makes
   the value valid: `delta<set<i64>>(removed: [9])` on a valid set that
   does not hold 9 is no tick. A collection published whole is published
   as its change from what the result holds. Each entry of a dictionary and
@@ -280,7 +383,8 @@ chapter.
   `delta<atomic<list<i64>?>>()` for a composite one, as the arrival it
   holds, which is how a replay publishes a recorded one. A
   `ref` result takes no value: a `return` to it names an endpoint, which
-  it designates, and `out` of it is as FN-16 gives it.
+  it designates, and `out` of it is as FN-16 gives it. For the rule
+  against a write after `invalidate`, the designation counts as its value.
 - **TIME-8.** The injectables are `out`, `logger`, `clock`, `scheduler`,
   `alarm`, `global_state`, and `run_config`; `inject` names no other. `out`
   is the node's
@@ -392,6 +496,23 @@ chapter.
   A parameter marked `var`, `var target: endpoint<T>`, takes `out` or a
   place in it and no input: the mark says the function writes the output
   (FN-15).
+  A node does not read its own result's tick. Whether the cycle has a
+  delta, and what it is, is settled when the evaluation ends (TIME-7),
+  so `delta_value` and `modified` reject for `out` and for a place in it
+  (`out.tick_read`), in a handler's condition, in its body and in
+  `stop`, and `removed_value` of a window that is `out` or a place in
+  it rejects with them. A read rejected with `out.tick_read` has that
+  code alone, whatever its guard or place. The admission checks
+  (TIME-1, TIME-4, TIME-5) and the checks on the place of a window's
+  `delta_value` or `removed_value` (TYPE-11) apply only to reads the
+  endpoint otherwise permits.
+  `out` of a `ref` result is no exception for `modified`.
+  `delta_value` of it or of a place in it, and `removed_value` of a
+  window that is a child of it, reject as FN-16 has them (`ref.read`):
+  a reference has no delta in any evaluation. `last_modified(out)`
+  is not moved by the writes of the evaluation that reads it. `out`, a
+  part of it, `valid(out)` and `all_valid(out)` read what the writes so
+  far have made.
   An entry of the node's own temporal input pack designates that input
   when forwarded (FN-19). Binding an endpoint requires no validity guard.
   The native may use it during this synchronous call and must not retain it.
@@ -446,18 +567,30 @@ chapter.
   until the result is given a live designation. Where the result is given
   the live designation it holds, that gives the reader no tick: it goes on
   observing the endpoint, a publication of it in that cycle included.
-  A child that core's temporal candidate reads from a structural
-  dictionary or list, by a key or an index that is a connection or by a
-  constant index below zero of a list that grows (GEN-21), is observed
-  the same way. An ordinary reader of the read observes the child the
-  key or the index then selects as the reader above observes the
-  endpoint designated. Another child coming to be selected, as the key
-  or the index ticks or as the collection changes under one that does
-  not, `xs[-1]` as `xs` grows, is the result coming to designate another
-  endpoint. A key or an index that is not valid, or that selects no
-  child of a dictionary or of a list that grows, is the result given the
-  empty designation. An index that is a connection and is outside a
-  `list<V, N>` is no designation: it fails the read (GEN-21).
+  An ordinary reader observes a child selected by core's temporal
+  candidate as it observes a designated endpoint (GEN-21a). For
+  structural dictionaries and growing lists this holds whether the
+  key or index is constant or is itself a connection. For fixed lists
+  it holds when the index is a connection. An invalid key or index,
+  a missing key or an index outside a growing list gives the empty
+  designation.
+  An index that is a connection and is outside a `list<V, N>` fails
+  the read (GEN-21b).
+  A selection's designation can change when the key or index changes
+  or becomes valid, when a dictionary entry appears or reappears,
+  or when a growing list brings an index into bounds or shifts it
+  to another position, as with `xs[-1]` when `xs` grows.
+  When a selection or a `ref` result first designates an endpoint or
+  changes to it from another endpoint or the empty designation, the
+  reader ticks with its held state if the endpoint is valid. The
+  reader samples every valid window at any depth in that state,
+  whether it observes the endpoint itself or projects a child
+  (TYPE-11, FN-16).
+  Setting or clearing the value of an in-bounds list position does
+  not by itself change the designation (TIME-1). While the reader
+  follows the same endpoint, an ordinary arrival that makes a window
+  valid keeps its delta. The window may be the endpoint itself or a
+  child at any depth.
   In a node, a `ref` parameter is passive to what it designates: a
   publication of that endpoint does not wake the node and satisfies no
   test of the parameter, and the endpoint operations given the parameter
@@ -468,6 +601,11 @@ chapter.
   (TIME-3): a handler that writes no validity selector is admitted by the
   validity of the node's other inputs, and a `return` of the parameter
   there gives the result the empty designation (FN-16).
+  The empty designation is a reference that designates nothing. A
+  result given it is valid as a reference, so `valid` of a `ref`
+  parameter given that result is true. A result never written or
+  left invalid by `invalidate(out)` (core's END-11) holds no reference,
+  so `valid` of that parameter is false.
   Where a `ref` parameter is active, as `when modified(low)` makes it
   (TIME-3), the first publication of a designation wakes the follower once,
   as does a change to another designation, and a repeat of the live
@@ -751,6 +889,180 @@ The `Quote` above written
 `delta<Quote>()` sets no field: one that is not valid stays so, and
 nothing ticks. Conformance planned.
 
+Accepted illustration and deliberate rejections, complete module, several
+writes in one evaluation and a write after an `invalidate` (TIME-7):
+
+```hgl
+module examples.write_after_invalidate
+
+fn cleared(step: i64) -> i64 {
+    inject out
+    when {
+        invalidate(out)
+        # expect-error(phase, "out.write_after_invalidate")
+        out = step
+    }
+}
+
+fn cleared_ref(step: i64, ref low: i64) -> ref i64 {
+    inject out
+    when modified(step) {
+        invalidate(out)
+        # expect-error(phase, "out.write_after_invalidate")
+        return low
+    }
+}
+
+fn gated(step: i64, clear: bool) -> i64 {
+    inject out
+    when {
+        if clear { invalidate(out) }
+        out = step
+    }
+}
+
+fn replaced(step: i64) -> dict<str, i64> {
+    inject out
+    when {
+        if step == 1 { return ["a": 9, "b": 9] }
+        return ["a": 1]
+    }
+}
+
+fn churned(step: i64) -> set<i64> {
+    inject out
+    when {
+        if step == 1 { return [1] }
+        out = delta<set<i64>>(added: [2, 3])
+        out = delta<set<i64>>(removed: [1, 2])
+    }
+}
+
+fn regained(step: i64) -> set<i64> {
+    inject out
+    when {
+        if step == 1 { return [] }
+        out = delta<set<i64>>(added: [2])
+        out = delta<set<i64>>(removed: [2])
+        out = delta<set<i64>>(added: [2])
+    }
+}
+
+test write_after_invalidate {
+    assert eval gated(step: [1, 2], clear: [false, false]) == [1, 2]
+    assert raises("value.write_after_invalidate") {
+        let got = eval gated(step: [1], clear: [true])
+    }
+    assert eval replaced(step: [1, 2]) == [["a": 9, "b": 9], delta<dict<str, i64>>(updated: ["a": 1], removed: ["b"])]
+    assert eval churned(step: [1, 2, 3]) == [[1], delta<set<i64>>(added: [3], removed: [1]), _]
+    assert eval regained(step: [1, 2]) == [[], delta<set<i64>>(added: [2])]
+}
+```
+
+`cleared` rejects: every path to its write passes the `invalidate`.
+`cleared_ref` rejects for the same reason. Even where `low` holds no
+reference, the `return` writes the empty designation (TIME-10).
+`gated` is accepted, and its write fails in a cycle in which `clear` is
+true. `replaced` is what a node writes in place of an invalidation and a
+write: the new value whole, which is published as its change from what
+the result holds. `churned` writes twice in a cycle:
+
+| Cycle | The set before | The two writes | The set after | The cycle's delta |
+| --- | --- | --- | --- | --- |
+| 2 | `[1]` | 2 and 3 added; 1 and 2 removed | `[3]` | 3 added and 1 removed. Nothing of 2 |
+| 3 | `[3]` | 2 added, 3 held; 2 removed, 1 not held | `[3]` | None: no tick |
+
+`regained` writes three times in cycle 2: the empty set is given 2,
+loses it and is given it again. The set did not hold 2 before and holds
+it after, so the cycle's delta adds 2.
+
+Conformance planned.
+
+Accepted illustration and deliberate rejections, complete module, a
+node's reads of its own result (TIME-9):
+
+```hgl
+module examples.own_tick
+
+fn book(step: i64) -> dict<i64, i64> {
+    inject out
+    when {
+        out = delta<dict<i64, i64>>(updated: [8: step])
+        # expect-error(phase, "out.tick_read")
+        if modified(out) { out = delta<dict<i64, i64>>(removed: [8]) }
+    }
+}
+
+fn changed(step: i64) -> dict<i64, i64> {
+    inject out
+    when {
+        out = delta<dict<i64, i64>>(updated: [8: step])
+        # expect-error(phase, "out.tick_read")
+        return delta_value(out)
+    }
+}
+
+struct Quote {
+    bid: i64
+    prices: rolling_window<i64, 2>
+}
+
+fn reads(quote: Quote, ref low: Quote) -> Quote {
+    inject out
+    start {
+        # expect-error(phase, "input.lifecycle")
+        let from_input: i64 = removed_value(low.prices)
+        # expect-error(phase, "out.lifecycle")
+        let from_output: i64 = removed_value(out.prices)
+    }
+    when {
+        # expect-error(phase, "out.tick_read")
+        let d: result<i64, error> = delta_value(out.prices)
+        # expect-error(phase, "ref.read")
+        let old: i64 = removed_value(low.prices)
+        # expect-error(phase, "payload.unguarded")
+        let incoming: result<i64, error> = delta_value(quote.prices)
+        # expect-error(phase, "payload.unguarded")
+        let price: i64 = quote.bid
+    }
+}
+
+fn raised(step: i64) -> i64 {
+    inject out
+    when {
+        out = step
+        if valid(out) { out = out + 1 }
+    }
+}
+
+fn stamp(step: i64) -> bool {
+    inject out
+    when {
+        let before = last_modified(out)
+        out = true
+        return last_modified(out) == before
+    }
+}
+
+test own_tick {
+    assert eval raised(step: [1, 2]) == [2, 3]
+    assert eval stamp(step: [1, 2]) == [true, true]
+}
+```
+
+`book` and `changed` read the tick of their own result between two
+writes, and reject. In `reads`, the two reads in `start` reject with
+their lifecycle codes alone (TIME-5, TIME-7). In the handler,
+no guard can admit `delta_value(out.prices)`
+(TIME-9), and no `result` place can admit `removed_value(low.prices)`
+(FN-16). Only the reads of `quote.prices` and `quote.bid` reject for lack
+of a guard (TIME-1).
+
+`raised` reads `out` after its write, when it holds `step`, and the cycle
+publishes `step + 1` once. In `stamp` the write does not move
+`last_modified(out)`, so the two reads are equal in each cycle.
+Conformance planned.
+
 Accepted illustration, complete module, a wake that lands with an input's
 tick (TIME-9):
 
@@ -959,8 +1271,9 @@ four cycles:
 Cycle 1 publishes the designation of `d["a"]`, waking `seen` once. Cycle
 2 removes the key without writing `hold`, so `seen` is not woken. By
 cycle 3 the saved designation has expired, and `hold` writes the empty
-designation for the first time after expiry, waking `seen` once. In
-cycle 4, writing the empty designation again is a repeat and leaves
+designation for the first time after expiry, waking `seen` once.
+In `seen`, `valid(value)` is true in that cycle. In cycle 4, writing
+the empty designation again is a repeat and leaves
 `watched` silent. An ordinary `f64` reader of `hold` instead of `seen`
 would not be valid and would get no tick in cycles 3 and 4. Conformance
 planned.
