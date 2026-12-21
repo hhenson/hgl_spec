@@ -1,0 +1,10 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "HGL Language Specification",
+  "description": "Authoritative HGL language rules: syntax, types, temporal phases, and testing semantics. Required runtime behaviour and compiler support are owned separately.",
+  "rules": [
+    "Cite the rule ID and preserve its Agreed or Proposed status. Treat unlabelled status as unknown.",
+    "Use the specification revision paired with the selected HGL compiler release. This specification does not establish implementation support.",
+    "Examples here illustrate language rules. Use /hhenson/hgl_core for the mandatory API and runtime contract."
+  ]
+}
