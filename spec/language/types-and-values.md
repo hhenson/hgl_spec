@@ -103,6 +103,22 @@ and the `...` of a `value_tuple_member` stand for.
   tolerance options (EXPR-10). A duration added to a zoned datetime, or taken
   from one, moves its instant, not its wall clock. Zone aliases are distinct
   names.
+
+  Six types have read-only date or clock properties of type `i64`.
+  The date properties are `year`, `month` and `day`. The clock properties
+  are `hour`, `minute`, `second` and `microsecond`. These are all the
+  members each type has (GEN-19).
+
+  | Type | Properties | Source of the parts |
+  | --- | --- | --- |
+  | `date` | Date | Its calendar date |
+  | `time`, `zoned_time` | Clock | The stated time, with no date needed |
+  | `civil_datetime` | Date and clock | Its local date and time |
+  | `datetime` | Date and clock | UTC, whatever offset the literal used |
+  | `zoned_datetime` | Date and clock | Its own zone at that instant |
+
+  No read uses the host's local zone. The [Core member contract](https://github.com/hhenson/hgl_core/blob/main/spec/indexing-and-members.md)
+  gives the values (IDX-8).
 - **TYPE-17.** A `tenor` is a rule for moving a `date`, and no elapsed time.
   It is a count of months and a count of days, or it is a count of business
   days; each count is a signed 64-bit integer. Two tenors are equal when they
@@ -1438,6 +1454,32 @@ of 8 gives delta 8. Likewise, if a selected struct has a valid
 arrival of 4.0 at `prices` gives the field delta 4.0 and the struct
 delta includes `prices: 4.0`.
 Conformance planned.
+
+Accepted illustration, complete module (TYPE-2, GEN-19). Conformance
+planned. `instant` and `london` denote the same instant. `instant` gives
+its UTC day and hour, and `london` gives those in London.
+
+```hgl
+module examples.date_parts
+
+fn month_of(trade: date) -> i64 => trade.month
+
+test parts {
+    let instant = @2026-09-03T00:30+01:00
+    let london = @2026-09-03T00:30+01:00[Europe/London]
+    assert instant.day == 2 && instant.hour == 23
+    assert london.day == 3 && london.hour == 0
+    let clock = @09:30:05.012
+    assert clock.second == 5 && clock.microsecond == 12000
+    assert getattr_(clock, "minute") == 30
+    assert eval month_of([@2024-02-28, @2024-02-29]) == [2, 2]
+}
+```
+
+Deliberate rejections in the test `parts` of `examples.date_parts`, after
+`var trade = @2024-02-29`. The compiler rejects `let x = trade.hour`
+and `let y = getattr_(trade, "day_of_week")` with `member.unknown`
+(GEN-19), and `trade.month = 3` with `binding.immutable` (GEN-20).
 
 Accepted expression fragments, zoned datetimes (TYPE-2); London's clocks go
 forward an hour at 01:00 UTC on 29 March 2026:
