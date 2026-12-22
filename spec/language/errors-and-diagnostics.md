@@ -232,6 +232,9 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   | `result<T, error>` | Rejects | A success's value; null for a failure | The connection itself |
   | `result<T?, error>` | Rejects | A success's value, a null included; null for a failure | Rejects |
 
+  The table also admits a connection of `T?` where `result<T?, error>`
+  is expected. It gives a success holding its value, just as `ok` of
+  that connection does.
   A place that expects `result<T, error>?` takes a connection of
   `result<T, error>` whole. Each rejection is made where the program is
   compiled (`type.mismatch`), though no failure or null would ever be
@@ -284,10 +287,10 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
     success. A later partial value alone does not bring it back; the next
     whole T does.
 
-    The payload type of `ok(value)` may itself be nullable, a `U?`. A null
-    the operand holds is whole, and gives a success that holds null. An
-    operand that is not valid is no null: it gives no success, and one
-    that loses its validity clears the result.
+    The payload type of either success may itself be nullable, a `U?`.
+    A null the operand holds is whole and gives a success that holds
+    null. An invalid operand gives no success. Loss of validity clears
+    the result.
 
     For a struct, both `ok` and the implicit success require `all_valid`
     of the operand (TIME-9). If `ask` clears while `bid` remains valid,
@@ -903,6 +906,10 @@ fn implicit(x: i64) -> result<i64, error> => x
 
 fn explicit(x: i64) -> result<i64, error> => ok(x)
 
+fn implicit_nullable(p: i64?) -> result<i64?, error> => p
+
+fn explicit_nullable(p: i64?) -> result<i64?, error> => ok(p)
+
 test result_connections {
     assert eval checked_price([5, -1, -1, 7]) == [5, _, _, 7]
     assert eval price([5, 0, -1]) == [5, null, null]
@@ -912,7 +919,16 @@ test result_connections {
 `successes` takes each outcome whole and publishes the prices alone. In
 `price` a success that holds null and a failure each publish null.
 `implicit` and `explicit` publish the same successes, and neither holds
-one once `x` is not valid. Deliberate rejections in this module
+one once `x` is not valid.
+
+When `p` publishes 5 and then null, `implicit_nullable` and
+`explicit_nullable` both give `ok(5)` and then `ok(null)`. A silent
+cycle leaves that success in place. Withdrawing the price clears both
+results. A later 7 gives `ok(7)`. Changing either return type to
+`result<i64, error>` rejects at the return when the program is compiled
+(`type.mismatch`, ERR-15).
+
+Deliberate rejections in this module
 (`type.mismatch`):
 `fn direct(x: i64) -> i64 => use_price(quote(x))`, at the argument;
 `let r = quote(x)` and then `return use_price(r)`, at `r`, the binding
