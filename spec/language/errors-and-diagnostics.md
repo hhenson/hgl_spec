@@ -297,7 +297,11 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
 - **ERR-7.** In composition, `capture(callable, args...)` creates a temporal
   error boundary. It names a callable and gives it the arguments its own call
   takes, positional or named, read, checked, and selected as that call's are
-  (EXPR-2, FN-4, GEN-5). In a value function or a hook it rejects
+  (EXPR-2, FN-4, GEN-5). Where the call returns a reference, itself or
+  through a graph, `.value` passes that reference on (FN-7, FN-16): a `ref`
+  parameter given it observes each new designation, and an ordinary reader
+  samples a valid target on a change of designation and then follows its
+  publications (TIME-10). In a value function or a hook it rejects
   (`capture.phase`). What it gives is bound with `let` and read through two
   connections: `.value` retains the normal output type; outputless calls
   expose only `.error`, a connection of `error`, and `.value` rejects there
@@ -921,6 +925,45 @@ fn members(r: result<set<i64>, error>) -> set<i64>? => r
 
 Where `r` publishes two successes that each hold the set of 7 alone, `r`
 ticks twice, and `members(r)` once, at the first. Conformance planned.
+
+Accepted illustration, complete module (ERR-7, FN-16, TIME-10).
+
+```hgl
+module examples.saved_price
+
+fn quote(side: i64, bid: i64, ask: i64) -> ref i64 {
+    when modified(side) && valid([]) {
+        if side == 1 { return bid }
+        if side == 2 { return ask }
+    }
+}
+
+fn remember(take: bool, ref price: i64) -> ref i64 {
+    when modified(take) { return price }
+}
+
+fn report(saved: i64, current: i64) -> tuple<i64, i64> {
+    when { return (saved, current) }
+}
+
+fn prices(side: i64, bid: i64, ask: i64, take: bool) -> tuple<i64, i64> {
+    let seen = capture(quote, side, bid, ask)
+    let saved = remember(take, seen.value)
+    return report(saved, seen.value)
+}
+```
+
+| Cycle | `side` | `bid` | `ask` | `take` | `prices` |
+| --- | --- | --- | --- | --- | --- |
+| 0 | 0 | 7 | 7 | _ | _ |
+| 1 | 1 | _ | _ | true | (7, 7) |
+| 2 | 2 | 8 | 11 | _ | (8, 11) |
+| 3 | _ | 9 | 12 | _ | (9, 12) |
+
+In cycle 1, `remember` saves the reference to `bid`. Both readers
+sample its 7. In cycle 2, `seen.value` designates `ask`. The ordinary
+input `current` follows it immediately. Without another `take`,
+`saved` keeps following `bid`. Conformance planned.
 
 Accepted illustration, complete module:
 

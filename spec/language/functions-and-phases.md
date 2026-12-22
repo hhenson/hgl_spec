@@ -738,6 +738,8 @@ Local source/native declaration matching is defined in the native chapter.
   `var` is (FN-15), and no part of the type (TYPE-12): a caller and the
   type checker see the T after it. A connection of T is given to a `ref`
   parameter, and a `ref` result is a connection of T to whoever reads it.
+  A graph that returns such a connection passes the reference on, unmarked
+  (FN-7), and so does the `.value` of a capture (ERR-7).
   A value function, a graph, and an operator mark none, and a mark there
   rejects: an operator gives the parameters every candidate takes, and a
   candidate that is a node marks its own. A `signal` parameter is not
