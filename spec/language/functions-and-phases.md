@@ -225,9 +225,9 @@ Local source/native declaration matching is defined in the native chapter.
   *A graph may call itself where an ordinary value ends the calls.* Wiring
   composes only the branch that an ordinary `if` or `switch` selects
   (CTRL-1, CTRL-15). A graph that always calls itself rejects where it is
-  declared. The paragraphs after the example say which calls count.
+  declared. The paragraphs after the examples say which calls count.
 
-  Accepted illustration and deliberate rejections, complete module:
+  Accepted illustration and deliberate rejection, complete module:
 
   ```hgl
   module examples.graph_recursion
@@ -242,10 +242,6 @@ Local source/native declaration matching is defined in the native chapter.
   }
 
   fn three(x: i64) -> i64 => nest(3, x)
-
-  # expect-error(type, "graph.recursive")
-  fn ping(x: i64) -> i64 => pong(x) + 1
-  fn pong(x: i64) -> i64 => ping(x)
   ```
 
   In `settle` the condition is a connection. The `if` is temporal, and
@@ -253,18 +249,33 @@ Local source/native declaration matching is defined in the native chapter.
   `settle` rejects, though nothing calls it. In `nest` the condition is
   an ordinary value and wiring composes one branch. `three` wires `nest`
   four times and returns its input: `x: [5, _, 6]` gives `[5, _, 6]`.
-  `ping` and `pong` always call each other, and the pair is reported
-  once, at the call of `pong` in `ping`. A graph that calls `nest(-1, x)`
-  passes the source check. Its depth never reaches zero, so its wiring
-  fails at startup (`graph.depth_limit`). Conformance planned.
+  A graph that calls `nest(-1, x)` passes the source check. Its depth
+  never reaches zero, so its wiring fails at startup
+  (`graph.depth_limit`).
+
+  Deliberate source rejection (`graph.recursive`), bounded fragment, two
+  graphs of one module:
+
+  ```hgl
+  fn ping(x: i64) -> i64 => pong(x) + 1
+  fn pong(x: i64) -> i64 => ping(x)
+  ```
+
+  `ping` and `pong` always call each other. The pair is reported once, at
+  the call of `pong` in `ping`, the first of the two. The pair is a
+  fragment and no rejection case: the module that remains without a
+  case's owner must compile (TST-13, TST-14), and `pong` without `ping`
+  does not. Conformance planned.
 
   For the source check, count calls of graphs whose declarations are known
-  where the calling graph is declared. Count a call of a generic graph
-  whatever its generic arguments are, and a call of an operator where the
-  declaration settles which graph candidate it calls (GEN-7). Count a graph
-  called by `capture` as the same graph called directly (ERR-7). Giving a
-  function as an argument makes no call of it here. A call through a
-  function parameter does not count (FN-17).
+  where the calling graph is declared. A graph of a module that the
+  caller's module does not import is not known there. So graphs whose
+  calls lead back to one another are all of one module. Count a call of a
+  generic graph whatever its generic arguments are, and a call of an
+  operator where the declaration settles which graph candidate it calls
+  (GEN-7). Count a graph called by `capture` as the same graph called
+  directly (ERR-7). Giving a function as an argument makes no call of it
+  here. A call through a function parameter does not count (FN-17).
 
   Such a call is *always wired* unless it is in the operand of `type`
   (TYPE-18), in an anonymous function's body, in a branch of an ordinary

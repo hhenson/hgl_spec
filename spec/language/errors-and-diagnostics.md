@@ -642,11 +642,15 @@ set of modules that import one another: at the first import into the set, in
 that order, of its first module by path. `struct.inheritance_cycle` is
 reported once for each set of structs that inherit from one another: at the
 parent, among the set, of its first struct in that order.
-`graph.recursive` is reported once for each largest set of graphs that
-reach one another by always-wired calls (FN-3), a graph that so calls
-itself being such a set: at the first such call to a graph of the set, in
-its first graph in that order. The report names the graphs on the way
-round through that call.
+`graph.recursive` is reported once for each set of graphs that reach one
+another by always-wired calls (FN-3). A set holds every graph that reaches
+one of its graphs and is reached from it, so two sets share no graph. A
+graph alone is a set where it so calls itself. Graphs `a` and `b` that
+call each other and a graph `c` that calls itself are two sets, with a
+report each. A graph that calls itself and is also on a way round through
+other graphs is in their set, and has no report of its own. The report is
+at the first such call to a graph of the set, in its first graph in that
+order. It names the graphs on the way round through that call.
 
 The source and execution catalogs are disjoint, but for two codes.
 `store.key_type` is a source rejection where the two uses are in one
