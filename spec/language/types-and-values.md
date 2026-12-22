@@ -1636,7 +1636,8 @@ Accepted type fragments in an ordinary value parameter or result position:
 
 These list forms are distinct: a null element is not a null list. Deliberate
 source type rejections: `null` written as the argument of an f64 parameter,
-though an `f64?` argument is read there and fails for a null (ERR-12);
+though an ordinary `f64?` argument is read there and fails for a null
+(ERR-12);
 `set<str?>` and `dict<str?, f64>`, whose keys take no `?`; and
 `set<f64>` and `dict<f64, str>`, whose member and key are `f64`s
 (TYPE-1), where `dict<str, f64>`, an `f64` only in its values, is
