@@ -430,8 +430,9 @@ through the channel bound at that path (SVC-12). Conformance planned.
 
   1. `response<Req, Resp>` is core's type, which declares its two
      members (CSVC-7). Its `.request` is the Req sent, and its
-     `.outcome` a `result<Resp, error>`, read as any such result is
-     (ERR-3, ERR-5, ERR-15). The error type is the built-in `error`: the
+     `.outcome` a `result<Resp, error>`, read or given as a connection
+     as any such result is (ERR-3, ERR-5, ERR-15). The error type is
+     the built-in `error`: the
      response has no error type parameter.
   2. A time-out, a rejection by the adaptor, and a failed channel that
      the adaptor reports (SVC-17) are each an `Err`.
@@ -2043,7 +2044,7 @@ through the channel bound at that path (SVC-12). Conformance planned.
   | For two `subscribe`s `s1` and `s2` of `i64` by a key of `i64`: `a1` serves `s1` with `let u = s2(count_of(s1.keys))` and `s1 = {:}`, and `a2` is the same with the two names exchanged | `s1.keys`, the key `a1` joins of `s2`, `s2.keys`, the key `a2` joins of `s1`: calls between two `subscribe`s. No assigned output depends on either `keys`, so neither is fed back |
   | For `subscribe quotes(symbol: str) -> f64` and `channel wire(send: str) -> f64`: `caller` serves `quotes` with `quotes = parse(wire(one_of(quotes.keys)))`, and `stub` serves `wire` with `wire = quotes(wire.send)` | `quotes.keys`, what is sent on `wire`, the key `stub` joins of `quotes`: the path from `keys` to the output is through the channel, so SVC-23 adds no feedback |
   | For `channel wire(send: i64) -> i64`, `feed echo_sent() -> i64` and a `request ask` of `i64`: `spy` serves both `wire` and `echo_sent` with `wire = 0` and `echo_sent = wire.send + 1`, `caller` serves `ask` with `ask = acks(wire(total_of(ask.requests)))`, and a client is written `ask(echo_sent())` | The client's request, `ask.requests`, what is sent on `wire`, `echo_sent`, the client's argument: a client closes it, through two adaptors, and the output of `ask` does not depend on its `requests`, so no feedback stands on it |
-  | For `feed held() -> i64` and `request ask{timeout: duration = 1s}(n: i64) -> response<i64, i64>`: `first` serves `held` with `held = ask(1).outcome`, and `second` serves `ask` with `ask = answer(ask.requests, held())` | `first` calls `ask`, and `second`, which serves it, calls `held`, which `first` serves: a cycle of calls with a `feed` on it (item 4). The output of `ask` depends on its `requests`, so both of its legs cross a feedback (SVC-24) and no cycle of connections is left: admission fails all the same |
+  | For `feed held() -> result<i64, error>` and `request ask{timeout: duration = 1s}(n: i64) -> response<i64, i64>`: `first` serves `held` with `held = ask(1).outcome`, and `second` serves `ask` with `ask = answer(ask.requests, held())` | `first` calls `ask`, and `second`, which serves it, calls `held`, which `first` serves: a cycle of calls with a `feed` on it (item 4). The output of `ask` depends on its `requests`, so both of its legs cross a feedback (SVC-24) and no cycle of connections is left: admission fails all the same |
 
   Accepted illustration, bounded fragment: for
   `request steps{timeout: duration = 1s}(n: i64) -> response<i64, i64>`,
@@ -2081,7 +2082,11 @@ fn under(value: i64) -> bool => value < limit()
 
 fn looked_up(key: i64) -> i64 => scaled(key)
 
-fn asked(value: i64) -> i64 => doubled(value).outcome
+fn answered(outcome: result<i64, error>) -> i64 {
+    when { return outcome }
+}
+
+fn asked(value: i64) -> i64 => answered(doubled(value).outcome)
 
 fn sent(value: i64) -> i64 => doubled(value).request
 
@@ -2100,10 +2105,11 @@ test timing {
 publishes then reaches the client in that cycle (SVC-23). `doubled`
 depends on `doubled.requests`: each request reaches `desk` in the next
 cycle and its response reaches `asked` in the cycle after (SVC-24).
-`asked` reads the outcome as its `i64` (ERR-15), and `sent` the request
+`asked` gives the outcome whole to `answered`, whose handler reads its
+`i64` in that cycle (ERR-15), and `sent` gives the request
 the response carries. Bound to an adaptor that never assigns an entry,
 `asked(value: [1])` has one response, the `Err` of its time-out
-(SVC-7), and it fails the node that reads its `i64` (ERR-15). The
+(SVC-7), and it fails the node of `answered` (ERR-5). The
 time-out is due one second after the request's cycle (core's CSVC-25),
 and core gives the cycle that delivers its response (CSVC-27). Under
 `desk`
@@ -2116,7 +2122,7 @@ for it.
 Deliberate rejections: the test with no `bind`, where `limit`
 is called and not bound (admission, SVC-11); a second `scaled = ...` in
 `desk`, and `desk` with no `limit = ...` (SVC-10);
-`fn hurried(value: i64, wait: duration) -> i64 => doubled{timeout: wait}(value).outcome`,
+`fn hurried(value: i64, wait: duration) -> result<i64, error> => doubled{timeout: wait}(value).outcome`,
 a connection given as a time-out, and `doubled{timeout: 0s}(value)`, a
 time-out that is not more than zero (SVC-7);
 `export subscribe priced(key: f64) -> f64` (`key.unstable`, SVC-42);

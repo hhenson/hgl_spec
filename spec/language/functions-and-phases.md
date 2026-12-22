@@ -567,8 +567,9 @@ Local source/native declaration matching is defined in the native chapter.
   whose value contract admits null does not require a valid input: bind null
   when it is invalid. Every other input must satisfy ordinary `valid(input)`.
   A valid value, including a valid null, is supplied as published. A
-  connection of `T?` given to a parameter of T is read as ERR-12 says: the
-  lifted node fails in a cycle in which it publishes a null. A struct,
+  connection of `T?` or of a `result<T, error>` given to a parameter of
+  T, a T that is not nullable, rejects (ERR-12, ERR-15), and a default
+  makes neither fit: it stands for an invalid input, not for a published null or failure. A struct,
   a tuple, a fixed list or a window is supplied only where it is
   `all_valid` as well, whatever its default or null contract: one
   that is valid and not all valid binds no fallback, its default included,
