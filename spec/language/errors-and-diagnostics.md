@@ -974,9 +974,17 @@ fn prices(side: i64, bid: i64, ask: i64, take: bool) -> tuple<i64, i64> {
     let saved = remember(take, seen.value)
     return report(saved, seen.value)
 }
+
+fn routed(side: i64, bid: i64, ask: i64) -> i64 => quote(side, bid, ask)
+
+fn routed_prices(side: i64, bid: i64, ask: i64, take: bool) -> tuple<i64, i64> {
+    let seen = capture(routed, side, bid, ask)
+    let saved = remember(take, seen.value)
+    return report(saved, seen.value)
+}
 ```
 
-| Cycle | `side` | `bid` | `ask` | `take` | `prices` |
+| Cycle | `side` | `bid` | `ask` | `take` | `prices`, `routed_prices` |
 | --- | --- | --- | --- | --- | --- |
 | 0 | 0 | 7 | 7 | _ | _ |
 | 1 | 1 | _ | _ | true | (7, 7) |
@@ -986,7 +994,9 @@ fn prices(side: i64, bid: i64, ask: i64, take: bool) -> tuple<i64, i64> {
 In cycle 1, `remember` saves the reference to `bid`. Both readers
 sample its 7. In cycle 2, `seen.value` designates `ask`. The ordinary
 input `current` follows it immediately. Without another `take`,
-`saved` keeps following `bid`. Conformance planned.
+`saved` keeps following `bid`. `routed` is a graph that returns the
+reference of `quote`: it passes the designation on, and the capture of it
+gives the same trace. Conformance planned.
 
 Accepted illustration, complete module:
 
@@ -1103,6 +1113,11 @@ fn stored(b: bool, n: i64, factors: list<i64>) -> i64 {
 
 const fn share(d: i64) -> i64 => 6 // d
 
+fn shares(ds: dict<str, i64>) -> dict<str, i64> => map(share, ds)
+
+fn scaled_all(ns: dict<str, i64>, const d: i64) -> dict<str, i64> =>
+    map(fn(n: i64) => scale(n, share(d)), ns)
+
 fn chosen(b: bool, n: i64, const d: i64) -> i64 {
     if b {
         if share(d) > 3 { scale(n, 2) } else { n }
@@ -1141,6 +1156,8 @@ Each eval starts with an empty store, `n` is `[7, 8]`, and `b` is
 | `chosen`, `d` 0, `b` false throughout | Fails at startup (`numeric.division_by_zero`) |
 | `chosen`, `d` 0 | Fails at startup, before the first cycle |
 | `chosen`, `d` 1 | `[7, 16]` |
+| `shares(ds: [["a": 2], ["b": 0]])` | Publishes 3 for `"a"`. In the second cycle the child of `"b"` divides by zero, and the run fails in evaluation (`numeric.division_by_zero`). `share` is lifted: with no entry it is never evaluated |
+| `scaled_all(ns: [_, _], d: 0)` | Fails at startup (`numeric.division_by_zero`), though no child is ever made: `share(d)` stands in the body of a graph |
 
 Conformance planned.
 

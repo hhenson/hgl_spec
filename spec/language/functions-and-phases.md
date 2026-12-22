@@ -129,19 +129,22 @@ Local source/native declaration matching is defined in the native chapter.
   lifted when an argument is temporal (FN-6). Otherwise it is evaluated in
   wiring, before the run. Wiring evaluates the whole of a graph function
   once, in the order written: every statement, each branch of a temporal
-  `if`, each case of a temporal `switch`, and the body of a function given
-  to an operator that makes children, core's `map` among them (CTRL-2,
-  CTRL-7). It does so whether or not that branch is ever selected or that
-  child ever made, and a failure there ends the application at startup
-  (RUN-4). Nothing ordinary is evaluated again while the program runs: a
-  child that starts is made from what wiring laid out, and has the same
-  nodes and the same configuration each time it starts and for each member.
-  Where these chapters say that an ordinary value is evaluated, fixed,
-  read or known where or when a graph is built, or that a loop is
-  unrolled or a branch composed there, they mean in wiring. Where they
-  say that a child or a client is built while the run is under way
-  (SVC-4, SVC-9, SVC-55), they mean that its nodes are made and started
-  then, from that wiring.
+  `if`, each case of a temporal `switch`, and the body of a graph function
+  given to an operator that makes children, core's `map` among them (CTRL-2,
+  CTRL-7). A node or a value function given there is another matter: wiring
+  lays out one node of the child, lifted for a value function (FN-6, FN-17a),
+  and runs none of its body. That runs in evaluation, on the child's inputs,
+  and not at all where no child is made. Wiring evaluates a graph's body
+  whether or not the branch is ever selected or the child ever made, and a
+  failure there ends the application at startup (RUN-4). Nothing ordinary is
+  evaluated again while the program runs: a child that starts is made from
+  what wiring laid out, and has the same nodes and the same configuration
+  each time it starts and for each member. Where these chapters say that an
+  ordinary value is evaluated, fixed, read or known where or when a graph is
+  built, or that a loop is unrolled or a branch composed there, they mean in
+  wiring. Where they say that a child or a client is built while the run is
+  under way (SVC-4, SVC-9, SVC-55), they mean that its nodes are made and
+  started then, from that wiring.
 
   The condition of an `if`, the selector of a `switch` and what a `for`
   loops over, where each is an ordinary value, are evaluated so too, and
@@ -203,20 +206,20 @@ Local source/native declaration matching is defined in the native chapter.
 
   *What is not shared.* A call of a graph composes its body, whose nodes
   share under this rule in the graph that calls it. Each composition of a
-  temporal `if`, a temporal `switch` or a `map` has children and a result
-  of its own (CTRL-2, CTRL-7, core's MAP-7), and each `capture` a child and
-  a boundary of its own (ERR-7, ERR-8). Each composition of a `reduce` has
-  its own calls of the combining function, and a step that restarts begins
-  with fresh state (core's RED-2). The result of a `reduce` may be its seed
-  itself, so two equal ones need not give two endpoints. A result used
-  twice is still one connection. Inside a child equal calls share. A child
-  shares no node made in it, and no constant wired in it, with the graph
-  around it, with another child, or with an earlier lifetime of its own. A
-  connection passed into it stays the same endpoint. Each call of a
-  service is a client of its own (SVC-3, core's CSVC-14): two equal calls
-  of a `request` make two requests. Clients read a `feed`, and the stream
-  of a `subscribe` key, as SVC-4 and SVC-5 say, and SVC-13 counts the calls
-  of a channel.
+  temporal `if`, a temporal `switch` or a `map` has children of its own, and
+  a result of its own if it has any (CTRL-2, CTRL-7, core's MAP-7), and each
+  `capture` a child and a boundary of its own (ERR-7, ERR-8). Each
+  composition of a `reduce` has its own calls of the combining function, and
+  a step that restarts begins with fresh state (core's RED-2). The result of
+  a `reduce` may be its seed itself, so two equal ones need not give two
+  endpoints. A result used twice is still one connection. Inside a child
+  equal calls share. A child shares no node made in it, and no constant wired
+  in it, with the graph around it, with another child, or with an earlier
+  lifetime of its own. A connection passed into it stays the same endpoint.
+  Each call of a service is a client of its own (SVC-3, core's CSVC-14): two
+  equal calls of a `request` make two requests. Clients read a `feed`, and
+  the stream of a `subscribe` key, as SVC-4 and SVC-5 say, and SVC-13 counts
+  the calls of a channel.
 - **FN-4.** A temporal/value pair may share a name. A call written in
   composition takes the definition it matches directly, before one it
   matches only by lifting, as among an operator's candidates (GEN-5, R8): a
