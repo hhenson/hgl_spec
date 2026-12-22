@@ -8,7 +8,8 @@ a pack as a value. The native endpoint packs of FN-8 are agreed. FN-20,
 what a declaration expects of a call, is agreed. FN-21, that a parameter
 a function type writes is a plain one, is proposed. FN-22 and FN-23, how
 the alternatives of a `requires` (GEN-34) resolve against a function
-type, are proposed.
+type, are proposed. FN-24, whether two anonymous functions written
+separately are one function, is proposed.
 
 ## Terms
 
@@ -109,10 +110,11 @@ Local source/native declaration matching is defined in the native chapter.
   not alone classify a body as runtime. A composition body cannot read current
   input payloads. There a temporal parameter, and the result of a temporal or
   lifted call, is a connection: the argument of a call, the operand of a
-  symbol, a condition, a bound local, or what is returned. Where a constant
+  symbol, a condition, a bound local, or what is returned. Where an
+  ordinary value or a compile-time constant
   is required, a `switch` label, a `const` parameter's argument, a generic
-  argument, a size, a tuple's index, or the condition of a `while`
-  (CTRL-15), a connection rejects. An ordinary
+  argument, a size, a tuple's index, the option of an `if` (CTRL-13), or
+  the condition of a `while` (CTRL-15), a connection rejects. An ordinary
   value of type T is accepted where composition expects a connection of T,
   and is wired as a constant, one publication when the graph starts: a
   literal, a constant (UNIT-13), a `const` parameter, or an all-scalar call
@@ -123,14 +125,179 @@ Local source/native declaration matching is defined in the native chapter.
   function, a child of it (TIME-9)
   where that child is admitted (TIME-1); TIME-9 has the operations on the endpoint
   itself. Mixed incompatible phase work is rejected.
-  A composition body calls any function: a value function called there is
-  evaluated during wiring, or lifted when an argument is temporal (FN-6). A
-  runtime body calls only value functions, as a value function does, and
-  as value code does, a test's outside an `eval` or a `run` and an
-  application's statements (TST-3, UNIT-14). Any body calls an operator;
-  in a runtime body or a value function the call selects a value
-  candidate, and in value code the candidate selected must be one
-  (GEN-5).
+  A composition body calls any function. A value function called there is
+  lifted when an argument is temporal (FN-6). Otherwise it is evaluated in
+  wiring, before the run. Wiring evaluates the whole of a graph function
+  once, in the order written: every statement, each branch of a temporal
+  `if`, each case of a temporal `switch`, and the body of a graph function
+  given to an operator that makes children, core's `map` among them (CTRL-2,
+  CTRL-7). Where a node or a value function is given there, wiring lays out
+  the node, or lifts the value function to one (FN-6, FN-17a), without
+  running its body. The lifted function runs in evaluation on the child's
+  inputs. A node starts, evaluates and stops as usual (TIME-5). Neither runs
+  where no child is made. Wiring evaluates a graph's body whether or not the
+  branch is ever selected or the child ever made, and a failure there ends
+  the application at startup (RUN-4). Nothing ordinary is evaluated again
+  while the program runs: a child that starts is made from what wiring laid
+  out, and has the same nodes and the same configuration each time it starts
+  and for each member. Where these chapters say that an ordinary value is
+  evaluated, fixed, read or known where or when a graph is built, or that a
+  loop is unrolled or a branch composed there, they mean in wiring. Where
+  they say that a child or a client is built while the run is under way
+  (SVC-4, SVC-9, SVC-55), they mean that its nodes are made and started then,
+  from that wiring.
+
+  The condition of an `if`, the selector of a `switch` and what a `for`
+  loops over, where each is an ordinary value, are evaluated so too, and
+  once in each pass where a loop's body holds them. Such an `if` or
+  `switch` composes the one branch it selects (CTRL-1, CTRL-15), and wiring
+  evaluates nothing of the others. The bounds of a range are evaluated
+  once, before its first pass (EXPR-16, CTRL-17). The condition of a
+  `while` is tested each time the loop decides whether to take another
+  pass, and can change between passes (CTRL-15).
+
+  A runtime body calls only value functions, as a value function does, and as
+  value code does, a test's outside an `eval` or a `run` and an application's
+  statements (TST-3, UNIT-14). Any body calls an operator; in a runtime body
+  or a value function the call selects a value candidate, and in value code
+  the candidate selected must be one (GEN-5).
+
+  *A node runs whether or not its result is read.* That holds of a call
+  written as a statement, of one whose result is bound and never used, of
+  a lifted call (FN-6) and of a source (SOURCE-1). The node starts and
+  stops with the graph it belongs to (TIME-5, RUN-4), in a branch only
+  while that branch is selected (CTRL-2), and its inputs and scheduled
+  wakes still say when it evaluates (TIME-2, TIME-3). A call inside the
+  operand of `type` composes no node (TYPE-18).
+
+  *Equal calls share one node.* In one graph lifetime, equal calls of a
+  node are one node with one output, if it has any (FN-9). A lifted call
+  of a value function or of an operator's candidate is such a call (FN-6).
+  Two calls are equal where they select the same declaration or candidate
+  with the same generic arguments, and every input and the whole
+  configuration match. One difference gives two nodes, though the body
+  ignores the argument that differs. The shared node has one identity in
+  an error's context (ERR-4), and a use of the same output through either
+  call designates the same endpoint (TIME-10). A result taken whole in one
+  place and as a nullable in another (ERR-15) is one call's: the two
+  connections keep their types. Two uses of one connection in the same form
+  are one endpoint in a graph lifetime. So where `quote` gives a
+  `result<i64, error>` and `g` takes an `i64?`, `g(quote(x))` written twice
+  is one `g`. Two inputs that happen to hold equal prices are still two.
+
+  Bindings are compared after defaults are applied (UNIT-8):
+
+  | Binding | Matches where |
+  | --- | --- |
+  | An input, one given in braces among them (FN-18) | It is the same endpoint. Two endpoints that hold equal values are two inputs |
+  | An input left out that is never valid | The other is left out too. An input that publishes null is another |
+  | A `const` argument, or a scalar argument of a lifted call | The two values are identical |
+  | A function | It is the same function with identical captures (FN-14, FN-17). One that a parameter gives on is still the function it was given. FN-24 has two anonymous functions written separately |
+  | A pack | Its entries match in order, each key and its binding (FN-8, GEN-17). Entries that a pack gives on to another call are compared as that call binds them (FN-19) |
+
+  Two values are identical where their types are the same and their
+  contents are, down to each element and field: a set's by membership, and
+  a dictionary's by key and value. At every depth the sign of a
+  floating-point zero counts, and any two NaNs match (UNIT-13). This is not
+  `==`: an `error` is compared by its code, its message and its context, one
+  with no context differing from one that has it (ERR-4). An ordinary value
+  wired as a constant is an input: in one graph lifetime identical values
+  so wired are one endpoint, however each is written, a default among them
+  (UNIT-8).
+
+  *What is not shared.* A call of a graph composes its body, whose nodes
+  share under this rule in the graph that calls it. Each composition of a
+  temporal `if`, a temporal `switch` or a `map` has children of its own, and
+  a result of its own if it has any (CTRL-2, CTRL-7, core's MAP-7), and each
+  `capture` a child and a boundary of its own (ERR-7, ERR-8). Each
+  composition of a `reduce` has its own calls of the combining function, and
+  a step that restarts begins with fresh state (core's RED-2). The result of
+  a `reduce` may be its seed itself, so two equal ones need not give two
+  endpoints. A result used twice is still one connection. Inside a child
+  equal calls share. A child shares no node made in it, and no constant wired
+  in it, with the graph around it, with another child, or with an earlier
+  lifetime of its own. A connection passed into it stays the same endpoint.
+  Each call of a service is a client of its own (SVC-3, core's CSVC-14): two
+  equal calls of a `request` make two requests. Clients read a `feed`, and
+  the stream of a `subscribe` key, as SVC-4 and SVC-5 say, and SVC-13 counts
+  the calls of a channel.
+
+  *A graph may call itself where an ordinary value ends the calls.* Wiring
+  composes only the branch that an ordinary `if` or `switch` selects
+  (CTRL-1, CTRL-15). A graph that always calls itself rejects where it is
+  declared. The paragraphs after the examples say which calls count.
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.graph_recursion
+
+  fn settle(go: bool, n: i64) -> i64 {
+      # expect-error(type, "graph.recursive")
+      if go { settle(go, n) } else { n }
+  }
+
+  fn nest(const depth: i64, x: i64) -> i64 {
+      if depth == 0 { x } else { nest(depth - 1, x) }
+  }
+
+  fn three(x: i64) -> i64 => nest(3, x)
+  ```
+
+  In `settle` the condition is a connection. The `if` is temporal, and
+  wiring evaluates both its branches. So the call is always wired and
+  `settle` rejects, though nothing calls it. In `nest` the condition is
+  an ordinary value and wiring composes one branch. `three` wires `nest`
+  four times and returns its input: `x: [5, _, 6]` gives `[5, _, 6]`.
+  A graph that calls `nest(-1, x)` passes the source check. Its depth
+  never reaches zero, so its wiring fails at startup
+  (`graph.depth_limit`).
+
+  Deliberate source rejection (`graph.recursive`), bounded fragment, two
+  graphs of one module:
+
+  ```hgl
+  fn ping(x: i64) -> i64 => pong(x) + 1
+  fn pong(x: i64) -> i64 => ping(x)
+  ```
+
+  `ping` and `pong` always call each other. The pair is reported once, at
+  the call of `pong` in `ping`, the first of the two. The pair is a
+  fragment and no rejection case: the module that remains without a
+  case's owner must compile (TST-13, TST-14), and `pong` without `ping`
+  does not. Conformance planned.
+
+  For the source check, count calls of graphs whose declarations are known
+  where the calling graph is declared. A graph of another module is known
+  there only if the caller's module imports that module. So graphs whose
+  calls lead back to one another are all of one module. Count a call of a
+  generic graph whatever its generic arguments are, and a call of an
+  operator where the declaration settles which graph candidate it calls
+  (GEN-7). Count a graph called by `capture` as the same graph called
+  directly (ERR-7). Giving a function as an argument makes no call of it
+  here. A call through a function parameter does not count (FN-17).
+
+  Such a call is *always wired* unless it is in the operand of `type`
+  (TYPE-18), in an anonymous function's body, in a branch of an ordinary
+  `if` or a case of an ordinary `switch` (including `default`), or in a
+  loop body, including the expression a loop repeats (EXPR-17, FN-19a). A
+  call is also left out where an earlier `return` can skip it, including
+  one in an ordinary branch, case or loop. Ignore returns inside `type` and
+  anonymous functions. The expression a `return` gives is evaluated before
+  it returns. A `return` in a temporal branch or case can skip later work
+  in that same branch or case only (CTRL-5, CTRL-14, CTRL-15). The check
+  uses no condition's value, even a literal's.
+
+  A graph is rejected where declared if a sequence of one or more
+  always-wired calls leads from it back to itself, even if nothing calls it
+  (`graph.recursive`). Only such a sequence gives this code. The bound on
+  generic instances still applies at compilation (GEN-13d).
+
+  *Wiring that nests too deep fails at startup.* An implementation bounds
+  the number of graph calls being wired one inside another. A completed
+  call no longer counts. Exceeding the bound fails wiring at startup
+  (`graph.depth_limit`, RUN-4, ERR-8). The bound is low enough that wiring
+  fails with this code before the stack ends, on every supported platform.
 - **FN-4.** A temporal/value pair may share a name. A call written in
   composition takes the definition it matches directly, before one it
   matches only by lifting, as among an operator's candidates (GEN-5, R8): a
@@ -148,7 +315,8 @@ Local source/native declaration matching is defined in the native chapter.
 - **FN-6.** A selected value helper, a `const fn` or a value candidate of an
   operator, with temporal arguments in composition is lifted: temporal
   arguments become inputs; scalar arguments and omitted defaults bind as
-  configuration. A supplied temporal argument remains an
+  configuration. Equal lifted calls share a node (FN-3). A supplied
+  temporal argument remains an
   input even when its parameter has a default. A configuration parameter
   (FN-18) takes no temporal argument (EXPR-14). Any input notification activates
   the node; FN-11 defines admission and binding. Each admitted evaluation
@@ -173,10 +341,16 @@ Local source/native declaration matching is defined in the native chapter.
   body. In a function that declares no result the expression is a statement
   and its value is dropped; only `return value` rejects there. A `const fn`
   that declares a result ends every path in `return value` or in its body's
-  value: one that can reach its end with no value rejects. Anonymous
-  functions obtain their parameter/result context, and their kind, from
-  their accepting form, which a parameter of a function type is (FN-17);
-  inference does not create a general callable value type.
+  value: one that can reach its end with no value rejects.
+  An anonymous function takes its kind and the context for its parameter
+  and result types from the parameter it is given to (FN-17) or its direct
+  call (FN-10). A direct call in composition gives the anonymous function
+  kind `fn`. Elsewhere it gives it kind `const fn`. In a direct call each
+  argument gives the type its parameter leaves unwritten. An unwritten
+  result takes the type the call's place expects. If the call's place
+  supplies no type either, the result is the type of the body's value, or
+  no result where the body gives none (as in FN-17c). Inference creates no
+  callable value type.
 - **FN-8.** A [pack](#terms) is one parameter that takes many
   arguments: those the fixed parameters leave. A positional pack takes
   the ones given by position, and an ordinary named pack the ones given
@@ -539,36 +713,41 @@ Local source/native declaration matching is defined in the native chapter.
 - **FN-9.** Capabilities belong to nodes: a node declares each with `inject`
   and uses it in its hooks, and a source in its body (SOURCE-1). An
   application injects `global_state`, which it uses only to set the run's
-  store before its run statement (UNIT-14), and `run_config` (RUN-6), and
-  no other. A graph injects
-  `global_state` and no other, and uses it where the graph is built: each
-  call on it is evaluated once then, in the order written, before any node
-  of that graph starts, and is given no connection
-  (`connection.as_constant`). A graph built while the run is under way, a
-  child of a `switch` (CTRL-15), is built then, and its calls are
-  evaluated then. So is one core's mapping operators make for a
-  member (CTRL-7). A value
-  function injects none. What it needs of one is its argument: a value the
-  node reads from it, `clock.evaluation_time`, or the capability itself,
-  given to a parameter of its type (TIME-8).
-  Constructed nodes own their own output and scheduler.
+  store before its run statement (UNIT-14), and `run_config` (RUN-6), and no
+  other. A graph injects `global_state` and no other, and uses it in wiring
+  (FN-3): each call on it is evaluated once, before the run, in the order
+  written, and is given no connection (`connection.as_constant`). That holds
+  in a branch of a temporal `if` or `switch` and in a function given to
+  core's mapping operators (CTRL-2, CTRL-7): the call is evaluated whether or
+  not the branch is ever selected, and not again when a child starts. The
+  store then holds what the application put there before its run statement
+  and what earlier calls in wiring put (UNIT-14). A value that must be read
+  as it is when a child starts is read by a node, in its `start` or in a
+  handler. A value function injects none. What it needs of one is its
+  argument: a value the node reads from it, `clock.evaluation_time`, or the
+  capability itself, given to a parameter of its type (TIME-8). Constructed
+  nodes own their own output and scheduler. A node that equal calls share
+  (FN-3) has one `state` and one `cache`, runs `start` and `stop` once in its
+  lifetime (TIME-5), and evaluates at most once a cycle (TIME-2). So two
+  equal calls of a source read one stream, and a write that the node makes is
+  made once, however many calls share it.
 - **FN-10.** An arrow body consumes the complete expression up to its enclosing
   delimiter or significant newline. A comma at the surrounding argument/list
   level ends the body; a comma in a nested expression does not. Existing
   newline-continuation rules still apply. Operators and calls within that
-  expression belong to the body. Parenthesize an anonymous function before
-  calling it or applying an operation to the function itself: bare, it is a
-  whole value, such as an argument or an initializer, and rejects where it is
-  called, indexed, reached into, or an operand of an operator on either side.
-  These boundaries select the body extent rather than leaving two
-  interpretations.
+  expression belong to the body. A bare anonymous function may stand as a
+  whole argument for a parameter that takes a function (FN-17). It must be
+  parenthesized to be called, indexed, followed by a member selection or
+  used as an operand on either side of an operator. Parentheses settle
+  where the body ends. They do not turn the function into a value (FN-17).
 - **FN-11.** A lifted argument with a declared default does not require a valid
   input: bind the default when that input is invalid. Otherwise, an argument
   whose value contract admits null does not require a valid input: bind null
   when it is invalid. Every other input must satisfy ordinary `valid(input)`.
   A valid value, including a valid null, is supplied as published. A
-  connection of `T?` given to a parameter of T is read as ERR-12 says: the
-  lifted node fails in a cycle in which it publishes a null. A struct,
+  connection of `T?` or of a `result<T, error>` given to a parameter of
+  T, a T that is not nullable, rejects (ERR-12, ERR-15), and a default
+  makes neither fit: it stands for an invalid input, not for a published null or failure. A struct,
   a tuple, a fixed list or a window is supplied only where it is
   `all_valid` as well, whatever its default or null contract: one
   that is valid and not all valid binds no fallback, its default included,
@@ -671,6 +850,8 @@ Local source/native declaration matching is defined in the native chapter.
   `var` is (FN-15), and no part of the type (TYPE-12): a caller and the
   type checker see the T after it. A connection of T is given to a `ref`
   parameter, and a `ref` result is a connection of T to whoever reads it.
+  A graph that returns such a connection passes the reference on, unmarked
+  (FN-7), and so does the `.value` of a capture (ERR-7).
   A value function, a graph, and an operator mark none, and a mark there
   rejects: an operator gives the parameters every candidate takes, and a
   candidate that is a node marks its own. A `signal` parameter is not
@@ -754,6 +935,14 @@ Local source/native declaration matching is defined in the native chapter.
 
   fn calmer(price: f64) -> f64 => twice(smoothed, price)
 
+  fn child(x: i64) -> i64 => x
+  fn configured(const n: i64) -> i64 => n
+
+  fn graph_body() -> i64 => (fn(x: i64) -> i64 => child(x))(7)
+
+  # expect-error(phase, "connection.as_constant")
+  fn graph_arg() -> i64 => configured((fn(x: i64) -> i64 => x)(7))
+
   const fn computed(n: i64) -> i64 {
       let g = n
       # expect-error(type, "function.argument")
@@ -763,6 +952,12 @@ Local source/native declaration matching is defined in the native chapter.
   const fn held() -> i64 {
       # expect-error(type, "function.value")
       let g = add_one
+      return 1
+  }
+
+  const fn held_anonymous() -> i64 {
+      # expect-error(type, "function.value")
+      let g = fn(z: i64) -> i64 => z
       return 1
   }
 
@@ -779,6 +974,7 @@ Local source/native declaration matching is defined in the native chapter.
       assert add_one(2) == 3
       assert apply(add_one, 2) == 3
       assert apply(fn(x) => x + 2, 3) == 5
+      assert (fn(x) => x + 1)(7) == 8
       assert eval calmer(price: [4.0, 8.0]) == [1.0, 3.0]
   }
   ```
@@ -786,12 +982,19 @@ Local source/native declaration matching is defined in the native chapter.
   `apply` takes a value function of one `i64`: `add_one`, or an
   anonymous function, whose `x` is an `i64` from the parameter's type.
   `twice` takes a function composed in a graph: `calmer` composes two
-  nodes of `smoothed`, each with its own state. `add_one` is accepted
-  when called (`add_one(2)`) or given to `apply`; in `held` and
-  `held_operator`, `add_one` and `convert` are read as ordinary values
-  and reject (`function.value`). In `computed`, `g` is
-  a binding's value, and so no function known where the call is
-  compiled (`function.argument`).
+  nodes of `smoothed`, each with its own state.
+
+  In the test, `(fn(x) => x + 1)(7)` calls a `const fn` and returns 8.
+  In `graph_body` and `graph_arg` each direct call composes a `fn` (FN-7).
+  The argument `7` is wired as a constant. In `graph_body` the anonymous
+  function can call `child` with that connection. In `graph_arg` its
+  result is a connection, which `configured` cannot take for its `const`
+  parameter (FN-3, `connection.as_constant`).
+
+  In `held`, `held_anonymous` and `held_operator` the initializer gives
+  the function or operator itself. All three reject at the initializer
+  (`function.value`). In `computed`, `g` is a binding's value, and so
+  no function known where the call is compiled (`function.argument`).
 
   1. Its type, a [function type](#terms), is written as a declaration's
      signature is: `f: fn(f64, f64) -> f64` takes a function of two
@@ -814,13 +1017,12 @@ Local source/native declaration matching is defined in the native chapter.
      the type FN-17b's and FN-17c's. A generic function or an operator
      is given as FN-17d says, and a body uses the parameter as FN-17e
      says.
-  7. The name of a declared function or of an operator—including a name
-     written with generic arguments and no call (`function_reference`,
-     FN-17d), which is written only as the argument of a parameter that
-     takes a function—is not an ordinary value: read, stored, or
-     returned anywhere other than as a callee or as the argument of a
-     parameter that takes a function, it rejects with `function.value`,
-     at that use.
+  7. An anonymous function, like the name of a declared function or of an
+     operator, must be called or given to a parameter that takes a
+     function. A name with generic arguments and no call
+     (`function_reference`, FN-17d) may stand only as such an argument. Any
+     other use, including a local's initializer with or without a type,
+     rejects with `function.value` at the name or the anonymous function.
 
   FN-17a. **The kind: `fn` or `const fn`.** A `fn(...)` takes what a
   graph composes, and a `const fn(...)` what computes a value. The kind
@@ -1533,6 +1735,9 @@ Local source/native declaration matching is defined in the native chapter.
 - **FN-23.** Proposed: a type from a less specific alternative (FN-22)
   may select a candidate or resolve a generic where a more specific
   alternative would contradict the known input or result types.
+- **FN-24.** Proposed: for the comparison of functions in FN-3, two
+  anonymous functions written separately are two functions, though their
+  text is the same.
 
 Accepted illustration, complete module, configuration parameters (FN-18):
 
@@ -1875,6 +2080,134 @@ function (`parameter.var`); and, for
 `var` parameter is given though its type is nullable (`argument.missing`).
 Executable conformance is planned.
 
+Accepted illustration, complete module (FN-3, FN-9, TIME-10).
+Every constant of `tagged` and `labelled` counts even though each node
+reads only `x`. In `digits` the order of the keys determines the last
+two digits (FN-8, GEN-17).
+
+```hgl
+module examples.equal_calls
+
+fn tagged(x: i64, const tag: i64, const group: i64 = 2) -> i64 {
+    when { return x }
+}
+
+fn labelled(x: i64, const tag: list<f64>) -> i64 {
+    when { return x }
+}
+
+fn pick(second: bool, a: i64, b: i64) -> ref i64 {
+    when modified(second) {
+        if second { return b }
+        return a
+    }
+}
+
+fn read(x: i64) -> i64 {
+    when modified(x) { return x }
+}
+
+fn reuse(second: bool, x: i64) -> i64 {
+    let a = tagged(x, 0)
+    return read(pick(second, a, a))
+}
+
+fn same(second: bool, x: i64) -> i64 =>
+    read(pick(second, tagged(x, 0), tagged(x, 0, 2)))
+
+fn other(second: bool, x: i64) -> i64 =>
+    read(pick(second, tagged(x, 0), tagged(x, 1)))
+
+fn other_group(second: bool, x: i64) -> i64 =>
+    read(pick(second, tagged(x, 0), tagged(x, 0, 3)))
+
+fn lists(second: bool, x: i64) -> i64 =>
+    read(pick(second, labelled(x, [0.0]), labelled(x, [0.0])))
+
+fn digits<...Ks>{trigger: signal}(x: i64, items: ...{Ks}) -> i64 {
+    when modified(trigger) {
+        var n = x
+        for k in arg_keys(Ks) {
+            if k == "bid" { n = n * 10 + 1 } else { n = n * 10 + 2 }
+        }
+        return n
+    }
+}
+
+fn reordered(second: bool, x: i64) -> i64 {
+    let a = digits{trigger: x}(x, bid: x, ask: x)
+    let b = digits{trigger: x}(x, ask: x, bid: x)
+    return read(pick(second, a, b))
+}
+
+fn captured(second: bool, x: i64) -> i64 {
+    let a = capture(tagged, x, 0)
+    let b = capture(tagged, x, 0)
+    return read(pick(second, a.value, b.value))
+}
+
+fn kept(second: bool, x: i64) -> i64 {
+    let a = capture(tagged, x, 0)
+    return read(pick(second, a.value, a.value))
+}
+```
+
+Each graph takes `second: [false, true, _]` and `x: [7, _, 8]`.
+In the second cycle `pick` returns `b`. Neither `a` nor `b` publishes.
+
+| Graph | Result | What the reader sees in the second cycle |
+| --- | --- | --- |
+| `reuse` | `[7, _, 8]` | The same endpoint |
+| `same` | `[7, _, 8]` | The same endpoint since the explicit group matches the default |
+| `other` | `[7, 7, 8]` | A new endpoint because only the tag differs |
+| `other_group` | `[7, 7, 8]` | A new endpoint because only the group differs |
+| `lists` | `[7, _, 8]` | The same endpoint for two equal lists |
+| `reordered` | `[712, 721, 821]` | The keys of the pack in the other order give a new endpoint |
+| `captured` | `[7, 7, 8]` | The second capture has its own child |
+| `kept` | `[7, _, 8]` | Two uses of one capture keep the same value connection |
+
+If `tagged` also has `start { debug_print("started {}", tag) }`,
+`same` writes one line and `other` writes two. Conformance planned.
+
+Accepted illustration, complete module, one call taken in two forms
+(FN-3, ERR-15):
+
+```hgl
+module examples.shared_result
+
+fn quote(x: i64) -> result<i64, error> {
+    when {
+        debug_print("check {}", x)
+        if x < 0 { return err(error(message: "negative price")) }
+        return ok(x)
+    }
+}
+
+fn read(r: result<i64, error>, p: i64?) -> i64 {
+    when {
+        if is_err(r) && p == null { return -1 }
+        if is_ok(r) && p != null && r.value == p { return p }
+        return -2
+    }
+}
+
+fn direct(x: i64) -> i64 => read(quote(x), quote(x))
+
+fn saved(x: i64) -> i64 {
+    let r = quote(x)
+    return read(r, r)
+}
+
+test shared_result {
+    assert eval direct([5, -1]) == [5, -1]
+    assert eval saved([5, -1]) == [5, -1]
+}
+```
+
+Each eval prints `check 5` once and `check -1` once. In the second cycle
+the one node gives its failure to `r` and a valid null to `p`.
+Conformance planned.
+
 Accepted illustration, complete module, a `ref` result (FN-16):
 
 ```hgl
@@ -1922,24 +2255,24 @@ const fn example() -> i64 => const(7)
 The first `const` modifies each declaration; the declared name and call use
 ordinary lookup. `example()` returns 7. Executable conformance is planned.
 
-Accepted expression fragments in an accepting context supplying callable types:
+Accepted declaration fragments in value code (FN-7, FN-10, FN-14):
 
 ```hgl
-apply(fn(x) => x + 1, 7)
-(fn(x) => x + 1)(7)
-```
-
-In the first, `apply` accepts a unary function and a value: the body ends at
-the comma. In the second, the outer call invokes the grouped function and
-returns 8 for integer input. Executable conformance is planned.
-
-Accepted declaration fragment, with the same `apply`:
-
-```hgl
+const fn apply(f: const fn(i64) -> i64, x: i64) -> i64 => f(x)
+const fn given() -> i64 => apply(fn(x) => x + 1, 7)
+const fn called() -> i64 {
+    let result_of_call = (fn(x) => x + 1)(7)
+    return result_of_call
+}
 const fn shifted(n: i64) -> i64 => apply(fn(x) => x + n, 7)
 ```
 
-The body reads `n`, a parameter of `shifted` (FN-14); `shifted(1)` returns 8.
+In `given`, the arrow body of the argument ends at the comma. In `called`
+it ends at the closing parenthesis. The local holds the result of the call.
+Both functions return 8.
+
+In `shifted`, the anonymous function reads the enclosing parameter `n`
+(FN-14). The call `shifted(1)` returns 8.
 Deliberate source rejections: an anonymous-function parameter named `n` takes
 a name already in scope (UNIT-12); a body reading a `var` local of the
 enclosing function uses a binding FN-14 excludes. Executable conformance is
@@ -1986,6 +2319,34 @@ connection is expected, each wired as a constant. `lots` is an ordinary
 value. Deliberate source rejections: `switch lots { case price: ... }` and
 `pair[price]` for a tuple `pair`, a connection where a constant is required
 (`connection.as_constant`).
+
+Accepted illustration of FN-3, complete module, a node whose result nothing
+reads:
+
+```hgl
+module examples.invoice
+
+fn charge(x: i64) -> i64 {
+    start { debug_print("open") }
+    when {
+        debug_print("charge {}", x)
+        return 10 // x
+    }
+    stop { debug_print("close") }
+}
+fn invoice(x: i64) -> i64 {
+    let amount = charge(x)
+    return x
+}
+```
+
+Give `invoice` the prices 5, 0 and 2 in successive cycles. It returns
+the price connection. The run prints `open`, `charge 5`, `charge 0`
+and `close`. The division by zero fails the run at the second price
+(`numeric.division_by_zero`). There is no third evaluation and the
+failed run has no output (RUN-4, core's CRUN-6). Replacing the
+binding with the statement `charge(x)` gives the same failure.
+Conformance planned.
 
 Accepted FN-11 binding illustration using `scale` above, with temporal inputs
 supplied for both parameters. Both endpoints start invalid; a dash denotes no

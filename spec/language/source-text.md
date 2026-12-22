@@ -56,7 +56,8 @@ A lone `_` is classified as a placeholder token, not an identifier.
   can end. Ignore it inside parentheses, brackets, and angle-bracketed lists,
   and inside braces that hold a list rather than statements or members:
   import sets, constraint sets and `each` constraints, operator property
-  lists, pack types, and operator configuration (EXPR-10). Elsewhere, ignore
+  lists, pack types, operator configuration (EXPR-10), and the option of an
+  `if` (CTRL-13). Elsewhere, ignore
   the one line break between two tokens where the declaration or statement
   before it is incomplete, or where the token after it cannot begin a
   declaration or statement and continues the one before. A `properties`
@@ -129,6 +130,7 @@ endpoint delta error
   `case`, `default`, `in`, `each`, `without`, `unbounded`, `properties`,
   `associative`, `commutative`, `identity`, `suppress_warning`, and
   `timeout`;
+  `tick_on_change`, as the name in the option of an `if` (CTRL-13);
   `feed`, `subscribe`, `request`, `publish`, `channel`, and `adaptor`,
   each where a top-level item of a file begins, after `export` and,
   for `adaptor`,
@@ -204,10 +206,20 @@ tenor_unit = "Y" | "M" | "W" | "D" | "B" ;
   leading/trailing/repeated slash; the name is at most 255 bytes. A bracketed
   name that breaks this form, an empty one included, is an invalid zone and
   not a malformed literal: `@[]`, `@[/Europe]`, `@[Europe//London]`. The
-  selected run provider checks exact catalog membership and offset
-  consistency. Zone
-  aliases retain their names. Provider checks do not depend on the compiler's
-  local time-zone database.
+  source rejection is `date_time.invalid_zone`. At execution, when the
+  literal is evaluated, the selected provider checks the exact name. For a
+  `zoned_datetime` it also checks the written offset at the instant the date,
+  time and offset give (LEX-19). A name outside the provider's catalog or an
+  offset that differs from the zone's at that instant fails with
+  `date_time.zone_resolution`. A constant or a default keeps the name and
+  offset as written, and forming the constant or default makes no such check,
+  so neither failure is a `constant.failure` (UNIT-13, UNIT-8, ERR-9). The
+  same selected provider serves a test or application and its runs (TST-3,
+  UNIT-14). It checks a literal when evaluated, a constant when read and a
+  default when used, even in a statement before the first run or in a test
+  with no run. A default that is not used needs no check. Zone aliases retain
+  their names. Provider checks do not depend on the compiler's local
+  time-zone database.
 - **LEX-13.** Duration units occur once each, in descending order. Only the
   final part may have a fraction. Exact decimal scaling must yield whole
   microseconds in the duration domain. No exponent or internal whitespace is
@@ -240,6 +252,20 @@ Accepted illustrations, lexical fragments:
 | `@09:30` | Time, seconds zero |
 | `@2026-09-03T09:30Z` | UTC instant |
 | `@[Europe/London]` | Named zone, subject to provider validation |
+| `@0001-01-01T01:00+01` | The first instant, `@0001-01-01T00:00Z` |
+| `@9999-12-31T22:59:59.999999-01` | The last instant, `@9999-12-31T23:59:59.999999Z` |
+
+Deliberate source rejections (LEX-19), `date_time.instant_range`.
+`@0001-01-01T00:59:59.999999+01` is one microsecond too early and
+`@9999-12-31T23:00-01[UTC]` one microsecond too late.
+
+Accepted source, execution failure (LEX-12). With London's summer offset
+of `+01:00`, evaluating `@2026-09-03T08:30Z[Europe/London]` fails with
+`date_time.zone_resolution`. Evaluating `@[Nowhere/Atlantis]` fails with
+the same code where that name is absent from the provider's catalog.
+`const home: timezone = @[Nowhere/Atlantis]` is accepted. A run that reads
+`home` fails with that code, and so does a test whose own statement reads
+it, with no `eval`.
 
 Deliberate rejections: `30m1h`, `0.5us`, `6M1Y`, `1M2B`, `1.5M`,
 `@2026-02-29`, and an unclosed string violate the corresponding
@@ -287,6 +313,10 @@ PUNCTUATION = "..." | "..<" | "<=>" | "//="
   with a digit and has the form of no literal rejects with
   `number.malformed`: `1e5m` (LEX-8), `5q`, `1hh`, `1_s`, `1__0s`, `1h1D`.
 - **LEX-19.** A UTC offset has hours `00` to `23` and minutes `00` to `59`.
+  Subtract the offset from the written date and time to get the UTC
+  instant. If its year is outside 1 to 9999 (TYPE-2), reject the literal
+  with `date_time.instant_range`, with or without a zone name. This
+  check uses only the source, even in a branch that never runs.
 - **LEX-20.** A float literal denotes the f64 nearest its exact decimal value,
   ties to even. One that rounds to infinity is rejected under LEX-7. A nonzero
   literal that rounds to zero or to a subnormal is accepted.

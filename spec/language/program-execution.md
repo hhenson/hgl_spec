@@ -29,7 +29,7 @@ nowhere else (TST-17).
   statement is `run call` or `eval call`, where the call is of an entry,
   written as any call is and giving the entry's const arguments. The
   statement gives no configuration: the run's is supplied to it (RUN-6).
-  The publications of the entry's result, if any, are the run's output.
+  The run records the deltas of the entry's result, if any, as its output.
   Core's
   [execution contract](https://github.com/hhenson/hgl_core/blob/main/spec/execution.md)
   gives its type and what it holds (CRUN-8); in a test it is a trace
@@ -66,9 +66,19 @@ nowhere else (TST-17).
   (CRUN-4) and in real time (CRUN-5). A source file does not read the host
   clock to choose its own semantics.
 - **RUN-4.** Each run has independent runtime-owned state, captures,
-  capabilities, store, and lifecycle. Start and stop follow the required
-  graph order; construction/start/evaluation/stop failures preserve their
-  failure phase. Normal teardown is required after failure. End-of-run is not
+  capabilities, store, and lifecycle. For each run, the configuration and
+  bounds are checked, then the entry's `const` arguments, explicit and
+  defaulted, are evaluated (CRUN-2, CRUN-3, CRUN-6), then wiring evaluates
+  the entry's graph function whole (FN-3, FN-9). Wiring precedes the
+  construction of the nodes, and there is no wiring while the run is
+  under way. A failure in wiring ends the application at startup: the run
+  has no cycle and no output, and no capture sees it (ERR-8). Construction
+  makes the nodes that wiring laid out. Each time a child starts, for a branch
+  or for a member, it is made from that wiring and evaluates nothing of
+  its graph function again (CTRL-2, CTRL-7). Start and stop follow the
+  required graph order. A failure keeps its phase, construction, start,
+  evaluation or stop, and one in wiring is reported as construction
+  (CRUN-6). Normal teardown is required after failure. End-of-run is not
   an extra tick. An application and a test's eval are run under this one
   contract.
 - **RUN-5.** Interpretation and native compilation must preserve the same

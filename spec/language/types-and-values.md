@@ -94,7 +94,8 @@ and the `...` of a `value_tuple_member` stand for.
   microsecond `time`, UTC-instant `datetime`, elapsed `duration`, local
   `civil_datetime`, named `timezone`, resolved `zoned_datetime`, and
   date-independent `zoned_time`. Instants/durations use signed 64-bit
-  microseconds; representable literal instants retain canonical calendar range.
+  microseconds. Literal instants must fall in years 1 to 9999 in UTC
+  (LEX-19).
   Two `zoned_datetime` values are equal when both their instants and their
   zone names are: one instant in two zones, or under two aliases of one
   zone, is two values. Compared as UTC, they are equal when their instants
@@ -102,6 +103,22 @@ and the `...` of a `value_tuple_member` stand for.
   tolerance options (EXPR-10). A duration added to a zoned datetime, or taken
   from one, moves its instant, not its wall clock. Zone aliases are distinct
   names.
+
+  Six types have read-only date or clock properties of type `i64`.
+  The date properties are `year`, `month` and `day`. The clock properties
+  are `hour`, `minute`, `second` and `microsecond`. These are all the
+  members each type has (GEN-19).
+
+  | Type | Properties | Source of the parts |
+  | --- | --- | --- |
+  | `date` | Date | Its calendar date |
+  | `time`, `zoned_time` | Clock | The stated time, with no date needed |
+  | `civil_datetime` | Date and clock | Its local date and time |
+  | `datetime` | Date and clock | UTC, whatever offset the literal used |
+  | `zoned_datetime` | Date and clock | Its own zone at that instant |
+
+  No read uses the host's local zone. The [Core member contract](https://github.com/hhenson/hgl_core/blob/main/spec/indexing-and-members.md)
+  gives the values (IDX-8).
 - **TYPE-17.** A `tenor` is a rule for moving a `date`, and no elapsed time.
   It is a count of months and a count of days, or it is a count of business
   days; each count is a signed 64-bit integer. Two tenors are equal when they
@@ -191,43 +208,30 @@ and the `...` of a `value_tuple_member` stand for.
   TYPE-16). Where the connection carries the field's type, the field is
   valid, ticks and has its delta as that connection does. Where it
   carries another type that the field takes, a T for a field of `T?`
-  (TYPE-14), a `T?` for a field of T (ERR-12), or a `result<T, error>`
-  for a field that takes one of its forms (ERR-15), the field is that
+  (TYPE-14) or one that ERR-15's table admits, the field is that
   connection in the form the
-  field's type gives it, valid and ticking as the connection does. A
-  result's form is the one ERR-15 selects for the field's type, and no
-  other. A field of `result<T, error>?` is given the result itself, as
+  field's type gives it, valid and ticking as the connection does, but for
+  the two cases that ERR-15 sets apart. A
+  field of `result<T, error>?` is given the result itself, as
   any T is given to a field of `T?`: a failure is the field's value and
-  keeps its error. A field of the result's own T, nullable or not,
-  takes the T form: a success's value, which is a null where a success
-  holds one, and a failure raised with its own error. A field of U,
-  where T is `U?`, takes the T form and reads it (ERR-12). Only a field
-  of `T?`, where T is not nullable, takes the `T?` form, in which a
-  failure is a null and its error is not kept. The
-  form is taken where ERR-12 and ERR-15 have it taken. A call that
-  gives a `result<T, error>`, written as the field's value, takes it as
-  the connection the call gives, in the call's own node. Any other
-  connection takes it in each node that reads the field: one that has
-  the field as an input, alone or in a struct, a tuple or a list that
-  holds it. The constructor is no node: it reads nothing and fails
+  keeps its error. A field of `T?` given a `result<T, error>` or a
+  `result<T?, error>` is a success's value, or null for a failure,
+  whose error is not kept. A field of T, a T that is not nullable, takes
+  no connection of `T?`, of `result<T, error>` or of `result<T?, error>`:
+  the constructor rejects there
+  (`type.mismatch`, ERR-12, ERR-15), whether or not anything reads the field. The constructor is
+  no node: it reads nothing and fails
   nothing. The field's delta is that of the field's type (TYPE-16), of
   what the connection publishes in the form taken: a failure is a null
-  in it only in the `T?` form. Where the form raises a failure, or
-  reads a `T?` as a T, the node in which it is taken fails in a cycle
-  in which the connection
-  publishes that failure, with its error, or that null (`value.null`);
-  a node that reads the field does so whether or not a handler
-  of it would have read the field. With `checked` a connection of
+  in it only in a field of `T?`. With `checked` a connection of
   `result<i64, error>`, in a cycle in which it publishes `err(e)` a
   field `outcome: result<i64, error>?` given it holds `err(e)`, and a
   field `count: i64?` given it is null. With `parsed` a connection of
   `result<i64?, error>`, a field `count: i64?` given it is null in a
-  cycle in which `parsed` publishes `ok(null)`, and a node that reads
-  the field fails with `e` in one in which it publishes `err(e)`. With
-  `maybe_bid` a connection of
-  `f64?`, `Quote(bid: maybe_bid, ask: ask).ask` is `ask` and fails in no
-  cycle, and a node given `Quote(bid: maybe_bid, ask: ask)` as an input
-  fails in a cycle in which `maybe_bid` publishes a null.
+  cycle in which `parsed` publishes `ok(null)` and in one in which it
+  publishes `err(e)`. With `maybe_bid` a connection of
+  `f64?`, `Quote(bid: maybe_bid, ask: ask)` rejects at `maybe_bid`, and
+  so does `Quote(bid: maybe_bid, ask: ask).ask`, which reads no `bid`.
   With `bid` and `ask` connections of `f64`,
   `Quote(bid: bid, ask: ask).bid` is `bid`, valid before `ask` is, where
   a value function that constructs the `Quote`, lifted, publishes
@@ -328,9 +332,10 @@ and the `...` of a `value_tuple_member` stand for.
   independent of a callable's temporal/value role and of fixed configuration.
   A T is a value where a `T?` is expected. `null` has the nullable type its
   place expects, and rejects where nothing gives it one: `let x = null`.
-  It does not make null an admitted value of unqualified T. A `T?` given
-  where a T is expected, a value or a connection, is read, and a null
-  fails the read (ERR-12). Payload use follows
+  It does not make null an admitted value of unqualified T. An ordinary
+  `T?` given where a T is expected is read, and a null
+  fails the read; a connection of `T?` given there rejects (ERR-12).
+  Payload use follows
   [nullable refinement](errors-and-diagnostics.md#nullable-value-refinement).
 - **TYPE-15.** The suffix applies to the complete preceding type: `list<f64?>`
   has nullable elements; `list<f64>?` is a nullable list value. A present null
@@ -455,16 +460,21 @@ and the `...` of a `value_tuple_member` stand for.
   A branch samples a valid outer window when it starts, including one
   that becomes valid in that cycle. If the branch or a mapped child
   returns that window, the result carries the sample (CTRL-2, CTRL-7,
-  CTRL-13). If the child makes a fresh window, its first publication
-  is an arrival. A mapped result then has an update for that key.
+  CTRL-13), unless an `if` with `tick_on_change: false` leaves it out, as
+  below. If the child makes a fresh window, its first publication is an
+  arrival. A mapped result then has an update for that key.
   Whenever a selection or designation brings a reader to a valid
   window it was not already following, the reader samples it
   (TIME-10). This includes returning to a window after another
-  selection or an empty designation. A constant key selects an entry
-  when it appears or reappears. A constant index selects a position
-  when a growing list brings it into bounds. The collection's delta
-  can carry an arrival while the reader selecting the child has no
-  window delta.
+  selection or an empty designation. An `if` with
+  `tick_on_change: false` leaves out the sample its own selection would
+  give a reader outside it (CTRL-13). That reader reads the held values
+  at once, and a window wired outside the `if` and returned directly
+  passes an arrival as its delta, in the cycle of the selection too. A
+  constant key selects an entry when it appears or reappears. A constant
+  index selects a position when a growing list brings it into bounds. The
+  collection's delta can carry an arrival while the reader selecting the
+  child has no window delta.
   The same selection rule applies to a `subscribe` client (SVC-37).
   A present key can select a window before it is valid. If the
   selection stays the same, the first ordinary arrival keeps its delta.
@@ -695,16 +705,36 @@ and the `...` of a `value_tuple_member` stand for.
 
   TYPE-16c. **The properties of each.** A delta that is a type of its
   own is read by its properties. The table gives them for each T.
+  A parent's delta has an update for a child, the child's own delta,
+  only where the child ends valid and has a delta in the cycle. That
+  delta must name a change, or the child must have become valid (TIME-7,
+  core's END-5). An equal value published again is a change here
+  (TIME-1). As a branch starts, CTRL-2 counts from an endpoint that
+  holds nothing. A list or dictionary omits from `updated` a child with
+  no update. A struct or tuple gives null in its place.
+
+  The parent can tick all the same. A sample of a valid window ticks
+  with no delta, whether or not a value arrives in that cycle. The same
+  holds when a value leaves a window and none arrives (TYPE-11,
+  CTRL-2). So the parent has no update for that window, even where its
+  first value arrives in the cycle of the sample. The window stays valid
+  even where the last value left.
+  Let a list hold structs, `Box`, each with a window as its one field.
+  Where an already valid box holds only that window and only a
+  departure occurs, the box ticks with a delta that names no change.
+  The list ticks and omits the box from `updated`. Where the box
+  becomes valid, the list includes its delta even if it names no
+  change, as in a branch's first sample. This holds at every depth.
 
   | T | `delta<T>` |
   | --- | --- |
   | `V?`, V an ordinary value type | A type of its own, an optional, with the property `value`, a `delta<V>?`: null for a published null (TYPE-15) |
   | `atomic<W?>`, W an ordinary value type | A type of its own, an optional, with the property `value`, a `W?`: the whole value published, null for a published null |
-  | `list<V>`, `list<V, N>` | A type of its own, with the properties `updated`, a `dict<i64, delta<V>>` of each changed position with its delta, `removed`, a `set<i64>` of the positions that lost their value, and `size_modified`, an `i64?`: the new size where the size changed, else null, and as written a negative count to reduce it by |
+  | `list<V>`, `list<V, N>` | A type of its own, with the properties `updated`, a `dict<i64, delta<V>>` of each position that has an update, with its delta, `removed`, a `set<i64>` of the positions that lost their value, and `size_modified`, an `i64?`: the new size where the size changed, else null, and as written a negative count to reduce it by |
   | `set<K>` | A type of its own, with the properties `added` and `removed`, each a `set<K>` |
-  | `dict<K, V>` | A type of its own, with the properties `updated`, a `dict<K, delta<V>>` of each key added or changed with its delta, and `removed`, a `set<K>` |
-  | A struct | A type of its own, with a property for each field `name: F`, of the same name and of type `delta<F>?`: null where the field did not change or lost its value; and the property `removed`, a `set<str>` of the names of the fields that lost their value (TYPE-16i) |
-  | `tuple<A, B>` | A type of its own, with the properties `updated`, a `tuple<delta<A>?, delta<B>?>` of each position's delta, null where the position did not change or lost its value, and `removed`, a `set<i64>` of the positions that lost their value (TYPE-16i) |
+  | `dict<K, V>` | A type of its own, with the properties `updated`, a `dict<K, delta<V>>` of each key whose entry has an update, with its delta, and `removed`, a `set<K>` |
+  | A struct | A type of its own, with a property for each field `name: F`, of the same name and of type `delta<F>?`: null where the field has no update, and the property `removed`, a `set<str>` of the names of the fields that lost their value (TYPE-16i) |
+  | `tuple<A, B>` | A type of its own, with the properties `updated`, a `tuple<delta<A>?, delta<B>?>` of each position's delta, null where the position has no update, and `removed`, a `set<i64>` of the positions that lost their value (TYPE-16i) |
 
   1. A scalar W's `atomic<W?>` takes the row for `V?` (TYPE-9): its
      `value` is a `delta<W>?`, a `W?` too, as `delta<W>` is W.
@@ -747,6 +777,99 @@ and the `...` of a `value_tuple_member` stand for.
   `listed` changes position 0 and removes position 1; its size did not
   move. `quoted` changes `bid` alone. `changed` reads `modified`, no
   property of a list's delta.
+
+  Accepted illustration, complete module, a window that ticks with no
+  delta in a struct (TYPE-11, TYPE-16c):
+
+  ```hgl
+  module examples.window_field_delta
+
+  struct Box {
+      readings: rolling_window<i64, 3us, 0s>
+  }
+
+  fn box(x: i64) -> Box {
+      when { return delta<Box>(readings: x) }
+  }
+
+  fn observe(b: Box) -> tuple<i64?, bool, bool> {
+      when modified(b) {
+          return (delta_value(b).readings, valid(b.readings), all_valid(b.readings))
+      }
+  }
+
+  fn changes(x: i64) -> tuple<i64?, bool, bool> => observe(box(x))
+
+  fn boxes(x: i64) -> list<Box> {
+      when { return delta<list<Box>>(updated: [0: delta<Box>(readings: x)]) }
+  }
+
+  fn no_update(bs: list<Box>) -> tuple<bool, bool> {
+      when modified(bs) { return (delta_value(bs).updated == [], valid(bs[0])) }
+  }
+
+  fn list_changes(x: i64) -> tuple<bool, bool> => no_update(boxes(x))
+
+  fn sampled_box(open: bool, x: i64) -> tuple<i64?, bool, bool> {
+      let b = box(x)
+      if open { observe(b) }
+  }
+
+  fn empty_update(bs: list<Box>) -> bool {
+      when modified(bs) { return delta_value(bs).updated == [0: delta<Box>()] }
+  }
+
+  fn sampled_list(open: bool, x: i64) -> bool {
+      let bs = boxes(x)
+      if open { empty_update(bs) }
+  }
+
+  fn start_sample(x: i64, go: bool) -> bool {
+      let bs = boxes(x)
+      if go { empty_update(bs) } else { false }
+  }
+
+  test window_field_delta {
+      assert eval changes(x: [1, 2]) == [
+          (1, true, true), (2, true, true), _, _,
+          (null, true, true), (null, true, false),
+      ]
+      assert eval list_changes(x: [1, 2]) == [
+          (false, true), (false, true), _, _, (true, true), (true, true),
+      ]
+  }
+
+  test window_first_sample {
+      assert eval sampled_box(open: [true], x: [1]) == [
+          (null, true, true), _, _, _, (null, true, false),
+      ]
+      assert eval sampled_list(open: [true], x: [1]) == [true, _, _, _, false]
+  }
+
+  test first_sample {
+      assert eval start_sample(x: [1, 2], go: [false, _, true, false]) == [
+          false, _, true, false,
+      ]
+  }
+  ```
+
+  At 4us and 5us the struct ticks as 1 and 2 leave its window.
+  Both times the slot for `readings` is null. The window stays valid.
+  When 2 leaves it is empty and no longer `all_valid`. The list ticks
+  in the same cycles. At 4us and 5us its box has the delta
+  `delta<Box>()`, which names no change, and so the list's `updated`
+  has no entry.
+
+  In `window_first_sample` the branch starts as 1 arrives, the window's
+  first value. The branch samples the window, which has no delta, so the
+  slot for `readings` is null though the window became valid. The box
+  became valid too and has a delta, `delta<Box>()`, so the list's
+  `updated` has it. At 4us the box is already valid, and there is no
+  entry.
+
+  In `first_sample` the branch starts at 2us. The window holds 1 and 2,
+  and no value arrives. The list's `updated` has the box here too, with
+  the delta `delta<Box>()`. Conformance planned.
 
   TYPE-16d. **Constructing a delta.** A delta that is a type of its own
   is made by naming its properties. One that is another type is
@@ -844,15 +967,15 @@ and the `...` of a `value_tuple_member` stand for.
   `delta<rolling_window<i64, 2>>(gone: 3)` rejects alike.
 
   TYPE-16e. **A list's delta: its size.** A list's delta says which
-  positions changed, which lost their value, and whether the list grew
-  or shrank.
+  positions have an update, which lost their value, and whether the
+  list grew or shrank.
 
   1. A list's delta, for `list<V>` and `list<V, N>` alike, has
-     `updated`, each changed position with its delta; `removed`, the
-     positions that lost their value, so a fixed list can say a position
-     became invalid; and `size_modified`, set only when the size moves
-     up or down, to the new size, which tells growth and shrinking apart
-     from a position only becoming invalid.
+     `updated` for each position that has an update (TYPE-16c), `removed`
+     for the positions that lost their value, and `size_modified` for the
+     new size where it changed. So a fixed list can say a position became
+     invalid, and a reader can tell a change of size from the loss of a
+     position's value alone.
   2. A delta written with a smaller `size_modified` and no `removed`
      shrinks the list.
   3. A negative `size_modified` written reduces the list by that count:
@@ -959,19 +1082,20 @@ and the `...` of a `value_tuple_member` stand for.
   is written, and 2 and -1 fail the write.
 
   TYPE-16g. **A published null.** In a delta's place, null means that
-  nothing was published there. So a nullable's delta has to say apart a null
+  there is no delta there. So a nullable's delta has to say apart a null
   that was published: it is its empty form.
 
   1. A nullable's delta is an optional, and so is that of an
      `atomic<W?>`: it holds what was published, a null among them, so
-     that null in a delta's place always means that nothing was
-     published there, and a published null is its empty form,
+     that null in a delta's place always means that there is no
+     delta there, and a published null is its empty form,
      `delta<i64?>()` or `delta<atomic<list<i64>?>>()`.
-  2. In a position of a tuple's `updated` or in a struct's field, null
-     leaves the position or the field as it was where `removed` does not
-     name it, and where it does the position or the field lost its
-     value (TYPE-16i). `delta<i64?>()` sets it to null, as
-     `delta<atomic<list<i64>?>>()` does.
+  2. In a delta written, null in a position of a tuple's `updated`
+     or in a struct's field leaves the child alone unless `removed`
+     names it (TYPE-16i). `delta<i64?>()` sets it to null, as
+     `delta<atomic<list<i64>?>>()` does. In a delta read, a null slot
+     means the child has no update (TYPE-16c). The parent delta
+     names a child that lost validity in `removed` (TYPE-16i).
   3. A `delta<V>` is a value where a `delta<V?>` is expected, as a T is
      where a `T?` is (TYPE-14).
   4. The atomic's twin is a `delta<atomic<W>>`, which is W, where a
@@ -1407,6 +1531,32 @@ arrival of 4.0 at `prices` gives the field delta 4.0 and the struct
 delta includes `prices: 4.0`.
 Conformance planned.
 
+Accepted illustration, complete module (TYPE-2, GEN-19). Conformance
+planned. `instant` and `london` denote the same instant. `instant` gives
+its UTC day and hour, and `london` gives those in London.
+
+```hgl
+module examples.date_parts
+
+fn month_of(trade: date) -> i64 => trade.month
+
+test parts {
+    let instant = @2026-09-03T00:30+01:00
+    let london = @2026-09-03T00:30+01:00[Europe/London]
+    assert instant.day == 2 && instant.hour == 23
+    assert london.day == 3 && london.hour == 0
+    let clock = @09:30:05.012
+    assert clock.second == 5 && clock.microsecond == 12000
+    assert getattr_(clock, "minute") == 30
+    assert eval month_of([@2024-02-28, @2024-02-29]) == [2, 2]
+}
+```
+
+Deliberate rejections in the test `parts` of `examples.date_parts`, after
+`var trade = @2024-02-29`. The compiler rejects `let x = trade.hour`
+and `let y = getattr_(trade, "day_of_week")` with `member.unknown`
+(GEN-19), and `trade.month = 3` with `binding.immutable` (GEN-20).
+
 Accepted expression fragments, zoned datetimes (TYPE-2); London's clocks go
 forward an hour at 01:00 UTC on 29 March 2026:
 
@@ -1512,7 +1662,6 @@ struct NotedQuote {
 
 fn unnoted(bid: f64) -> NotedQuote => NotedQuote(bid: bid)
 fn noted_null(bid: f64) -> NotedQuote => NotedQuote(bid: bid, note: null)
-fn wired_ask(ask: f64, maybe_bid: f64?) -> f64 => Quote(bid: maybe_bid, ask: ask).ask
 fn both(bid: f64, ask: f64) -> list<f64, 2> => [bid, ask]
 
 struct Depth {
@@ -1537,9 +1686,7 @@ In `unnoted` the result's `note` is left out and is never valid
 (UNIT-8): the result is valid and all valid once `bid` is, `valid` of
 its `note` is false in every cycle, and read whole its `note` is null.
 In `noted_null` the `note` is the constant null, valid from when the
-graph starts. `eval wired_ask(ask: [101.0, 102.0], maybe_bid: [null, 99.0])`
-is `[101.0, 102.0]`: no node reads the `bid`, so the null fails none
-(ERR-12). `both` is a connection of `list<f64, 2>` whose entries are
+graph starts. `both` is a connection of `list<f64, 2>` whose entries are
 `bid` and `ask` (EXPR-9), so `both(bid, ask)[1]` is `ask`.
 In `no_levels` the `null` is that of the field's own `?`, though an
 `atomic<list<i64>?>` publishes a null too: the `levels` is left out, as
@@ -1550,7 +1697,11 @@ that cycle, and it holds null.
 Deliberate source rejections:
 `fn held(bid: f64, ask: f64) -> atomic<Quote> => Quote(bid: bid, ask: ask)`,
 a structural connection where an atomic one is expected
-(`type.mismatch`); `(tick, bid)` and `[tick, tick]` for a `tick` that is
+(`type.mismatch`);
+`fn wired_ask(ask: f64, maybe_bid: f64?) -> f64 => Quote(bid: maybe_bid, ask: ask).ask`,
+a connection of `f64?` given to a field of `f64`, though nothing reads
+the `bid` (`type.mismatch`, ERR-12);
+`(tick, bid)` and `[tick, tick]` for a `tick` that is
 a `signal` or a `signal?`, and `OptBox(value: tick)` for
 `struct OptBox<T> { value: T? }` (`signal.position`); and
 `Quote(bid: tick, ask: ask)`, a signal given to a field of `f64`
@@ -1647,7 +1798,8 @@ Accepted type fragments in an ordinary value parameter or result position:
 
 These list forms are distinct: a null element is not a null list. Deliberate
 source type rejections: `null` written as the argument of an f64 parameter,
-though an `f64?` argument is read there and fails for a null (ERR-12);
+though an ordinary `f64?` argument is read there and fails for a null
+(ERR-12);
 `set<str?>` and `dict<str?, f64>`, whose keys take no `?`; and
 `set<f64>` and `dict<f64, str>`, whose member and key are `f64`s
 (TYPE-1), where `dict<str, f64>`, an `f64` only in its values, is

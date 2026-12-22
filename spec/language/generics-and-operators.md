@@ -22,8 +22,8 @@ proposed. GEN-21, the same identities in composition, is agreed.
 GEN-33, the code of the rejection of a constant index outside a
 fixed-size list, read or assigned, is proposed. GEN-37, the code of the
 rejection of a candidate of `getattr_` or `setattr_` declared outside
-core's mandatory module for a struct, an `error` or a native type, is
-proposed.
+core's mandatory module for a struct, an `error`, a native type or a
+type with date or clock properties (TYPE-2), is proposed.
 GEN-38, the code of the rejection of a candidate of `getitem_` or
 `setitem_` declared outside core's mandatory module for a list, a
 dictionary or a tuple, is proposed. Each is the code for the `T?` or
@@ -51,7 +51,7 @@ first uses it.
 | Option | What a call gives by name beyond the operator's parameters: a generic value parameter, which can select among candidates, or a parameter a candidate declares of its own, in its braces or in its parentheses. The call writes it in braces after the callee or after a symbol, `opt{fast: true}(1)`, `a /{zero: .ieee} b`, or, but for one declared in braces, as a named argument, `ratio(a, b, zero: .error)` | GEN-6, GEN-8, FN-18, EXPR-10, EXPR-14 |
 | Condition | A `requires` clause, or a term of one: an operator's, a candidate's, a function's or a struct's | GEN-3 |
 | Widened | Of an argument taken as a wider type than its own: a T as `T?`, a delta as the delta of the nullable, a tuple of its positions' deltas as the tuple's delta, a struct as one it inherits from, any value as `any` | TYPE-14, TYPE-16, TYPE-3, TYPE-8 |
-| Read | Of a `T?` given where a T is expected, or a `result<T, error>` given where a T or a `T?` is: its value is taken. A null fails the read; a failure is raised or, as a `T?`, is null | ERR-12, ERR-15 |
+| Read | Of an ordinary `T?` given where a T is expected, or an ordinary `result<T, error>` given where a T or a `T?` is: its value is taken. A null fails the read; a failure is raised or, as a `T?`, is null. R1 counts with the reads a connection of `result<T, error>` or `result<T?, error>` given as a `T?`, though no payload is read where the graph is built | ERR-12, ERR-15 |
 | Whole | Of a `T?` or a `result<T, error>` operand: given as it is, and not read | ERR-12, ERR-15 |
 | Integer literal | `1`: an `i64`, or an `f64` where its place expects one. Taking it as an `f64` is no widening: that word is for the five widenings above | EXPR-5 |
 | Inline sequence literal | Brackets written where the value is used, `[8, 13]`: a list, or a set or a dictionary where the place expects one | EXPR-9 |
@@ -297,8 +297,9 @@ expression; group a constant expression that uses them as operand data.
      [widens](#terms) the parameter to it. What the call writes, or
      its place expects, is not widened (GEN-2).
   3. Every other use is checked against what is so decided, as a value
-     is against its place (EXPR-5): a literal takes the type, and a
-     `T?` or a `result` is [read](#terms) for it (ERR-12, ERR-15).
+     is against its place (EXPR-5): a literal takes the type, an
+     ordinary `T?` or `result` is [read](#terms) for it, and a
+     connection fits as ERR-15's table has it (ERR-12, ERR-15).
   4. For a function or a struct, a use that does not fit rejects
      (`type.mismatch`).
   5. For an [operator](#terms), a [candidate](#terms) that an argument
@@ -508,8 +509,9 @@ expression; group a constant expression that uses them as operand data.
      [integer literal](#terms) is taken as an `f64` so decided (EXPR-5),
      and another argument of another type rejects where it does not
      fit.
-  3. What fits is EXPR-5's (GEN-1c): a `T?` or a `result`
-     [read](#terms) for a T, a T [widened](#terms) to a `T?` or to an
+  3. What fits is EXPR-5's (GEN-1c): an ordinary `T?` or `result`
+     [read](#terms) for a T, a connection that ERR-15's table admits, a
+     T [widened](#terms) to a `T?` or to an
      abstract struct already decided. A parameter an argument
      decided as a list takes no list of another size: a `T` decided as
      a `list<i64>` takes no `list<i64, 1>`, and a `T` decided as a
@@ -594,8 +596,14 @@ expression; group a constant expression that uses them as operand data.
   alone, such a place does not decide the parameter: the arguments do,
   or a `requires`, or the call writes it.
 
-  1. A nullable place `U?` says of a result that is a type parameter and
-     nothing more only that the parameter is `U` or `U?`.
+  1. A nullable place `U?` does not by itself decide a result that is a
+     type parameter and nothing more, and never makes the parameter a
+     `result`. What the call writes, its arguments or a `requires`
+     resolves it (GEN-11a), and the type so resolved is then checked
+     against the place (GEN-2b, ERR-15). So with
+     `fn echo<A>(x: A) -> A => x` and `r` a connection of
+     `result<i64?, error>`, `echo(r)` makes `A` that result, which fits
+     an `i64?` place.
   2. The arguments then decide it, in declared parameter order; where
      they say nothing of it, the call writes it (GEN-8). A `requires`
      that binds it, by an equality or a positive `any` (GEN-3, GEN-10),
@@ -641,8 +649,8 @@ expression; group a constant expression that uses them as operand data.
   In `kept` the arguments decide `T`, an `i64`, and the result fits the
   `i64?` place (TYPE-14). In `best` `T` is `i64` too, so its `requires`
   holds, as it would not of an `i64?`. `whole` is an `i64?`, as
-  written. In `undecided` the place says only `i64` or `i64?`, and
-  `null` says nothing of `T`: `required<i64>(null)` writes it. The
+  written. In `undecided` the place does not decide `T`, and `null`
+  says nothing of it: `required<i64>(null)` writes it. The
   `requires` of `fixed` binds `T` for `bound`.
 
   GEN-2d. **Defaults.** A generic value parameter may declare a
@@ -1385,7 +1393,7 @@ expression; group a constant expression that uses them as operand data.
   | R2 | It reads an [inline sequence](#terms) as a list where the other reads a set or a dictionary, or as the list its entries make where the other re-reads it as the fixed-size list a type parameter another argument decided gives it | GEN-5g |
   | R3 | It takes every [integer literal](#terms) as an `i64` where the other takes one as an `f64` | GEN-5h, GEN-5i, GEN-5j |
   | R4 | It takes every `T?` operand [whole](#terms) where the other [reads](#terms) the T of one (ERR-12) | GEN-5k |
-  | R5 | It takes an argument as the type it is where the other widens it | GEN-5l, GEN-5m |
+  | R5 | It takes an argument as the type it is where the other widens it or makes it a success, or widens a connection of T to a `T?` where the other makes it a success | GEN-5l, GEN-5m |
   | R6 | Its parameter types are structurally more specific (GEN-12) | GEN-5n |
   | R7 | It takes every integer literal as an `f64` where the others differ only in that | GEN-5h |
   | R8 | It matches the call directly where the other is [lifted](#terms), or the reverse in [value code](#terms) | GEN-5o |
@@ -1505,11 +1513,19 @@ expression; group a constant expression that uses them as operand data.
 
   1. Candidates are matched against the requested output before their
      inputs.
-  2. A candidate that gives `result<T, error>` meets a requested T or
-     `T?` as one that gives T does, and its call takes the form the
-     place expects (ERR-15): the place does not choose between them.
-  3. A candidate that gives `T?` meets a requested T the same way, and
-     its result is read there (ERR-12).
+  2. Where the candidate's call gives an ordinary value, one that gives
+     `result<T, error>` meets a requested T or `T?` as one that gives T
+     does, and its call takes the form the place expects (ERR-15): the
+     place does not choose between them. One that gives `T?` meets a
+     requested T the same way, and its result is read there (ERR-12).
+  3. Where the candidate's call gives a connection, the candidate being
+     temporal or lifted, its result meets the request as ERR-15's table
+     has a connection taken. With T not nullable, one that gives `T?`,
+     `result<T, error>` or `result<T?, error>` meets no request for a
+     T; one that gives either result meets a request for `T?`, so a
+     `result<i64?, error>` meets an `i64?`; and one that gives a T
+     meets a request for `T?` or `result<T, error>`. The request changes
+     no option (EXPR-12).
   4. Where the operator declares `result<T, error>` and the candidate
      guarantees its T (GEN-6), the candidate meets a request for the
      complete result: the call gives a success containing the
@@ -1571,18 +1587,23 @@ expression; group a constant expression that uses them as operand data.
   expects no type.
   The one candidate of `checked` meets an `i64`, an `i64?` and the
   result itself (condition 2). `half(4)` meets an `i64`, and is read
-  (condition 3). `scaled` gives an `i64` and meets a request for the
+  (condition 2). `scaled` gives an `i64` and meets a request for the
   result (condition 4).
 
   GEN-5d. **How an argument fits (A5).** An argument fits its parameter
   as the rule that owns its form says; this step adds no form. The forms
-  a later step names are these.
+  a later step names are these. Between the types of ERR-15's table a
+  connection fits a parameter, temporal or lifted, only as that table
+  has it. An ordinary value, one evaluated where the graph is built
+  among them, fits as a value does.
 
   | An argument fits | By |
   | --- | --- |
   | As the type it is. A list of a fixed size fits a declared sized list pattern, `list<T, N>`, and a declared unsized one, `list<T>`, alike; a parameter an argument decided takes that type alone | TYPE-10, GEN-2b |
   | Widened: to a `T?`; a delta's, to the delta of the nullable; a `tuple<delta<A>?, delta<B>?>`, to the `delta<tuple<A, B>>`; to a struct its type inherits from; to `any`. These five are the widenings R5 compares | TYPE-14, TYPE-16, TYPE-3, TYPE-8 |
-  | Read: a `T?` as its T; a `result<T, error>` as its T or its `T?`; a read that is checked when it runs, in the form the parameter expects | ERR-12, ERR-15, ERR-14 |
+  | Read: an ordinary `T?` as its T; an ordinary `result<T, error>` as its T or its `T?`; a read that is checked when it runs, in the form the parameter expects | ERR-12, ERR-15, ERR-14 |
+  | Taken as a nullable: a connection of `result<T, error>` or of `result<T?, error>`, to a `T?`, T not nullable. No payload is read; R1 counts it with the reads | ERR-15 |
+  | Made a success: a connection of T, to a `result<T, error>`, T not nullable. This is none of the five widenings | ERR-15 |
   | From its parameter's type: a literal, a constructor, an enum member written `.member`, or a tuple or a collection written out, which the expected type contextualizes. An integer literal so fits an `f64` (R3) | EXPR-5, EXPR-8, EXPR-9, TYPE-5, TYPE-7 |
   | In composition, a connection given to a value candidate, as lifting passes it: its value, an `atomic<S>` as its S, a window as the list it reads as | FN-6, FN-11, FN-12, TYPE-9, TYPE-11 |
 
@@ -1691,8 +1712,10 @@ expression; group a constant expression that uses them as operand data.
      At R5 the call is ambiguous there (`operator.ambiguous`), whatever
      a later step would make of them: R6 to R8 are not applied.
   4. A candidate that outranks both ends it.
-  5. Where two candidates that R5 leaves widen the same arguments, R6
-     decides between them.
+  5. Where two candidates that R5 leaves widen the same arguments, or
+     make the same ones a success, R6 decides between them. One that
+     widens a connection of T to a `T?` and one that makes it a success
+     are ranked at R5 (GEN-5l).
   6. Every other rank step compares the call whole, as it says. Where R2
      leaves more than one combination, the call is ambiguous there in
      the same way (GEN-5g).
@@ -1739,6 +1762,10 @@ expression; group a constant expression that uses them as operand data.
   2. An operand whose read is checked when it runs takes its form as a
      `result` does (ERR-14), and is counted as one.
   3. The count is of the whole call.
+  4. A connection of `result<T, error>` or `result<T?, error>` given as a
+     `T?` (GEN-5d) is counted as one, though its payload is not read where
+     the graph is built (ERR-15). One given whole is not, to its own
+     type or to the nullable of that.
 
   Accepted illustration, complete module:
 
@@ -1761,6 +1788,42 @@ expression; group a constant expression that uses them as operand data.
   Given three `result<i64, error>`, the second candidate takes the T of
   the third alone and outranks the first, which takes the T of the first
   two.
+
+  Accepted illustration, complete module, with the same call in
+  composition and in a handler.
+
+  ```hgl
+  module examples.connection_selection
+
+  operator cost<A, B>(r: A, p: B) -> i64
+  impl const fn cost(r: result<i64, error>, p: i64) -> i64 => 1
+  impl const fn cost(r: i64?, p: i64?) -> i64 => 2
+
+  fn wired(x: i64, p: i64?) -> i64 {
+      let r: result<i64, error> = ok(x)
+      return cost(r, p)
+  }
+
+  fn read(x: i64, p: i64?) -> i64 {
+      when {
+          let r: result<i64, error> = ok(x)
+          return cost(r, p)
+      }
+  }
+
+  test choices {
+      assert eval wired([5, 7], [5, null]) == [2, 2]
+      assert eval read([5], [5]) == [1]
+      assert raises("value.null") { eval read([5], [null]) }
+  }
+  ```
+
+  In `wired` the first candidate takes an `i64` where `p` is a
+  connection of `i64?`, so A5 drops it. The second takes the result as
+  its `i64?` and `p` as it is. In `read` both arguments are ordinary
+  values and both candidates fit: R1 selects the first, which takes the
+  result whole, and its read of `p` fails for a null. Conformance
+  planned.
 
   GEN-5g. **A list before a set or a dictionary (R2).** Brackets written
   in a call are an inline sequence literal (EXPR-9). A list parameter
@@ -2138,14 +2201,17 @@ expression; group a constant expression that uses them as operand data.
 
   1. A candidate that takes an argument as the type it is outranks one
      for which the argument is widened, by one of the five widenings of
-     GEN-5d.
+     GEN-5d, or made a success. One that widens a connection of T to a
+     `T?` outranks one that makes it a success.
   2. A tuple or a collection written out in the call (EXPR-8, EXPR-9) is
      compared so too, whatever type it has with none expected: a
      candidate whose parameter takes it with no widening outranks one
      whose parameter takes it only by one.
   3. Nothing else is a widening here: not a sized list an unsized
      pattern takes (R6), an integer literal taken as an `f64` (R3, R7),
-     or an operand that is read (R1, R4).
+     an operand that is read (R1, R4), or a connection of
+     `result<T, error>` or `result<T?, error>` given as a `T?` (R1). A
+     result given whole to its own nullable is widened, as any value is.
   4. This stands before R6, whatever in either candidate is concrete.
   5. GEN-5e says how the arguments are compared, and when the call is
      ambiguous here.
@@ -2189,6 +2255,36 @@ expression; group a constant expression that uses them as operand data.
   though the other is concrete (condition 4). `held([1, 2])` selects the
   first candidate, which takes the brackets with no widening
   (condition 2).
+
+  Accepted illustration, complete module, a connection that a candidate
+  would make a success:
+
+  ```hgl
+  module examples.selection_made_success
+
+  operator fee<A>(p: A) -> i64
+
+  impl const fn fee(p: i64?) -> i64 => 3
+  impl const fn fee(p: result<i64, error>) -> i64 => 4
+
+  operator toll<A>(p: A) -> i64
+
+  impl const fn toll<T>(p: T) -> i64 => 1
+  impl const fn toll(p: result<i64, error>) -> i64 => 4
+
+  fn bill(x: i64) -> i64 => fee(x)
+
+  fn passed(x: i64) -> i64 => toll(x)
+
+  test made_success {
+      assert eval bill([5]) == [3]
+      assert eval passed([5]) == [1]
+  }
+  ```
+
+  Both candidates of `fee` fit the connection `x`, and the one that
+  widens it to an `i64?` is selected (condition 1). `toll(x)` selects
+  the generic candidate, which takes `x` as it is. Conformance planned.
 
   GEN-5m. **A function given as an argument (R5).** A function the call
   gives is compared at R5 as one of the arguments, by the result and the
@@ -5844,12 +5940,16 @@ expression; group a constant expression that uses them as operand data.
      read: a candidate that takes a T answers no requirement of a `T?`
      (ERR-12) or of a `result<T, error>` (ERR-15), and one that takes
      either [whole](#terms) does.
-  2. An argument is widened as at a call (GEN-5). For
+  2. An argument is widened as an ordinary value is at a call (GEN-5).
+     A requirement supplies no connection, so none is made a success: a
+     candidate that takes a `result<T, error>` answers no requirement
+     of a T. For
      `convert(D) -> str`, GEN-5d tests the supplied operand type D.
   3. A result arrow is taken as written too. A requirement has no place
      for a result to take its form at: a candidate that gives a
      `result<R, error>` or an `R?` answers no requirement of `-> R`,
-     though it meets a call that asks an R (GEN-5), and one that gives a
+     though a call that gives an ordinary value meets a place that asks
+     an R (GEN-5), and one that gives a
      `result<R, error>` answers none of `-> R?`.
   4. One that gives R answers a requirement of `-> R?` (TYPE-14).
 
@@ -6618,22 +6718,23 @@ expression; group a constant expression that uses them as operand data.
   3. `x.name` is `getattr_(x, "name")`, the member's name given as a
      `str` constant.
   4. Core declares both identities and owns the candidates of the
-     language's own types; EXPR-7 and ERR-6 are those candidates'
-     contract.
+     language's own types. TYPE-2, EXPR-7 and ERR-6 give the contract
+     for those reads.
   5. A candidate declared for another type gives that type the syntax,
      selected as any candidate is (GEN-5): a read that none
      [admits](#terms) rejects (`operator.no_candidate`). The language's
      own types keep the narrower codes of EXPR-7 (`type.mismatch`,
      `member.unknown`, `tuple.index`).
-  6. A struct's fields, and an `error`'s, are all the members it has.
-     No candidate a program declares takes a member read of one, a
-     generic one too: whatever is declared, the read binds core's
-     candidate as GEN-19a has it, the written call (GEN-19b) and an
-     atomic projection included, or, of a hook's child, calls none
-     (GEN-19c). A name the type has not rejects (`member.unknown`). A
+  6. A struct and an `error` have only their fields. Each of the six
+     types with date or clock properties has only the members TYPE-2
+     lists for it. No candidate a program declares, even a generic
+     one, takes a member read of these types. The read binds Core's
+     candidate (GEN-19a), including a written call (GEN-19b) and an
+     atomic projection. A hook's child calls none (GEN-19c).
+     An unknown name rejects (`member.unknown`). A
      candidate of `getattr_` declared outside core's mandatory module
-     (UNIT-11) that writes a struct or an `error` as its first
-     parameter's type would never be selected, and rejects where it is
+     (UNIT-11) that writes one of these types as its first parameter's
+     type would never be selected, and rejects where it is
      declared; GEN-37 proposes the code. Core's own candidates, which
      these reads bind (condition 4), are core's to declare and do not
      reject: the same declaration made in any other module does.
@@ -6641,7 +6742,7 @@ expression; group a constant expression that uses them as operand data.
      that brackets read of one. No candidate a program declares takes
      an index read of a list, a dictionary or a tuple, whatever its
      key's type (GEN-19d).
-  8. A dot on the `T?` or the `result` of a struct, an `error` or a
+  8. A dot on the `T?` or the `result` of a type in condition 6 or a
      native type, and brackets or a call of `getitem_` on that of a
      list, a dictionary or a tuple, read the T (GEN-19e).
   9. The tables say which candidate each read calls (GEN-19a), and
@@ -6677,14 +6778,16 @@ expression; group a constant expression that uses them as operand data.
   const fn bought(side: Side) -> bool => side.buy         # the candidate above
 
   impl const fn getattr_(value: Quote, const name: str) -> f64 => 0.0   # rejects where declared
+  impl const fn getattr_(value: date, const name: str) -> i64 => 0      # rejects where declared
   ```
 
   A value of `Side` has no member of its own, so `side.buy` selects the
   program's candidate; `Side.buy` is a qualified name, and calls none
-  (GEN-19c). `Quote` is a struct, and the candidate for it rejects
-  where it is declared. Whatever candidates are declared, a generic one
-  among them, `quote.bid` and `getattr_(quote, "bid")` read the field,
-  and `quote.mid` rejects (`member.unknown`).
+  (GEN-19c). `Quote` is a struct and a `date` has date properties
+  (TYPE-2), and the candidate for each rejects where it is declared
+  (GEN-37 proposes the code). Whatever candidates are declared, a
+  generic one among them, `quote.bid` and `getattr_(quote, "bid")` read
+  the field, and `quote.mid` rejects (`member.unknown`).
 
   GEN-19a. **The candidate a read calls.** Which candidate a read calls
   turns on what is read, an ordinary value or a connection, and, of a
@@ -6928,29 +7031,34 @@ expression; group a constant expression that uses them as operand data.
   language's read the T, and no declaration of a program's changes
   that.
 
-  1. A member read of the `T?` or the `result<T, E>` of a struct, an
-     `error` or a native type, by the dot or by `getattr_` written with
-     a constant name (GEN-19b), is the member read of the T. An index
+  1. A member read of the `T?` or the `result<T, E>` of a type in
+     GEN-19 condition 6 or a native type, by the dot or by `getattr_`
+     with a constant name (GEN-19b), is the member read of the T. An index
      read of the `T?` or the `result<T, E>` of a list, a dictionary or
      a tuple, by brackets or by `getitem_` called by name, is the index
      read of the T. Each binds, or calls none, as condition 6, GEN-19c
      and GEN-19d have it for the T, whatever candidates are declared.
   2. E is any type, and the two nest: a `result<list<i64>?, str>`.
      `.value` and `.error` stay the result's own (GEN-19c).
-  3. What [reads](#terms) the operand, and what a null or a failure
-     then is, is ERR-12's and ERR-15's, TIME-9's for a connection of a
-     `T?`, and ERR-5's for where a failure of an E is raised and where
-     the read rejects (`result.propagation_type`): this detail changes
-     none of it.
+  3. A [read](#terms) of the operand follows ERR-12 and ERR-15. TIME-9
+     covers a child selected through a nullable. None of the six types
+     with date or clock properties (TYPE-2) has a child.
+     Where `trade` is an ordinary `date?`, `trade.month` reads the date
+     and fails with `value.null` on null. In composition, a read of a
+     date or clock property from a connection of the `T?` or the
+     `result<T, error>` of one of the six types rejects
+     (`type.mismatch`, ERR-15), but where a null test has proved the
+     binding a T (ERR-12). ERR-5 says where a failure of an E is raised
+     and where the read rejects (`result.propagation_type`).
   4. A candidate whose first parameter's type is a type parameter alone
      is none for such a read, as it is none for the T, though it would
      take the operand [whole](#terms) (GEN-5f, GEN-5k).
   5. `getitem_(maybe, 0)` binds as `maybe[0]` does: no candidate of a
      program's takes the operand whole, as condition 4 has it.
   6. A candidate of `getattr_` declared outside core's mandatory module
-     that writes the `T?` or the `result<T, E>` of a struct, an `error`
-     or a native type as its first parameter's type rejects where it is
-     declared, as one that writes the T does (GEN-37 proposes the
+     that writes the `T?` or the `result<T, E>` of a type in GEN-19
+     condition 6 or a native type as its first parameter's type rejects
+     where declared, as one that writes the T does (GEN-37 proposes the
      code). So does a candidate of `getitem_` that writes that of a
      list, a dictionary or a tuple (GEN-38 proposes the code). This
      detail rejects neither for the other's types.
@@ -7076,19 +7184,20 @@ expression; group a constant expression that uses them as operand data.
      (`operator.no_candidate`).
      The language's own types keep the narrower codes of EXPR-3 and
      EXPR-7. A struct's field is assigned by core's candidate alone,
-     as it is read (GEN-19, condition 6), and an `error`'s by none
-     (GEN-20b): a candidate of `setattr_` declared outside core's
-     mandatory module (UNIT-11) is none for either, and one that writes
-     a struct or an `error` as its first parameter's type rejects where
-     it is declared (GEN-37 proposes the code). A list's element, a
-     dictionary's entry and a tuple's position are assigned by core's
-     candidate alone, as they are read (GEN-19d): a candidate of
-     `setitem_` declared outside core's mandatory module is none for
-     them, whatever its key's type, and one that writes a list, a
+     as it is read (GEN-19, condition 6). An `error`'s fields and
+     TYPE-2's properties are read-only (GEN-20b). No candidate of
+     `setattr_` declared outside core's mandatory module (UNIT-11),
+     even a generic one, takes an assignment into a type in GEN-19
+     condition 6. One that writes such a type as its first parameter's
+     type rejects where it is declared (GEN-37 proposes the code). A
+     list's element, a dictionary's entry and a tuple's position are
+     assigned by core's candidate alone, as they are read (GEN-19d): a
+     candidate of `setitem_` declared outside core's mandatory module is
+     none for them, whatever its key's type, and one that writes a list, a
      dictionary or a tuple as its first parameter's type rejects where
      it is declared (GEN-38 proposes the code). So does a candidate of
      `setattr_` that writes there a native type (GEN-19c), or the `T?`
-     or the `result` of a struct, an `error` or a native type, and one
+     or the `result` of a type in GEN-19 condition 6 or a native type, and one
      of `setitem_` that writes the `T?` or the `result` of a list, a
      dictionary or a tuple, as GEN-19e has it of the read identities.
      Core's own candidates of either identity do not reject.
@@ -7169,7 +7278,7 @@ expression; group a constant expression that uses them as operand data.
   | Of an ordinary value: in a value function, a hook, a source's statements (SOURCE-1), a test, or [composition](#terms) where the place holds one | The [value candidate](#terms), the place its `var` |
   | Of a connection, in composition (EXPR-15) | The [temporal candidate](#terms), the place its `var`, rebound to the connection the candidate leaves it (GEN-21); no storage is created |
   | In `out`, in a `when` (TIME-7), of a shape EXPR-18 admits | The candidate whose first parameter is a `var` `endpoint<T>` (FN-15): the publication TIME-7 gives |
-  | A property of a capability, of a native type or of a `delta<T>`; a field of an `error`; `.value` and `.error` of a result or a capture; a part of `out` of a `ref` result | Rejects, as EXPR-3 and FN-16 have it (`binding.immutable`) |
+  | A date or clock property (TYPE-2), a property of a capability, of a native type or of a `delta<T>`; a field of an `error`; `.value` and `.error` of a result or a capture; a part of `out` of a `ref` result | Rejects, as EXPR-3 and FN-16 have it (`binding.immutable`) |
 
   Accepted illustration, complete module:
 
@@ -7448,8 +7557,9 @@ expression; group a constant expression that uses them as operand data.
   3. Where a program's candidate gives a type the syntax (GEN-19,
      GEN-20), the type has it in a graph by a temporal candidate of its
      own, or, for a read, by its value candidate lifted (FN-6). A
-     struct's field is core's in a graph too (GEN-19, condition 6), and
-     so are the brackets of a list, a dictionary and a tuple (GEN-19d).
+     struct's field and a date or clock property are core's in a graph
+     too (GEN-19, condition 6), as are the brackets of a list, a
+     dictionary and a tuple (GEN-19d).
 
   | In composition | Rejects or fails | Detail |
   | --- | --- | --- |
@@ -7473,11 +7583,16 @@ expression; group a constant expression that uses them as operand data.
      node (EXPR-7).
   2. A key or an index may itself be a connection, `prices[symbol]` or
      `xs[i]`. The candidate takes it as an input.
-  3. Core's candidate for a structural dictionary or list gives the
-     child the current key selects: it follows that child, moves to
-     another when the key ticks, and is not valid where the key is not
-     valid or, in a dictionary or a list that grows, selects no child
-     (TIME-10).
+  3. Core's candidate for a structural dictionary or list follows the
+     child the current key or index selects (TIME-10). A tick of the
+     key or index that still selects the same child gives no tick of
+     its own, and a publication of that child in the same cycle still
+     reaches the reader. A change of the collection can change the
+     selection while the key or index is silent. The read is not valid
+     while the key or index is not valid or, in a dictionary or a list
+     that grows, selects no child. Where no child is selected, here and
+     in condition 5, the ordinary reader is not valid and a `ref`
+     parameter holds the empty designation (TIME-10).
   4. A list's index below zero counts from the end of the list as it
      then is (EXPR-7): a constant one, of a list that grows, is followed
      as a connection is.
@@ -7507,6 +7622,8 @@ expression; group a constant expression that uses them as operand data.
 
   fn at(xs: list<f64, 3>, i: i64) -> f64 => xs[i]
 
+  fn last(xs: list<f64>) -> f64 => xs[-1]
+
   fn first(pair: tuple<f64, str>) -> f64 => pair[0]
 
   test reads {
@@ -7514,14 +7631,22 @@ expression; group a constant expression that uses them as operand data.
       assert eval price_of(prices: [["a": 1.0, "b": 2.0]], symbol: ["a", "b"]) == [1.0, 2.0]
       assert eval second(xs: [[1.0, 2.0, 3.0]]) == [2.0]
       assert eval at(xs: [[1.0, 2.0, 3.0]], i: [0, 2]) == [1.0, 3.0]
+      assert eval at(xs: [[1.0, 2.0, 3.0]], i: [0, -3, 2, 2]) == [1.0, _, 3.0, _]
+      assert eval last(xs: [[1.0, 2.0], delta<list<f64>>(size_modified: 1)]) == [2.0, 1.0]
       assert eval first(pair: [(1.0, "a")]) == [1.0]
   }
   ```
 
   `prices[symbol]` follows the entry `symbol` names, and moves from
-  `"a"` to `"b"` when `symbol` ticks (condition 3). `xs[i]` takes `i` as
-  an input (condition 2). A tuple's position is a constant
-  (condition 6).
+  `"a"` to `"b"` when `symbol` changes (condition 3). `xs[i]` takes `i`
+  as an input (condition 2). In `at`, the indices 0 and -3 select the
+  same position of a list of three, so the move between them is silent,
+  and the move to 2 gives the 3.0 held there once (condition 3). In
+  `last`, `size_modified: 1` shrinks the list to one position
+  ([TYPE-16e](types-and-values.md#agreed-temporal-shapes)), which moves
+  the selection to the first, and that gives the 1.0 it holds
+  (condition 4). A tuple's position is a constant (condition 6).
+  Conformance planned for the repeated position in `at` and for `last`.
 
   GEN-21b. **A read outside a list, and a read that fails.** A list of a
   fixed size has every position it will have, so an index that is a
@@ -8035,8 +8160,8 @@ expression; group a constant expression that uses them as operand data.
   binds nothing.
 - **GEN-37.** Proposed: the rejection of a candidate of `getattr_` or of
   `setattr_`, declared outside core's mandatory module, that writes a
-  struct, an `error` or a native type, or the `T?` or the `result` of
-  one, as its first parameter's type (GEN-19, condition 6; GEN-19c;
+  type in GEN-19 condition 6 or a native type, or the `T?` or the
+  `result` of one, as its first parameter's type (GEN-19, condition 6; GEN-19c;
   GEN-19e; GEN-20, condition 4) has the code
   `impl.member`, in the category `operator`. Its primary location is
   that parameter's type. Core's own candidates for these types never
@@ -9308,39 +9433,42 @@ native impl fn ratio<const zero: Zero = .ieee>(lhs: f64, rhs: f64) -> f64
 
 native impl fn ratio<const zero: Zero>(lhs: f64, rhs: f64) -> result<f64, error>
     requires zero == .error
-```
 
-For temporal `a` and `b` of `f64`, `ratio(a, b)` takes the default `.ieee`,
-selects the first candidate and is an `f64`, as `ratio(a, b, zero: .nan)`
-is. `ratio(a, b, zero: .error)` selects the second, as
-`ratio(a, b, zero: Zero.error)` does, wherever it stands: the place takes
-no part in that selection, and chooses the form of the
-`result<f64, error>` it gives (ERR-15). It is a connection of that result
-where one is expected; of `f64` where an `f64` is, whose node fails on a
-zero divisor; and of `f64?` where that is, which publishes null for one. A
-value candidate is written the same way. Deliberate rejections:
-`ratio(a, b, zero: policy)` for a parameter `policy`, which is no
-compile-time constant (`generic.argument_constant`); and under GEN-3
-`requires rhs == 0.0` on either candidate, which reads a temporal input.
-
-Accepted declaration fragment, with the candidates of
-`ratio` above, an option passed on through a generic value parameter
-(GEN-3, GEN-7):
-
-```hgl
 fn ratio_in<const z: Zero>(lhs: f64, rhs: f64) -> f64
     requires z in {.ieee, .nan} => ratio(lhs, rhs, zero: z)
 ```
 
-The first candidate admits each listed value, and the instance that
-`ratio_in(a, b, z: .nan)` makes selects it. With
-`requires z in {.ieee, .error}` the declaration is accepted too: the
-candidate for `.error` gives a `result<f64, error>`, which meets the
-`f64` the return expects (GEN-5), and the instance that
-`ratio_in(a, b, z: .error)` makes fails its node on a zero divisor
-(ERR-15). Deliberate rejection, at the declaration
-(`operator.no_candidate`): the same with no `requires`, as no candidate
-admits every `z`.
+For temporal `a` and `b` of `f64`, `ratio(a, b)` takes the default `.ieee`,
+selects the first candidate and is an `f64`, as `ratio(a, b, zero: .nan)`
+is. The option of `ratio(a, b, zero: .error)`, or of
+`ratio(a, b, zero: Zero.error)`, is one that only the second takes,
+wherever the call stands: the place changes no option (EXPR-12). The
+second is admitted where its result meets the place (GEN-5c). Its
+connection of `result<f64, error>` is
+given whole where one is expected, and as an `f64?` where that is, null
+for a zero divisor (ERR-15). A value candidate is written the same way.
+
+`ratio_in` passes a generic value parameter to the operator (GEN-3,
+GEN-7). The first candidate admits each listed value, and the instance that
+`ratio_in(a, b, z: .nan)` makes selects it. With `f64?` as the return
+type, `requires z in {.ieee, .error}` is accepted too: each candidate
+meets an `f64?` (GEN-5c).
+
+Deliberate source rejections, in this fragment:
+
+- `ratio(a, b, zero: .error)` where an `f64` is expected: no candidate
+  for `.error` gives one (GEN-5c, `operator.no_candidate`).
+- `let r = ratio(a, b, zero: .error)` in a graph that gives an `f64`,
+  and then `return r`: the binding is accepted and holds the result
+  whole, and the return rejects (ERR-15, `type.mismatch`).
+- `ratio_in` as written with `requires z in {.ieee, .error}`, at its
+  declaration: `.error` has no candidate that gives an `f64` (GEN-7b,
+  `operator.no_candidate`). The same with no `requires`, as no
+  candidate admits every `z`.
+- `ratio(a, b, zero: policy)` for a parameter `policy`, which is no
+  compile-time constant (GEN-8, `generic.argument_constant`).
+- `requires rhs == 0.0` on either candidate, which reads a temporal
+  input (GEN-3).
 
 Accepted declaration fragment, an option that does not select and that one
 candidate declares (GEN-6):
