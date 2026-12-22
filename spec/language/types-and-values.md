@@ -710,10 +710,13 @@ and the `...` of a `value_tuple_member` stand for.
   The parent can tick all the same. A sample of a valid window ticks
   with no delta, whether or not a value arrives in that cycle. The same
   holds when a value leaves a window and none arrives (TYPE-11,
-  CTRL-2). The window stays valid even where the last value left. The
-  delta of a struct that holds the window alone then names no change,
-  so a list of that struct ticks too and has no update for it. This
-  holds at every depth.
+  CTRL-2). The window stays valid even where the last value left.
+  Let a list hold structs, `Box`, each with a window as its one field.
+  Where an already valid box holds only that window and only a
+  departure occurs, the box ticks with a delta that names no change.
+  The list ticks and omits the box from `updated`. Where the box
+  becomes valid, the list includes its delta even if it names no
+  change, as in a branch's first sample. This holds at every depth.
 
   | T | `delta<T>` |
   | --- | --- |
