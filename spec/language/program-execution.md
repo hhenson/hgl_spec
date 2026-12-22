@@ -66,9 +66,17 @@ nowhere else (TST-17).
   (CRUN-4) and in real time (CRUN-5). A source file does not read the host
   clock to choose its own semantics.
 - **RUN-4.** Each run has independent runtime-owned state, captures,
-  capabilities, store, and lifecycle. Start and stop follow the required
-  graph order; construction/start/evaluation/stop failures preserve their
-  failure phase. Normal teardown is required after failure. End-of-run is not
+  capabilities, store, and lifecycle. Wiring determines what graph to build
+  for given arguments, and precedes construction. A failure in wiring ends
+  the application at startup. For each run, the configuration and bounds are
+  checked before the entry's `const` arguments, explicit and defaulted, are
+  evaluated in construction (CRUN-2, CRUN-3, CRUN-6). A choice or a loop
+  that depends on such an argument uses its value when it is supplied
+  (CTRL-15). Each time a child starts, for a branch or for a member, it is
+  built from the existing wiring (FN-9, CTRL-2, CTRL-7). Where that fails,
+  the run fails in construction in that cycle, inside a capture too (ERR-8).
+  Start and stop follow the required graph order. A failure keeps its
+  phase, construction, start, evaluation or stop. Normal teardown is required after failure. End-of-run is not
   an extra tick. An application and a test's eval are run under this one
   contract.
 - **RUN-5.** Interpretation and native compilation must preserve the same

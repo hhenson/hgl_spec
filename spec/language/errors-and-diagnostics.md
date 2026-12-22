@@ -303,15 +303,18 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   expose only `.error`, a connection of `error`, and `.value` rejects there
   (`capture.output_field`). Capture of wiring-time scalar work rejects
   (`capture.phase`). Capturing a node covers its evaluation; capturing a
-  graph covers failures that leave that subgraph. Each
-  evaluation failure ticks its canonical error; before failure the stream is
+  graph covers the evaluation failures that leave that subgraph. Each
+  such failure ticks its canonical error; before failure the stream is
   invalid, and later success leaves its retained error valid but unmodified.
   A result the callable returns as data, an Err included, is its `.value`
   and no failure.
 - **ERR-8.** Capture ends the failed pass without rollback or immediate retry.
   The child remains live for future ordinary work; unrelated outer/sibling
-  work continues. The nearest boundary consumes the event once. Start/stop
-  failures escape, including lifecycle work triggered during evaluation.
+  work continues. The nearest boundary consumes the event once.
+  Construction, start and stop failures escape every capture, those of a
+  child built, started or stopped during evaluation among them, and tick no
+  error. The operation that fails says which phase it is, whatever context
+  its error already has (ERR-4, RUN-4).
   Child errors follow child membership/lifetime. Earlier writes remain visible.
   A consumer that raises a retained error again (ERR-5) makes a new failure
   event, whose error keeps its first provenance.
@@ -981,6 +984,62 @@ clears the error nor publishes it again. Each failure's `context` names
 Deliberate rejections: `capture(required, value)` in a `const fn` or in a
 `when`; `capture(checked, 1)`, a call evaluated while the graph is built;
 and `.value` of the capture of a callable that declares no result.
+Conformance planned.
+
+Accepted illustration, complete module (ERR-7, ERR-8, FN-9, RUN-4).
+
+```hgl
+module examples.child_construction
+
+fn scale(n: i64, const k: i64) -> i64 { when { return n * k } }
+
+fn quote(b: bool, n: i64) -> i64 {
+    inject global_state
+    if b {
+        let k: i64 = get(global_state, "factor")
+        scale(n, k)
+    } else { n }
+}
+
+fn early(b: bool, n: i64) -> i64 {
+    inject global_state
+    let k: i64 = get(global_state, "factor")
+    if b { scale(n, k) } else { n }
+}
+
+fn watch(b: bool, n: i64) -> str? {
+    let seen = capture(quote, b, n)
+    return seen.error.code
+}
+
+fn read_factor(n: i64) -> i64 {
+    inject global_state
+    when {
+        let k: i64 = get(global_state, "factor")
+        return n * k
+    }
+}
+
+fn later(b: bool, n: i64) -> i64 {
+    if b { read_factor(n) } else { n }
+}
+
+fn watch_later(b: bool, n: i64) -> str? {
+    let seen = capture(later, b, n)
+    return seen.error.code
+}
+```
+
+Each eval starts with an empty store, `n` is `[7, 8]`, and `b` is
+`[false, true]` unless the row says otherwise:
+
+| Call | Outcome |
+| --- | --- |
+| `watch` | The second cycle selects the arm that needs the factor. Building it fails the run in construction (`value.missing_key`), and the error stream ticks nothing |
+| `watch`, `b` false throughout | The run succeeds and the error stream is silent |
+| `watch_later` | `[_, "value.missing_key"]`: the child is built and started, and its handler fails |
+| `early`, `b` false throughout | The run fails in construction (`value.missing_key`) before its first cycle: the read stands outside the arm |
+
 Conformance planned.
 
 ## Error-code registry

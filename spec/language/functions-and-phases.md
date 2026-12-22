@@ -123,8 +123,14 @@ Local source/native declaration matching is defined in the native chapter.
   function, a child of it (TIME-9)
   where that child is admitted (TIME-1); TIME-9 has the operations on the endpoint
   itself. Mixed incompatible phase work is rejected.
-  A composition body calls any function: a value function called there is
-  evaluated during wiring, or lifted when an argument is temporal (FN-6). A
+  A composition body calls any function. A value function called there is
+  lifted when an argument is temporal (FN-6). Otherwise it is evaluated
+  where the graph that holds the call is built: a call in a child, one that
+  computes its configuration among them, when that child is built (FN-9,
+  CTRL-2), and a call outside the child with the enclosing graph, whether
+  or not the child is ever selected. A value needed at wiring is evaluated
+  then. A choice or loop that depends on an ordinary value supplied when
+  the graph is built uses it then (CTRL-15, FN-9, RUN-4). A
   runtime body calls only value functions, as a value function does, and
   as value code does, a test's outside an `eval` or a `run` and an
   application's statements (TST-3, UNIT-14). Any body calls an operator;
