@@ -83,6 +83,8 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   tuple's position.
   The parent still counts as modified and has its delta, one that names
   no child change where every child is a window.
+  All this is of a node in the branch. What a reader outside the
+  conditional gets as the branch is selected is CTRL-13's.
 - **CTRL-3.** A consumed temporal if without else supplies a typed never-ticking
   branch, not a default scalar. It holds no value, so while it is selected
   the `if`'s value is not valid (CTRL-13). An outputless if has no
@@ -181,7 +183,28 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   wired as a constant (FN-3). Under a temporal condition that connection
   follows the selected branch's result: after a change of branch it is not
   valid where that branch's result holds no value, until the branch
-  publishes. With no `else`, under a temporal condition it is a connection
+  publishes. Its readers read the selected result from the cycle in which
+  the branch is selected. The first selection, as the condition first
+  becomes valid, counts as any later one does. In that cycle the
+  connection samples a result
+  that holds a value: it ticks once with the value held and wakes its
+  active readers, whether or not the result publishes then, and also where
+  both branches give the same connection. The sample's delta is the whole
+  one CTRL-2 gives an input of a branch that starts, with CTRL-2's
+  exceptions for an endpoint with no value to read whole and for a
+  window. A publication of the result in that cycle and the sample are one
+  tick. A repeated equal condition keeps the branch selected and adds no
+  sample.
+  Each `if` controls its own sample alone. Where a branch's result is the
+  value of another `if`, as with `else if`, a tick of that value, its
+  sample included, passes through the outer `if` once.
+  A change from a result that holds a value to one
+  that holds none wakes the active readers with no tick (TIME-3), even
+  where the value lost never ticked. A change between two results that
+  hold none wakes nobody. This changes neither the sample of a
+  window (TYPE-11), nor what a `signal` gives (TYPE-12), nor the ticks of
+  a `ref` result (TIME-10).
+  With no `else`, under a temporal condition it is a connection
   of `T` that never ticks, and is not valid, while the condition is false
   (CTRL-3): `T`, not `T?`. Under a wiring-time condition a branch that is an
   ordinary value makes it a `T?`, as in a value function, and a branch that
@@ -207,7 +230,7 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   selected the place is what that path leaves it, another branch or the
   statements that follow (GEN-21). Such a `var` and such a result each
   follow the binding selected as the `if`'s value follows its branch's
-  result (CTRL-13).
+  result, with the same sample (CTRL-13).
 - **CTRL-15.** In composition a `switch` over an ordinary value composes the
   one case selected, and over a connection each case is a child graph
   selected at runtime. The selector is a `bool`, `i64`, `str`, or enum value
@@ -425,6 +448,98 @@ ticks and is not valid: the 1 published before is not held (CTRL-3,
 CTRL-13). So
 `eval counted_while(open: [false, true, false, true], value: [10, _, _, _])`
 is `[_, 1, _, 1]`. Conformance planned.
+
+Accepted illustration, complete module, what a reader outside an `if` gets
+as the branch changes (CTRL-2, CTRL-13):
+
+```hgl
+module examples.branch_sample
+
+fn quote(side: bool, bid: i64, ask: i64) -> i64 {
+    if side { bid } else { ask }
+}
+
+fn one_bid(side: bool, bid: i64) -> i64 {
+    if side { bid } else { bid }
+}
+
+fn changes(values: list<i64>) -> list<i64> {
+    when modified(values) { return delta_value(values) }
+}
+
+fn book(side: bool, bids: list<i64>, asks: list<i64>) -> list<i64> {
+    return changes(if side { bids } else { asks })
+}
+
+fn screen(step: i64, price: i64) -> i64 {
+    when modified(step) && valid([]) {
+        if valid(price) { return price }
+        return -1
+    }
+}
+
+fn visit(price: i64) -> bool {
+    when valid([]) { return modified(price) }
+}
+```
+
+`screen` reads a price at each tick of `step` and gives -1 where it is not
+valid. `visit` runs at each wake its price gives it: `true` for a tick,
+`false` for a loss. In each table `step` ticks in every cycle. The columns
+under a function are what `screen` reads of its result, and what `visit`
+gives for it, `_` where it does not run.
+
+A quiet change of branch. `side` publishes true, false, nothing, false,
+nothing, nothing; `bid` 7 in the first cycle and 8 in the last; `ask` 9 in
+the first cycle and 10 in the third and the fifth.
+
+| Cycle | Event | `quote` read | `quote` visit |
+| --- | --- | ---: | --- |
+| 1 | `bid` selected, both publish | 7 | `true` |
+| 2 | `ask` selected, both quiet | 9 | `true` |
+| 3 | `ask` publishes 10 | 10 | `true` |
+| 4 | `side` false again | 10 | `_` |
+| 5 | `ask` publishes 10 again | 10 | `true` |
+| 6 | only `bid` publishes | 10 | `_` |
+
+So `eval quote(side: [true, false, _, false, _, _], bid: [7, _, _, _, _, 8], ask: [9, _, 10, _, 10, _])`
+is `[7, 9, 10, _, 10, _]`.
+
+The first selection. With `side: [_, true]`, `bid: [7, _]` and
+`ask: [9, _]`, `bid` is selected in the second cycle over the 7 it holds.
+`quote` gives `[_, 7]`.
+
+A publication in the cycle of the change. With `side: [true, false, false]`,
+`bid: [7, _, _]` and `ask: [9, 9, _]`, `ask` publishes an equal 9 as it is
+selected. `quote` gives `[7, 9, _]`, one tick and one visit in the
+second cycle. With `ask: [9, 10, _]` it gives `[7, 10, _]`, and no reader
+gets the 9.
+
+One connection in both branches.
+`eval one_bid(side: [true, false, false], bid: [7, _, _])` is `[7, 7, _]`:
+the change of branch samples the 7, and the repeated false adds nothing.
+With `bid: [7, 7, _]` it is `[7, 7, _]` too, the publication and the sample
+being one tick.
+
+The delta of a list. `changes` publishes the delta it reads. With
+`side: [true, false]`, `bids: [[1, 2], _]` and
+`asks: [[10, 20], delta<list<i64>>(updated: [1: 21])]`, one position is
+published as `asks` is selected. `book` gives `[[1, 2], [10, 21]]`, the
+sample's delta being the whole list.
+
+A later loss. `side` publishes true, false, false, true, true, false; `bid`
+only a 7, in the last cycle; `ask` only a 9, in the first.
+
+| Cycle | Event | `quote` read | `quote` visit |
+| --- | --- | ---: | --- |
+| 1 | `bid` selected, holding nothing | -1 | `_` |
+| 2 | `ask` selected, quiet | 9 | `true` |
+| 3 | `side` false again | 9 | `_` |
+| 4 | `bid` selected, holding nothing | -1 | `false` |
+| 5 | `side` true again | -1 | `_` |
+| 6 | `ask` selected, only `bid` publishes | 9 | `true` |
+
+Conformance planned.
 
 Accepted illustration, complete module, the delta of an input as its
 branch starts (CTRL-2):
