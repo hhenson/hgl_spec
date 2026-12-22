@@ -460,7 +460,9 @@ and the `...` of a `value_tuple_member` stand for.
   Whenever a selection or designation brings a reader to a valid
   window it was not already following, the reader samples it
   (TIME-10). This includes returning to a window after another
-  selection or an empty designation. A constant key selects an entry
+  selection or an empty designation. An `if` with
+  `tick_on_change: false` leaves out the sample its own selection would
+  give a reader outside it (CTRL-13). A constant key selects an entry
   when it appears or reappears. A constant index selects a position
   when a growing list brings it into bounds. The collection's delta
   can carry an arrival while the reader selecting the child has no
