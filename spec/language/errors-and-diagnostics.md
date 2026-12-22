@@ -341,7 +341,7 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   Child errors follow child membership/lifetime. Earlier writes remain visible.
   A consumer that raises a retained error again (ERR-5) makes a new failure
   event, whose error keeps its first provenance.
-- **ERR-9.** Required constant failures reject where specified. The run
+- **ERR-9.** Required constant failures reject where specified. The
   provider's check of a zone is no part of evaluating a constant or a
   default: it fails at execution (LEX-12). Optional folding of executed
   operations must preserve their execution-failure phase. Failure during
@@ -623,7 +623,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | `numeric.division_by_zero` | A division's divisor is zero under the `fail` policy of its `zero` option, or a checked division's Err is raised, given where its value is expected (ERR-5, ERR-15); see the [core numeric contract](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md) (NUM-3) |
 | `numeric.out_of_range` | A result is outside its type's range: an `i64`, a `duration`, an instant or a count of a `tenor`; or a `str` is repeated a count below zero; or a `sample` of core's `format` or `debug_print` is below 1 (core's FMT-8); see the core [numeric](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md), [scalar operator](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md) and [formatting](https://github.com/hhenson/hgl_core/blob/main/spec/formatting.md) contracts |
 | `numeric.invalid_tolerance` | A tolerance of `==` or `!=`, `abs` or `rel`, is negative or not finite; see the [core numeric contract](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md) |
-| `date_time.zone_resolution` | A literal's zone is absent from the selected run provider's catalog or its offset disagrees with the zone at the written instant (LEX-12) |
+| `date_time.zone_resolution` | A literal's zone is absent from the selected provider's catalog or its offset disagrees with the zone at the written instant (LEX-12) |
 | `tenor.mixed_units` | A sum or a difference of a `tenor` of business days and one of months and days; see the core [scalar operator contract](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md) |
 | `convert.invalid` | A conversion fails under `invalid: .fail`, or a checked conversion's Err is raised, given where its value is expected (ERR-5, ERR-15); see the core [scalar operator contract](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md) |
 | `yield.negative_duration` | Both yield operands succeeded; delay is negative |

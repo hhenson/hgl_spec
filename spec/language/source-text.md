@@ -205,16 +205,21 @@ tenor_unit = "Y" | "M" | "W" | "D" | "B" ;
   name that breaks this form, an empty one included, is an invalid zone and
   not a malformed literal: `@[]`, `@[/Europe]`, `@[Europe//London]`. The
   source rejection is `date_time.invalid_zone`. At execution, when the
-  literal is evaluated, the selected run provider checks the exact name. For
-  a `zoned_datetime` it also checks the written offset at the instant the
-  date, time and offset give (LEX-19). A name outside the provider's catalog
-  or an offset that differs from the zone's at that instant fails with
+  literal is evaluated, the selected provider checks the exact name. For a
+  `zoned_datetime` it also checks the written offset at the instant the date,
+  time and offset give (LEX-19). A name outside the provider's catalog or an
+  offset that differs from the zone's at that instant fails with
   `date_time.zone_resolution`. A constant or a default keeps the name and
   offset as written, and evaluating it before a run makes no such check, so
   neither failure is a `constant.failure` (UNIT-13, UNIT-8, ERR-9). The check
-  is made where a run reads the constant or uses the default. A default that
-  is not used needs none. Zone aliases retain their names. Provider checks do
-  not depend on the compiler's local time-zone database.
+  is made where the constant is read or the default used at execution. A
+  default that is not used needs none. The statements of a test and of an
+  application are execution too (TST-3, UNIT-14). The provider selected for
+  the test or the application, which its runs use as well, checks a literal
+  there as the statement that holds it is evaluated, before the first run or
+  where there is none. It checks a constant or a default those statements
+  read likewise. Zone aliases retain their names. Provider checks do not
+  depend on the compiler's local time-zone database.
 - **LEX-13.** Duration units occur once each, in descending order. Only the
   final part may have a fraction. Exact decimal scaling must yield whole
   microseconds in the duration domain. No exponent or internal whitespace is
@@ -258,8 +263,9 @@ Accepted source, execution failure (LEX-12). With London's summer offset
 of `+01:00`, evaluating `@2026-09-03T08:30Z[Europe/London]` fails with
 `date_time.zone_resolution`. Evaluating `@[Nowhere/Atlantis]` fails with
 the same code where that name is absent from the provider's catalog.
-`const home: timezone = @[Nowhere/Atlantis]` is accepted, and a run that
-reads `home` fails with that code.
+`const home: timezone = @[Nowhere/Atlantis]` is accepted. A run that reads
+`home` fails with that code, and so does a test whose own statement reads
+it, with no `eval`.
 
 Deliberate rejections: `30m1h`, `0.5us`, `6M1Y`, `1M2B`, `1.5M`,
 `@2026-02-29`, and an unclosed string violate the corresponding
