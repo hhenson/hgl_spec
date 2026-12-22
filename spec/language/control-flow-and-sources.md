@@ -229,8 +229,9 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   that holds none wakes the active readers with no tick (TIME-3), even
   where the value lost never ticked, and `last_modified` of the connection
   is then null (core's END-6). A change between two results that
-  hold none wakes nobody. A `signal` parameter given the connection ticks
-  where the connection does (TYPE-12), at a sample and not at a quiet
+  hold none wakes nobody. Where the branches give a value, as
+  a price, a `signal` parameter given the `if`'s connection ticks where
+  that connection does (TYPE-12): at a sample, and not at a quiet
   selection. The option changes neither the sample of a
   window (TYPE-11), nor the ticks of a `ref` result (TIME-10).
   The option is for an `if` in composition whose condition is a
@@ -576,6 +577,8 @@ the first cycle and 10 in the third and the fifth.
 
 So `eval quote(side: [true, false, _, false, _, _], bid: [7, _, _, _, _, 8], ask: [9, _, 10, _, 10, _])`
 is `[7, 9, 10, _, 10, _]`, and `quiet_quote` gives `[7, _, 10, _, 10, _]`.
+A `signal` parameter given either price connection ticks where the price
+does: in the second cycle for `quote`, and not for `quiet_quote`.
 
 The first selection. With `side: [_, true]`, `bid: [7, _]` and
 `ask: [9, _]`, `bid` is selected in the second cycle over the 7 it holds.
