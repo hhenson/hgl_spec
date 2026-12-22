@@ -214,6 +214,10 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   an ordinary value that is the branch's result, a constant wired in that
   graph (FN-3). A connection wired outside the `if` that only holds its
   value publishes nothing by being selected, a constant's among them.
+  A selection written in the branch, as `prices["ask"]`, starts with it:
+  it first designates its child then, and its tick for a child that holds
+  a value passes (TIME-10). A selection wired outside the `if` has its
+  designation already, and gives no tick by being selected here.
   An `if` that gives nothing outside its branches takes the option with no
   effect: there is no result to sample, and its branches start as they do
   with no option. `if{tick_on_change: true}` is the `if` with no option.
@@ -223,7 +227,8 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   option.
   With either setting, a change from a result that holds a value to one
   that holds none wakes the active readers with no tick (TIME-3), even
-  where the value lost never ticked. A change between two results that
+  where the value lost never ticked, and `last_modified` of the connection
+  is then null (core's END-6). A change between two results that
   hold none wakes nobody. A `signal` parameter given the connection ticks
   where the connection does (TYPE-12), at a sample and not at a quiet
   selection. The option changes neither the sample of a
@@ -520,6 +525,16 @@ fn quiet_book(side: bool, bids: list<i64>, asks: list<i64>) -> list<i64> {
     return changes(if{tick_on_change: false} side { bids } else { asks })
 }
 
+fn picked_inside(side: bool, prices: dict<str, i64>) -> i64 {
+    if{tick_on_change: false} side { prices["bid"] } else { prices["ask"] }
+}
+
+fn picked_outside(side: bool, prices: dict<str, i64>) -> i64 {
+    let bid = prices["bid"]
+    let ask = prices["ask"]
+    return if{tick_on_change: false} side { bid } else { ask }
+}
+
 fn outer_quiet(a: bool, b: bool, x: i64, y: i64, z: i64) -> i64 {
     if{tick_on_change: false} a { x } else if b { y } else { z }
 }
@@ -587,6 +602,13 @@ that branch starts, and the 7 is only held in the third cycle. With the -1
 wired outside, `quiet_quote` with that `side` and `bid` and with
 `ask: [-1, _, _, _]` gives `[7, _, _, _]`, and a `screen` of it reads 7,
 -1, 7 and -1.
+
+A selection. With `side: [true, false, false]` and
+`prices: [["bid": 7, "ask": 9], _, _]`, `picked_inside` gives `[7, 9, _]`:
+`prices["ask"]` starts with its branch in the second cycle and first
+designates the `ask` then. `picked_outside` gives `[7, _, _]`, its two
+selections having designated their children in the first cycle. A `screen`
+of either reads 7, 9 and 9.
 
 The delta of a list. `changes` publishes the delta it reads. With
 `side: [true, false]`, `bids: [[1, 2], _]` and
