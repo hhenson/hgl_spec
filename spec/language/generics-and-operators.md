@@ -7583,11 +7583,16 @@ expression; group a constant expression that uses them as operand data.
      node (EXPR-7).
   2. A key or an index may itself be a connection, `prices[symbol]` or
      `xs[i]`. The candidate takes it as an input.
-  3. Core's candidate for a structural dictionary or list gives the
-     child the current key selects: it follows that child, moves to
-     another when the key ticks, and is not valid where the key is not
-     valid or, in a dictionary or a list that grows, selects no child
-     (TIME-10).
+  3. Core's candidate for a structural dictionary or list follows the
+     child the current key or index selects (TIME-10). A tick of the
+     key or index that still selects the same child gives no tick of
+     its own, and a publication of that child in the same cycle still
+     reaches the reader. A change of the collection can change the
+     selection while the key or index is silent. The read is not valid
+     while the key or index is not valid or, in a dictionary or a list
+     that grows, selects no child. Where no child is selected, here and
+     in condition 5, the ordinary reader is not valid and a `ref`
+     parameter holds the empty designation (TIME-10).
   4. A list's index below zero counts from the end of the list as it
      then is (EXPR-7): a constant one, of a list that grows, is followed
      as a connection is.
@@ -7617,6 +7622,8 @@ expression; group a constant expression that uses them as operand data.
 
   fn at(xs: list<f64, 3>, i: i64) -> f64 => xs[i]
 
+  fn last(xs: list<f64>) -> f64 => xs[-1]
+
   fn first(pair: tuple<f64, str>) -> f64 => pair[0]
 
   test reads {
@@ -7624,14 +7631,22 @@ expression; group a constant expression that uses them as operand data.
       assert eval price_of(prices: [["a": 1.0, "b": 2.0]], symbol: ["a", "b"]) == [1.0, 2.0]
       assert eval second(xs: [[1.0, 2.0, 3.0]]) == [2.0]
       assert eval at(xs: [[1.0, 2.0, 3.0]], i: [0, 2]) == [1.0, 3.0]
+      assert eval at(xs: [[1.0, 2.0, 3.0]], i: [0, -3, 2, 2]) == [1.0, _, 3.0, _]
+      assert eval last(xs: [[1.0, 2.0], delta<list<f64>>(size_modified: 1)]) == [2.0, 1.0]
       assert eval first(pair: [(1.0, "a")]) == [1.0]
   }
   ```
 
   `prices[symbol]` follows the entry `symbol` names, and moves from
-  `"a"` to `"b"` when `symbol` ticks (condition 3). `xs[i]` takes `i` as
-  an input (condition 2). A tuple's position is a constant
-  (condition 6).
+  `"a"` to `"b"` when `symbol` changes (condition 3). `xs[i]` takes `i`
+  as an input (condition 2). In `at`, the indices 0 and -3 select the
+  same position of a list of three, so the move between them is silent,
+  and the move to 2 gives the 3.0 held there once (condition 3). In
+  `last`, `size_modified: 1` shrinks the list to one position
+  ([TYPE-16e](types-and-values.md#agreed-temporal-shapes)), which moves
+  the selection to the first, and that gives the 1.0 it holds
+  (condition 4). A tuple's position is a constant (condition 6).
+  Conformance planned for the repeated position in `at` and for `last`.
 
   GEN-21b. **A read outside a list, and a read that fails.** A list of a
   fixed size has every position it will have, so an index that is a

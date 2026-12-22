@@ -342,12 +342,16 @@ chapter.
   last valid position loses its value keeps its size. While it still has
   positions, a delta that names no change leaves it invalid and wakes no
   subscriber. Writing `size_modified: 0` or publishing `[]` whole then
-  truncates it and publishes a valid empty list. Where the collection is
-  already valid the delta that names no change is no tick: it
-  marks nothing `modified`, wakes no subscriber, and a trace records
-  nothing for it (TST-5). A struct, a tuple and a `list<V, N>` are valid where a
-  child is (TIME-9), and such a delta of one, `delta<Quote>()`, sets no
-  child and removes none: it changes no validity, and is never a tick.
+  truncates it and publishes a valid empty list. On a collection already
+  valid, writing a delta that names no change contributes no tick of its
+  own: by itself the write marks nothing `modified` and wakes no
+  subscriber. A child can still tick in that cycle, as when a value
+  leaves a window (TYPE-11). A recording of the collection has a tuple
+  for that cycle only where the collection has a delta in it, which may
+  itself name no change (TST-16). A struct, a tuple and a `list<V, N>`
+  are valid where a child is (TIME-9), and such a delta of one,
+  `delta<Quote>()`, sets no child and removes none: it changes no
+  validity, and by itself is never a tick.
   A delta that removes a valid field of a struct or a valid position of
   a tuple (TYPE-16i) and leaves a child valid ticks. One that leaves no child
   valid invalidates the struct or the tuple and is no tick, as of a
@@ -413,7 +417,17 @@ chapter.
   `schedule(scheduler, delay)`, with no method-call aliases. A node injects
   `alarm` or `scheduler`, not both. What may be asked of the scheduler may
   be asked of the alarm alike, and each rule on a wake that follows holds
-  of both. A wake asked for with a `duration` takes one more than zero, but
+  of both. In `start` the evaluation time is the engine time of the cycle
+  in which the graph starts (core's
+  [CAP-8](https://github.com/hhenson/hgl_core/blob/main/spec/capabilities.md#what-each-member-observes)),
+  and a wake asked for there with a `duration` counts from it. The root
+  graph starts with the run. A child graph that starts 2us into the run
+  reads the run's start time plus 2us, as every graph in that cycle does,
+  and its
+  `schedule(scheduler, 1us)` in `start` is due 3us into the run. Core's
+  [capability cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/capability_members.hgl)
+  check both times, in `a_branch_times_its_wake_from_each_start`.
+  A wake asked for with a `duration` takes one more than zero, but
   in `start`, which takes zero too: `schedule(scheduler, 0s)` there asks
   for a wake at the start, the node's first evaluation. A duration that is
   not admitted, a negative one in `start` included, rejects where the compiler
@@ -574,8 +588,16 @@ chapter.
   it holds when the index is a connection. An invalid key or index,
   a missing key or an index outside a growing list gives the empty
   designation.
-  An index that is a connection and is outside a `list<V, N>` fails
-  the read (GEN-21b).
+  A selection has its first designation in the cycle in which its own
+  graph starts, whether or not the key, the index or the collection
+  has published. That is the child selected in that cycle, with no
+  empty designation before it, or the empty designation where none is
+  selected. Once the designation is empty, a publication of the key, the
+  index or the collection that still selects no child leaves it as it
+  is, and is quiet.
+  Neither holds of an index that is a connection and is outside a
+  `list<V, N>`: it fails the read in each such cycle, the one in which
+  the graph starts included (GEN-21b).
   A selection's designation can change when the key or index changes
   or becomes valid, when a dictionary entry appears or reappears,
   or when a growing list brings an index into bounds or shifts it
@@ -1277,6 +1299,39 @@ the empty designation again is a repeat and leaves
 `watched` silent. An ordinary `f64` reader of `hold` instead of `seen`
 would not be valid and would get no tick in cycles 3 and 4. Conformance
 planned.
+
+Accepted illustration, complete module, a selection that starts empty
+(TIME-10), with `modified` and `valid` as [TIME-9](#rules) declares them:
+
+```hgl
+module examples.empty_selection
+
+fn told(ref price: f64) -> bool {
+    when modified(price) { return valid(price) }
+}
+
+fn read(price: f64) -> f64 {
+    when { return price }
+}
+
+fn followed(book: dict<str, f64>, key: str) -> bool => told(book[key])
+
+fn priced(book: dict<str, f64>, key: str) -> f64 => read(book[key])
+```
+
+With `book` publishing `"a"`: 7.0 at 1us and `key` publishing `"a"` at
+2us, both silent at the start:
+
+| Time | `book` | `key` | `book[key]` designates | `followed` | `priced` |
+| --- | --- | --- | --- | --- | --- |
+| Start | | | nothing, the empty designation | true | nothing |
+| 1us | `"a"`: 7.0 | | nothing, unchanged | nothing | nothing |
+| 2us | | `"a"` | the child at `"a"` | true | 7.0 |
+
+The empty designation is a reference, so `valid(price)` in `told` is true
+at the start, while `price` in `read` is not valid until 2us. With both
+inputs publishing these values at the start, `followed` gives true and
+`priced` 7.0 there, once each. Conformance planned.
 
 ## Alarm and global state
 
