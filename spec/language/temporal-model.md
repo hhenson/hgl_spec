@@ -346,11 +346,11 @@ chapter.
   valid, writing a delta that names no change contributes no tick of its
   own: by itself the write marks nothing `modified` and wakes no
   subscriber. A child can still tick in that cycle, as when a value
-  leaves a window (TYPE-11). TST-5 records the resulting delta, even an
-  empty one. A struct, a tuple and a `list<V, N>` are valid where a
-  child is (TIME-9), and such a delta of one, `delta<Quote>()`, sets no
-  child and removes none: it changes no validity, and by itself is never
-  a tick.
+  leaves a window (TYPE-11). The recording has the resulting delta, even
+  an empty one (TST-16). A struct, a tuple and a `list<V, N>` are valid
+  where a child is (TIME-9), and such a delta of one, `delta<Quote>()`,
+  sets no child and removes none: it changes no validity, and by itself
+  is never a tick.
   A delta that removes a valid field of a struct or a valid position of
   a tuple (TYPE-16i) and leaves a child valid ticks. One that leaves no child
   valid invalidates the struct or the tuple and is no tick, as of a
@@ -587,9 +587,9 @@ chapter.
   graph starts, whether or not the key, the index or the collection
   has published. That is the child selected in that cycle, with no
   empty designation before it, or the empty designation where none is
-  selected. While no child is selected, a publication of the key, the
-  index or the collection leaves the empty designation as it is, and
-  is quiet.
+  selected. Once the designation is empty, a publication of the key, the
+  index or the collection that still selects no child leaves it as it
+  is, and is quiet.
   An index that is a connection and is outside a `list<V, N>` fails
   the read (GEN-21b).
   A selection's designation can change when the key or index changes
