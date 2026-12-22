@@ -824,6 +824,11 @@ and the `...` of a `value_tuple_member` stand for.
       if open { empty_update(bs) }
   }
 
+  fn start_sample(x: i64, go: bool) -> bool {
+      let bs = boxes(x)
+      if go { empty_update(bs) } else { false }
+  }
+
   test window_field_delta {
       assert eval changes(x: [1, 2]) == [
           (1, true, true), (2, true, true), _, _,
@@ -840,6 +845,12 @@ and the `...` of a `value_tuple_member` stand for.
       ]
       assert eval sampled_list(open: [true], x: [1]) == [true, _, _, _, false]
   }
+
+  test first_sample {
+      assert eval start_sample(x: [1, 2], go: [false, _, true, false]) == [
+          false, _, true, false,
+      ]
+  }
   ```
 
   At 4us and 5us the struct ticks as 1 and 2 leave its window.
@@ -854,7 +865,11 @@ and the `...` of a `value_tuple_member` stand for.
   slot for `readings` is null though the window became valid. The box
   became valid too and has a delta, `delta<Box>()`, so the list's
   `updated` has it. At 4us the box is already valid, and there is no
-  entry. Conformance planned.
+  entry.
+
+  In `first_sample` the branch starts at 2us. The window holds 1 and 2,
+  and no value arrives. The list's `updated` has the box here too, with
+  the delta `delta<Box>()`. Conformance planned.
 
   TYPE-16d. **Constructing a delta.** A delta that is a type of its own
   is made by naming its properties. One that is another type is
