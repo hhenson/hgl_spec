@@ -700,23 +700,30 @@ and the `...` of a `value_tuple_member` stand for.
 
   TYPE-16c. **The properties of each.** A delta that is a type of its
   own is read by its properties. The table gives them for each T.
-  A child contributes an update only where it has a delta. A sample
-  of a valid window ticks without one, whether or not a value arrives
-  in that cycle. The same holds when a value leaves a window and none
-  arrives (TYPE-11, CTRL-2). The parent still ticks. A list or
-  dictionary omits the child from `updated`. A struct or tuple gives
-  null in its place. The window stays valid even where the last value
-  left.
+  A parent's delta has an update for a child, the child's own delta,
+  where that delta names a change or the child became valid (TIME-7,
+  core's END-5). An equal value published again is a change here
+  (TIME-1). As a branch starts, CTRL-2 counts from an endpoint that
+  holds nothing. A list or dictionary omits from `updated` a child with
+  no update. A struct or tuple gives null in its place.
+
+  The parent can tick all the same. A sample of a valid window ticks
+  with no delta, whether or not a value arrives in that cycle. The same
+  holds when a value leaves a window and none arrives (TYPE-11,
+  CTRL-2). The window stays valid even where the last value left. The
+  delta of a struct that holds the window alone then names no change,
+  so a list of that struct ticks too and has no update for it. This
+  holds at every depth.
 
   | T | `delta<T>` |
   | --- | --- |
   | `V?`, V an ordinary value type | A type of its own, an optional, with the property `value`, a `delta<V>?`: null for a published null (TYPE-15) |
   | `atomic<W?>`, W an ordinary value type | A type of its own, an optional, with the property `value`, a `W?`: the whole value published, null for a published null |
-  | `list<V>`, `list<V, N>` | A type of its own, with the properties `updated`, a `dict<i64, delta<V>>` of each position that has a delta, with that delta, `removed`, a `set<i64>` of the positions that lost their value, and `size_modified`, an `i64?`: the new size where the size changed, else null, and as written a negative count to reduce it by |
+  | `list<V>`, `list<V, N>` | A type of its own, with the properties `updated`, a `dict<i64, delta<V>>` of each position that has an update, with its delta, `removed`, a `set<i64>` of the positions that lost their value, and `size_modified`, an `i64?`: the new size where the size changed, else null, and as written a negative count to reduce it by |
   | `set<K>` | A type of its own, with the properties `added` and `removed`, each a `set<K>` |
-  | `dict<K, V>` | A type of its own, with the properties `updated`, a `dict<K, delta<V>>` of each key whose entry has a delta, with that delta, and `removed`, a `set<K>` |
-  | A struct | A type of its own, with a property for each field `name: F`, of the same name and of type `delta<F>?`: null where the field has no delta, and the property `removed`, a `set<str>` of the names of the fields that lost their value (TYPE-16i) |
-  | `tuple<A, B>` | A type of its own, with the properties `updated`, a `tuple<delta<A>?, delta<B>?>` of each position's delta, null where the position has no delta, and `removed`, a `set<i64>` of the positions that lost their value (TYPE-16i) |
+  | `dict<K, V>` | A type of its own, with the properties `updated`, a `dict<K, delta<V>>` of each key whose entry has an update, with its delta, and `removed`, a `set<K>` |
+  | A struct | A type of its own, with a property for each field `name: F`, of the same name and of type `delta<F>?`: null where the field has no update, and the property `removed`, a `set<str>` of the names of the fields that lost their value (TYPE-16i) |
+  | `tuple<A, B>` | A type of its own, with the properties `updated`, a `tuple<delta<A>?, delta<B>?>` of each position's delta, null where the position has no update, and `removed`, a `set<i64>` of the positions that lost their value (TYPE-16i) |
 
   1. A scalar W's `atomic<W?>` takes the row for `V?` (TYPE-9): its
      `value` is a `delta<W>?`, a `W?` too, as `delta<W>` is W.
@@ -782,18 +789,33 @@ and the `...` of a `value_tuple_member` stand for.
 
   fn changes(x: i64) -> tuple<i64?, bool, bool> => observe(box(x))
 
+  fn boxes(x: i64) -> list<Box> {
+      when { return delta<list<Box>>(updated: [0: delta<Box>(readings: x)]) }
+  }
+
+  fn no_update(bs: list<Box>) -> tuple<bool, bool> {
+      when modified(bs) { return (delta_value(bs).updated == [], valid(bs[0])) }
+  }
+
+  fn list_changes(x: i64) -> tuple<bool, bool> => no_update(boxes(x))
+
   test window_field_delta {
       assert eval changes(x: [1, 2]) == [
           (1, true, true), (2, true, true), _, _,
           (null, true, true), (null, true, false),
+      ]
+      assert eval list_changes(x: [1, 2]) == [
+          (false, true), (false, true), _, _, (true, true), (true, true),
       ]
   }
   ```
 
   At 4us and 5us the struct ticks as 1 and 2 leave its window.
   Both times the slot for `readings` is null. The window stays valid.
-  When 2 leaves it is empty and no longer `all_valid`. Conformance
-  planned.
+  When 2 leaves it is empty and no longer `all_valid`. The list ticks
+  in the same cycles. At 4us and 5us its box has the delta
+  `delta<Box>()`, which names no change, and so the list's `updated`
+  has no entry. Conformance planned.
 
   TYPE-16d. **Constructing a delta.** A delta that is a type of its own
   is made by naming its properties. One that is another type is
@@ -891,11 +913,11 @@ and the `...` of a `value_tuple_member` stand for.
   `delta<rolling_window<i64, 2>>(gone: 3)` rejects alike.
 
   TYPE-16e. **A list's delta: its size.** A list's delta says which
-  positions have a delta, which lost their value, and whether the list
-  grew or shrank.
+  positions have an update, which lost their value, and whether the
+  list grew or shrank.
 
   1. A list's delta, for `list<V>` and `list<V, N>` alike, has
-     `updated` for each position that has a delta (TYPE-16c), `removed`
+     `updated` for each position that has an update (TYPE-16c), `removed`
      for the positions that lost their value, and `size_modified` for the
      new size where it changed. So a fixed list can say a position became
      invalid, and a reader can tell a change of size from the loss of a
@@ -1018,7 +1040,7 @@ and the `...` of a `value_tuple_member` stand for.
      or in a struct's field leaves the child alone unless `removed`
      names it (TYPE-16i). `delta<i64?>()` sets it to null, as
      `delta<atomic<list<i64>?>>()` does. In a delta read, a null slot
-     means the child has no delta (TYPE-16c). The parent delta
+     means the child has no update (TYPE-16c). The parent delta
      names a child that lost validity in `removed` (TYPE-16i).
   3. A `delta<V>` is a value where a `delta<V?>` is expected, as a T is
      where a `T?` is (TYPE-14).
