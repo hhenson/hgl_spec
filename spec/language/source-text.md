@@ -210,16 +210,14 @@ tenor_unit = "Y" | "M" | "W" | "D" | "B" ;
   time and offset give (LEX-19). A name outside the provider's catalog or an
   offset that differs from the zone's at that instant fails with
   `date_time.zone_resolution`. A constant or a default keeps the name and
-  offset as written, and evaluating it before a run makes no such check, so
-  neither failure is a `constant.failure` (UNIT-13, UNIT-8, ERR-9). The check
-  is made where the constant is read or the default used at execution. A
-  default that is not used needs none. The statements of a test and of an
-  application are execution too (TST-3, UNIT-14). The provider selected for
-  the test or the application, which its runs use as well, checks a literal
-  there as the statement that holds it is evaluated, before the first run or
-  where there is none. It checks a constant or a default those statements
-  read likewise. Zone aliases retain their names. Provider checks do not
-  depend on the compiler's local time-zone database.
+  offset as written, and forming the constant or default makes no such check,
+  so neither failure is a `constant.failure` (UNIT-13, UNIT-8, ERR-9). The
+  same selected provider serves a test or application and its runs (TST-3,
+  UNIT-14). It checks a literal when evaluated, a constant when read and a
+  default when used, even in a statement before the first run or in a test
+  with no run. A default that is not used needs no check. Zone aliases retain
+  their names. Provider checks do not depend on the compiler's local
+  time-zone database.
 - **LEX-13.** Duration units occur once each, in descending order. Only the
   final part may have a fraction. Exact decimal scaling must yield whole
   microseconds in the duration domain. No exponent or internal whitespace is
