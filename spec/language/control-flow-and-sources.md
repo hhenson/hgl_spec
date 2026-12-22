@@ -171,10 +171,11 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   literal, an enum member, a constant (UNIT-13), or a generic value
   parameter. A `switch` is a statement and has no value.
 - **CTRL-13.** In composition the condition of an `if` is a `bool`, an
-  ordinary value or a connection (CTRL-1). A `bool?` there is read as
-  ERR-12 says: an ordinary one where the graph is built, a null failing
-  that phase (ERR-5), and a connection of one by the node that reads it,
-  which fails in a cycle that publishes a null. Any other type rejects. An `if`
+  ordinary value or a connection (CTRL-1). An ordinary `bool?` there is
+  read where the graph is built, a null failing that phase (ERR-5,
+  ERR-12). A connection of `bool?` rejects (`type.mismatch`), but where
+  a null test has proved the binding a `bool` (ERR-12). Any other type
+  rejects. An `if`
   whose value is used has the one type its branches' values have, and two
   types reject (CTRL-10). It is a connection when its condition is one or
   either branch's value is, and an ordinary value in a branch is then
@@ -377,9 +378,7 @@ fn each_field(order: Order) {
 `sized` composes one branch while the graph is built: `wide` is a `const`
 parameter. `gated` selects at runtime: its result is a connection of `f64`
 that never ticks, and is not valid, while `open` is false, though `price`
-holds a value (CTRL-13). With `open: bool?` it is accepted too, and the
-node that reads `open` fails in a cycle in which it publishes a null
-(ERR-12). In `adjusted`, `chosen` is one
+holds a value (CTRL-13). In `adjusted`, `chosen` is one
 connection after the `if`: the scaled price while `rising` holds, and the
 price otherwise. `chained` is unrolled while the graph is built, one
 multiplication for each factor, and carries `running` from pass to pass.
@@ -387,7 +386,9 @@ multiplication for each factor, and carries `running` from pass to pass.
 `Order`: in the pass for `"price"` the read is `order.price`, a connection
 of `f64`, and in the pass for `"size"` it is `order.size`, a connection of
 `i64`, each given to a `log_tick` of its own. Deliberate rejections:
-`if price { ... }`, a condition that is no `bool`; `var size = 3` then
+`if price { ... }`, a condition that is no `bool`; `gated` with
+`open: bool?`, a connection that may publish a null (`type.mismatch`,
+ERR-12); `var size = 3` then
 `size = price`, a connection assigned to a `var` that holds an ordinary
 value; `var size = 3` then `if open { size = 4 }`, an ordinary value
 chosen at runtime; `for name, price in prices { log_tick(price) }` in a

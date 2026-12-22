@@ -157,11 +157,13 @@ argument for a parameter that takes a function (SVC-3a).
   (UNIT-13). A value that
   has a type is not converted by its place: an `i64` binding where an `f64`
   is expected rejects, and its conversion is written with core's
-  `convert<T>(value)`. Two are the exception, read by the place and not
-  converted: a `result<T, error>`, a call's or a binding's, takes its
+  `convert<T>(value)`. Two ordinary values are the exception, read by
+  the place and not converted: a `result<T, error>`, a call's or a binding's, takes its
   form from the place (ERR-15), as a `result<T, E>` of another E does
   where its T is expected in a function that gives a `result<U, E>`
-  (ERR-5); and a `T?` where a T is expected is read (ERR-12). A const
+  (ERR-5); and a `T?` where a T is expected is read (ERR-12). A
+  connection is not read by its place, which takes it as ERR-15's table
+  says or rejects. A const
   expression
   uses the same syntax with required-constant semantic restrictions; it
   cannot inspect temporal values. An argument that takes its type from
@@ -228,7 +230,7 @@ argument for a parameter that takes a function (SVC-3a).
   `tuple<f64, f64>`, and `(bid, ask)[1]` is `ask` (EXPR-7). Its type is
   the tuple of the types its entries carry. Where its place expects a
   `tuple<...>`, each entry is taken as its position's type, as a field
-  takes what it is given and with the form taken where a field's is
+  takes what it is given, and rejects where a field would
   (TYPE-5, EXPR-5): in `let t: tuple<f64?, f64> = (bid, ask)` the first
   position is `bid` as an `f64?`, and its delta is a `delta<f64?>`
   (TYPE-16). An entry that is a connection of `signal` or of `signal?`
@@ -381,9 +383,9 @@ argument for a parameter that takes a function (SVC-3a).
   values of the option each is for (GEN-6), and the value at the call
   selects among them. Such an option is a generic value parameter of its
   candidates, so the value a call gives it is a compile-time constant
-  (GEN-8). The type the call's place expects selects no policy: the place
-  takes the form of the result the selected candidate gives (ERR-15).
-  Ordinary type and phase checks apply.
+  (GEN-8). An expected type cannot change that policy. Where the
+  selected policy gives no candidate whose result can supply the
+  requested type, the call rejects (GEN-5, ERR-15).
 - **EXPR-13.** Evaluate a configured binary expression in written order:
   left operand, configuration entries in their written order, then right
   operand, each once. Unary configuration precedes its operand. Preserve
