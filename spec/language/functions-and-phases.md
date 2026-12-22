@@ -8,8 +8,8 @@ a pack as a value. The native endpoint packs of FN-8 are agreed. FN-20,
 what a declaration expects of a call, is agreed. FN-21, that a parameter
 a function type writes is a plain one, is proposed. FN-22 and FN-23, how
 the alternatives of a `requires` (GEN-34) resolve against a function
-type, are proposed. The sentence of FN-3 that begins "Proposed:" is
-proposed.
+type, are proposed. FN-24, whether two anonymous functions written
+separately are one function, is proposed.
 
 ## Terms
 
@@ -176,11 +176,8 @@ Local source/native declaration matching is defined in the native chapter.
   | An input, one given in braces among them (FN-18) | It is the same endpoint. Two endpoints that hold equal values are two inputs |
   | An input left out that is never valid | The other is left out too. An input that publishes null is another |
   | A `const` argument, or a scalar argument of a lifted call | The two values are identical |
-  | A function | It is the same function with identical captures (FN-14, FN-17). One that a parameter gives on is still the function it was given |
+  | A function | It is the same function with identical captures (FN-14, FN-17). One that a parameter gives on is still the function it was given. FN-24 has two anonymous functions written separately |
   | A pack | Its entries match in order, each key and its binding (FN-8, GEN-17). Entries that a pack gives on to another call are compared as that call binds them (FN-19) |
-
-  Proposed: two anonymous functions written separately are two functions,
-  though their text is the same.
 
   Two values are identical where their types are the same and their
   contents are, down to each element and field: a set's by membership, and
@@ -1618,6 +1615,9 @@ Local source/native declaration matching is defined in the native chapter.
 - **FN-23.** Proposed: a type from a less specific alternative (FN-22)
   may select a candidate or resolve a generic where a more specific
   alternative would contradict the known input or result types.
+- **FN-24.** Proposed: for the comparison of functions in FN-3, two
+  anonymous functions written separately are two functions, though their
+  text is the same.
 
 Accepted illustration, complete module, configuration parameters (FN-18):
 
