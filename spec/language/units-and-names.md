@@ -190,11 +190,13 @@ admits one as a member name.
   calls of value functions and operators on those. It reads no parameter,
   local, temporal value, or capability. The constant has that one value
   wherever it is read, and a failure in evaluating it is a required-constant
-  failure (ERR-9). A constant is read by its name wherever an ordinary value
-  is. It is a constant expression where a `const` parameter requires one
-  (FN-1), and a compile-time constant where a generic value argument
-  (GEN-8) or a `switch` label (CTRL-12) requires one. It is referenced
-  forward as any module declaration is (UNIT-6), and its value depends on
+  failure (ERR-9). The run provider's check of a zone written in it is made
+  where a run reads the constant (LEX-12). A constant is read by its name
+  wherever an ordinary value is. It is a constant expression where a `const`
+  parameter requires one (FN-1), and a compile-time constant where a generic
+  value argument (GEN-8) or a `switch` label (CTRL-12) requires one. It is
+  referenced forward as any module declaration is (UNIT-6), and its value
+  depends on
   no constant that depends on it (`constant.cycle`). That dependence is read
   from what is written, in the expression and in the functions it calls,
   and not from what an evaluation reaches:

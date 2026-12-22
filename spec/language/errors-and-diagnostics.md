@@ -338,10 +338,12 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   Child errors follow child membership/lifetime. Earlier writes remain visible.
   A consumer that raises a retained error again (ERR-5) makes a new failure
   event, whose error keeps its first provenance.
-- **ERR-9.** Required constant failures reject where specified. Optional
-  folding of executed operations must preserve their execution-failure phase.
-  Failure during argument evaluation precedes later admission checks. Do not
-  demand cascaded diagnostics after an earlier error prevents checking.
+- **ERR-9.** Required constant failures reject where specified. The run
+  provider's check of a zone is no part of evaluating a constant or a
+  default: it fails at execution (LEX-12). Optional folding of executed
+  operations must preserve their execution-failure phase. Failure during
+  argument evaluation precedes later admission checks. Do not demand cascaded
+  diagnostics after an earlier error prevents checking.
 - **ERR-11.** Numeric policies prefer representable ordinary outcomes and
   explicit HGL errors over exception mechanisms. NaN, infinity, and an unordered
   comparison outcome are ordinary data, not execution errors or silence. Core
