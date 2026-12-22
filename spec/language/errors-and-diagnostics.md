@@ -300,8 +300,11 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
     it whole, as a node's `return` of that value is, which gives its tick
     and its delta (TIME-7). So a set equal to the one held, or an empty
     list or dictionary after an empty one, is no tick of the `T?`. The
-    first empty one ticks, as does an empty one after null (TYPE-9). An
-    equal scalar, an equal position or entry, and a second null are each
+    first empty one ticks, as does an empty one after null (TYPE-9). Each
+    position, field and entry follows TIME-7 in the same way, at every
+    depth: a `dict<i64, set<i64>>?` given an equal dictionary again does
+    not tick, for no set in it changes. An equal scalar or atomic value,
+    alone or as a position, a field or an entry, and a second null are each
     published again.
 
   A graph that needs the T gives the result or the nullable whole to a
