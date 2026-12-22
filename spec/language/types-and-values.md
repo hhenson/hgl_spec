@@ -879,11 +879,11 @@ and the `...` of a `value_tuple_member` stand for.
   grew or shrank.
 
   1. A list's delta, for `list<V>` and `list<V, N>` alike, has
-     `updated` for each position that has a delta (TYPE-16c), `removed` for the
-     positions that lost their value, and `size_modified` for the new
-     size where it changed. So a fixed list can say a position became
-     invalid, and a reader can tell a change of size from the loss
-     of a position's value alone.
+     `updated` for each position that has a delta (TYPE-16c), `removed`
+     for the positions that lost their value, and `size_modified` for the
+     new size where it changed. So a fixed list can say a position became
+     invalid, and a reader can tell a change of size from the loss of a
+     position's value alone.
   2. A delta written with a smaller `size_modified` and no `removed`
      shrinks the list.
   3. A negative `size_modified` written reduces the list by that count:
