@@ -346,11 +346,12 @@ chapter.
   valid, writing a delta that names no change contributes no tick of its
   own: by itself the write marks nothing `modified` and wakes no
   subscriber. A child can still tick in that cycle, as when a value
-  leaves a window (TYPE-11). The recording has the resulting delta, even
-  an empty one (TST-16). A struct, a tuple and a `list<V, N>` are valid
-  where a child is (TIME-9), and such a delta of one, `delta<Quote>()`,
-  sets no child and removes none: it changes no validity, and by itself
-  is never a tick.
+  leaves a window (TYPE-11). A recording of the collection has a tuple
+  for that cycle only where the collection has a delta in it, which may
+  itself name no change (TST-16). A struct, a tuple and a `list<V, N>`
+  are valid where a child is (TIME-9), and such a delta of one,
+  `delta<Quote>()`, sets no child and removes none: it changes no
+  validity, and by itself is never a tick.
   A delta that removes a valid field of a struct or a valid position of
   a tuple (TYPE-16i) and leaves a child valid ticks. One that leaves no child
   valid invalidates the struct or the tuple and is no tick, as of a
@@ -417,11 +418,15 @@ chapter.
   `alarm` or `scheduler`, not both. What may be asked of the scheduler may
   be asked of the alarm alike, and each rule on a wake that follows holds
   of both. In `start` the evaluation time is the engine time of the cycle
-  in which the graph starts (core's CAP-8), and a wake asked for there
-  with a `duration` counts from it. The root graph starts with the run. A
-  child graph that starts 2us into the run reads the run's start time plus
-  2us, as every graph in that cycle does, and its
-  `schedule(scheduler, 1us)` in `start` is due 3us into the run.
+  in which the graph starts (core's
+  [CAP-8](https://github.com/hhenson/hgl_core/blob/main/spec/capabilities.md#what-each-member-observes)),
+  and a wake asked for there with a `duration` counts from it. The root
+  graph starts with the run. A child graph that starts 2us into the run
+  reads the run's start time plus 2us, as every graph in that cycle does,
+  and its
+  `schedule(scheduler, 1us)` in `start` is due 3us into the run. Core's
+  [capability cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/capability_members.hgl)
+  check both times, in `a_branch_times_its_wake_from_each_start`.
   A wake asked for with a `duration` takes one more than zero, but
   in `start`, which takes zero too: `schedule(scheduler, 0s)` there asks
   for a wake at the start, the node's first evaluation. A duration that is
@@ -590,8 +595,9 @@ chapter.
   selected. Once the designation is empty, a publication of the key, the
   index or the collection that still selects no child leaves it as it
   is, and is quiet.
-  An index that is a connection and is outside a `list<V, N>` fails
-  the read (GEN-21b).
+  Neither holds of an index that is a connection and is outside a
+  `list<V, N>`: it fails the read in each such cycle, the one in which
+  the graph starts included (GEN-21b).
   A selection's designation can change when the key or index changes
   or becomes valid, when a dictionary entry appears or reappears,
   or when a growing list brings an index into bounds or shifts it
@@ -1295,7 +1301,7 @@ would not be valid and would get no tick in cycles 3 and 4. Conformance
 planned.
 
 Accepted illustration, complete module, a selection that starts empty
-(TIME-10):
+(TIME-10), with `modified` and `valid` as [TIME-9](#rules) declares them:
 
 ```hgl
 module examples.empty_selection

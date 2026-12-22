@@ -7532,9 +7532,11 @@ expression; group a constant expression that uses them as operand data.
   as an input (condition 2). In `at`, the indices 0 and -3 select the
   same position of a list of three, so the move between them is silent,
   and the move to 2 gives the 3.0 held there once (condition 3). In
-  `last`, the shrink moves the selection to the first position, which
-  gives the 1.0 it holds (condition 4). A tuple's position is a constant
-  (condition 6).
+  `last`, `size_modified: 1` shrinks the list to one position
+  ([TYPE-16e](types-and-values.md#agreed-temporal-shapes)), which moves
+  the selection to the first, and that gives the 1.0 it holds
+  (condition 4). A tuple's position is a constant (condition 6).
+  Conformance planned for the repeated position in `at` and for `last`.
 
   GEN-21b. **A read outside a list, and a read that fails.** A list of a
   fixed size has every position it will have, so an index that is a
