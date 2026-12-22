@@ -198,9 +198,9 @@ and the `...` of a `value_tuple_member` stand for.
   any T is given to a field of `T?`: a failure is the field's value and
   keeps its error. A field of `T?` given a `result<T, error>` or a
   `result<T?, error>` is a success's value, or null for a failure,
-  whose error is not kept. A field of T takes neither a `T?` nor a
-  result: the constructor rejects there (`type.mismatch`, ERR-12,
-  ERR-15), whether or not anything reads the field. The constructor is
+  whose error is not kept. A field of T, a T that is not nullable, takes
+  neither a `T?` nor a result: the constructor rejects there
+  (`type.mismatch`, ERR-12, ERR-15), whether or not anything reads the field. The constructor is
   no node: it reads nothing and fails
   nothing. The field's delta is that of the field's type (TYPE-16), of
   what the connection publishes in the form taken: a failure is a null

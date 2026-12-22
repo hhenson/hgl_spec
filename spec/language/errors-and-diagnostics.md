@@ -24,8 +24,8 @@ error_codes_decl = "errors", "{", [ NL ], STRING_LITERAL,
 `result_constructor`, `tag_test`, `error_constructor` and `capture_call` are
 each a `postfix_expr` of the [expression grammar](expressions-and-bindings.md):
 a call whose callee is the name written. `argument` is that grammar's call
-argument. The failure of a result read as an ordinary value is raised by
-the place the result is given (ERR-5, ERR-15). `error_codes_decl` is a `declaration` of the
+argument. The failure of an ordinary result is raised by a place that
+reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` of the
 [module grammar](units-and-names.md) and no expression (ERR-16).
 
 ## Rules
@@ -98,15 +98,16 @@ the place the result is given (ERR-5, ERR-15). `error_codes_decl` is a `declarat
   Returning Err as result data does not fail the node.
 - **ERR-6.** Brackets on an ordinary or atomic dictionary are a strict
   point-in-time read: absence fails (`value.missing_key`). Core's
-  `get(dictionary, key)` is the read that can fail and says so (ERR-15):
-  its place takes the result, whose failure has that code, or the value,
-  raising it, or a null for an absent key; a `let` that writes no type
-  holds the result. A lifted `get` gives a connection, which ERR-15's
-  table admits. No other function is the strict read. Core's
+  `get(dictionary, key)` is the read that can fail and says so (ERR-15).
+  Where it gives an ordinary value, its place takes the result, whose
+  failure has that code, or the value, raising it, or a null for an
+  absent key; a `let` that writes no type holds the result, and that
+  binding, used where a V is expected with no test, gives its value or
+  raises its error. A lifted `get` gives a connection, and so does a
+  `let` of one that writes no type: a place takes either as ERR-15's
+  table says. No other function is the strict read. Core's
   [indexing contract](https://github.com/hhenson/hgl_core/blob/main/spec/indexing-and-members.md)
   gives what `get` reads of a dictionary, and its fallback form (IDX-4).
-  An inferred immutable local that holds that result, used where a V is
-  expected with no test, gives its value or raises its error (ERR-15).
   Explicit nullable annotations follow TYPE-14; this lookup contract adds no
   null-return suppression.
 - **ERR-14.** A child of a type with children (TIME-9), `parts[i]`, is an endpoint (TIME-1),
@@ -161,12 +162,14 @@ the place the result is given (ERR-5, ERR-15). `error_codes_decl` is a `declarat
   already following the window gets `ok` of the value that left in
   the cycle, even when another reader samples it (TYPE-11).
 - **ERR-15.** A function that can fail declares `result<T, error>` as its
-  result. An ordinary value of that type takes its form from its place
-  wherever it is given (EXPR-5): what a call of the function gives, what
+  result. What its place makes of that result turns on whether it is an
+  ordinary value or a connection.
+
+  This paragraph is of an ordinary value alone. It takes its form from
+  its place wherever it is given (EXPR-5): what a call of the function gives, what
   a call of an operator, by its name or by its symbol, gives where its
   selected candidate gives `result<T, error>`, and a result value that a
-  binding holds. A connection does not: the table below is for one. A place
-  that expects T or `T?` is met by such a candidate as by one that gives T
+  binding holds. A place that expects T or `T?` is met by such a candidate as by one that gives T
   (GEN-5), so it selects no policy: the configuration does (EXPR-12), and
   the place chooses the form of the result. Where the place expects
   `result<T, error>`, or `result<T, error>?`, which takes a result as any
@@ -209,7 +212,8 @@ the place the result is given (ERR-5, ERR-15). `error_codes_decl` is a `declarat
   the read with `value.null`. A place that expects any other type
   rejects as a value of another type does (`type.mismatch`).
 
-  In composition a connection is not read. It may be a temporal
+  The rest of this rule is of a connection, in composition, which its
+  place does not read. It may be a temporal
   parameter, what a temporal or a lifted call gives (FN-6), or what a
   binding holds. With T an ordinary type that is not nullable, a place
   takes it as this table says:
@@ -231,9 +235,18 @@ the place the result is given (ERR-5, ERR-15). `error_codes_decl` is a `declarat
   The places are an argument of a temporal or a lifted call, one that a
   pack or a `capture` passes on among them; a binding that writes a
   type, and an assignment to a place that has one; a graph's return; a
-  field or an entry (TYPE-5, EXPR-8, EXPR-9); what a member or an index
-  is read from; and a condition or a selector (CTRL-13, CTRL-15). A comparison with `null` takes the nullable. A
-  `let` that writes no type holds the connection whole.
+  field or an entry (TYPE-5, EXPR-8, EXPR-9); a condition or a selector
+  (CTRL-13, CTRL-15); and what a member or an index is computed from, a
+  result or the nullable of an atomic payload (EXPR-7). A comparison with
+  `null` takes the nullable. A `let` that writes no type holds the
+  connection whole.
+
+  Selecting a structural child through a nullable, `quote.bid` of a
+  connection of `Quote?`, is no such place: it asks for no `Quote` and
+  reads no payload. The child is a connection of its own type and may be
+  given on while the nullable holds null; a value read through that null
+  still fails (TIME-9). `.value` and `.error` are the result's own, and
+  each needs its tag fact (ERR-3).
 
   What the place takes ticks in each cycle in which the connection given
   ticks, and is valid while that one is. So a failure taken as a `T?` is
@@ -467,7 +480,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | type | `enum.duplicate_value` | Two members of an enum share a number (TYPE-7); later member |
 | type | `enum.overflow` | Unnumbered member follows the largest `i64` (TYPE-7); member |
 | type | `enum.duplicate_member` | Two members of an enum share a name (TYPE-7); later name |
-| type | `type.mismatch` | Value's type is not the type its place expects, nor a `T?` the place reads (ERR-12) or a result whose form it takes (ERR-5, ERR-15); a connection of a `T?` or of a `result<T, error>` where a connection of T is expected, or another that ERR-15's table rejects, where no operator's candidates are selected among (GEN-5): an annotation, a `var`, a result, an operand, an element, an argument (EXPR-5); `null` written where the type has no `?` (TYPE-14), but as the default of a `signal` input, which is admitted (TYPE-12, UNIT-8), and as the argument of an optional `signal` input, which is omission (UNIT-8); a `return` that does not fit its function (FN-7), a value among them where a `ref` result takes an endpoint (FN-16); a list of another length than the size expected (TYPE-10); in the trace given to a parameter or a pack entry of `signal`, a cell that is not `true` or `_`, and the trace itself where it is not written out (TST-5); a `for` or loop form with the wrong number of names, two names over a range included, or a value after `in` of no iterable type (CTRL-12, EXPR-16, EXPR-17); value |
+| type | `type.mismatch` | Value's type is not the type its place expects, nor a `T?` the place reads (ERR-12) or a result whose form it takes (ERR-5, ERR-15); a connection that ERR-15's table rejects, its T not nullable, where no operator's candidates are selected among (GEN-5), a `result<T, error>` given to a `result<T, error>?` being taken whole and no such one: an annotation, a `var`, a result, an operand, an element, an argument (EXPR-5); `null` written where the type has no `?` (TYPE-14), but as the default of a `signal` input, which is admitted (TYPE-12, UNIT-8), and as the argument of an optional `signal` input, which is omission (UNIT-8); a `return` that does not fit its function (FN-7), a value among them where a `ref` result takes an endpoint (FN-16); a list of another length than the size expected (TYPE-10); in the trace given to a parameter or a pack entry of `signal`, a cell that is not `true` or `_`, and the trace itself where it is not written out (TST-5); a `for` or loop form with the wrong number of names, two names over a range included, or a value after `in` of no iterable type (CTRL-12, EXPR-16, EXPR-17); value |
 | type | `null.context_type` | `null` where nothing gives it a type (TYPE-14); the literal |
 | type | `sequence.context_type` | Sequence whose entries give no type, where none is expected (EXPR-9), among them a part of an argument that decides no generic parameter (GEN-2b); the sequence |
 | type | `dict.duplicate_key` | Two keys of a dictionary written as pairs are the same constant (EXPR-9); the later key |
@@ -673,9 +686,9 @@ permits the read (TIME-1, TIME-9, FN-16).
 | `binding.value` | A binding proved a success | The T | `result.required_variant` |
 | `binding.error` | A binding proved a failure | The E | `result.required_variant` |
 | `outcome` where `result<T, error>` or `result<T, error>?` is expected, or bound by a `let` that writes no type | A `result<T, error>`: what a call gives whose function, or whose operator's selected candidate, gives one, or what a binding holds (ERR-15) | The result itself | None |
-| `outcome` where T is expected, an operand among them | An ordinary value, the same, or in a function that gives a `result<U, E>` a `result<T, E>` (ERR-5) | The T; a failure is raised: it leaves a function that gives a result as its failure, fails the node in a `when` and the source in its body, fails the phase of a lifecycle hook, of a graph's building, and of a test's or an application's statements, and is an execution failure in any other value function | `result.propagation_type` |
-| `outcome` where `T?` is expected, compared with `null` among them where T is not nullable | The same | The T, or null for a failure | None |
-| A connection where a connection of another of these types is expected | A T, a `T?`, a `result<T, error>` or a `result<T?, error>`, in composition | As ERR-15's table has it; nothing is raised | `type.mismatch`; for an operator, `operator.no_candidate` where no candidate is left |
+| `outcome` where T is expected, an operand among them | An ordinary `result<T, error>`, or in a function that gives a `result<U, E>` an ordinary `result<T, E>` (ERR-5) | The T; a failure is raised: it leaves a function that gives a result as its failure, fails the node in a `when` and the source in its body, fails the phase of a lifecycle hook, of a graph's building, and of a test's or an application's statements, and is an execution failure in any other value function | `result.propagation_type` |
+| `outcome` where `T?` is expected, compared with `null` among them where T is not nullable | An ordinary `result<T, error>` | The T, or null for a failure | None |
+| A connection where a connection of another of these types is expected | A T, a `T?`, a `result<T, error>` or a `result<T?, error>`, in composition, T not nullable | As ERR-15's table has it; nothing is read or raised | `type.mismatch`; for an operator, `operator.no_candidate` where no candidate is left |
 | `parts[i]` where `result<T, error>` is expected | A child of a type with children read when it runs (ERR-14) | `ok` of its value; `err` coded `value.unset_read` for a child that is not valid | None |
 | `delta_value(x)` where `result<delta<T>, error>` is expected | An endpoint (ERR-14) | `ok` of the delta; `err` coded `value.unset_read` where the endpoint has no delta in the cycle | None |
 | `removed_value(x)` | A window, where `result<V, error>` is expected (ERR-14) | `err` coded `value.unset_read` at a sample or where no value left, otherwise `ok` of the value that left | `payload.unguarded` elsewhere |
@@ -1005,13 +1018,13 @@ executable conformance is planned.
   `value.null`, an execution failure raised as a result's failure is
   (ERR-5). A connection of `T?` is not read so: it rejects at each place
   of ERR-15 that expects a connection of T, though no null would ever be
-  published. A child of a nullable that has children is TIME-9's. An
-  immutable nullable parameter or local
-  may be tested directly against null: that same binding is a T on paths
-  proving a non-null value, including after a terminating null branch: its
-  read there does not fail, and it is given there as a T. A `null` written where a T is expected
-  rejects (TYPE-14). A null test establishes value presence, not temporal input
-  validity.
+  published. A structural child selected through a nullable is a
+  connection of its own, and no such place (ERR-15, TIME-9). An immutable
+  nullable parameter or local may be tested directly against null: that
+  same binding is a T on paths proving a non-null value, including after
+  a terminating null branch. Its read there does not fail, and it is given
+  there as a T. A `null` written where a T is expected rejects (TYPE-14).
+  A null test establishes value presence, not temporal input validity.
 
 The accepted `value_or_zero` example in [types and values](types-and-values.md)
 uses this refinement. Accepted fragments, reads that may fail:

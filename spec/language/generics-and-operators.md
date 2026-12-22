@@ -51,7 +51,7 @@ first uses it.
 | Option | What a call gives by name beyond the operator's parameters: a generic value parameter, which can select among candidates, or a parameter a candidate declares of its own, in its braces or in its parentheses. The call writes it in braces after the callee or after a symbol, `opt{fast: true}(1)`, `a /{zero: .ieee} b`, or, but for one declared in braces, as a named argument, `ratio(a, b, zero: .error)` | GEN-6, GEN-8, FN-18, EXPR-10, EXPR-14 |
 | Condition | A `requires` clause, or a term of one: an operator's, a candidate's, a function's or a struct's | GEN-3 |
 | Widened | Of an argument taken as a wider type than its own: a T as `T?`, a delta as the delta of the nullable, a tuple of its positions' deltas as the tuple's delta, a struct as one it inherits from, any value as `any` | TYPE-14, TYPE-16, TYPE-3, TYPE-8 |
-| Read | Of an ordinary `T?` given where a T is expected, or an ordinary `result<T, error>` given where a T or a `T?` is: its value is taken. A null fails the read; a failure is raised or, as a `T?`, is null. A connection of a result taken as a nullable counts as a read too, the one that a connection has | ERR-12, ERR-15 |
+| Read | Of an ordinary `T?` given where a T is expected, or an ordinary `result<T, error>` given where a T or a `T?` is: its value is taken. A null fails the read; a failure is raised or, as a `T?`, is null. R1 counts a connection of a result taken as a nullable with the reads, though no payload is read where the graph is built | ERR-12, ERR-15 |
 | Whole | Of a `T?` or a `result<T, error>` operand: given as it is, and not read | ERR-12, ERR-15 |
 | Integer literal | `1`: an `i64`, or an `f64` where its place expects one. Taking it as an `f64` is no widening: that word is for the five widenings above | EXPR-5 |
 | Inline sequence literal | Brackets written where the value is used, `[8, 13]`: a list, or a set or a dictionary where the place expects one | EXPR-9 |
@@ -1514,9 +1514,12 @@ expression; group a constant expression that uses them as operand data.
      requested T the same way, and its result is read there (ERR-12).
   3. Where the candidate's call gives a connection, the candidate being
      temporal or lifted, its result meets the request as ERR-15's table
-     has a connection taken. One that gives `T?` or `result<T, error>`
-     meets no request for a T. One that gives a T meets a request for
-     `result<T, error>`. The request changes no option (EXPR-12).
+     has a connection taken. With T not nullable, one that gives `T?`,
+     `result<T, error>` or `result<T?, error>` meets no request for a
+     T; one that gives either result meets a request for `T?`, so a
+     `result<i64?, error>` meets an `i64?`; and one that gives a T
+     meets a request for `T?` or `result<T, error>`. The request changes
+     no option (EXPR-12).
   4. Where the operator declares `result<T, error>` and the candidate
      guarantees its T (GEN-6), the candidate meets a request for the
      complete result: the call gives a success containing the
@@ -1592,7 +1595,8 @@ expression; group a constant expression that uses them as operand data.
   | --- | --- |
   | As the type it is. A list of a fixed size fits a declared sized list pattern, `list<T, N>`, and a declared unsized one, `list<T>`, alike; a parameter an argument decided takes that type alone | TYPE-10, GEN-2b |
   | Widened: to a `T?`; a delta's, to the delta of the nullable; a `tuple<delta<A>?, delta<B>?>`, to the `delta<tuple<A, B>>`; to a struct its type inherits from; to `any`. These five are the widenings R5 compares | TYPE-14, TYPE-16, TYPE-3, TYPE-8 |
-  | Read: an ordinary `T?` as its T; an ordinary `result<T, error>` as its T or its `T?`; a connection of `result<T, error>` or of `result<T?, error>` as a `T?`; a read that is checked when it runs, in the form the parameter expects | ERR-12, ERR-15, ERR-14 |
+  | Read: an ordinary `T?` as its T; an ordinary `result<T, error>` as its T or its `T?`; a read that is checked when it runs, in the form the parameter expects | ERR-12, ERR-15, ERR-14 |
+  | Taken as a nullable: a connection of `result<T, error>` or of `result<T?, error>`, to a `T?`, T not nullable. No payload is read; R1 counts it with the reads | ERR-15 |
   | Made a success: a connection of T, to a `result<T, error>`. This is none of the five widenings | ERR-15 |
   | From its parameter's type: a literal, a constructor, an enum member written `.member`, or a tuple or a collection written out, which the expected type contextualizes. An integer literal so fits an `f64` (R3) | EXPR-5, EXPR-8, EXPR-9, TYPE-5, TYPE-7 |
   | In composition, a connection given to a value candidate, as lifting passes it: its value, an `atomic<S>` as its S, a window as the list it reads as | FN-6, FN-11, FN-12, TYPE-9, TYPE-11 |
@@ -1752,6 +1756,8 @@ expression; group a constant expression that uses them as operand data.
   2. An operand whose read is checked when it runs takes its form as a
      `result` does (ERR-14), and is counted as one.
   3. The count is of the whole call.
+  4. A connection of a result taken as a nullable is counted as one,
+     though its payload is not read where the graph is built (ERR-15).
 
   Accepted illustration, complete module:
 
@@ -2195,7 +2201,8 @@ expression; group a constant expression that uses them as operand data.
      whose parameter takes it only by one.
   3. Nothing else is a widening here: not a sized list an unsized
      pattern takes (R6), an integer literal taken as an `f64` (R3, R7),
-     or an operand that is read (R1, R4).
+     an operand that is read (R1, R4), or a connection of a result taken
+     as a nullable (R1).
   4. This stands before R6, whatever in either candidate is concrete.
   5. GEN-5e says how the arguments are compared, and when the call is
      ambiguous here.
