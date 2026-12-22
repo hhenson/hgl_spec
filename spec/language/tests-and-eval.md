@@ -118,8 +118,9 @@ is written, the run's (RUN-6).
   locate later publications. Trailing placeholders have no effect, in an
   input and in an expectation alike: `[1, _, _]` is `[1]`. An input
   with only placeholders supplies an empty replay, just like `[]`. A dense
-  result spans run start through its last recorded delta (TST-16), with `_`
-  for each cycle that has no tuple. A recorded delta that names no change is
+  result has one cell for each smallest step from run start through its last
+  recorded delta (TST-16), with `_` at each step that has no tuple, whether a
+  cycle ran there or not. A recorded delta that names no change is
   no placeholder, and is not dropped at the end. A recording with no tuple
   yields `[]`.
 
@@ -136,11 +137,13 @@ is written, the run's (RUN-6).
   parameters receive contextually typed publication traces. A trace is an
   argument of that call and of no call inside it. The eval's configuration,
   `eval{length: 4s} target(...)`, is the run's (RUN-6). A trace written
-  out is dense, `[7, _, 9]`, or timed, `[0s: 7, 2s: 9]`. Each cell is one
-  cycle's publication, written as a `return` is (TIME-7), with T its
-  parameter's type for an input and the target's result type for an
-  expectation: a T, published whole, or a `delta<T>` (TYPE-16), published
-  as that change. A list, a tuple, a struct and a dictionary are each
+  out is dense, `[7, _, 9]`, or timed, `[0s: 7, 2s: 9]`. Except for a
+  signal, a cell other than `_` is a T or a `delta<T>` (TYPE-16), written
+  as a `return` is (TIME-7). In an input T is the parameter's type, and the
+  cell supplies one cycle's publication: a T, published whole, or a
+  `delta<T>`, published as that change. In an expectation T is the target's
+  result type, and the cell publishes nothing: it tests the tuple recorded
+  at its time (TST-16). A list, a tuple, a struct and a dictionary are each
   written either way: `Quote(bid: 1.0, ask: 2.0)` or
   `delta<Quote>(ask: 3.0)`. Where T publishes whole, as a scalar does, the
   two spellings produce the same publication: for a nullable scalar a cell
@@ -165,22 +168,21 @@ is written, the run's (RUN-6).
   In an input `_` is no publication. An input's cell that is a delta naming
   no change is a tick only where it makes the value valid, as such a
   `return` is (TIME-7): given to a valid input it wakes no reader.
-  In an expectation `_` means that the recording has no tuple for that
-  cycle (TST-16), whether the result ticked in it or not. A cycle that only
+  In an expectation `_` means that the recording has no tuple there
+  (TST-16), whether the result ticked then or not. A cycle that only
   writes a delta naming no change to a valid result is no tick, so it is
-  `_`. A cell that is such a delta matches only a tuple whose delta names
-  no change, and never a cycle with no tuple. An expectation's cell
-  written as a `delta<T>` is compared with the delta its tuple holds, and
-  one written as a T with the value the result holds once its cycle has
-  published.
+  `_`. Every other cell requires a tuple, one that is a delta naming no
+  change included. A cell written as a `delta<T>` is compared with the
+  delta its tuple holds, and one written as a T with the value the result
+  holds at the end of that cycle.
 - **TST-7.** A timed trace is an ordered list of (time, value) pairs, written
   `[0s: 7, 2s: 9]` using EXPR-9. A one-entry trace still has one pair. A
-  dense trace uses one cell per cycle, as in `[7, _, 9]`. Timed entries use
-  duration offsets from run start or absolute datetime keys. Keys strictly increase; no `_` occurs
-  in timed traces. Within one eval all inputs and expectation use the same
+  dense trace uses one cell per smallest step (TST-6), as in `[7, _, 9]`.
+  Timed entries use duration offsets from run start or absolute datetime
+  keys. Keys strictly increase; no `_` occurs in timed traces. Within one eval all inputs and expectation use the same
   dense/timed style. A timed expectation has one entry for each tuple that
   the recording holds (TST-16), at its time, a tuple whose delta names no
-  change included. A cycle with no tuple has no entry.
+  change included, and no other entry.
 - **TST-8.** Eval is a run (RUN-4) of an entry made for it, in simulation
   (RUN-3). Core's
   [eval contract](https://github.com/hhenson/hgl_core/blob/main/spec/testing-and-eval.md)
@@ -214,13 +216,16 @@ is written, the run's (RUN-6).
   the result has a delta, and none for any other cycle (core's CRUN-8 and
   [CEVAL-4](https://github.com/hhenson/hgl_core/blob/main/spec/testing-and-eval.md)).
   A window that ticks with no delta, at a sample or where a value only
-  leaves one of a duration (TYPE-11), gives no tuple: its trace holds its
-  arrivals. A parent that ticks for such a child has a delta with no update
-  for it (CTRL-2, ERR-14). That delta gives a tuple, even where it names no
-  change. The trace is an eval's, bound or not. A sequence written where
-  a `const fn` takes an argument is the list it is written as: `ticks([(@2026-01-01T00:00:00Z, 7)])`
-  gives `ticks` one tuple. The parameter is written with that type, and
-  what the function returns is ordinary data.
+  leaves one of a duration (TYPE-11), gives no tuple. Its trace holds only
+  the arrivals that give the recorded result a delta. A result that joins a
+  window in the cycle in which a value arrives samples it: the trace omits
+  that value, though the window's producer published it then. A parent that
+  ticks for such a child has a delta with no update for it (CTRL-2, ERR-14).
+  That delta gives a tuple, even where it names no change. The trace is an eval's, bound or not. A sequence written where
+  a `const fn` takes an argument is the list it is written as:
+  `ticks([(@2026-01-01T00:00:00Z, 7)])` gives `ticks` one tuple. The
+  parameter is written with that type, and what the function returns is
+  ordinary data.
 - **TST-17.** An integration test, `integration_test name { ... }`, is a
   named test that may run in real time: beside `eval` it writes
   `run call` (RUN-3), whose value is the run's output as an eval's
@@ -609,7 +614,9 @@ it, and its delta names no updated key, so its recording has two:
 
 `unchanged` writes a delta naming no change in both cycles. The first makes
 the dictionary valid, and is recorded. The second is no tick (TIME-7), and
-is not. Conformance source is planned, not supplied by this example.
+is not. The dense dictionary trace has a cell at 1us and at 2us, though no
+cycle need run then (TST-6). Conformance source is planned, not supplied by
+this example.
 
 Deliberate rejection, complete module, value code in a test (TST-3):
 
