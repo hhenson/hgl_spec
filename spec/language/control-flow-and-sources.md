@@ -214,10 +214,19 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   an ordinary value that is the branch's result, a constant wired in that
   graph (FN-3). A connection wired outside the `if` that only holds its
   value publishes nothing by being selected, a constant's among them.
-  A selection written in the branch, as `prices["ask"]`, starts with it:
-  it first designates its child then, and its tick for a child that holds
-  a value passes (TIME-10). A selection wired outside the `if` has its
-  designation already, and gives no tick by being selected here.
+  A selection written in the branch, as `prices["ask"]`, or a `ref` result
+  of a node in it, starts with it: it first designates its endpoint then,
+  and its tick for an endpoint that holds a value passes (TIME-10). One
+  wired outside the `if` that only holds its designation gives no tick by
+  being selected here.
+  A window that the result is, or holds at any depth, is no exception:
+  what TYPE-11 says of the sample that a branch's result carries to a
+  reader outside, or that a selection of the `if` gives one, is of the
+  default. With `false` that reader reads the values held at once with no
+  sample, and an arrival passes once with its own delta, in the cycle of
+  the selection too. A node in the branch that takes a window samples it
+  as it starts (CTRL-2), and a window made in the branch ticks as it
+  publishes.
   An `if` that gives nothing outside its branches takes the option with no
   effect: there is no result to sample, and its branches start as they do
   with no option. `if{tick_on_change: true}` is the `if` with no option.
@@ -232,8 +241,7 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   hold none wakes nobody. Where the branches give a value, as
   a price, a `signal` parameter given the `if`'s connection ticks where
   that connection does (TYPE-12): at a sample, and not at a quiet
-  selection. The option changes neither the sample of a
-  window (TYPE-11), nor the ticks of a `ref` result (TIME-10).
+  selection.
   The option is for an `if` in composition whose condition is a
   connection. With a wiring-time condition, and in a value function or a
   hook, it rejects, `true` included. Its value is a `bool` fixed when the
@@ -659,6 +667,105 @@ wiring-time condition. The option rejects then on any `if` of a value
 function or a hook, `if{tick_on_change: false} valid(price)` in `screen`
 among them. `if{tick_on_change: ticks} side` with a parameter
 `const ticks: bool` is accepted. Conformance planned.
+
+Accepted illustration, complete module, a window that a branch gives
+(CTRL-13, TYPE-11):
+
+```hgl
+module examples.branch_window
+
+struct Quote {
+    bid: i64
+    prices: rolling_window<i64, 3, 1>
+}
+
+fn keep(price: i64) -> rolling_window<i64, 3, 1> {
+    when { return price }
+}
+
+fn quote(side: bool, a: Quote, b: Quote) -> Quote {
+    if side { a } else { b }
+}
+
+fn quiet_quote(side: bool, a: Quote, b: Quote) -> Quote {
+    if{tick_on_change: false} side { a } else { b }
+}
+
+fn read_quote(step: i64, quote: Quote) -> tuple<i64, list<i64>> {
+    when modified(step) && valid(quote.bid) && all_valid(quote.prices) {
+        return (quote.bid, quote.prices)
+    }
+}
+
+fn change(quote: Quote) -> tuple<i64?, i64?> {
+    when modified(quote) {
+        return (delta_value(quote).bid, delta_value(quote).prices)
+    }
+}
+
+fn quiet_changes(side: bool, bid_a: i64, price_a: i64, bid_b: i64, price_b: i64) -> tuple<i64?, i64?> {
+    let a = Quote(bid: bid_a, prices: keep(price_a))
+    let b = Quote(bid: bid_b, prices: keep(price_b))
+    return change(quiet_quote(side, a, b))
+}
+
+fn arrival(prices: rolling_window<i64, 3, 1>) -> i64? {
+    when modified(prices) { return delta_value(prices) }
+}
+
+fn sampled(side: bool, x: i64, y: i64) -> i64? {
+    let a = keep(x)
+    let b = keep(y)
+    return arrival(if side { a } else { b })
+}
+
+fn quiet(side: bool, x: i64, y: i64) -> i64? {
+    let a = keep(x)
+    let b = keep(y)
+    return arrival(if{tick_on_change: false} side { a } else { b })
+}
+
+fn read_inside(side: bool, x: i64, y: i64) -> i64? {
+    let a = keep(x)
+    let b = keep(y)
+    if{tick_on_change: false} side { arrival(a) } else { arrival(b) }
+}
+
+fn made_inside(side: bool, x: i64, y: i64) -> i64? {
+    return arrival(if{tick_on_change: false} side { keep(x) } else { keep(y) })
+}
+```
+
+`a` and `b` are made outside the `if`. In the first cycle `a` publishes a
+`bid` of 7 and a price of 1, and `b` a `bid` of 9 and a price of 5. In the
+third a price of 6 arrives at `b`. `side` publishes true and then false,
+and `step` ticks in every cycle. `read_quote` gives the same for both
+functions. `change` gives the `bid` and the `prices` of the delta, `_`
+where it does not run:
+
+| Cycle | Event | Read of either | `change` of `quote` | `change` of `quiet_quote` |
+| --- | --- | --- | --- | --- |
+| 1 | `a` selected, both publish | `(7, [1])` | `(7, null)` | `(7, 1)` |
+| 2 | `b` selected, both quiet | `(9, [5])` | `(9, null)` | `_` |
+| 3 | 6 arrives at `b` | `(9, [5, 6])` | `(null, 6)` | `(null, 6)` |
+
+The sample of `quote` has the 9 held and no arrival for the window. The
+reader of `quiet_quote` sleeps in the second cycle. Where the 6 arrives in
+the second cycle instead, both read `(9, [5, 6])` there; `change` of
+`quote` gives `(9, null)`, the arrival being part of the sample, and
+`change` of `quiet_quote` gives `(null, 6)`, the arrival alone.
+
+A window alone is the same. With `side: [true, false, _]`, `x: [1, _, _]`
+and `y: [5, _, 6]`:
+
+| Function | Result | Why |
+| --- | --- | --- |
+| `sampled` | `[null, null, 6]` | Each selection samples the window |
+| `quiet` | `[1, _, 6]` | The selection of `b` is quiet, and each arrival passes once |
+| `read_inside` | `[null, null, 6]` | A node in the branch samples its window as it starts (CTRL-2), and what it publishes passes |
+| `made_inside` | `[1, 5, 6]` | The window made in the branch publishes as it starts: an arrival (TYPE-11) |
+
+Conformance planned.
 
 Accepted illustration, complete module, the delta of an input as its
 branch starts (CTRL-2):
