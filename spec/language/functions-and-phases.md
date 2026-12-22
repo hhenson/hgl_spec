@@ -131,20 +131,21 @@ Local source/native declaration matching is defined in the native chapter.
   once, in the order written: every statement, each branch of a temporal
   `if`, each case of a temporal `switch`, and the body of a graph function
   given to an operator that makes children, core's `map` among them (CTRL-2,
-  CTRL-7). A node or a value function given there is another matter: wiring
-  lays out one node of the child, lifted for a value function (FN-6, FN-17a),
-  and runs none of its body. That runs in evaluation, on the child's inputs,
-  and not at all where no child is made. Wiring evaluates a graph's body
-  whether or not the branch is ever selected or the child ever made, and a
-  failure there ends the application at startup (RUN-4). Nothing ordinary is
-  evaluated again while the program runs: a child that starts is made from
-  what wiring laid out, and has the same nodes and the same configuration
-  each time it starts and for each member. Where these chapters say that an
-  ordinary value is evaluated, fixed, read or known where or when a graph is
-  built, or that a loop is unrolled or a branch composed there, they mean in
-  wiring. Where they say that a child or a client is built while the run is
-  under way (SVC-4, SVC-9, SVC-55), they mean that its nodes are made and
-  started then, from that wiring.
+  CTRL-7). Where a node or a value function is given there, wiring lays out
+  the node, or lifts the value function to one (FN-6, FN-17a), without
+  running its body. The lifted function runs in evaluation on the child's
+  inputs. A node starts, evaluates and stops as usual (TIME-5). Neither runs
+  where no child is made. Wiring evaluates a graph's body whether or not the
+  branch is ever selected or the child ever made, and a failure there ends
+  the application at startup (RUN-4). Nothing ordinary is evaluated again
+  while the program runs: a child that starts is made from what wiring laid
+  out, and has the same nodes and the same configuration each time it starts
+  and for each member. Where these chapters say that an ordinary value is
+  evaluated, fixed, read or known where or when a graph is built, or that a
+  loop is unrolled or a branch composed there, they mean in wiring. Where
+  they say that a child or a client is built while the run is under way
+  (SVC-4, SVC-9, SVC-55), they mean that its nodes are made and started then,
+  from that wiring.
 
   The condition of an `if`, the selector of a `switch` and what a `for`
   loops over, where each is an ordinary value, are evaluated so too, and
