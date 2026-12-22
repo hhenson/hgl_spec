@@ -18,7 +18,9 @@ statement = local_decl | assignment | return_statement | expression
           | switch_statement | assert_statement | output_assignment
           | status_assignment ;
 return_statement = "return", [ expression ] ;
-if_expression = "if", expression, block, [ "else", ( block | if_expression ) ] ;
+if_expression = "if", [ if_option ], expression, block,
+                [ "else", ( block | if_expression ) ] ;
+if_option = "{", "tick_on_change", ":", expression, [ "," ], "}" ;
 for_statement = "for", iteration_pattern, "in", iterable, block ;
 iteration_pattern = IDENTIFIER, [ ",", IDENTIFIER ] ;
 while_statement = "while", [ expression ], block ;
@@ -34,7 +36,7 @@ Case labels delimit case bodies; a case has no scope of its own (UNIT-12).
 Function/phase rules reject misplaced hooks
 or statements even where this common block grammar can recognize them.
 CTRL-9 places the opening brace of an `if`, `for`, `switch`, `when`, or
-`while` body.
+`while` body, and the option of an `if`.
 `output_assignment` and `status_assignment` are in
 [services and adaptors](services-and-adaptors.md), and each is a
 statement of an adaptor's body alone (SVC-10, SVC-49).
@@ -126,8 +128,12 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   changes no pass. Conditions inside a loop retain their own
   phase rules.
 - **CTRL-9.** After `if`, `for`, `switch`, `when`, or `while`, the first `{`
-  outside parentheses, brackets, and a symbol operator's configuration
-  (EXPR-10) opens the body. The expression before it is the condition of an
+  outside parentheses, brackets, a symbol operator's configuration
+  (EXPR-10), and the option of an `if` opens the body. A brace that is the
+  next token after `if` and holds a named entry is that option (CTRL-13);
+  spaces may stand between. Any other brace there opens the body, and the
+  `if` has no condition. The `if` of an `else if` carries an option of its
+  own. The expression before it is the condition of an
   `if`, `when`, or `while`, the sequence of a `for`, or the selector of a
   `switch`; `when` and `while` may have none. An expression there that
   contains any other brace is parenthesized. A configured call of a named
@@ -195,15 +201,36 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   window. A publication of the result in that cycle and the sample are one
   tick. A repeated equal condition keeps the branch selected and adds no
   sample.
+  `if{tick_on_change: false}` leaves out that sample and nothing else. The
+  selected result is read at once, but its selection gives no tick and no
+  wake. A publication of the result passes once, in the cycle of the
+  selection as in any later one, with an equal value too, and with its own
+  delta unchanged: where a list publishes one position, that position.
+  What the branch's child graph publishes as it starts is such a
+  publication, each time it starts: what a node of it gives (CTRL-2), and
+  an ordinary value that is the branch's result, a constant wired in that
+  graph (FN-3). A connection wired outside the `if` that only holds its
+  value publishes nothing by being selected, a constant's among them.
+  An `if` that gives nothing outside its branches takes the option with no
+  effect: there is no result to sample, and its branches start as they do
+  with no option. `if{tick_on_change: true}` is the `if` with no option.
   Each `if` controls its own sample alone. Where a branch's result is the
   value of another `if`, as with `else if`, a tick of that value, its
-  sample included, passes through the outer `if` once.
-  A change from a result that holds a value to one
+  sample included, passes through the outer `if` once, whatever the outer
+  option.
+  With either setting, a change from a result that holds a value to one
   that holds none wakes the active readers with no tick (TIME-3), even
   where the value lost never ticked. A change between two results that
-  hold none wakes nobody. This changes neither the sample of a
+  hold none wakes nobody. The option changes neither the sample of a
   window (TYPE-11), nor what a `signal` gives (TYPE-12), nor the ticks of
   a `ref` result (TIME-10).
+  The option is for an `if` in composition whose condition is a
+  connection. With a wiring-time condition, and in a value function or a
+  hook, it rejects, `true` included. Its value is a `bool` fixed when the
+  graph is built, as the argument of a `const` parameter is (FN-1): a
+  literal or a `const` parameter of the graph, for example. Another type
+  there rejects, and so does a connection (FN-3). The condition is checked
+  as it is with no option.
   With no `else`, under a temporal condition it is a connection
   of `T` that never ticks, and is not valid, while the condition is false
   (CTRL-3): `T`, not `T?`. Under a wiring-time condition a branch that is an
@@ -230,13 +257,14 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   selected the place is what that path leaves it, another branch or the
   statements that follow (GEN-21). Such a `var` and such a result each
   follow the binding selected as the `if`'s value follows its branch's
-  result, with the same sample (CTRL-13).
+  result, with the same sample and under the same option (CTRL-13).
 - **CTRL-15.** In composition a `switch` over an ordinary value composes the
   one case selected, and over a connection each case is a child graph
   selected at runtime. The selector is a `bool`, `i64`, `str`, or enum value
   and each label a constant (CTRL-12); a case's assignments and returns
   follow CTRL-14, and over a connection what they give follows the case
-  selected as a temporal `if`'s value follows its branch (CTRL-13).
+  selected as the value of a temporal `if` with no option follows its
+  branch (CTRL-13). A `switch` takes no option.
   A `for` is unrolled (CTRL-7). Over an ordinary list or set
   (`for item in items`), or an ordinary dictionary
   (`for key, value in entries`), a `for` composes its body once for each
@@ -333,6 +361,7 @@ list, `step` a function in scope, and `scaled` a value function with signature
 | `when ({ ready }) { step() }` | The block `{ ready }` is the condition |
 | `if ready { step() }` | Condition `ready` |
 | `if ({ ready }) { step() }` | The block `{ ready }` is the condition |
+| `if{tick_on_change: false} ready { step() }` | The option, then the condition `ready`, here a connection in a graph (CTRL-13) |
 | `for item in items { step() }` | Sequence `items` |
 | `if (scaled{by: 1}(1)) == 1 { step() }` | The named configured call is parenthesized (EXPR-10) |
 
@@ -340,7 +369,11 @@ Deliberate rejections, in parsing: `when { ready } { step() }`, where the
 first block is the body, so a second statement follows on its line (LEX-6);
 `if { ready } { step() }`, which has no condition before its first `{`;
 and `if scaled{by: 1}(1) == 1 { step() }`, whose named configured call
-is not parenthesized (EXPR-10).
+is not parenthesized (EXPR-10). In parsing too, for the option of an `if`:
+`if{} ready { step() }`, which has no entry;
+`if{sample: false} ready { step() }`, an unknown name; and
+`if{tick_on_change: false, tick_on_change: false} ready { step() }`, a
+second entry.
 
 Accepted illustration, complete module:
 
@@ -459,8 +492,16 @@ fn quote(side: bool, bid: i64, ask: i64) -> i64 {
     if side { bid } else { ask }
 }
 
+fn quiet_quote(side: bool, bid: i64, ask: i64) -> i64 {
+    if{tick_on_change: false} side { bid } else { ask }
+}
+
 fn one_bid(side: bool, bid: i64) -> i64 {
     if side { bid } else { bid }
+}
+
+fn quiet_or_none(side: bool, bid: i64) -> i64 {
+    if{tick_on_change: false} side { bid } else { -1 }
 }
 
 fn changes(values: list<i64>) -> list<i64> {
@@ -469,6 +510,18 @@ fn changes(values: list<i64>) -> list<i64> {
 
 fn book(side: bool, bids: list<i64>, asks: list<i64>) -> list<i64> {
     return changes(if side { bids } else { asks })
+}
+
+fn quiet_book(side: bool, bids: list<i64>, asks: list<i64>) -> list<i64> {
+    return changes(if{tick_on_change: false} side { bids } else { asks })
+}
+
+fn outer_quiet(a: bool, b: bool, x: i64, y: i64, z: i64) -> i64 {
+    if{tick_on_change: false} a { x } else if b { y } else { z }
+}
+
+fn both_quiet(a: bool, b: bool, x: i64, y: i64, z: i64) -> i64 {
+    if{tick_on_change: false} a { x } else if{tick_on_change: false} b { y } else { z }
 }
 
 fn screen(step: i64, price: i64) -> i64 {
@@ -493,26 +546,27 @@ A quiet change of branch. `side` publishes true, false, nothing, false,
 nothing, nothing; `bid` 7 in the first cycle and 8 in the last; `ask` 9 in
 the first cycle and 10 in the third and the fifth.
 
-| Cycle | Event | `quote` read | `quote` visit |
-| --- | --- | ---: | --- |
-| 1 | `bid` selected, both publish | 7 | `true` |
-| 2 | `ask` selected, both quiet | 9 | `true` |
-| 3 | `ask` publishes 10 | 10 | `true` |
-| 4 | `side` false again | 10 | `_` |
-| 5 | `ask` publishes 10 again | 10 | `true` |
-| 6 | only `bid` publishes | 10 | `_` |
+| Cycle | Event | `quote` read | `quote` visit | `quiet_quote` read | `quiet_quote` visit |
+| --- | --- | ---: | --- | ---: | --- |
+| 1 | `bid` selected, both publish | 7 | `true` | 7 | `true` |
+| 2 | `ask` selected, both quiet | 9 | `true` | 9 | `_` |
+| 3 | `ask` publishes 10 | 10 | `true` | 10 | `true` |
+| 4 | `side` false again | 10 | `_` | 10 | `_` |
+| 5 | `ask` publishes 10 again | 10 | `true` | 10 | `true` |
+| 6 | only `bid` publishes | 10 | `_` | 10 | `_` |
 
 So `eval quote(side: [true, false, _, false, _, _], bid: [7, _, _, _, _, 8], ask: [9, _, 10, _, 10, _])`
-is `[7, 9, 10, _, 10, _]`.
+is `[7, 9, 10, _, 10, _]`, and `quiet_quote` gives `[7, _, 10, _, 10, _]`.
 
 The first selection. With `side: [_, true]`, `bid: [7, _]` and
 `ask: [9, _]`, `bid` is selected in the second cycle over the 7 it holds.
-`quote` gives `[_, 7]`.
+`quote` gives `[_, 7]`. `quiet_quote` gives `[_, _]`, and a `screen` of it
+reads -1 and then 7.
 
 A publication in the cycle of the change. With `side: [true, false, false]`,
 `bid: [7, _, _]` and `ask: [9, 9, _]`, `ask` publishes an equal 9 as it is
-selected. `quote` gives `[7, 9, _]`, one tick and one visit in the
-second cycle. With `ask: [9, 10, _]` it gives `[7, 10, _]`, and no reader
+selected. Both functions give `[7, 9, _]`, one tick and one visit in the
+second cycle. With `ask: [9, 10, _]` both give `[7, 10, _]`, and no reader
 gets the 9.
 
 One connection in both branches.
@@ -521,25 +575,60 @@ the change of branch samples the 7, and the repeated false adds nothing.
 With `bid: [7, 7, _]` it is `[7, 7, _]` too, the publication and the sample
 being one tick.
 
+A constant.
+`eval quiet_or_none(side: [true, false, true, false], bid: [7, _, _, _])`
+is `[7, -1, _, -1]`: the -1 is wired in its branch and publishes each time
+that branch starts, and the 7 is only held in the third cycle. With the -1
+wired outside, `quiet_quote` with that `side` and `bid` and with
+`ask: [-1, _, _, _]` gives `[7, _, _, _]`, and a `screen` of it reads 7,
+-1, 7 and -1.
+
 The delta of a list. `changes` publishes the delta it reads. With
 `side: [true, false]`, `bids: [[1, 2], _]` and
 `asks: [[10, 20], delta<list<i64>>(updated: [1: 21])]`, one position is
 published as `asks` is selected. `book` gives `[[1, 2], [10, 21]]`, the
-sample's delta being the whole list.
+sample's delta being the whole list. `quiet_book` gives
+`[[1, 2], [1, 21]]`: its `changes` gets that one position, and keeps the 1
+it published before. The value it could read then is `[10, 21]`.
 
 A later loss. `side` publishes true, false, false, true, true, false; `bid`
 only a 7, in the last cycle; `ask` only a 9, in the first.
 
-| Cycle | Event | `quote` read | `quote` visit |
-| --- | --- | ---: | --- |
-| 1 | `bid` selected, holding nothing | -1 | `_` |
-| 2 | `ask` selected, quiet | 9 | `true` |
-| 3 | `side` false again | 9 | `_` |
-| 4 | `bid` selected, holding nothing | -1 | `false` |
-| 5 | `side` true again | -1 | `_` |
-| 6 | `ask` selected, only `bid` publishes | 9 | `true` |
+| Cycle | Event | `quote` read | `quote` visit | `quiet_quote` read | `quiet_quote` visit |
+| --- | --- | ---: | --- | ---: | --- |
+| 1 | `bid` selected, holding nothing | -1 | `_` | -1 | `_` |
+| 2 | `ask` selected, quiet | 9 | `true` | 9 | `_` |
+| 3 | `side` false again | 9 | `_` | 9 | `_` |
+| 4 | `bid` selected, holding nothing | -1 | `false` | -1 | `false` |
+| 5 | `side` true again | -1 | `_` | -1 | `_` |
+| 6 | `ask` selected, only `bid` publishes | 9 | `true` | 9 | `_` |
 
-Conformance planned.
+In the fourth cycle the reader of `quiet_quote` is woken for the loss of a
+9 that never gave it a tick (TIME-3).
+
+Nested. With `a: [true, false, _]`, `b: [true, _, false]` and
+`x: [7, _, _]`, only `a` changes in the second cycle and only `b` in the
+third. A `screen` of either function reads 7, 9 and 11 in each row, and a
+`visit` runs, giving `true`, in the cycles where the result ticks and in no
+other:
+
+| Function | `y` | `z` | Result | Why |
+| --- | --- | --- | --- | --- |
+| `outer_quiet` | `[9, _, _]` | `[11, _, _]` | `[7, 9, 11]` | The inner `if` samples 9 as it starts, then 11; the outer adds no sample and passes each tick once |
+| `both_quiet` | `[9, _, _]` | `[11, _, _]` | `[7, _, _]` | Neither `if` samples |
+| `both_quiet` | `[9, 9, _]` | `[11, _, 11]` | `[7, 9, 11]` | Each price publishes again as it is selected, and passes once |
+
+Deliberate rejections, when the program is compiled (CTRL-13), each in
+place of the option or the condition of `quiet_quote`:
+`if{tick_on_change: 1} side`, no `bool` (`type.mismatch`);
+`if{tick_on_change: side} side`, a connection (FN-3,
+`connection.as_constant`); `if{tick_on_change: false} bid`, a condition
+that is no `bool`, which rejects with no option too; and
+`if{tick_on_change: true} wide` with a parameter `const wide: bool`, a
+wiring-time condition. The option rejects then on any `if` of a value
+function or a hook, `if{tick_on_change: false} valid(price)` in `screen`
+among them. `if{tick_on_change: ticks} side` with a parameter
+`const ticks: bool` is accepted. Conformance planned.
 
 Accepted illustration, complete module, the delta of an input as its
 branch starts (CTRL-2):
