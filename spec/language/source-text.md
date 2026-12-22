@@ -204,10 +204,14 @@ tenor_unit = "Y" | "M" | "W" | "D" | "B" ;
   leading/trailing/repeated slash; the name is at most 255 bytes. A bracketed
   name that breaks this form, an empty one included, is an invalid zone and
   not a malformed literal: `@[]`, `@[/Europe]`, `@[Europe//London]`. The
-  selected run provider checks exact catalog membership and offset
-  consistency. Zone
-  aliases retain their names. Provider checks do not depend on the compiler's
-  local time-zone database.
+  source rejection is `date_time.invalid_zone`. When the literal is
+  evaluated, the selected run provider checks the exact name. For a
+  `zoned_datetime` it also checks the written offset at the instant
+  the date, time and offset give (LEX-19). A name outside the provider's
+  catalog or an offset that differs from the zone's at that instant
+  fails with `date_time.zone_resolution`. Zone aliases retain their
+  names. Provider checks do not depend on the compiler's local time-zone
+  database.
 - **LEX-13.** Duration units occur once each, in descending order. Only the
   final part may have a fraction. Exact decimal scaling must yield whole
   microseconds in the duration domain. No exponent or internal whitespace is
@@ -240,6 +244,17 @@ Accepted illustrations, lexical fragments:
 | `@09:30` | Time, seconds zero |
 | `@2026-09-03T09:30Z` | UTC instant |
 | `@[Europe/London]` | Named zone, subject to provider validation |
+| `@0001-01-01T01:00+01` | The first instant, `@0001-01-01T00:00Z` |
+| `@9999-12-31T22:59:59.999999-01` | The last instant, `@9999-12-31T23:59:59.999999Z` |
+
+Deliberate source rejections (LEX-19), `date_time.instant_range`.
+`@0001-01-01T00:59:59.999999+01` is one microsecond too early and
+`@9999-12-31T23:00-01[UTC]` one microsecond too late.
+
+Accepted source, execution failure (LEX-12). With London's summer offset
+of `+01:00`, evaluating `@2026-09-03T08:30Z[Europe/London]` fails with
+`date_time.zone_resolution`. Evaluating `@[Nowhere/Atlantis]` fails with
+the same code where that name is absent from the provider's catalog.
 
 Deliberate rejections: `30m1h`, `0.5us`, `6M1Y`, `1M2B`, `1.5M`,
 `@2026-02-29`, and an unclosed string violate the corresponding
@@ -287,6 +302,10 @@ PUNCTUATION = "..." | "..<" | "<=>" | "//="
   with a digit and has the form of no literal rejects with
   `number.malformed`: `1e5m` (LEX-8), `5q`, `1hh`, `1_s`, `1__0s`, `1h1D`.
 - **LEX-19.** A UTC offset has hours `00` to `23` and minutes `00` to `59`.
+  Subtract the offset from the written date and time to get the UTC
+  instant. If its year is outside 1 to 9999 (TYPE-2), reject the literal
+  with `date_time.instant_range`, with or without a zone name. This
+  check uses only the source, even in a branch that never runs.
 - **LEX-20.** A float literal denotes the f64 nearest its exact decimal value,
   ties to even. One that rounds to infinity is rejected under LEX-7. A nonzero
   literal that rounds to zero or to a subnormal is accepted.

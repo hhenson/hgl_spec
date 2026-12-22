@@ -398,8 +398,9 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | parse | `duration.invalid` | Run that has the form of a duration violates LEX-13 (LEX-18); literal |
 | parse | `tenor.invalid` | Run that has the form of a tenor violates LEX-28 (LEX-18); literal |
 | parse | `date_time.malformed` | `@` run matches no temporal form (LEX-18); run |
-| parse | `date_time.invalid_field` | Date, time, or offset field violates LEX-11 or LEX-19; literal |
+| parse | `date_time.invalid_field` | Date or time field violates LEX-11, or offset hours or minutes violate LEX-19; literal |
 | parse | `date_time.invalid_zone` | Zone name violates LEX-12's source form, an empty component included; literal |
+| parse | `date_time.instant_range` | UTC year of a literal instant is outside 1 to 9999 (LEX-19); literal |
 | parse | `doc.unattached` | Documentation comment documents no declaration (SDOC-1); comment |
 | parse | `doc.repeated` | Documentation comment before the one a declaration has (SDOC-1); earlier comment |
 | module | `module.duplicate_unnamed` | Module has a second unnamed file (UNIT-1); module path of every unnamed file but one (TST-20 where a file owns a rejection case) |
@@ -608,6 +609,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | `numeric.division_by_zero` | A division's divisor is zero under the `fail` policy of its `zero` option, or a checked division's Err is raised, given where its value is expected (ERR-5, ERR-15); see the [core numeric contract](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md) (NUM-3) |
 | `numeric.out_of_range` | A result is outside its type's range: an `i64`, a `duration`, an instant or a count of a `tenor`; or a `str` is repeated a count below zero; or a `sample` of core's `format` or `debug_print` is below 1 (core's FMT-8); see the core [numeric](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md), [scalar operator](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md) and [formatting](https://github.com/hhenson/hgl_core/blob/main/spec/formatting.md) contracts |
 | `numeric.invalid_tolerance` | A tolerance of `==` or `!=`, `abs` or `rel`, is negative or not finite; see the [core numeric contract](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md) |
+| `date_time.zone_resolution` | A literal's zone is absent from the selected run provider's catalog or its offset disagrees with the zone at the written instant (LEX-12) |
 | `tenor.mixed_units` | A sum or a difference of a `tenor` of business days and one of months and days; see the core [scalar operator contract](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md) |
 | `convert.invalid` | A conversion fails under `invalid: .fail`, or a checked conversion's Err is raised, given where its value is expected (ERR-5, ERR-15); see the core [scalar operator contract](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md) |
 | `yield.negative_duration` | Both yield operands succeeded; delay is negative |

@@ -94,7 +94,8 @@ and the `...` of a `value_tuple_member` stand for.
   microsecond `time`, UTC-instant `datetime`, elapsed `duration`, local
   `civil_datetime`, named `timezone`, resolved `zoned_datetime`, and
   date-independent `zoned_time`. Instants/durations use signed 64-bit
-  microseconds; representable literal instants retain canonical calendar range.
+  microseconds. Literal instants must fall in years 1 to 9999 in UTC
+  (LEX-19).
   Two `zoned_datetime` values are equal when both their instants and their
   zone names are: one instant in two zones, or under two aliases of one
   zone, is two values. Compared as UTC, they are equal when their instants
