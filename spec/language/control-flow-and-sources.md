@@ -243,12 +243,12 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   that connection does (TYPE-12): at a sample, and not at a quiet
   selection.
   The option is for an `if` in composition whose condition is a
-  connection. With a wiring-time condition, and in a value function or a
-  hook, it rejects, `true` included. Its value is a `bool` fixed when the
-  graph is built, as the argument of a `const` parameter is (FN-1): a
-  literal or a `const` parameter of the graph, for example. Another type
-  there rejects, and so does a connection (FN-3). The condition is checked
-  as it is with no option.
+  connection. With a condition that is an ordinary value, and in a value
+  function or a hook, it rejects, `true` included. Its value is a `bool`
+  fixed when the graph is built, as the argument of a `const` parameter is
+  (FN-1): a literal or a `const` parameter of the graph, for example.
+  Another type there rejects, and so does a connection (FN-3). The
+  condition is checked as it is with no option.
   With no `else`, under a temporal condition it is a connection
   of `T` that never ticks, and is not valid, while the condition is false
   (CTRL-3): `T`, not `T?`. Under a wiring-time condition a branch that is an
@@ -663,9 +663,9 @@ place of the option or the condition of `quiet_quote`:
 `connection.as_constant`); `if{tick_on_change: false} bid`, a condition
 that is no `bool`, which rejects with no option too; and
 `if{tick_on_change: true} wide` with a parameter `const wide: bool`, a
-wiring-time condition. The option rejects then on any `if` of a value
-function or a hook, `if{tick_on_change: false} valid(price)` in `screen`
-among them. `if{tick_on_change: ticks} side` with a parameter
+condition that is an ordinary value. The option rejects then on any `if`
+of a value function or a hook, `if{tick_on_change: false} valid(price)` in
+`screen` among them. `if{tick_on_change: ticks} side` with a parameter
 `const ticks: bool` is accepted. Conformance planned.
 
 Accepted illustration, complete module, a window that a branch gives
