@@ -29,7 +29,7 @@ nowhere else (TST-17).
   statement is `run call` or `eval call`, where the call is of an entry,
   written as any call is and giving the entry's const arguments. The
   statement gives no configuration: the run's is supplied to it (RUN-6).
-  The publications of the entry's result, if any, are the run's output.
+  The run records the deltas of the entry's result, if any, as its output.
   Core's
   [execution contract](https://github.com/hhenson/hgl_core/blob/main/spec/execution.md)
   gives its type and what it holds (CRUN-8); in a test it is a trace

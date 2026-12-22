@@ -165,13 +165,16 @@ is written, the run's (RUN-6).
   which is omission (UNIT-8) and no trace; so is `null` written for an
   optional parameter whose type is a `V?` of a V that is no ordinary value
   type.
-  In an input `_` is no publication. An input's cell that is a delta naming
-  no change is a tick only where it makes the value valid, as such a
-  `return` is (TIME-7): given to a valid input it wakes no reader.
-  In an expectation `_` means that the recording has no tuple there
-  (TST-16), whether the result ticked then or not. A cycle that only
-  writes a delta naming no change to a valid result is no tick, so it is
-  `_`. Every other cell requires a tuple, one that is a delta naming no
+  A write of a delta naming no change, by an input's cell or by the
+  target, contributes a tick only where it makes the value valid (TIME-7).
+  To a value already valid it contributes none by itself. The value can
+  still tick in that cycle for another cause: where a value leaves a window
+  of a duration that a dictionary holds, the dictionary ticks, with a delta
+  that names no change if nothing else changed it (TYPE-11, ERR-14).
+  In an input `_` is no publication. In an expectation `_` means that the
+  recording has no tuple there (TST-16), whether the result ticked then or
+  not. The tuple alone decides the cell, not what was written in the cycle:
+  every cell other than `_` requires one, a cell that is a delta naming no
   change included. A cell written as a `delta<T>` is compared with the
   delta its tuple holds, and one written as a T with the value the result
   holds at the end of that cycle.
@@ -543,8 +546,9 @@ beside it is no tick.
 Conformance source is planned, not supplied by this example.
 
 Accepted illustration, complete module, a tick with no delta and a tick
-whose delta names no change (TST-5 to TST-7, TST-16). `map` is core's
-(CTRL-7):
+whose delta names no change (TST-5 to TST-7, TST-16). `map` is declared in
+core's
+[mapping contract](https://github.com/hhenson/hgl_core/blob/main/spec/mapping.md#scope-and-api):
 
 ```hgl
 module examples.recorded_deltas
