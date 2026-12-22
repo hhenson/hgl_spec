@@ -221,6 +221,83 @@ Local source/native declaration matching is defined in the native chapter.
   equal calls of a `request` make two requests. Clients read a `feed`, and
   the stream of a `subscribe` key, as SVC-4 and SVC-5 say, and SVC-13 counts
   the calls of a channel.
+
+  *A graph may call itself where an ordinary value ends the calls.* Wiring
+  composes only the branch that an ordinary `if` or `switch` selects
+  (CTRL-1, CTRL-15). A graph that always calls itself rejects where it is
+  declared. The paragraphs after the examples say which calls count.
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.graph_recursion
+
+  fn settle(go: bool, n: i64) -> i64 {
+      # expect-error(type, "graph.recursive")
+      if go { settle(go, n) } else { n }
+  }
+
+  fn nest(const depth: i64, x: i64) -> i64 {
+      if depth == 0 { x } else { nest(depth - 1, x) }
+  }
+
+  fn three(x: i64) -> i64 => nest(3, x)
+  ```
+
+  In `settle` the condition is a connection. The `if` is temporal, and
+  wiring evaluates both its branches. So the call is always wired and
+  `settle` rejects, though nothing calls it. In `nest` the condition is
+  an ordinary value and wiring composes one branch. `three` wires `nest`
+  four times and returns its input: `x: [5, _, 6]` gives `[5, _, 6]`.
+  A graph that calls `nest(-1, x)` passes the source check. Its depth
+  never reaches zero, so its wiring fails at startup
+  (`graph.depth_limit`).
+
+  Deliberate source rejection (`graph.recursive`), bounded fragment, two
+  graphs of one module:
+
+  ```hgl
+  fn ping(x: i64) -> i64 => pong(x) + 1
+  fn pong(x: i64) -> i64 => ping(x)
+  ```
+
+  `ping` and `pong` always call each other. The pair is reported once, at
+  the call of `pong` in `ping`, the first of the two. The pair is a
+  fragment and no rejection case: the module that remains without a
+  case's owner must compile (TST-13, TST-14), and `pong` without `ping`
+  does not. Conformance planned.
+
+  For the source check, count calls of graphs whose declarations are known
+  where the calling graph is declared. A graph of a module that the
+  caller's module does not import is not known there. So graphs whose
+  calls lead back to one another are all of one module. Count a call of a
+  generic graph whatever its generic arguments are, and a call of an
+  operator where the declaration settles which graph candidate it calls
+  (GEN-7). Count a graph called by `capture` as the same graph called
+  directly (ERR-7). Giving a function as an argument makes no call of it
+  here. A call through a function parameter does not count (FN-17).
+
+  Such a call is *always wired* unless it is in the operand of `type`
+  (TYPE-18), in an anonymous function's body, in a branch of an ordinary
+  `if` or a case of an ordinary `switch` (including `default`), or in a
+  loop body, including the expression a loop repeats (EXPR-17, FN-19a). A
+  call is also left out where an earlier `return` can skip it, including
+  one in an ordinary branch, case or loop. Ignore returns inside `type` and
+  anonymous functions. The expression a `return` gives is evaluated before
+  it returns. A `return` in a temporal branch or case can skip later work
+  in that same branch or case only (CTRL-5, CTRL-14, CTRL-15). The check
+  uses no condition's value, even a literal's.
+
+  A graph is rejected where declared if a sequence of one or more
+  always-wired calls leads from it back to itself, even if nothing calls it
+  (`graph.recursive`). Only such a sequence gives this code. The bound on
+  generic instances still applies at compilation (GEN-13d).
+
+  *Wiring that nests too deep fails at startup.* An implementation bounds
+  the number of graph calls being wired one inside another. A completed
+  call no longer counts. Exceeding the bound fails wiring at startup
+  (`graph.depth_limit`, RUN-4, ERR-8). The bound is low enough that wiring
+  fails with this code before the stack ends, on every supported platform.
 - **FN-4.** A temporal/value pair may share a name. A call written in
   composition takes the definition it matches directly, before one it
   matches only by lifting, as among an operator's candidates (GEN-5, R8): a
@@ -264,10 +341,16 @@ Local source/native declaration matching is defined in the native chapter.
   body. In a function that declares no result the expression is a statement
   and its value is dropped; only `return value` rejects there. A `const fn`
   that declares a result ends every path in `return value` or in its body's
-  value: one that can reach its end with no value rejects. Anonymous
-  functions obtain their parameter/result context, and their kind, from
-  their accepting form, which a parameter of a function type is (FN-17);
-  inference does not create a general callable value type.
+  value: one that can reach its end with no value rejects.
+  An anonymous function takes its kind and the context for its parameter
+  and result types from the parameter it is given to (FN-17) or its direct
+  call (FN-10). A direct call in composition gives the anonymous function
+  kind `fn`. Elsewhere it gives it kind `const fn`. In a direct call each
+  argument gives the type its parameter leaves unwritten. An unwritten
+  result takes the type the call's place expects. If the call's place
+  supplies no type either, the result is the type of the body's value, or
+  no result where the body gives none (as in FN-17c). Inference creates no
+  callable value type.
 - **FN-8.** A [pack](#terms) is one parameter that takes many
   arguments: those the fixed parameters leave. A positional pack takes
   the ones given by position, and an ordinary named pack the ones given
@@ -652,12 +735,11 @@ Local source/native declaration matching is defined in the native chapter.
   delimiter or significant newline. A comma at the surrounding argument/list
   level ends the body; a comma in a nested expression does not. Existing
   newline-continuation rules still apply. Operators and calls within that
-  expression belong to the body. Parenthesize an anonymous function before
-  calling it or applying an operation to the function itself: bare, it is a
-  whole value, such as an argument or an initializer, and rejects where it is
-  called, indexed, reached into, or an operand of an operator on either side.
-  These boundaries select the body extent rather than leaving two
-  interpretations.
+  expression belong to the body. A bare anonymous function may stand as a
+  whole argument for a parameter that takes a function (FN-17). It must be
+  parenthesized to be called, indexed, followed by a member selection or
+  used as an operand on either side of an operator. Parentheses settle
+  where the body ends. They do not turn the function into a value (FN-17).
 - **FN-11.** A lifted argument with a declared default does not require a valid
   input: bind the default when that input is invalid. Otherwise, an argument
   whose value contract admits null does not require a valid input: bind null
@@ -853,6 +935,14 @@ Local source/native declaration matching is defined in the native chapter.
 
   fn calmer(price: f64) -> f64 => twice(smoothed, price)
 
+  fn child(x: i64) -> i64 => x
+  fn configured(const n: i64) -> i64 => n
+
+  fn graph_body() -> i64 => (fn(x: i64) -> i64 => child(x))(7)
+
+  # expect-error(phase, "connection.as_constant")
+  fn graph_arg() -> i64 => configured((fn(x: i64) -> i64 => x)(7))
+
   const fn computed(n: i64) -> i64 {
       let g = n
       # expect-error(type, "function.argument")
@@ -862,6 +952,12 @@ Local source/native declaration matching is defined in the native chapter.
   const fn held() -> i64 {
       # expect-error(type, "function.value")
       let g = add_one
+      return 1
+  }
+
+  const fn held_anonymous() -> i64 {
+      # expect-error(type, "function.value")
+      let g = fn(z: i64) -> i64 => z
       return 1
   }
 
@@ -878,6 +974,7 @@ Local source/native declaration matching is defined in the native chapter.
       assert add_one(2) == 3
       assert apply(add_one, 2) == 3
       assert apply(fn(x) => x + 2, 3) == 5
+      assert (fn(x) => x + 1)(7) == 8
       assert eval calmer(price: [4.0, 8.0]) == [1.0, 3.0]
   }
   ```
@@ -885,12 +982,19 @@ Local source/native declaration matching is defined in the native chapter.
   `apply` takes a value function of one `i64`: `add_one`, or an
   anonymous function, whose `x` is an `i64` from the parameter's type.
   `twice` takes a function composed in a graph: `calmer` composes two
-  nodes of `smoothed`, each with its own state. `add_one` is accepted
-  when called (`add_one(2)`) or given to `apply`; in `held` and
-  `held_operator`, `add_one` and `convert` are read as ordinary values
-  and reject (`function.value`). In `computed`, `g` is
-  a binding's value, and so no function known where the call is
-  compiled (`function.argument`).
+  nodes of `smoothed`, each with its own state.
+
+  In the test, `(fn(x) => x + 1)(7)` calls a `const fn` and returns 8.
+  In `graph_body` and `graph_arg` each direct call composes a `fn` (FN-7).
+  The argument `7` is wired as a constant. In `graph_body` the anonymous
+  function can call `child` with that connection. In `graph_arg` its
+  result is a connection, which `configured` cannot take for its `const`
+  parameter (FN-3, `connection.as_constant`).
+
+  In `held`, `held_anonymous` and `held_operator` the initializer gives
+  the function or operator itself. All three reject at the initializer
+  (`function.value`). In `computed`, `g` is a binding's value, and so
+  no function known where the call is compiled (`function.argument`).
 
   1. Its type, a [function type](#terms), is written as a declaration's
      signature is: `f: fn(f64, f64) -> f64` takes a function of two
@@ -913,13 +1017,12 @@ Local source/native declaration matching is defined in the native chapter.
      the type FN-17b's and FN-17c's. A generic function or an operator
      is given as FN-17d says, and a body uses the parameter as FN-17e
      says.
-  7. The name of a declared function or of an operator—including a name
-     written with generic arguments and no call (`function_reference`,
-     FN-17d), which is written only as the argument of a parameter that
-     takes a function—is not an ordinary value: read, stored, or
-     returned anywhere other than as a callee or as the argument of a
-     parameter that takes a function, it rejects with `function.value`,
-     at that use.
+  7. An anonymous function, like the name of a declared function or of an
+     operator, must be called or given to a parameter that takes a
+     function. A name with generic arguments and no call
+     (`function_reference`, FN-17d) may stand only as such an argument. Any
+     other use, including a local's initializer with or without a type,
+     rejects with `function.value` at the name or the anonymous function.
 
   FN-17a. **The kind: `fn` or `const fn`.** A `fn(...)` takes what a
   graph composes, and a `const fn(...)` what computes a value. The kind
@@ -2152,24 +2255,24 @@ const fn example() -> i64 => const(7)
 The first `const` modifies each declaration; the declared name and call use
 ordinary lookup. `example()` returns 7. Executable conformance is planned.
 
-Accepted expression fragments in an accepting context supplying callable types:
+Accepted declaration fragments in value code (FN-7, FN-10, FN-14):
 
 ```hgl
-apply(fn(x) => x + 1, 7)
-(fn(x) => x + 1)(7)
-```
-
-In the first, `apply` accepts a unary function and a value: the body ends at
-the comma. In the second, the outer call invokes the grouped function and
-returns 8 for integer input. Executable conformance is planned.
-
-Accepted declaration fragment, with the same `apply`:
-
-```hgl
+const fn apply(f: const fn(i64) -> i64, x: i64) -> i64 => f(x)
+const fn given() -> i64 => apply(fn(x) => x + 1, 7)
+const fn called() -> i64 {
+    let result_of_call = (fn(x) => x + 1)(7)
+    return result_of_call
+}
 const fn shifted(n: i64) -> i64 => apply(fn(x) => x + n, 7)
 ```
 
-The body reads `n`, a parameter of `shifted` (FN-14); `shifted(1)` returns 8.
+In `given`, the arrow body of the argument ends at the comma. In `called`
+it ends at the closing parenthesis. The local holds the result of the call.
+Both functions return 8.
+
+In `shifted`, the anonymous function reads the enclosing parameter `n`
+(FN-14). The call `shifted(1)` returns 8.
 Deliberate source rejections: an anonymous-function parameter named `n` takes
 a name already in scope (UNIT-12); a body reading a `var` local of the
 enclosing function uses a binding FN-14 excludes. Executable conformance is

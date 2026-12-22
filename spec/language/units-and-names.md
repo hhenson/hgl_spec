@@ -79,8 +79,9 @@ admits one as a member name.
   declares (GEN-18). Imported defaults retain their
   defining closure, including private references.
 - **UNIT-8.** Defaults remain required-constant/cold expressions checked against
-  the expected type. Any parameter but a pack and a `var` parameter (FN-15)
-  may have one: a value function's, const configuration, or a temporal input. An omitted temporal argument is
+  the expected type. A pack, a `var` parameter (FN-15) and a parameter that
+  takes a function (FN-17) have no default. A declaration's other
+  parameters may have one. An omitted temporal argument is
   wired as a constant of its default, so the default is a value a constant of
   the parameter's type can publish. `null` is the default only of a
   parameter whose type is written `T?`, as it is no value of a type written
