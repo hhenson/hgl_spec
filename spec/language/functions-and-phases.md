@@ -8,7 +8,8 @@ a pack as a value. The native endpoint packs of FN-8 are agreed. FN-20,
 what a declaration expects of a call, is agreed. FN-21, that a parameter
 a function type writes is a plain one, is proposed. FN-22 and FN-23, how
 the alternatives of a `requires` (GEN-34) resolve against a function
-type, are proposed.
+type, are proposed. The sentence of FN-3 that begins "Proposed:" is
+proposed.
 
 ## Terms
 
@@ -163,7 +164,10 @@ Local source/native declaration matching is defined in the native chapter.
   an error's context (ERR-4), and a use of the same output through either
   call designates the same endpoint (TIME-10). A result taken whole in one
   place and as a nullable in another (ERR-15) is one call's: the two
-  connections keep their types.
+  connections keep their types. Two uses of one connection in the same form
+  are one endpoint in a graph lifetime. So where `quote` gives a
+  `result<i64, error>` and `g` takes an `i64?`, `g(quote(x))` written twice
+  is one `g`. Two inputs that happen to hold equal prices are still two.
 
   Bindings are compared after defaults are applied (UNIT-8):
 
@@ -172,8 +176,11 @@ Local source/native declaration matching is defined in the native chapter.
   | An input, one given in braces among them (FN-18) | It is the same endpoint. Two endpoints that hold equal values are two inputs |
   | An input left out that is never valid | The other is left out too. An input that publishes null is another |
   | A `const` argument, or a scalar argument of a lifted call | The two values are identical |
-  | A function | It is the same function with identical captures (FN-14, FN-17) |
+  | A function | It is the same function with identical captures (FN-14, FN-17). One that a parameter gives on is still the function it was given |
   | A pack | Its entries match in order, each key and its binding (FN-8, GEN-17). Entries that a pack gives on to another call are compared as that call binds them (FN-19) |
+
+  Proposed: two anonymous functions written separately are two functions,
+  though their text is the same.
 
   Two values are identical where their types are the same and their
   contents are, down to each element and field: a set's by membership, and
@@ -190,7 +197,9 @@ Local source/native declaration matching is defined in the native chapter.
   temporal `if`, a temporal `switch` or a `map` has children and a result
   of its own (CTRL-2, CTRL-7, core's MAP-7), and each `capture` a child and
   a boundary of its own (ERR-7, ERR-8). Each composition of a `reduce` has
-  its own calls of the combining function (core's RED-2). A result used
+  its own calls of the combining function, and a step that restarts begins
+  with fresh state (core's RED-2). The result of a `reduce` may be its seed
+  itself, so two equal ones need not give two endpoints. A result used
   twice is still one connection. Inside a child equal calls share. A child
   shares no node made in it, and no constant wired in it, with the graph
   around it, with another child, or with an earlier lifetime of its own. A
