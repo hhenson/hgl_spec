@@ -413,7 +413,13 @@ chapter.
   `schedule(scheduler, delay)`, with no method-call aliases. A node injects
   `alarm` or `scheduler`, not both. What may be asked of the scheduler may
   be asked of the alarm alike, and each rule on a wake that follows holds
-  of both. A wake asked for with a `duration` takes one more than zero, but
+  of both. In `start` the evaluation time is the engine time of the cycle
+  in which the graph starts (core's CAP-8), and a wake asked for there
+  with a `duration` counts from it. The root graph starts with the run. A
+  child graph that starts 2us into the run reads the run's start time plus
+  2us, as every graph in that cycle does, and its
+  `schedule(scheduler, 1us)` in `start` is due 3us into the run.
+  A wake asked for with a `duration` takes one more than zero, but
   in `start`, which takes zero too: `schedule(scheduler, 0s)` there asks
   for a wake at the start, the node's first evaluation. A duration that is
   not admitted, a negative one in `start` included, rejects where the compiler
