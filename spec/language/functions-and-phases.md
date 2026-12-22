@@ -136,7 +136,12 @@ Local source/native declaration matching is defined in the native chapter.
   (RUN-4). Nothing ordinary is evaluated again while the program runs: a
   child that starts is made from what wiring laid out, and has the same
   nodes and the same configuration each time it starts and for each member.
-  Where these chapters say a graph is built, they mean in wiring.
+  Where these chapters say that an ordinary value is evaluated, fixed,
+  read or known where or when a graph is built, or that a loop is
+  unrolled or a branch composed there, they mean in wiring. Where they
+  say that a child or a client is built while the run is under way
+  (SVC-4, SVC-9, SVC-55), they mean that its nodes are made and started
+  then, from that wiring.
 
   The condition of an `if`, the selector of a `switch` and what a `for`
   loops over, where each is an ordinary value, are evaluated so too, and

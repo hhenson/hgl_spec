@@ -69,11 +69,11 @@ nowhere else (TST-17).
   capabilities, store, and lifecycle. For each run, the configuration and
   bounds are checked, then the entry's `const` arguments, explicit and
   defaulted, are evaluated (CRUN-2, CRUN-3, CRUN-6), then wiring evaluates
-  the entry's graph function whole (FN-3, FN-9). Wiring precedes
-  construction altogether, and there is none while the run is under way.
-  A failure in wiring ends the application at startup: the run has no
-  cycle and no output, and no capture sees it (ERR-8). Construction makes
-  the nodes that wiring laid out. Each time a child starts, for a branch
+  the entry's graph function whole (FN-3, FN-9). Wiring precedes the
+  construction of the nodes, and there is no wiring while the run is
+  under way. A failure in wiring ends the application at startup: the run
+  has no cycle and no output, and no capture sees it (ERR-8). Construction
+  makes the nodes that wiring laid out. Each time a child starts, for a branch
   or for a member, it is made from that wiring and evaluates nothing of
   its graph function again (CTRL-2, CTRL-7). Start and stop follow the
   required graph order. A failure keeps its phase, construction, start,
