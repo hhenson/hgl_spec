@@ -95,7 +95,14 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   expected rejects (`result.propagation_type`): in a function that gives a
   `result<U,E>`, one of another E, and elsewhere one whose E is not
   `error`. No success output is written; completed effects stand.
-  Returning Err as result data does not fail the node.
+  A node that returns Err as result data does not fail: the Err is an
+  ordinary tick (ERR-2). An evaluation failure that escapes every capture
+  ends the run (ERR-7, ERR-8). Evaluation stops at once: a node of the same
+  rank may have run already, their order being unspecified (TIME-2), no node
+  of a higher rank runs in that cycle, and no later cycle runs. Normal
+  teardown still runs the `stop` hooks of the nodes that started (RUN-4),
+  which see the writes completed before the failure, each read guarded as
+  TIME-5 says.
 - **ERR-6.** Brackets on an ordinary or atomic dictionary are a strict
   point-in-time read: absence fails (`value.missing_key`). Core's
   `get(dictionary, key)` is the read that can fail and says so (ERR-15).
@@ -806,8 +813,8 @@ fn wired(const value: i64) -> i64 => checked(value)
 | `trusted(7)`, `trusted(-1)` | 7, and an execution failure with that error: `trusted` declares no result |
 | `present` given a success holding 7, one holding null, and a failure | 7; an execution failure coded `value.null`, the read of the null; and an execution failure with the failure's own error |
 | `diagnostic(checked(-1))` | "negative price" |
-| `required` over the publications 7, -1 | Publishes 7; then the node fails with that error and publishes nothing |
-| `tagged` over the publications 7, -1, -1 | Three ticks: a success, a failure, and the equal failure again. The node does not fail |
+| `required` over the publications 5, -1, 7, with no capture | Publishes 5; the failure at -1 ends the run, and the 7 is never received |
+| `tagged` over the publications 5, -1, -1, 7 | Four ticks: a success holding 5, a failure, the equal failure again, and a success holding 7. The node does not fail |
 | `is_failure` over a success, a failure, a failure | `false`, `true`, `true`: `is_err` lifted over the connection |
 | `lifted_or_null` over the publications 7, -1 | Publishes 7, then null |
 | `wired(value: 7)`, `wired(value: -1)` | A graph that publishes 7 once, when it starts; and a failure of the graph's building with that error: the call is evaluated as the graph is built (ERR-5) |
