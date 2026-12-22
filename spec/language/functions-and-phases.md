@@ -131,6 +131,53 @@ Local source/native declaration matching is defined in the native chapter.
   in a runtime body or a value function the call selects a value
   candidate, and in value code the candidate selected must be one
   (GEN-5).
+
+  *Equal calls share one node.* In one graph lifetime, equal calls of a
+  node are one node with one output, if it has any (FN-9). A lifted call
+  of a value function or of an operator's candidate is such a call (FN-6).
+  Two calls are equal where they select the same declaration or candidate
+  with the same generic arguments, and every input and the whole
+  configuration match. One difference gives two nodes, though the body
+  ignores the argument that differs. The shared node has one identity in
+  an error's context (ERR-4), and a use of the same output through either
+  call designates the same endpoint (TIME-10). A result taken whole in one
+  place and as a nullable in another (ERR-15) is one call's: the two
+  connections keep their types.
+
+  Bindings are compared after defaults are applied (UNIT-8):
+
+  | Binding | Matches where |
+  | --- | --- |
+  | An input, one given in braces among them (FN-18) | It is the same endpoint. Two endpoints that hold equal values are two inputs |
+  | An input left out that is never valid | The other is left out too. An input that publishes null is another |
+  | A `const` argument, or a scalar argument of a lifted call | The two values are identical |
+  | A function | It is the same function with identical captures (FN-14, FN-17) |
+  | A pack | Its entries match in order, each key and its binding (FN-8, GEN-17). Entries that a pack gives on to another call are compared as that call binds them (FN-19) |
+
+  Two values are identical where their types are the same and their
+  contents are, down to each element and field: a set's by membership, and
+  a dictionary's by key and value. At every depth the sign of a
+  floating-point zero counts, and any two NaNs match (UNIT-13). This is not
+  `==`: an `error` is compared by its code, its message and its context, one
+  with no context differing from one that has it (ERR-4). An ordinary value
+  wired as a constant is an input: in one graph lifetime identical values
+  so wired are one endpoint, however each is written, a default among them
+  (UNIT-8).
+
+  *What is not shared.* A call of a graph composes its body, whose nodes
+  share under this rule in the graph that calls it. Each composition of a
+  temporal `if`, a temporal `switch` or a `map` has children and a result
+  of its own (CTRL-2, CTRL-7, core's MAP-7), and each `capture` a child and
+  a boundary of its own (ERR-7, ERR-8). Each composition of a `reduce` has
+  its own calls of the combining function (core's RED-2). A result used
+  twice is still one connection. Inside a child equal calls share. A child
+  shares no node made in it, and no constant wired in it, with the graph
+  around it, with another child, or with an earlier lifetime of its own. A
+  connection passed into it stays the same endpoint. Each call of a
+  service is a client of its own (SVC-3, core's CSVC-14): two equal calls
+  of a `request` make two requests. Clients read a `feed`, and the stream
+  of a `subscribe` key, as SVC-4 and SVC-5 say, and SVC-13 counts the calls
+  of a channel.
 - **FN-4.** A temporal/value pair may share a name. A call written in
   composition takes the definition it matches directly, before one it
   matches only by lifting, as among an operator's candidates (GEN-5, R8): a
@@ -148,7 +195,8 @@ Local source/native declaration matching is defined in the native chapter.
 - **FN-6.** A selected value helper, a `const fn` or a value candidate of an
   operator, with temporal arguments in composition is lifted: temporal
   arguments become inputs; scalar arguments and omitted defaults bind as
-  configuration. A supplied temporal argument remains an
+  configuration. Equal lifted calls share a node (FN-3). A supplied
+  temporal argument remains an
   input even when its parameter has a default. A configuration parameter
   (FN-18) takes no temporal argument (EXPR-14). Any input notification activates
   the node; FN-11 defines admission and binding. Each admitted evaluation
@@ -551,7 +599,11 @@ Local source/native declaration matching is defined in the native chapter.
   function injects none. What it needs of one is its argument: a value the
   node reads from it, `clock.evaluation_time`, or the capability itself,
   given to a parameter of its type (TIME-8).
-  Constructed nodes own their own output and scheduler.
+  Constructed nodes own their own output and scheduler. A node that equal
+  calls share (FN-3) has one `state` and one `cache`, runs `start` and
+  `stop` once in its lifetime (TIME-5), and evaluates at most once a cycle
+  (TIME-2). So two equal calls of a source read one stream, and a write
+  that the node makes is made once, however many calls share it.
 - **FN-10.** An arrow body consumes the complete expression up to its enclosing
   delimiter or significant newline. A comma at the surrounding argument/list
   level ends the body; a comma in a nested expression does not. Existing
@@ -1875,6 +1927,134 @@ function (`parameter.var`); and, for
 `const fn clear(var value: i64?) { value = null }`, the call `clear()`: a
 `var` parameter is given though its type is nullable (`argument.missing`).
 Executable conformance is planned.
+
+Accepted illustration, complete module (FN-3, FN-9, TIME-10).
+Every constant of `tagged` and `labelled` counts even though each node
+reads only `x`. In `digits` the order of the keys determines the last
+two digits (FN-8, GEN-17).
+
+```hgl
+module examples.equal_calls
+
+fn tagged(x: i64, const tag: i64, const group: i64 = 2) -> i64 {
+    when { return x }
+}
+
+fn labelled(x: i64, const tag: list<f64>) -> i64 {
+    when { return x }
+}
+
+fn pick(second: bool, a: i64, b: i64) -> ref i64 {
+    when modified(second) {
+        if second { return b }
+        return a
+    }
+}
+
+fn read(x: i64) -> i64 {
+    when modified(x) { return x }
+}
+
+fn reuse(second: bool, x: i64) -> i64 {
+    let a = tagged(x, 0)
+    return read(pick(second, a, a))
+}
+
+fn same(second: bool, x: i64) -> i64 =>
+    read(pick(second, tagged(x, 0), tagged(x, 0, 2)))
+
+fn other(second: bool, x: i64) -> i64 =>
+    read(pick(second, tagged(x, 0), tagged(x, 1)))
+
+fn other_group(second: bool, x: i64) -> i64 =>
+    read(pick(second, tagged(x, 0), tagged(x, 0, 3)))
+
+fn lists(second: bool, x: i64) -> i64 =>
+    read(pick(second, labelled(x, [0.0]), labelled(x, [0.0])))
+
+fn digits<...Ks>{trigger: signal}(x: i64, items: ...{Ks}) -> i64 {
+    when modified(trigger) {
+        var n = x
+        for k in arg_keys(Ks) {
+            if k == "bid" { n = n * 10 + 1 } else { n = n * 10 + 2 }
+        }
+        return n
+    }
+}
+
+fn reordered(second: bool, x: i64) -> i64 {
+    let a = digits{trigger: x}(x, bid: x, ask: x)
+    let b = digits{trigger: x}(x, ask: x, bid: x)
+    return read(pick(second, a, b))
+}
+
+fn captured(second: bool, x: i64) -> i64 {
+    let a = capture(tagged, x, 0)
+    let b = capture(tagged, x, 0)
+    return read(pick(second, a.value, b.value))
+}
+
+fn kept(second: bool, x: i64) -> i64 {
+    let a = capture(tagged, x, 0)
+    return read(pick(second, a.value, a.value))
+}
+```
+
+Each graph takes `second: [false, true, _]` and `x: [7, _, 8]`.
+In the second cycle `pick` returns `b`. Neither `a` nor `b` publishes.
+
+| Graph | Result | What the reader sees in the second cycle |
+| --- | --- | --- |
+| `reuse` | `[7, _, 8]` | The same endpoint |
+| `same` | `[7, _, 8]` | The same endpoint since the explicit group matches the default |
+| `other` | `[7, 7, 8]` | A new endpoint because only the tag differs |
+| `other_group` | `[7, 7, 8]` | A new endpoint because only the group differs |
+| `lists` | `[7, _, 8]` | The same endpoint for two equal lists |
+| `reordered` | `[712, 721, 821]` | The keys of the pack in the other order give a new endpoint |
+| `captured` | `[7, 7, 8]` | The second capture has its own child |
+| `kept` | `[7, _, 8]` | Two uses of one capture keep the same value connection |
+
+If `tagged` also has `start { debug_print("started {}", tag) }`,
+`same` writes one line and `other` writes two. Conformance planned.
+
+Accepted illustration, complete module, one call taken in two forms
+(FN-3, ERR-15):
+
+```hgl
+module examples.shared_result
+
+fn quote(x: i64) -> result<i64, error> {
+    when {
+        debug_print("check {}", x)
+        if x < 0 { return err(error(message: "negative price")) }
+        return ok(x)
+    }
+}
+
+fn read(r: result<i64, error>, p: i64?) -> i64 {
+    when {
+        if is_err(r) && p == null { return -1 }
+        if is_ok(r) && p != null && r.value == p { return p }
+        return -2
+    }
+}
+
+fn direct(x: i64) -> i64 => read(quote(x), quote(x))
+
+fn saved(x: i64) -> i64 {
+    let r = quote(x)
+    return read(r, r)
+}
+
+test shared_result {
+    assert eval direct([5, -1]) == [5, -1]
+    assert eval saved([5, -1]) == [5, -1]
+}
+```
+
+Each eval prints `check 5` once and `check -1` once. In the second cycle
+the one node gives its failure to `r` and a valid null to `p`.
+Conformance planned.
 
 Accepted illustration, complete module, a `ref` result (FN-16):
 
