@@ -190,7 +190,11 @@ argument for a parameter that takes a function (SVC-3a).
   Composition forms describe dependencies and select core identities; they do
   not read current payloads or inherit scalar execution order as topology.
 - **EXPR-7.** Structural projection selects a child connection. Atomic
-  projection computes from a whole payload. Temporal dictionary key selection,
+  projection computes from a whole payload. A date or clock property
+  (TYPE-2) is such a projection. A read of `trade.month` on a `date`
+  connection lifts the value candidate (GEN-19a, FN-6). It selects no
+  child. It ticks each time the date ticks, even twice with the same
+  month. Temporal dictionary key selection,
   and a list's by an index that is a connection (GEN-21),
   may give a reference, a designation of the selected child (TIME-10);
   strict/safe ordinary dictionary reads follow

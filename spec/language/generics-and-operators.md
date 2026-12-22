@@ -22,8 +22,8 @@ proposed. GEN-21, the same identities in composition, is agreed.
 GEN-33, the code of the rejection of a constant index outside a
 fixed-size list, read or assigned, is proposed. GEN-37, the code of the
 rejection of a candidate of `getattr_` or `setattr_` declared outside
-core's mandatory module for a struct, an `error` or a native type, is
-proposed.
+core's mandatory module for a struct, an `error`, a native type or a
+type with date or clock properties (TYPE-2), is proposed.
 GEN-38, the code of the rejection of a candidate of `getitem_` or
 `setitem_` declared outside core's mandatory module for a list, a
 dictionary or a tuple, is proposed. Each is the code for the `T?` or
@@ -6718,22 +6718,23 @@ expression; group a constant expression that uses them as operand data.
   3. `x.name` is `getattr_(x, "name")`, the member's name given as a
      `str` constant.
   4. Core declares both identities and owns the candidates of the
-     language's own types; EXPR-7 and ERR-6 are those candidates'
-     contract.
+     language's own types. TYPE-2, EXPR-7 and ERR-6 give the contract
+     for those reads.
   5. A candidate declared for another type gives that type the syntax,
      selected as any candidate is (GEN-5): a read that none
      [admits](#terms) rejects (`operator.no_candidate`). The language's
      own types keep the narrower codes of EXPR-7 (`type.mismatch`,
      `member.unknown`, `tuple.index`).
-  6. A struct's fields, and an `error`'s, are all the members it has.
-     No candidate a program declares takes a member read of one, a
-     generic one too: whatever is declared, the read binds core's
-     candidate as GEN-19a has it, the written call (GEN-19b) and an
-     atomic projection included, or, of a hook's child, calls none
-     (GEN-19c). A name the type has not rejects (`member.unknown`). A
+  6. A struct and an `error` have only their fields. Each of the six
+     types with date or clock properties has only the members TYPE-2
+     lists for it. No candidate a program declares, even a generic
+     one, takes a member read of these types. The read binds Core's
+     candidate (GEN-19a), including a written call (GEN-19b) and an
+     atomic projection. A hook's child calls none (GEN-19c).
+     An unknown name rejects (`member.unknown`). A
      candidate of `getattr_` declared outside core's mandatory module
-     (UNIT-11) that writes a struct or an `error` as its first
-     parameter's type would never be selected, and rejects where it is
+     (UNIT-11) that writes one of these types as its first parameter's
+     type would never be selected, and rejects where it is
      declared; GEN-37 proposes the code. Core's own candidates, which
      these reads bind (condition 4), are core's to declare and do not
      reject: the same declaration made in any other module does.
@@ -6741,7 +6742,7 @@ expression; group a constant expression that uses them as operand data.
      that brackets read of one. No candidate a program declares takes
      an index read of a list, a dictionary or a tuple, whatever its
      key's type (GEN-19d).
-  8. A dot on the `T?` or the `result` of a struct, an `error` or a
+  8. A dot on the `T?` or the `result` of a type in condition 6 or a
      native type, and brackets or a call of `getitem_` on that of a
      list, a dictionary or a tuple, read the T (GEN-19e).
   9. The tables say which candidate each read calls (GEN-19a), and
@@ -7028,29 +7029,32 @@ expression; group a constant expression that uses them as operand data.
   language's read the T, and no declaration of a program's changes
   that.
 
-  1. A member read of the `T?` or the `result<T, E>` of a struct, an
-     `error` or a native type, by the dot or by `getattr_` written with
-     a constant name (GEN-19b), is the member read of the T. An index
+  1. A member read of the `T?` or the `result<T, E>` of a type in
+     GEN-19 condition 6 or a native type, by the dot or by `getattr_`
+     with a constant name (GEN-19b), is the member read of the T. An index
      read of the `T?` or the `result<T, E>` of a list, a dictionary or
      a tuple, by brackets or by `getitem_` called by name, is the index
      read of the T. Each binds, or calls none, as condition 6, GEN-19c
      and GEN-19d have it for the T, whatever candidates are declared.
   2. E is any type, and the two nest: a `result<list<i64>?, str>`.
      `.value` and `.error` stay the result's own (GEN-19c).
-  3. What [reads](#terms) the operand, and what a null or a failure
-     then is, is ERR-12's and ERR-15's, TIME-9's for a connection of a
-     `T?`, and ERR-5's for where a failure of an E is raised and where
-     the read rejects (`result.propagation_type`): this detail changes
-     none of it.
+  3. A [read](#terms) of the operand follows ERR-12 and ERR-15. TIME-9
+     covers a child selected through a nullable. A date has no child.
+     Where `trade` is an ordinary `date?`, `trade.month` reads the date
+     and fails with `value.null` on null. In composition a connection
+     still typed as `date?` or `result<date, error>` there rejects
+     (`type.mismatch`). ERR-5 says
+     where a failure of an E is raised and where the read rejects
+     (`result.propagation_type`).
   4. A candidate whose first parameter's type is a type parameter alone
      is none for such a read, as it is none for the T, though it would
      take the operand [whole](#terms) (GEN-5f, GEN-5k).
   5. `getitem_(maybe, 0)` binds as `maybe[0]` does: no candidate of a
      program's takes the operand whole, as condition 4 has it.
   6. A candidate of `getattr_` declared outside core's mandatory module
-     that writes the `T?` or the `result<T, E>` of a struct, an `error`
-     or a native type as its first parameter's type rejects where it is
-     declared, as one that writes the T does (GEN-37 proposes the
+     that writes the `T?` or the `result<T, E>` of a type in GEN-19
+     condition 6 or a native type as its first parameter's type rejects
+     where declared, as one that writes the T does (GEN-37 proposes the
      code). So does a candidate of `getitem_` that writes that of a
      list, a dictionary or a tuple (GEN-38 proposes the code). This
      detail rejects neither for the other's types.
@@ -7176,11 +7180,12 @@ expression; group a constant expression that uses them as operand data.
      (`operator.no_candidate`).
      The language's own types keep the narrower codes of EXPR-3 and
      EXPR-7. A struct's field is assigned by core's candidate alone,
-     as it is read (GEN-19, condition 6), and an `error`'s by none
-     (GEN-20b): a candidate of `setattr_` declared outside core's
-     mandatory module (UNIT-11) is none for either, and one that writes
-     a struct or an `error` as its first parameter's type rejects where
-     it is declared (GEN-37 proposes the code). A list's element, a
+     as it is read (GEN-19, condition 6). An `error`'s fields and
+     TYPE-2's properties are read-only (GEN-20b). A candidate of
+     `setattr_` declared outside core's mandatory module (UNIT-11) for
+     any type in GEN-19 condition 6 is never selected. One that writes
+     such a type as its first parameter's type rejects where it is
+     declared (GEN-37 proposes the code). A list's element, a
      dictionary's entry and a tuple's position are assigned by core's
      candidate alone, as they are read (GEN-19d): a candidate of
      `setitem_` declared outside core's mandatory module is none for
@@ -7188,7 +7193,7 @@ expression; group a constant expression that uses them as operand data.
      dictionary or a tuple as its first parameter's type rejects where
      it is declared (GEN-38 proposes the code). So does a candidate of
      `setattr_` that writes there a native type (GEN-19c), or the `T?`
-     or the `result` of a struct, an `error` or a native type, and one
+     or the `result` of a type in GEN-19 condition 6 or a native type, and one
      of `setitem_` that writes the `T?` or the `result` of a list, a
      dictionary or a tuple, as GEN-19e has it of the read identities.
      Core's own candidates of either identity do not reject.
@@ -7269,7 +7274,7 @@ expression; group a constant expression that uses them as operand data.
   | Of an ordinary value: in a value function, a hook, a source's statements (SOURCE-1), a test, or [composition](#terms) where the place holds one | The [value candidate](#terms), the place its `var` |
   | Of a connection, in composition (EXPR-15) | The [temporal candidate](#terms), the place its `var`, rebound to the connection the candidate leaves it (GEN-21); no storage is created |
   | In `out`, in a `when` (TIME-7), of a shape EXPR-18 admits | The candidate whose first parameter is a `var` `endpoint<T>` (FN-15): the publication TIME-7 gives |
-  | A property of a capability, of a native type or of a `delta<T>`; a field of an `error`; `.value` and `.error` of a result or a capture; a part of `out` of a `ref` result | Rejects, as EXPR-3 and FN-16 have it (`binding.immutable`) |
+  | A date or clock property (TYPE-2), a property of a capability, of a native type or of a `delta<T>`; a field of an `error`; `.value` and `.error` of a result or a capture; a part of `out` of a `ref` result | Rejects, as EXPR-3 and FN-16 have it (`binding.immutable`) |
 
   Accepted illustration, complete module:
 
@@ -7548,8 +7553,9 @@ expression; group a constant expression that uses them as operand data.
   3. Where a program's candidate gives a type the syntax (GEN-19,
      GEN-20), the type has it in a graph by a temporal candidate of its
      own, or, for a read, by its value candidate lifted (FN-6). A
-     struct's field is core's in a graph too (GEN-19, condition 6), and
-     so are the brackets of a list, a dictionary and a tuple (GEN-19d).
+     struct's field and a date or clock property are core's in a graph
+     too (GEN-19, condition 6), as are the brackets of a list, a
+     dictionary and a tuple (GEN-19d).
 
   | In composition | Rejects or fails | Detail |
   | --- | --- | --- |
@@ -8135,8 +8141,8 @@ expression; group a constant expression that uses them as operand data.
   binds nothing.
 - **GEN-37.** Proposed: the rejection of a candidate of `getattr_` or of
   `setattr_`, declared outside core's mandatory module, that writes a
-  struct, an `error` or a native type, or the `T?` or the `result` of
-  one, as its first parameter's type (GEN-19, condition 6; GEN-19c;
+  type in GEN-19 condition 6 or a native type, or the `T?` or the
+  `result` of one, as its first parameter's type (GEN-19, condition 6; GEN-19c;
   GEN-19e; GEN-20, condition 4) has the code
   `impl.member`, in the category `operator`. Its primary location is
   that parameter's type. Core's own candidates for these types never
