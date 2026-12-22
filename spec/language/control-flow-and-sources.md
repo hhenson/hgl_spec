@@ -189,26 +189,27 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   wired as a constant (FN-3). Under a temporal condition that connection
   follows the selected branch's result: after a change of branch it is not
   valid where that branch's result holds no value, until the branch
-  publishes. While the condition holds no value no branch is selected, and
-  the connection is not valid. Its readers read the selected result from
-  the cycle in which the branch is selected. The first selection, as the
-  condition first becomes valid, counts as any later one does. In that
-  cycle the connection samples a result
-  that holds a value: it ticks once with the value held and wakes its
-  active readers, whether or not the result publishes then, and also where
-  both branches give the same connection. The sample's delta is the whole
-  one CTRL-2 gives an input of a branch that starts, with CTRL-2's
-  exceptions for an endpoint with no value to read whole and for a
-  window, and `last_modified` of the connection is that cycle's evaluation
-  time, as CTRL-2 has it for such an input. A publication of the result
-  in that cycle and the sample are one tick. A repeated equal condition keeps the branch selected and adds no
+  publishes. Before the condition first has a value, no branch is selected
+  and the connection is not valid. Its readers read the selected result
+  from the cycle in which the branch is selected. The first selection, as
+  the condition first becomes valid, counts as any later one does. In that
+  cycle the connection samples a result that holds a value: it ticks once
+  with the value held and wakes its active readers, whether or not the
+  result publishes then, and also where both branches give the same
+  connection. The sample's delta is the whole one CTRL-2 gives an input of
+  a branch that starts, with CTRL-2's exceptions for an endpoint with no
+  value to read whole and for a window, and `last_modified` of the
+  connection is that cycle's evaluation time, as CTRL-2 has it for such an
+  input. A publication of the result in that cycle and the sample are one
+  tick. A repeated equal condition keeps the branch selected and adds no
   sample.
   `if{tick_on_change: false}` leaves out that sample and nothing else. The
   selected result is read at once, but its selection gives no tick and no
-  wake, and `last_modified` of the connection is the time of the
-  publication that result holds (core's END-6). A publication of the
-  result passes once, in the cycle of the selection as in any later one, with an equal value too, and with its own
-  delta unchanged: where a list publishes one position, that position.
+  wake, and `last_modified` of the connection is the `last_modified` of
+  the selected result (core's END-6). A publication of the result passes
+  once, in the cycle of the selection as in any later one, with an equal
+  value too, and with its own delta unchanged: where a list publishes one
+  position, that position.
   What the branch's child graph publishes as it starts is such a
   publication, each time it starts: what a node of it gives (CTRL-2), and
   an ordinary value that is the branch's result, a constant wired in that
@@ -222,11 +223,17 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   A window that the result is, or holds at any depth, is no exception:
   what TYPE-11 says of the sample that a branch's result carries to a
   reader outside, or that a selection of the `if` gives one, is of the
-  default. With `false` that reader reads the values held at once with no
-  sample, and an arrival passes once with its own delta, in the cycle of
-  the selection too. A node in the branch that takes a window samples it
-  as it starts (CTRL-2), and a window made in the branch ticks as it
-  publishes.
+  default. With `false` the `if` adds no sample of its own: that reader
+  reads the values held at once. A window wired outside and returned
+  directly passes an arrival as its delta, even in that cycle. A selection
+  in the branch, or a `ref` result a node in it writes, still gives the
+  reader TIME-10's sample of every valid window in what it designates,
+  where it first designates that endpoint or changes to it. The sample
+  passes once, with no window delta even at an arrival. A node in the
+  branch that takes a window samples it as it starts (CTRL-2), and a
+  window made in the branch ticks as it publishes. A recording of the
+  window keeps a coincident arrival where it passes with its own delta,
+  and omits it at a sample (TST-16).
   An `if` that gives nothing outside its branches takes the option with no
   effect: there is no result to sample, and its branches start as they do
   with no option. `if{tick_on_change: true}` is the `if` with no option.
@@ -734,6 +741,10 @@ fn read_inside(side: bool, x: i64, y: i64) -> i64? {
 fn made_inside(side: bool, x: i64, y: i64) -> i64? {
     return arrival(if{tick_on_change: false} side { keep(x) } else { keep(y) })
 }
+
+fn picked_inside(side: bool, windows: dict<str, rolling_window<i64, 3, 1>>) -> i64? {
+    return arrival(if{tick_on_change: false} side { windows["a"] } else { windows["b"] })
+}
 ```
 
 `a` and `b` are made outside the `if`. In the first cycle `a` publishes a
@@ -756,7 +767,8 @@ the second cycle instead, both read `(9, [5, 6])` there; `change` of
 `change` of `quiet_quote` gives `(null, 6)`, the arrival alone.
 
 A window alone is the same. With `side: [true, false, _]`, `x: [1, _, _]`
-and `y: [5, _, 6]`:
+and `y: [5, _, 6]`, and with `windows` taking the arrivals of `x` at `"a"`
+and those of `y` at `"b"`:
 
 | Function | Result | Why |
 | --- | --- | --- |
@@ -764,6 +776,11 @@ and `y: [5, _, 6]`:
 | `quiet` | `[1, _, 6]` | The selection of `b` is quiet, and each arrival passes once |
 | `read_inside` | `[null, null, 6]` | A node in the branch samples its window as it starts (CTRL-2), and what it publishes passes |
 | `made_inside` | `[1, 5, 6]` | The window made in the branch publishes as it starts: an arrival (TYPE-11) |
+| `picked_inside` | `[null, null, 6]` | Each selection written in a branch first designates as the branch starts, and samples the window (TIME-10) |
+
+With the 6 in the second cycle instead, `y: [5, 6, _]`, `sampled` and
+`picked_inside` give `[null, null, _]`, the 6 being part of the sample, and
+`quiet` gives `[1, 6, _]`.
 
 Conformance planned.
 
