@@ -706,7 +706,8 @@ and the `...` of a `value_tuple_member` stand for.
   TYPE-16c. **The properties of each.** A delta that is a type of its
   own is read by its properties. The table gives them for each T.
   A parent's delta has an update for a child, the child's own delta,
-  where that delta names a change or the child became valid (TIME-7,
+  only where the child ends valid and has a delta in the cycle. That
+  delta must name a change, or the child must have become valid (TIME-7,
   core's END-5). An equal value published again is a change here
   (TIME-1). As a branch starts, CTRL-2 counts from an endpoint that
   holds nothing. A list or dictionary omits from `updated` a child with
@@ -715,7 +716,9 @@ and the `...` of a `value_tuple_member` stand for.
   The parent can tick all the same. A sample of a valid window ticks
   with no delta, whether or not a value arrives in that cycle. The same
   holds when a value leaves a window and none arrives (TYPE-11,
-  CTRL-2). The window stays valid even where the last value left.
+  CTRL-2). So the parent has no update for that window, even where its
+  first value arrives in the cycle of the sample. The window stays valid
+  even where the last value left.
   Let a list hold structs, `Box`, each with a window as its one field.
   Where an already valid box holds only that window and only a
   departure occurs, the box ticks with a delta that names no change.
@@ -807,6 +810,20 @@ and the `...` of a `value_tuple_member` stand for.
 
   fn list_changes(x: i64) -> tuple<bool, bool> => no_update(boxes(x))
 
+  fn sampled_box(open: bool, x: i64) -> tuple<i64?, bool, bool> {
+      let b = box(x)
+      if open { observe(b) }
+  }
+
+  fn empty_update(bs: list<Box>) -> bool {
+      when modified(bs) { return delta_value(bs).updated == [0: delta<Box>()] }
+  }
+
+  fn sampled_list(open: bool, x: i64) -> bool {
+      let bs = boxes(x)
+      if open { empty_update(bs) }
+  }
+
   test window_field_delta {
       assert eval changes(x: [1, 2]) == [
           (1, true, true), (2, true, true), _, _,
@@ -816,6 +833,13 @@ and the `...` of a `value_tuple_member` stand for.
           (false, true), (false, true), _, _, (true, true), (true, true),
       ]
   }
+
+  test window_first_sample {
+      assert eval sampled_box(open: [true], x: [1]) == [
+          (null, true, true), _, _, _, (null, true, false),
+      ]
+      assert eval sampled_list(open: [true], x: [1]) == [true, _, _, _, false]
+  }
   ```
 
   At 4us and 5us the struct ticks as 1 and 2 leave its window.
@@ -823,7 +847,14 @@ and the `...` of a `value_tuple_member` stand for.
   When 2 leaves it is empty and no longer `all_valid`. The list ticks
   in the same cycles. At 4us and 5us its box has the delta
   `delta<Box>()`, which names no change, and so the list's `updated`
-  has no entry. Conformance planned.
+  has no entry.
+
+  In `window_first_sample` the branch starts as 1 arrives, the window's
+  first value. The branch samples the window, which has no delta, so the
+  slot for `readings` is null though the window became valid. The box
+  became valid too and has a delta, `delta<Box>()`, so the list's
+  `updated` has it. At 4us the box is already valid, and there is no
+  entry. Conformance planned.
 
   TYPE-16d. **Constructing a delta.** A delta that is a type of its own
   is made by naming its properties. One that is another type is
