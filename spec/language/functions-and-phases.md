@@ -128,13 +128,20 @@ Local source/native declaration matching is defined in the native chapter.
   where the graph that holds the call is built: a call in a child, one that
   computes its configuration among them, when that child is built (FN-9,
   CTRL-2), and a call outside the child with the enclosing graph, whether
-  or not the child is ever selected. A value needed at wiring is evaluated
-  then. A choice or loop that depends on an ordinary value supplied when
-  the graph is built uses it then (CTRL-15, FN-9, RUN-4). A
-  runtime body calls only value functions, as a value function does, and
-  as value code does, a test's outside an `eval` or a `run` and an
-  application's statements (TST-3, UNIT-14). Any body calls an operator;
-  in a runtime body or a value function the call selects a value
+  or not the child is ever selected. The condition of an `if`, the
+  selector of a `switch` and what a `for` loops over, where each is an
+  ordinary value, are evaluated so too: in the graph they are written in,
+  once each time it is built (CTRL-13, CTRL-15, CTRL-17), once in each
+  pass where a loop's body holds them, and not at all in a branch that is
+  not composed (CTRL-1). In a child that is never selected none of them is
+  evaluated. Before a run, wiring evaluates only what the language requires
+  to be constant, wherever it is written: a constant (UNIT-13), a
+  compile-time constant such as a generic argument, a size, a `switch`
+  label or a service's `path` (GEN-8, CTRL-6, SVC-3), and a condition that
+  CTRL-16 decides. A runtime body calls only value functions, as a value
+  function does, and as value code does, a test's outside an `eval` or a
+  `run` and an application's statements (TST-3, UNIT-14). Any body calls an
+  operator; in a runtime body or a value function the call selects a value
   candidate, and in value code the candidate selected must be one
   (GEN-5).
 

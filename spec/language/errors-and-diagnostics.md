@@ -321,13 +321,13 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   (`capture.phase`). What it gives is bound with `let` and read through two
   connections: `.value` retains the normal output type; outputless calls
   expose only `.error`, a connection of `error`, and `.value` rejects there
-  (`capture.output_field`). Capture of wiring-time scalar work rejects
-  (`capture.phase`). Capturing a node covers its evaluation; capturing a
-  graph covers the evaluation failures that leave that subgraph. Each
-  such failure ticks its canonical error; before failure the stream is
+  (`capture.output_field`). Capture of a call evaluated where the graph is
+  built rejects (`capture.phase`). Capturing a node covers its evaluation;
+  capturing a graph covers the evaluation failures that leave that subgraph.
+  Each such failure ticks its canonical error; before failure the stream is
   invalid, and later success leaves its retained error valid but unmodified.
-  A result the callable returns as data, an Err included, is its `.value`
-  and no failure.
+  A result the callable returns as data, an Err included, is its `.value` and
+  no failure.
 - **ERR-8.** Capture ends the failed pass without rollback or immediate retry.
   The child remains live for future ordinary work; unrelated outer/sibling
   work continues. The nearest boundary consumes the event once.
@@ -1047,7 +1047,8 @@ Deliberate rejections: `capture(required, value)` in a `const fn` or in a
 and `.value` of the capture of a callable that declares no result.
 Conformance planned.
 
-Accepted illustration, complete module (ERR-7, ERR-8, FN-9, RUN-4).
+Accepted illustration, complete module (ERR-7, ERR-8, FN-3, FN-9,
+CTRL-17, RUN-4).
 
 ```hgl
 module examples.child_construction
@@ -1071,6 +1072,34 @@ fn early(b: bool, n: i64) -> i64 {
 fn watch(b: bool, n: i64) -> str? {
     let seen = capture(quote, b, n)
     return seen.error.code
+}
+
+fn scaled(b: bool, n: i64) -> i64 {
+    inject global_state
+    if b {
+        let factors: list<i64> = get(global_state, "factors")
+        var total = n
+        for k in factors { total = scale(total, k) }
+        total
+    } else { scale(n, 1) }
+}
+
+fn save(factors: list<i64>) {
+    inject global_state
+    when { put(global_state, "factors", factors) }
+}
+
+fn stored(b: bool, n: i64, factors: list<i64>) -> i64 {
+    save(factors)
+    return scaled(b, n)
+}
+
+const fn share(d: i64) -> i64 => 6 // d
+
+fn chosen(b: bool, n: i64, const d: i64) -> i64 {
+    if b {
+        if share(d) > 3 { scale(n, 2) } else { n }
+    } else { n }
 }
 
 fn read_factor(n: i64) -> i64 {
@@ -1100,6 +1129,10 @@ Each eval starts with an empty store, `n` is `[7, 8]`, and `b` is
 | `watch`, `b` false throughout | The run succeeds and the error stream is silent |
 | `watch_later` | `[_, "value.missing_key"]`: the child is built and started, and its handler fails |
 | `early`, `b` false throughout | The run fails in construction (`value.missing_key`) before its first cycle: the read stands outside the arm |
+| `scaled` | The second cycle builds the arm, which reads the absent list. The run fails in construction (`value.missing_key`) |
+| `stored(b: [false, true, _, false, true], n: [1, _, 10, _, _], factors: [[2, 3], _, [2, 3, 5], _, _])` | `[1, 6, 60, 10, 300]`. The arm built in the second cycle has two passes and keeps them when the store gains a third factor. The arm built in the fifth has three |
+| `chosen`, `d` 0, `b` false throughout | `[7, 8]`: the inner condition is in the arm, so the division is never evaluated |
+| `chosen`, `d` 0 | The second cycle builds the arm and evaluates the division. The run fails in construction (`numeric.division_by_zero`) |
 
 Conformance planned.
 
