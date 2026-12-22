@@ -189,22 +189,25 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   wired as a constant (FN-3). Under a temporal condition that connection
   follows the selected branch's result: after a change of branch it is not
   valid where that branch's result holds no value, until the branch
-  publishes. Its readers read the selected result from the cycle in which
-  the branch is selected. The first selection, as the condition first
-  becomes valid, counts as any later one does. In that cycle the
-  connection samples a result
+  publishes. While the condition holds no value no branch is selected, and
+  the connection is not valid. Its readers read the selected result from
+  the cycle in which the branch is selected. The first selection, as the
+  condition first becomes valid, counts as any later one does. In that
+  cycle the connection samples a result
   that holds a value: it ticks once with the value held and wakes its
   active readers, whether or not the result publishes then, and also where
   both branches give the same connection. The sample's delta is the whole
   one CTRL-2 gives an input of a branch that starts, with CTRL-2's
   exceptions for an endpoint with no value to read whole and for a
-  window. A publication of the result in that cycle and the sample are one
-  tick. A repeated equal condition keeps the branch selected and adds no
+  window, and `last_modified` of the connection is that cycle's evaluation
+  time, as CTRL-2 has it for such an input. A publication of the result
+  in that cycle and the sample are one tick. A repeated equal condition keeps the branch selected and adds no
   sample.
   `if{tick_on_change: false}` leaves out that sample and nothing else. The
   selected result is read at once, but its selection gives no tick and no
-  wake. A publication of the result passes once, in the cycle of the
-  selection as in any later one, with an equal value too, and with its own
+  wake, and `last_modified` of the connection is the time of the
+  publication that result holds (core's END-6). A publication of the
+  result passes once, in the cycle of the selection as in any later one, with an equal value too, and with its own
   delta unchanged: where a list publishes one position, that position.
   What the branch's child graph publishes as it starts is such a
   publication, each time it starts: what a node of it gives (CTRL-2), and
@@ -221,9 +224,10 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   With either setting, a change from a result that holds a value to one
   that holds none wakes the active readers with no tick (TIME-3), even
   where the value lost never ticked. A change between two results that
-  hold none wakes nobody. The option changes neither the sample of a
-  window (TYPE-11), nor what a `signal` gives (TYPE-12), nor the ticks of
-  a `ref` result (TIME-10).
+  hold none wakes nobody. A `signal` parameter given the connection ticks
+  where the connection does (TYPE-12), at a sample and not at a quiet
+  selection. The option changes neither the sample of a
+  window (TYPE-11), nor the ticks of a `ref` result (TIME-10).
   The option is for an `if` in composition whose condition is a
   connection. With a wiring-time condition, and in a value function or a
   hook, it rejects, `true` included. Its value is a `bool` fixed when the
@@ -561,7 +565,8 @@ is `[7, 9, 10, _, 10, _]`, and `quiet_quote` gives `[7, _, 10, _, 10, _]`.
 The first selection. With `side: [_, true]`, `bid: [7, _]` and
 `ask: [9, _]`, `bid` is selected in the second cycle over the 7 it holds.
 `quote` gives `[_, 7]`. `quiet_quote` gives `[_, _]`, and a `screen` of it
-reads -1 and then 7.
+reads -1 and then 7. `last_modified` read there is the second cycle's time
+for `quote` and the first's, in which `bid` published, for `quiet_quote`.
 
 A publication in the cycle of the change. With `side: [true, false, false]`,
 `bid: [7, _, _]` and `ask: [9, 9, _]`, `ask` publishes an equal 9 as it is
@@ -875,10 +880,10 @@ proposed, but for the sentences of SOURCE-2 and SOURCE-3 that begin
   source can run at its absolute target (ERR-8), the live source
   skips that publication and requests a turn one smallest step
   later (core's CRUN-3), even if nothing else requests a cycle.
-  Agreed: the source resumes after that `yield` on its next turn. If
-  another captured failure skips the turn, the live source requests the
-  next smallest step. Stopping the source cancels the turn (CTRL-2,
-  SOURCE-1).
+  Agreed: the source resumes after that `yield` on its next turn.
+  Agreed: if another captured failure skips the turn, the live source
+  requests the next smallest step.
+  Agreed: stopping the source cancels the turn (CTRL-2, SOURCE-1).
 - **SOURCE-4.** A bare return or body completion finishes the source. Locals
   survive suspension but are reconstructible, not recorded state. After restore
   the body restarts. A valued return and yield inside a value expression reject.
