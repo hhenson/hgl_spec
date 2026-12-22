@@ -51,7 +51,7 @@ first uses it.
 | Option | What a call gives by name beyond the operator's parameters: a generic value parameter, which can select among candidates, or a parameter a candidate declares of its own, in its braces or in its parentheses. The call writes it in braces after the callee or after a symbol, `opt{fast: true}(1)`, `a /{zero: .ieee} b`, or, but for one declared in braces, as a named argument, `ratio(a, b, zero: .error)` | GEN-6, GEN-8, FN-18, EXPR-10, EXPR-14 |
 | Condition | A `requires` clause, or a term of one: an operator's, a candidate's, a function's or a struct's | GEN-3 |
 | Widened | Of an argument taken as a wider type than its own: a T as `T?`, a delta as the delta of the nullable, a tuple of its positions' deltas as the tuple's delta, a struct as one it inherits from, any value as `any` | TYPE-14, TYPE-16, TYPE-3, TYPE-8 |
-| Read | Of an ordinary `T?` given where a T is expected, or an ordinary `result<T, error>` given where a T or a `T?` is: its value is taken. A null fails the read; a failure is raised or, as a `T?`, is null. R1 counts a connection of a result taken as a nullable with the reads, though no payload is read where the graph is built | ERR-12, ERR-15 |
+| Read | Of an ordinary `T?` given where a T is expected, or an ordinary `result<T, error>` given where a T or a `T?` is: its value is taken. A null fails the read; a failure is raised or, as a `T?`, is null. R1 counts with the reads a connection of `result<T, error>` or `result<T?, error>` given as a `T?`, though no payload is read where the graph is built | ERR-12, ERR-15 |
 | Whole | Of a `T?` or a `result<T, error>` operand: given as it is, and not read | ERR-12, ERR-15 |
 | Integer literal | `1`: an `i64`, or an `f64` where its place expects one. Taking it as an `f64` is no widening: that word is for the five widenings above | EXPR-5 |
 | Inline sequence literal | Brackets written where the value is used, `[8, 13]`: a list, or a set or a dictionary where the place expects one | EXPR-9 |
@@ -596,8 +596,14 @@ expression; group a constant expression that uses them as operand data.
   alone, such a place does not decide the parameter: the arguments do,
   or a `requires`, or the call writes it.
 
-  1. A nullable place `U?` says of a result that is a type parameter and
-     nothing more only that the parameter is `U` or `U?`.
+  1. A nullable place `U?` does not by itself decide a result that is a
+     type parameter and nothing more, and never makes the parameter a
+     `result`. What the call writes, its arguments or a `requires`
+     resolves it (GEN-11a), and the type so resolved is then checked
+     against the place (GEN-2b, ERR-15). So with
+     `fn echo<A>(x: A) -> A => x` and `r` a connection of
+     `result<i64?, error>`, `echo(r)` makes `A` that result, which fits
+     an `i64?` place.
   2. The arguments then decide it, in declared parameter order; where
      they say nothing of it, the call writes it (GEN-8). A `requires`
      that binds it, by an equality or a positive `any` (GEN-3, GEN-10),
@@ -643,8 +649,8 @@ expression; group a constant expression that uses them as operand data.
   In `kept` the arguments decide `T`, an `i64`, and the result fits the
   `i64?` place (TYPE-14). In `best` `T` is `i64` too, so its `requires`
   holds, as it would not of an `i64?`. `whole` is an `i64?`, as
-  written. In `undecided` the place says only `i64` or `i64?`, and
-  `null` says nothing of `T`: `required<i64>(null)` writes it. The
+  written. In `undecided` the place does not decide `T`, and `null`
+  says nothing of it: `required<i64>(null)` writes it. The
   `requires` of `fixed` binds `T` for `bound`.
 
   GEN-2d. **Defaults.** A generic value parameter may declare a
@@ -1597,7 +1603,7 @@ expression; group a constant expression that uses them as operand data.
   | Widened: to a `T?`; a delta's, to the delta of the nullable; a `tuple<delta<A>?, delta<B>?>`, to the `delta<tuple<A, B>>`; to a struct its type inherits from; to `any`. These five are the widenings R5 compares | TYPE-14, TYPE-16, TYPE-3, TYPE-8 |
   | Read: an ordinary `T?` as its T; an ordinary `result<T, error>` as its T or its `T?`; a read that is checked when it runs, in the form the parameter expects | ERR-12, ERR-15, ERR-14 |
   | Taken as a nullable: a connection of `result<T, error>` or of `result<T?, error>`, to a `T?`, T not nullable. No payload is read; R1 counts it with the reads | ERR-15 |
-  | Made a success: a connection of T, to a `result<T, error>`. This is none of the five widenings | ERR-15 |
+  | Made a success: a connection of T, to a `result<T, error>`, T not nullable. This is none of the five widenings | ERR-15 |
   | From its parameter's type: a literal, a constructor, an enum member written `.member`, or a tuple or a collection written out, which the expected type contextualizes. An integer literal so fits an `f64` (R3) | EXPR-5, EXPR-8, EXPR-9, TYPE-5, TYPE-7 |
   | In composition, a connection given to a value candidate, as lifting passes it: its value, an `atomic<S>` as its S, a window as the list it reads as | FN-6, FN-11, FN-12, TYPE-9, TYPE-11 |
 
@@ -1756,8 +1762,10 @@ expression; group a constant expression that uses them as operand data.
   2. An operand whose read is checked when it runs takes its form as a
      `result` does (ERR-14), and is counted as one.
   3. The count is of the whole call.
-  4. A connection of a result taken as a nullable is counted as one,
-     though its payload is not read where the graph is built (ERR-15).
+  4. A connection of `result<T, error>` or `result<T?, error>` given as a
+     `T?` (GEN-5d) is counted as one, though its payload is not read where
+     the graph is built (ERR-15). One given whole is not, to its own
+     type or to the nullable of that.
 
   Accepted illustration, complete module:
 
@@ -2201,8 +2209,9 @@ expression; group a constant expression that uses them as operand data.
      whose parameter takes it only by one.
   3. Nothing else is a widening here: not a sized list an unsized
      pattern takes (R6), an integer literal taken as an `f64` (R3, R7),
-     an operand that is read (R1, R4), or a connection of a result taken
-     as a nullable (R1).
+     an operand that is read (R1, R4), or a connection of
+     `result<T, error>` or `result<T?, error>` given as a `T?` (R1). A
+     result given whole to its own nullable is widened, as any value is.
   4. This stands before R6, whatever in either candidate is concrete.
   5. GEN-5e says how the arguments are compared, and when the call is
      ambiguous here.
@@ -9399,30 +9408,28 @@ native impl fn ratio<const zero: Zero = .ieee>(lhs: f64, rhs: f64) -> f64
 
 native impl fn ratio<const zero: Zero>(lhs: f64, rhs: f64) -> result<f64, error>
     requires zero == .error
-```
 
-For temporal `a` and `b` of `f64`, `ratio(a, b)` takes the default `.ieee`,
-selects the first candidate and is an `f64`, as `ratio(a, b, zero: .nan)`
-is. `ratio(a, b, zero: .error)` admits the second alone, as
-`ratio(a, b, zero: Zero.error)` does, wherever it stands: the place
-changes no option (EXPR-12). Its connection of `result<f64, error>` is
-given whole where one is expected, and as an `f64?` where that is, null
-for a zero divisor (ERR-15). A value candidate is written the same way.
-
-Accepted declaration fragment in the same module, passing a generic
-value parameter to the operator (GEN-3, GEN-7).
-
-```hgl
 fn ratio_in<const z: Zero>(lhs: f64, rhs: f64) -> f64
     requires z in {.ieee, .nan} => ratio(lhs, rhs, zero: z)
 ```
 
-The first candidate admits each listed value, and the instance that
+For temporal `a` and `b` of `f64`, `ratio(a, b)` takes the default `.ieee`,
+selects the first candidate and is an `f64`, as `ratio(a, b, zero: .nan)`
+is. The option of `ratio(a, b, zero: .error)`, or of
+`ratio(a, b, zero: Zero.error)`, is one that only the second takes,
+wherever the call stands: the place changes no option (EXPR-12). The
+second is admitted where its result meets the place (GEN-5c). Its
+connection of `result<f64, error>` is
+given whole where one is expected, and as an `f64?` where that is, null
+for a zero divisor (ERR-15). A value candidate is written the same way.
+
+`ratio_in` passes a generic value parameter to the operator (GEN-3,
+GEN-7). The first candidate admits each listed value, and the instance that
 `ratio_in(a, b, z: .nan)` makes selects it. With `f64?` as the return
 type, `requires z in {.ieee, .error}` is accepted too: each candidate
 meets an `f64?` (GEN-5c).
 
-Deliberate source rejections, in this fragment and the preceding one:
+Deliberate source rejections, in this fragment:
 
 - `ratio(a, b, zero: .error)` where an `f64` is expected: no candidate
   for `.error` gives one (GEN-5c, `operator.no_candidate`).

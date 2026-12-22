@@ -193,13 +193,15 @@ and the `...` of a `value_tuple_member` stand for.
   carries another type that the field takes, a T for a field of `T?`
   (TYPE-14) or one that ERR-15's table admits, the field is that
   connection in the form the
-  field's type gives it, valid and ticking as the connection does. A
+  field's type gives it, valid and ticking as the connection does, but for
+  the two cases that ERR-15 sets apart. A
   field of `result<T, error>?` is given the result itself, as
   any T is given to a field of `T?`: a failure is the field's value and
   keeps its error. A field of `T?` given a `result<T, error>` or a
   `result<T?, error>` is a success's value, or null for a failure,
   whose error is not kept. A field of T, a T that is not nullable, takes
-  neither a `T?` nor a result: the constructor rejects there
+  no connection of `T?`, of `result<T, error>` or of `result<T?, error>`:
+  the constructor rejects there
   (`type.mismatch`, ERR-12, ERR-15), whether or not anything reads the field. The constructor is
   no node: it reads nothing and fails
   nothing. The field's delta is that of the field's type (TYPE-16), of

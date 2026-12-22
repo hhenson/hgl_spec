@@ -249,11 +249,46 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   each needs its tag fact (ERR-3).
 
   What the place takes ticks in each cycle in which the connection given
-  ticks, and is valid while that one is. So a failure taken as a `T?` is
-  a valid null, which keeps no error, and a result that loses its value
-  leaves the `T?` with none. `ok(value)`, given a connection, follows it
-  the same way: the success is no longer valid once `value` is not. A
-  graph that needs the T gives the result or the nullable whole to a
+  ticks, and is valid while that one is, but for the two cases below. So a
+  failure taken as a `T?` is a valid null, which keeps no error, and a
+  result that loses its value leaves the `T?` with none. A T taken as a
+  `T?` is passed on as it is, whole or not: a `Quote` whose `bid` alone is
+  valid is a `Quote?` whose `bid` alone is.
+
+  - *A T made a success*, by its place or by `ok(value)`. A result is
+    atomic (TYPE-13), so a success holds a whole T: one that lifting would
+    pass (FN-11, FN-12), at every depth. A new success can be formed only
+    from a whole T: not while a required field of a `Quote` is not valid,
+    nor while a child, optional or not, is valid and is itself not whole.
+    An optional child that is not valid is null in it, a dictionary's
+    entry that is not valid is left out, and a position of an unsized list
+    that holds no value is as TIME-1's table reads it. Where TIME-1 gives
+    no value for a gap, no new success is formed and the conversion raises
+    no failure.
+
+    The success ticks in the cycle in which the T first is whole, or is
+    whole again, and then in each in which the T ticks and is whole.
+    It is not valid before the first of these. Once the T is not valid or
+    not whole, the result is cleared: it is not valid and holds no
+    success. A later partial value alone does not bring it back; the next
+    whole T does.
+
+    For a struct, both `ok` and the implicit success require `all_valid`
+    of the operand (TIME-9). If `ask` clears while `bid` remains valid,
+    the `Quote` stays valid. Neither result is valid while the required
+    `ask` is missing. A lifted value function would skip the call and keep
+    its last result (FN-11, FN-12).
+  - *A success taken as the `T?` of a collection or a structure.* The
+    result ticks for each success, an equal one included (ERR-2). The
+    `T?` keeps its temporal form (TYPE-9), and each success is written to
+    it whole, as a node's `return` of that value is, which gives its tick
+    and its delta (TIME-7). So a set equal to the one held, or an empty
+    list or dictionary after an empty one, is no tick of the `T?`. The
+    first empty one ticks, as does an empty one after null (TYPE-9). An
+    equal scalar, an equal position or entry, and a second null are each
+    published again.
+
+  A graph that needs the T gives the result or the nullable whole to a
   node, whose handler reads it as an ordinary value and says what a
   failure or a null does.
 
@@ -680,7 +715,7 @@ permits the read (TIME-1, TIME-9, FN-16).
 
 | Form | Operand | Gives | Rejects |
 | --- | --- | --- | --- |
-| `ok(value)` | A T, where the place expects `result<T,E>` | That result, a success; of a connection, one that is valid while `value` is (ERR-15) | `result.context_type` |
+| `ok(value)` | A T, where the place expects `result<T,E>` | That result, a success; of a connection, one that holds a whole T and ticks and is valid as ERR-15 has it | `result.context_type` |
 | `err(value)` | An E, where the place expects `result<T,E>` | That result, a failure | `result.context_type` |
 | `is_ok(value)`, `is_err(value)` | A `result<T,E>` | A `bool`; a tag fact for an immutable binding | `type.mismatch` |
 | `binding.value` | A binding proved a success | The T | `result.required_variant` |
@@ -853,6 +888,36 @@ one once `x` is not valid. Deliberate rejections in this module
 `let r = quote(x)` and then `return use_price(r)`, at `r`, the binding
 being accepted; and `fn returned(x: i64) -> i64 => quote(x)`, at the
 return. Each rejects though `x` is never negative. Conformance planned.
+
+Accepted illustration, complete module, a success of a T with parts and a
+success taken as a nullable collection (ERR-15):
+
+```hgl
+module examples.result_whole_payload
+
+struct Quote {
+    bid: i64
+    ask: i64
+}
+
+fn wrapped(q: Quote) -> result<Quote, error> => q
+
+fn tagged(q: Quote) -> result<Quote, error> => ok(q)
+
+fn passed(q: Quote) -> Quote? => q
+
+fn members(r: result<set<i64>, error>) -> set<i64>? => r
+```
+
+| Cycle | `q` | `wrapped(q)` and `tagged(q)` | `passed(q)` |
+| --- | --- | --- | --- |
+| 1 | `bid` publishes 7 | Not valid | Valid, its `bid` alone |
+| 2 | `ask` publishes 9 | Tick: a success of 7 and 9 | Valid, both fields |
+| 3 | `ask` loses its value | Not valid | Valid, its `bid` alone |
+| 4 | `ask` publishes 10 | Tick: a success of 7 and 10 | Valid, both fields |
+
+Where `r` publishes two successes that each hold the set of 7 alone, `r`
+ticks twice, and `members(r)` once, at the first. Conformance planned.
 
 Accepted illustration, complete module:
 
