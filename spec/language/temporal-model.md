@@ -342,12 +342,15 @@ chapter.
   last valid position loses its value keeps its size. While it still has
   positions, a delta that names no change leaves it invalid and wakes no
   subscriber. Writing `size_modified: 0` or publishing `[]` whole then
-  truncates it and publishes a valid empty list. Where the collection is
-  already valid the delta that names no change is no tick: it
-  marks nothing `modified`, wakes no subscriber, and a trace records
-  nothing for it (TST-5). A struct, a tuple and a `list<V, N>` are valid where a
+  truncates it and publishes a valid empty list. On a collection already
+  valid, writing a delta that names no change contributes no tick of its
+  own: by itself the write marks nothing `modified` and wakes no
+  subscriber. A child can still tick in that cycle, as when a value
+  leaves a window (TYPE-11). TST-5 records the resulting delta, even an
+  empty one. A struct, a tuple and a `list<V, N>` are valid where a
   child is (TIME-9), and such a delta of one, `delta<Quote>()`, sets no
-  child and removes none: it changes no validity, and is never a tick.
+  child and removes none: it changes no validity, and by itself is never
+  a tick.
   A delta that removes a valid field of a struct or a valid position of
   a tuple (TYPE-16i) and leaves a child valid ticks. One that leaves no child
   valid invalidates the struct or the tuple and is no tick, as of a
