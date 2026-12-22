@@ -243,8 +243,10 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   pack or a `capture` passes on among them; a binding that writes a
   type, and an assignment to a place that has one; a graph's return; a
   field or an entry (TYPE-5, EXPR-8, EXPR-9); a condition or a selector
-  (CTRL-13, CTRL-15); and what a member or an index is computed from, a
-  result or the nullable of an atomic payload (EXPR-7). A comparison with
+  (CTRL-13, CTRL-15); what a member or an index is computed from, a
+  result or the nullable of an atomic payload (EXPR-7); and the operand of
+  `ok`, which takes the payload type its place gives (ERR-2): `ok(p)` of a
+  connection of `i64?` rejects for a `result<i64, error>`. A comparison with
   `null` takes the nullable. A `let` that writes no type holds the
   connection whole.
 
@@ -263,14 +265,16 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   valid is a `Quote?` whose `bid` alone is.
 
   - *A T made a success*, by its place or by `ok(value)`. A result is
-    atomic (TYPE-13), so a success holds a whole T: one that lifting would
-    pass (FN-11, FN-12), at every depth. A new success can be formed only
-    from a whole T: not while a required field of a `Quote` is not valid,
-    nor while a child, optional or not, is valid and is itself not whole.
-    An optional child that is not valid is null in it, a dictionary's
-    entry that is not valid is left out, and a position of an unsized list
-    that holds no value is as TIME-1's table reads it. Where TIME-1 gives
-    no value for a gap, no new success is formed and the conversion raises
+    atomic (TYPE-13), so a success holds a whole T. A T is whole where it
+    is valid and TIME-1 gives a whole value at every depth; a window in it
+    is whole where it is `all_valid` (TYPE-11). So a T is not whole while
+    a required field of a `Quote` is not valid, nor while a child,
+    optional or not, is valid and is itself not whole. An optional child
+    that is not valid is null in it, a dictionary's entry that is not
+    valid is left out, and a position of an unsized list that holds no
+    value is as TIME-1's table reads it: NaN for an `f64`, null for a
+    `V?`. Where that table gives no value for a gap, as for an `i64`, the
+    T is not whole: any success held is cleared, and the conversion raises
     no failure.
 
     The success ticks in the cycle in which the T first is whole, or is
@@ -279,6 +283,11 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
     not whole, the result is cleared: it is not valid and holds no
     success. A later partial value alone does not bring it back; the next
     whole T does.
+
+    The payload type of `ok(value)` may itself be nullable, a `U?`. A null
+    the operand holds is whole, and gives a success that holds null. An
+    operand that is not valid is no null: it gives no success, and one
+    that loses its validity clears the result.
 
     For a struct, both `ok` and the implicit success require `all_valid`
     of the operand (TIME-9). If `ask` clears while `bid` remains valid,
