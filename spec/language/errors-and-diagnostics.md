@@ -507,7 +507,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | type | `pack.undeclared` | `...{Name}` names no type pack of its declaration (FN-8); name in the braces. Proposed: an expansion among type arguments whose pattern names none (GEN-30); its `...` |
 | type | `pack.unexpanded` | Proposed: a type pack's name as a type argument, a tuple's or a generic one, outside an expansion, or in an expansion's pattern after the name of another pack (GEN-10, GEN-28, GEN-30); the name |
 | type | `function.argument` | An argument for a parameter that takes a function names no function known where the call is compiled (FN-17); the argument |
-| type | `function.value` | Parameter that takes a function, or the name of a declared function or of an operator (with or without generic arguments, FN-17d), is read, stored, or returned as an ordinary value, where it is neither called nor given to a parameter that takes a function (FN-17); the use |
+| type | `function.value` | An anonymous function, a parameter that takes a function, or the name of a declared function or operator (with or without generic arguments, FN-17d) used as an ordinary value, neither called nor given to a parameter that takes a function (FN-17); the name or the anonymous function, at that use |
 | type | `pack.function_type` | Positional pack in a function type (FN-17, GEN-17); the pack |
 | type | `pack.name` | `Ps[name]` for a name the pack has not (GEN-17); the name |
 | type | `pack.duplicate` | A second positional pack, or a second named pack, in one declaration (FN-8); the second pack's parameter |
