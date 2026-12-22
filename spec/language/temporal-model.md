@@ -580,6 +580,13 @@ chapter.
   it holds when the index is a connection. An invalid key or index,
   a missing key or an index outside a growing list gives the empty
   designation.
+  A selection has its first designation in the cycle in which its own
+  graph starts, whether or not the key, the index or the collection
+  has published. That is the child selected in that cycle, with no
+  empty designation before it, or the empty designation where none is
+  selected. While no child is selected, a publication of the key, the
+  index or the collection leaves the empty designation as it is, and
+  is quiet.
   An index that is a connection and is outside a `list<V, N>` fails
   the read (GEN-21b).
   A selection's designation can change when the key or index changes
@@ -1283,6 +1290,39 @@ the empty designation again is a repeat and leaves
 `watched` silent. An ordinary `f64` reader of `hold` instead of `seen`
 would not be valid and would get no tick in cycles 3 and 4. Conformance
 planned.
+
+Accepted illustration, complete module, a selection that starts empty
+(TIME-10):
+
+```hgl
+module examples.empty_selection
+
+fn told(ref price: f64) -> bool {
+    when modified(price) { return valid(price) }
+}
+
+fn read(price: f64) -> f64 {
+    when { return price }
+}
+
+fn followed(book: dict<str, f64>, key: str) -> bool => told(book[key])
+
+fn priced(book: dict<str, f64>, key: str) -> f64 => read(book[key])
+```
+
+With `book` publishing `"a"`: 7.0 at 1us and `key` publishing `"a"` at
+2us, both silent at the start:
+
+| Time | `book` | `key` | `book[key]` designates | `followed` | `priced` |
+| --- | --- | --- | --- | --- | --- |
+| Start | | | nothing, the empty designation | true | nothing |
+| 1us | `"a"`: 7.0 | | nothing, unchanged | nothing | nothing |
+| 2us | | `"a"` | the child at `"a"` | true | 7.0 |
+
+The empty designation is a reference, so `valid(price)` in `told` is true
+at the start, while `price` in `read` is not valid until 2us. With both
+inputs publishing these values at the start, `followed` gives true and
+`priced` 7.0 there, once each. Conformance planned.
 
 ## Alarm and global state
 
