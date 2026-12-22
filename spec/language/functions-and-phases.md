@@ -268,8 +268,8 @@ Local source/native declaration matching is defined in the native chapter.
   does not. Conformance planned.
 
   For the source check, count calls of graphs whose declarations are known
-  where the calling graph is declared. A graph of a module that the
-  caller's module does not import is not known there. So graphs whose
+  where the calling graph is declared. A graph of another module is known
+  there only if the caller's module imports that module. So graphs whose
   calls lead back to one another are all of one module. Count a call of a
   generic graph whatever its generic arguments are, and a call of an
   operator where the declaration settles which graph candidate it calls
