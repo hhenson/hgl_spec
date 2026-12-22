@@ -526,6 +526,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | type | `generic.kind_unresolved` | No field or constraint says what a struct's generic parameter is (GEN-13); parameter name |
 | type | `generic.argument_kind` | Generic argument is a value where the parameter is a type, or a type where it is a value (GEN-14); a lone name of a constant, a generic value parameter, a local or a parameter in a type's place is this alone (GEN-14a); argument |
 | type | `generic.unresolved` | Call leaves a generic parameter of its callee unresolved (GEN-2, GEN-8); callee name |
+| type | `graph.recursive` | Always-wired calls lead from a graph back to itself (FN-3); the call, in the graph's declaration |
 | type | `generic.instance_limit` | Instances of one generic declaration past the implementation's bound, as instances that never end when the program is compiled are (GEN-13); the call that makes the first of them |
 | type | `reading.limit` | Statement, or declaration in its expressions that no statement holds, past the implementation's bound on what it judges, for each candidate, of arguments that take their type from their place (EXPR-5); the statement, or the declaration's name |
 | type | `generic.argument_constant` | Call gives a generic value parameter of its callee no compile-time constant (GEN-8), and a type parameter's argument is never this (GEN-14a); argument |
@@ -629,6 +630,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | `yield.negative_duration` | Both yield operands succeeded; delay is negative |
 | `schedule.non_positive_duration` | A wake asked of the scheduler or the alarm with a `duration` that is not more than zero, other than a zero in `start`, whose value the compiler does not see (TIME-8) |
 | `yield.non_increasing_time` | Resolved target does not exceed the previous target |
+| `graph.depth_limit` | Graph calls being wired one inside another pass the implementation's bound, as calls that no ordinary value ends do; wiring fails at the call that passes it, in construction, before the run's first cycle (FN-3, RUN-4) |
 | `run.end_and_length` | A run's configuration gives both an `end` and a `length`; refused before the run's graph is built. See the [core execution contract](https://github.com/hhenson/hgl_core/blob/main/spec/execution.md) (CRUN-2) |
 | `run.bounds` | A run's start or end is outside the instants a run may have: a start before the earliest start, or an end after the latest end. See the [core execution contract](https://github.com/hhenson/hgl_core/blob/main/spec/execution.md) (CRUN-3) |
 
@@ -640,6 +642,15 @@ set of modules that import one another: at the first import into the set, in
 that order, of its first module by path. `struct.inheritance_cycle` is
 reported once for each set of structs that inherit from one another: at the
 parent, among the set, of its first struct in that order.
+`graph.recursive` is reported once for each set of graphs that reach one
+another by always-wired calls (FN-3). A set holds every graph that reaches
+one of its graphs and is reached from it, so two sets share no graph. A
+graph alone is a set where it so calls itself. Graphs `a` and `b` that
+call each other and a graph `c` that calls itself are two sets, with a
+report each. A graph that calls itself and is also on a way round through
+other graphs is in their set, and has no report of its own. The report is
+at the first such call to a graph of the set, in its first graph in that
+order. It names the graphs on the way round through that call.
 
 The source and execution catalogs are disjoint, but for two codes.
 `store.key_type` is a source rejection where the two uses are in one
