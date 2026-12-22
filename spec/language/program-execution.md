@@ -67,8 +67,8 @@ nowhere else (TST-17).
   clock to choose its own semantics.
 - **RUN-4.** Each run has independent runtime-owned state, captures,
   capabilities, store, and lifecycle. Wiring lays out what can be built,
-  each branch and each loop's body included, from what is constant before
-  a run (FN-3). It precedes construction, and a failure in it ends the
+  each branch and each loop's body included, from what has to be known
+  before a run (FN-3). It precedes construction, and a failure in it ends the
   application at startup. For each run, the configuration and bounds are
   checked before the entry's `const` arguments, explicit and defaulted, are
   evaluated in construction (CRUN-2, CRUN-3, CRUN-6). A choice or a loop

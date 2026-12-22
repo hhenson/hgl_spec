@@ -110,7 +110,8 @@ Local source/native declaration matching is defined in the native chapter.
   not alone classify a body as runtime. A composition body cannot read current
   input payloads. There a temporal parameter, and the result of a temporal or
   lifted call, is a connection: the argument of a call, the operand of a
-  symbol, a condition, a bound local, or what is returned. Where a constant
+  symbol, a condition, a bound local, or what is returned. Where an
+  ordinary value or a compile-time constant
   is required, a `switch` label, a `const` parameter's argument, a generic
   argument, a size, a tuple's index, or the condition of a `while`
   (CTRL-15), a connection rejects. An ordinary
@@ -132,19 +133,27 @@ Local source/native declaration matching is defined in the native chapter.
   or not the child is ever selected. The condition of an `if`, the
   selector of a `switch` and what a `for` loops over, where each is an
   ordinary value, are evaluated so too: in the graph they are written in,
-  once each time it is built (CTRL-13, CTRL-15, CTRL-17), once in each
-  pass where a loop's body holds them, and not at all in a branch that is
-  not composed (CTRL-1). In a child that is never selected none of them is
-  evaluated. Before a run, wiring evaluates only what the language requires
-  to be constant, wherever it is written: a constant (UNIT-13), a
-  compile-time constant such as a generic argument, a size, a `switch`
-  label or a service's `path` (GEN-8, CTRL-6, SVC-3), and a condition that
-  CTRL-16 decides. A runtime body calls only value functions, as a value
-  function does, and as value code does, a test's outside an `eval` or a
-  `run` and an application's statements (TST-3, UNIT-14). Any body calls an
-  operator; in a runtime body or a value function the call selects a value
-  candidate, and in value code the candidate selected must be one
-  (GEN-5).
+  once each time it is built (CTRL-13, CTRL-15), once in each pass where a
+  loop's body holds them, and not at all in a branch that is not composed
+  (CTRL-1). The bounds of a range are evaluated once there, before its
+  first pass (EXPR-16, CTRL-17). The condition of a `while` is tested there
+  each time the loop decides whether to take another pass, and can change
+  between passes (CTRL-15). A child that is never selected does none of
+  this work.
+
+  Calls and loops have one exception. Wiring evaluates, before a run and
+  wherever it is written, what has to be known by then: a constant
+  (UNIT-13), a compile-time constant such as a generic argument, a size, a
+  `switch` label or a service's `path` (GEN-8, CTRL-6, SVC-3), the bounds
+  of a range whose passes CTRL-16 determines, and a condition that CTRL-16
+  decides. Each is checked though it stands in a child that never starts.
+  A value is not needed by then just because a `const` parameter takes it.
+
+  A runtime body calls only value functions, as a value function does, and as
+  value code does, a test's outside an `eval` or a `run` and an application's
+  statements (TST-3, UNIT-14). Any body calls an operator; in a runtime body
+  or a value function the call selects a value candidate, and in value code
+  the candidate selected must be one (GEN-5).
 
   *A node runs whether or not its result is read.* That holds of a call
   written as a statement, of one whose result is bound and never used, of
