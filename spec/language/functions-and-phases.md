@@ -126,28 +126,26 @@ Local source/native declaration matching is defined in the native chapter.
   where that child is admitted (TIME-1); TIME-9 has the operations on the endpoint
   itself. Mixed incompatible phase work is rejected.
   A composition body calls any function. A value function called there is
-  lifted when an argument is temporal (FN-6). Otherwise it is evaluated
-  where the graph that holds the call is built: a call in a child, one that
-  computes its configuration among them, when that child is built (FN-9,
-  CTRL-2), and a call outside the child with the enclosing graph, whether
-  or not the child is ever selected. The condition of an `if`, the
-  selector of a `switch` and what a `for` loops over, where each is an
-  ordinary value, are evaluated so too: in the graph they are written in,
-  once each time it is built (CTRL-13, CTRL-15), once in each pass where a
-  loop's body holds them, and not at all in a branch that is not composed
-  (CTRL-1). The bounds of a range are evaluated once there, before its
-  first pass (EXPR-16, CTRL-17). The condition of a `while` is tested there
-  each time the loop decides whether to take another pass, and can change
-  between passes (CTRL-15). A child that is never selected does none of
-  this work.
+  lifted when an argument is temporal (FN-6). Otherwise it is evaluated in
+  wiring, before the run. Wiring evaluates the whole of a graph function
+  once, in the order written: every statement, each branch of a temporal
+  `if`, each case of a temporal `switch`, and the body of a function given
+  to an operator that makes children, core's `map` among them (CTRL-2,
+  CTRL-7). It does so whether or not that branch is ever selected or that
+  child ever made, and a failure there ends the application at startup
+  (RUN-4). Nothing ordinary is evaluated again while the program runs: a
+  child that starts is made from what wiring laid out, and has the same
+  nodes and the same configuration each time it starts and for each member.
+  Where these chapters say a graph is built, they mean in wiring.
 
-  Calls and loops have one exception. Wiring evaluates, before a run and
-  wherever it is written, what has to be known by then: a constant
-  (UNIT-13), a compile-time constant such as a generic argument, a size, a
-  `switch` label or a service's `path` (GEN-8, CTRL-6, SVC-3), the bounds
-  of a range whose passes CTRL-16 determines, and a condition that CTRL-16
-  decides. Each is checked though it stands in a child that never starts.
-  A value is not needed by then just because a `const` parameter takes it.
+  The condition of an `if`, the selector of a `switch` and what a `for`
+  loops over, where each is an ordinary value, are evaluated so too, and
+  once in each pass where a loop's body holds them. Such an `if` or
+  `switch` composes the one branch it selects (CTRL-1, CTRL-15), and wiring
+  evaluates nothing of the others. The bounds of a range are evaluated
+  once, before its first pass (EXPR-16, CTRL-17). The condition of a
+  `while` is tested each time the loop decides whether to take another
+  pass, and can change between passes (CTRL-15).
 
   A runtime body calls only value functions, as a value function does, and as
   value code does, a test's outside an `eval` or a `run` and an application's
@@ -623,23 +621,24 @@ Local source/native declaration matching is defined in the native chapter.
 - **FN-9.** Capabilities belong to nodes: a node declares each with `inject`
   and uses it in its hooks, and a source in its body (SOURCE-1). An
   application injects `global_state`, which it uses only to set the run's
-  store before its run statement (UNIT-14), and `run_config` (RUN-6), and
-  no other. A graph injects
-  `global_state` and no other, and uses it where the graph is built: each
-  call on it is evaluated once then, in the order written, before any node
-  of that graph starts, and is given no connection
-  (`connection.as_constant`). A graph built while the run is under way, a
-  child of a `switch` (CTRL-15), is built then, and its calls are
-  evaluated then. So is one core's mapping operators make for a
-  member (CTRL-7). A value
-  function injects none. What it needs of one is its argument: a value the
-  node reads from it, `clock.evaluation_time`, or the capability itself,
-  given to a parameter of its type (TIME-8).
-  Constructed nodes own their own output and scheduler. A node that equal
-  calls share (FN-3) has one `state` and one `cache`, runs `start` and
-  `stop` once in its lifetime (TIME-5), and evaluates at most once a cycle
-  (TIME-2). So two equal calls of a source read one stream, and a write
-  that the node makes is made once, however many calls share it.
+  store before its run statement (UNIT-14), and `run_config` (RUN-6), and no
+  other. A graph injects `global_state` and no other, and uses it in wiring
+  (FN-3): each call on it is evaluated once, before the run, in the order
+  written, and is given no connection (`connection.as_constant`). That holds
+  in a branch of a temporal `if` or `switch` and in a function given to
+  core's mapping operators (CTRL-2, CTRL-7): the call is evaluated whether or
+  not the branch is ever selected, and not again when a child starts. The
+  store then holds what the application put there before its run statement
+  and what earlier calls in wiring put (UNIT-14). A value that must be read
+  as it is when a child starts is read by a node, in its `start` or in a
+  handler. A value function injects none. What it needs of one is its
+  argument: a value the node reads from it, `clock.evaluation_time`, or the
+  capability itself, given to a parameter of its type (TIME-8). Constructed
+  nodes own their own output and scheduler. A node that equal calls share
+  (FN-3) has one `state` and one `cache`, runs `start` and `stop` once in its
+  lifetime (TIME-5), and evaluates at most once a cycle (TIME-2). So two
+  equal calls of a source read one stream, and a write that the node makes is
+  made once, however many calls share it.
 - **FN-10.** An arrow body consumes the complete expression up to its enclosing
   delimiter or significant newline. A comma at the surrounding argument/list
   level ends the body; a comma in a nested expression does not. Existing

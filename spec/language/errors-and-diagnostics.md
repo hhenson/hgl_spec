@@ -335,9 +335,9 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   The child remains live for future ordinary work; unrelated outer/sibling
   work continues. The nearest boundary consumes the event once.
   Construction, start and stop failures escape every capture, those of a
-  child built, started or stopped during evaluation among them, and tick no
-  error. The operation that fails says which phase it is, whatever context
-  its error already has (ERR-4, RUN-4).
+  child started or stopped during evaluation among them, and tick no error.
+  The operation that fails says which phase it is, whatever context its error
+  already has (ERR-4, RUN-4).
   Child errors follow child membership/lifetime. Earlier writes remain visible.
   A consumer that raises a retained error again (ERR-5) makes a new failure
   event, whose error keeps its first provenance.
@@ -1095,6 +1095,8 @@ fn save(factors: list<i64>) {
 }
 
 fn stored(b: bool, n: i64, factors: list<i64>) -> i64 {
+    inject global_state
+    put(global_state, "factors", [2, 3])
     save(factors)
     return scaled(b, n)
 }
@@ -1130,14 +1132,15 @@ Each eval starts with an empty store, `n` is `[7, 8]`, and `b` is
 
 | Call | Outcome |
 | --- | --- |
-| `watch` | The second cycle selects the arm that needs the factor. Building it fails the run in construction (`value.missing_key`), and the error stream ticks nothing |
-| `watch`, `b` false throughout | The run succeeds and the error stream is silent |
-| `watch_later` | `[_, "value.missing_key"]`: the child is built and started, and its handler fails |
-| `early`, `b` false throughout | The run fails in construction (`value.missing_key`) before its first cycle: the read stands outside the arm |
-| `scaled` | The second cycle builds the arm, which reads the absent list. The run fails in construction (`value.missing_key`) |
-| `stored(b: [false, true, _, false, true], n: [1, _, 10, _, _], factors: [[2, 3], _, [2, 3, 5], _, _])` | `[1, 6, 60, 10, 300]`. The arm built in the second cycle has two passes and keeps them when the store gains a third factor. The arm built in the fifth has three |
-| `chosen`, `d` 0, `b` false throughout | `[7, 8]`: the inner condition is in the arm, so the division is never evaluated |
-| `chosen`, `d` 0 | The second cycle builds the arm and evaluates the division. The run fails in construction (`numeric.division_by_zero`) |
+| `watch` | Fails at startup (`value.missing_key`), before the first cycle: wiring evaluates the read in the arm. The error stream ticks nothing |
+| `watch`, `b` false throughout | The same |
+| `watch_later` | `[_, "value.missing_key"]`: the read is in a handler |
+| `early`, `b` false throughout | Fails at startup (`value.missing_key`) |
+| `scaled` | Fails at startup (`value.missing_key`), whatever `b` is |
+| `stored(b: [false, true, _, false, true], n: [1, _, 10, _, _], factors: [[2, 3], _, [2, 3, 5], _, _])` | `[1, 6, 60, 10, 60]`. The arm has two passes each time it starts, though the store holds three factors from the third cycle |
+| `chosen`, `d` 0, `b` false throughout | Fails at startup (`numeric.division_by_zero`) |
+| `chosen`, `d` 0 | Fails at startup, before the first cycle |
+| `chosen`, `d` 1 | `[7, 16]` |
 
 Conformance planned.
 

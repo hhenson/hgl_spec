@@ -42,10 +42,10 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
 ## Agreed rules
 
 - **CTRL-1.** In composition a condition that is an ordinary value chooses
-  which branch to compose, as the graph it is written in is built (FN-3). A
-  temporal condition there selects a child graph at runtime. A value or
-  node-hook condition executes ordinary local control flow. Conditional
-  syntax does not classify a function as a node.
+  which branch to compose, in wiring (FN-3). A temporal condition there
+  selects a child graph at runtime. A value or node-hook condition executes
+  ordinary local control flow. Conditional syntax does not classify a
+  function as a node.
 - **CTRL-2.** Only the selected temporal child runs. A changed selector stops
   the old child and starts the selected child fresh. Repeated equal selector
   values do not recreate it. Producers composed outside the conditional keep
