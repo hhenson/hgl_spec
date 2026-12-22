@@ -214,11 +214,11 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   an ordinary value that is the branch's result, a constant wired in that
   graph (FN-3). A connection wired outside the `if` that only holds its
   value publishes nothing by being selected, a constant's among them.
-  A selection written in the branch, as `prices["ask"]`, or a `ref` result
-  of a node in it, starts with it: it first designates its endpoint then,
-  and its tick for an endpoint that holds a value passes (TIME-10). One
-  wired outside the `if` that only holds its designation gives no tick by
-  being selected here.
+  A selection written in the branch, as `prices["ask"]`, starts with it
+  and gives its first designation then. A node in the branch gives a `ref`
+  result its designation when it writes it (FN-16). A tick either gives an
+  ordinary reader passes (TIME-10). One wired outside the `if` that only
+  holds its designation gives no tick by being selected here.
   A window that the result is, or holds at any depth, is no exception:
   what TYPE-11 says of the sample that a branch's result carries to a
   reader outside, or that a selection of the `if` gives one, is of the
