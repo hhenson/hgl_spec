@@ -120,7 +120,8 @@ chapter.
   requires at least one of them to have published this cycle.
   `modified(a, b)` subscribes to the named inputs and requires a publication
   on at least one of them. An input that counts as modified when its
-  branch starts (CTRL-2), a sampled window and a duration window at an exit
+  branch starts (CTRL-2), a result sampled as a branch starts (CTRL-13),
+  a sampled window and a duration window at an exit
   (TYPE-11) each satisfy these tests and wake an active reader as a
   publication does. Invalidation of an active or passive input never
   satisfies a modification test for that input.

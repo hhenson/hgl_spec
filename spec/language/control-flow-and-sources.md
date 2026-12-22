@@ -4,9 +4,9 @@ Status: agreed conditionals, switch design, and phase-dependent
 iteration, unrolled in composition where the graph is built. A sentence
 of CTRL-15 that begins "Proposed:" is proposed.
 CTRL-16 and CTRL-17 are agreed.
-Generator syntax and the shape of a source's body are agreed, as
-is the sentence of SOURCE-3 that begins "Agreed:"; the rest of the timing
-of a `yield` is proposed.
+Generator syntax and the shape of a source's body are agreed.
+The sentences of SOURCE-2 and SOURCE-3 that begin "Agreed:" are
+agreed. The rest of the timing of a `yield` is proposed.
 
 ## Grammar
 
@@ -18,7 +18,8 @@ statement = local_decl | assignment | return_statement | expression
           | switch_statement | assert_statement | output_assignment
           | status_assignment ;
 return_statement = "return", [ expression ] ;
-if_expression = "if", expression, block, [ "else", ( block | if_expression ) ] ;
+if_expression = "if", [ operator_configuration ], expression, block,
+                [ "else", ( block | if_expression ) ] ;
 for_statement = "for", iteration_pattern, "in", iterable, block ;
 iteration_pattern = IDENTIFIER, [ ",", IDENTIFIER ] ;
 while_statement = "while", [ expression ], block ;
@@ -34,7 +35,8 @@ Case labels delimit case bodies; a case has no scope of its own (UNIT-12).
 Function/phase rules reject misplaced hooks
 or statements even where this common block grammar can recognize them.
 CTRL-9 places the opening brace of an `if`, `for`, `switch`, `when`, or
-`while` body.
+`while` body. `operator_configuration` is in
+[expressions and bindings](expressions-and-bindings.md#grammar).
 `output_assignment` and `status_assignment` are in
 [services and adaptors](services-and-adaptors.md), and each is a
 statement of an adaptor's body alone (SVC-10, SVC-49).
@@ -47,7 +49,8 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   syntax does not classify a function as a node.
 - **CTRL-2.** Only the selected temporal child runs. A changed selector stops
   the old child and starts the selected child fresh. Repeated equal selector
-  values do not recreate it. Producers composed outside the conditional keep
+  values do not recreate it. CTRL-13 says what the start gives a reader
+  of the branch's result. Producers composed outside the conditional keep
   their own lifetime. Selecting between pre-existing outputs is a different
   operation from controlling child execution. A branch started while the
   program runs is the child a temporal `if` or `switch` selects. So
@@ -124,11 +127,12 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   changes no pass. Conditions inside a loop retain their own
   phase rules.
 - **CTRL-9.** After `if`, `for`, `switch`, `when`, or `while`, the first `{`
-  outside parentheses, brackets, and a symbol operator's configuration
-  (EXPR-10) opens the body. The expression before it is the condition of an
-  `if`, `when`, or `while`, the sequence of a `for`, or the selector of a
-  `switch`; `when` and `while` may have none. An expression there that
-  contains any other brace is parenthesized. A configured call of a named
+  outside parentheses, brackets, a symbol operator's configuration
+  (EXPR-10), and an `if`'s own opens the body. A `{` directly after `if`
+  opens that `if`'s configuration (CTRL-13). The expression before the
+  body is the condition of an `if`, `when`, or `while`, the sequence of a
+  `for`, or the selector of a `switch`; `when` and `while` may have none.
+  An expression there that contains any other brace is parenthesized. A configured call of a named
   operator or function stands in parentheses as EXPR-10 requires.
 - **CTRL-10.** A block whose last statement is an expression has that
   expression's value and type; any other block has none. In a value function
@@ -181,7 +185,31 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   wired as a constant (FN-3). Under a temporal condition that connection
   follows the selected branch's result: after a change of branch it is not
   valid where that branch's result holds no value, until the branch
-  publishes. With no `else`, under a temporal condition it is a connection
+  publishes. In the cycle a branch starts (CTRL-2), a reader of the
+  connection reads the value that branch's result holds. By default the
+  start samples that result: where it is valid the connection ticks once
+  with the value held, published in that cycle or not, even where the
+  branch before it gave the same connection. A publication of the result
+  in that cycle is part of that one tick. A repeated selector value
+  starts no branch and gives no tick.
+  A temporal `if` has one option, `tick_on_change: bool = true`, given
+  directly after the `if`:
+  `if{tick_on_change: false} side { bid } else { ask }`. It is given and checked as a call's configuration is (EXPR-10), and is
+  fixed when the graph is built, as a `const` configuration parameter is
+  (FN-18). An `if` whose condition is no connection rejects it, and a
+  `switch` has no such option. With `false` the `if` adds no sample. Where
+  the branch that starts gives a connection composed outside the `if`, a
+  reader reads the value held from that cycle on, and the start alone
+  gives no tick and wakes no reader. A publication of that connection,
+  in that cycle or a later one, ticks once, an equal value included.
+  The option changes nothing inside the branch: its nodes start as
+  CTRL-2 says, and what they publish in that cycle ticks. Each `if`
+  controls its own sample alone: an `if` that starts inside a branch
+  samples as its own option says, and its tick passes through the outer
+  `if`. With either value, a change from a valid result to one that is
+  not valid wakes an active reader and is no tick (TIME-3). TYPE-11 says
+  what a reader of a window is given.
+  With no `else`, under a temporal condition it is a connection
   of `T` that never ticks, and is not valid, while the condition is false
   (CTRL-3): `T`, not `T?`. Under a wiring-time condition a branch that is an
   ordinary value makes it a `T?`, as in a value function, and a branch that
@@ -469,6 +497,75 @@ is `all_valid`, and fails as any read of a window before that does
 `when modified(tick)` there and has no delta to read (TYPE-16).
 Conformance planned.
 
+Accepted illustration, complete module, what a reader outside the `if`
+is given as a branch starts (CTRL-13):
+
+```hgl
+module examples.branch_sample
+
+fn same(side: bool, bid: i64) -> i64 => if side { bid } else { bid }
+
+fn sampled(side: bool, bid: i64, ask: i64) -> i64 => if side { bid } else { ask }
+
+fn quiet(side: bool, bid: i64, ask: i64) -> i64 =>
+    if{tick_on_change: false} side { bid } else { ask }
+
+fn raised(side: bool, bid: i64, ask: i64) -> i64 =>
+    if{tick_on_change: false} side { bid + 1 } else { ask + 1 }
+
+fn nested(a: bool, b: bool, x: i64, y: i64, z: i64) -> i64 =>
+    if{tick_on_change: false} a { x } else if b { y } else { z }
+
+fn read_at(step: i64, price: i64) -> i64 {
+    when modified(step) { return price }
+}
+
+fn screen(step: i64, side: bool, bid: i64, ask: i64) -> i64 =>
+    read_at(step, quiet(side, bid, ask))
+
+fn ticked(price: i64) -> bool {
+    when valid([]) { return modified(price) }
+}
+
+fn woken(side: bool, bid: i64, ask: i64) -> bool => ticked(quiet(side, bid, ask))
+
+test samples {
+    assert eval same(side: [true, false, false, true], bid: [7, _, _, 8]) == [7, 7, _, 8]
+    assert eval{length: 2us} sampled(side: [true, false], bid: [7], ask: [7]) == [7, 7]
+    assert eval{length: 2us} sampled(side: [true, false], bid: [7], ask: [7, _, 9]) == [7, 7]
+}
+
+test no_sample {
+    assert eval quiet(side: [true, false, _, false, _, _], bid: [7, _, _, _, _, 8], ask: [9, _, 10, _, 10, _]) == [7, _, 10, _, 10, _]
+    assert eval screen(step: [0, 1, 2, 3, 4, 5], side: [true, false, _, false, _, _], bid: [7, _, _, _, _, 8], ask: [9, _, 10, _, 10, _]) == [7, 9, 10, 10, 10, 10]
+    assert eval quiet(side: [true, false], bid: [7], ask: [9, 9]) == [7, 9]
+    assert eval woken(side: [true, false, true, _], bid: [_, _, _, 7], ask: [9]) == [_, _, false, true]
+}
+
+test own_ticks {
+    assert eval raised(side: [true, false], bid: [7], ask: [9]) == [8, 10]
+    assert eval nested(a: [true, false, _], b: [true, _, false], x: [7], y: [9], z: [11]) == [7, 9, 11]
+}
+```
+
+In `same` the second branch gives the 7 again, though both branches give
+`bid`; the repeated false gives nothing. The two runs of `sampled` end
+before the 9, which changes nothing in them. In `quiet` the change of
+branch in the second cycle gives no tick, and `screen` reads the 9 there.
+An `ask` that publishes 9 in the cycle of the change ticks once. `woken`
+sleeps as `quiet` comes to hold 9, and wakes with no tick as the change
+to a `bid` that holds nothing leaves it not valid. In `raised` the node
+of the branch that starts runs with the 9 held and publishes 10, which is
+a tick. In `nested` the change of `a` starts the inner `if`, whose
+default samples 9; the change of `b` then samples 11. Deliberate
+rejections: `if{} side { bid } else { ask }`, an empty configuration;
+`if{on_change: false} side { bid } else { ask }`, an option the `if` does
+not have; `if{tick_on_change: 1} side { bid } else { ask }`, a value that
+is no `bool`; `if{tick_on_change: side} side { bid } else { ask }`, a
+connection as the option (EXPR-10, FN-18); and
+`if{tick_on_change: false} wide { bid } else { ask }` with
+`const wide: bool`, a condition that is no connection. Conformance planned.
+
 Accepted declaration fragments, value functions (CTRL-10, CTRL-11, FN-7):
 
 ```hgl
@@ -667,6 +764,13 @@ proposed, but for the sentences of SOURCE-2 and SOURCE-3 that begin
   start on; a current target publishes now; a future target retains its
   payload and suspends, and on wake it publishes and resumes after the
   `yield`.
+  Agreed: if a captured failure ends the pass before a suspended
+  source can run at its absolute target (ERR-8), the live source
+  skips that publication and requests a turn one smallest step
+  later (core's CRUN-3), even if nothing else requests a cycle.
+  Agreed: the same source resumes after that `yield` unless it stops
+  (CTRL-2, SOURCE-1) or another captured failure skips the turn,
+  in which case the live source requests the next smallest step.
 - **SOURCE-4.** A bare return or body completion finishes the source. Locals
   survive suspension but are reconstructible, not recorded state. After restore
   the body restarts. A valued return and yield inside a value expression reject.
@@ -727,6 +831,60 @@ to write (SOURCE-1; proposed: `source.result`).
 Proposed timing in `two_values`: the second delay is relative to the resumed
 evaluation, so publications occur one and two seconds after the initial
 evaluation. Conformance planned.
+
+Accepted illustration of SOURCE-3 and ERR-8, complete module.
+
+```hgl
+module examples.closing_prices
+fn price_at(x: i64) -> i64 {
+    when { return 12 // x }
+}
+fn close_at(const t: datetime) -> i64 {
+    yield t + 3us: 7
+    yield t + 5us: 8
+}
+fn session(x: i64, const t: datetime) -> i64 {
+    let p = price_at(x)
+    return if p > 0 { close_at(t) } else { -1 }
+}
+fn status(value: i64, problem: error) -> i64 {
+    when modified(problem) && valid(problem) {
+        if modified(value) { return -9 }
+        if problem.code == "numeric.division_by_zero" { return 0 }
+        return -8
+    }
+    when modified(value) && valid(value) { return value }
+}
+fn day(x: i64, const t: datetime) -> i64 {
+    let c = capture(session, x, t)
+    return status(c.value, c.error)
+}
+fn stamped(const t: datetime) -> i64 {
+    inject clock
+    {
+        yield t + 3us: 7
+        let at = clock.evaluation_time
+        if at == t + 3us { yield t + 5us: 3 }
+        else if at == t + 4us { yield t + 5us: 4 }
+        else { yield t + 5us: 5 }
+    }
+}
+```
+
+Start `day` at `t` with `x` equal to 2. Give it 0 at 3us and 2 at
+4us, both times measured from `t`. At 3us the division fails before
+the source runs. The capture reports the error and `status` gives 0.
+The source skips 7. At 4us the same branch stays selected. At 5us
+`status` gives 8. With the zero at 4us instead and no other change
+after the first input, `status` gives 7, 0 and 8 at 3, 4 and 5us.
+Calling `session` without the capture lets the failure end the run
+(ERR-7, RUN-4).
+
+Now call `stamped(t)` in place of `close_at(t)` in `session`. Give
+`x` the values 2 at the start, 0 at 3us and 2 at 5us. The error
+still gives 0 at 3us. The source resumes at 4us, reads its clock
+and publishes 4 at 5us. The result is the same if there is other
+work at 4us or if the input at 5us is absent. Conformance planned.
 
 ## Core boundary
 
