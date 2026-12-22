@@ -221,6 +221,72 @@ Local source/native declaration matching is defined in the native chapter.
   equal calls of a `request` make two requests. Clients read a `feed`, and
   the stream of a `subscribe` key, as SVC-4 and SVC-5 say, and SVC-13 counts
   the calls of a channel.
+
+  *A graph may call itself where an ordinary value ends the calls.* Wiring
+  composes only the branch that an ordinary `if` or `switch` selects
+  (CTRL-1, CTRL-15). A graph that always calls itself rejects where it is
+  declared. The paragraphs after the example say which calls count.
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.graph_recursion
+
+  fn settle(go: bool, n: i64) -> i64 {
+      # expect-error(type, "graph.recursive")
+      if go { settle(go, n) } else { n }
+  }
+
+  fn nest(const depth: i64, x: i64) -> i64 {
+      if depth == 0 { x } else { nest(depth - 1, x) }
+  }
+
+  fn three(x: i64) -> i64 => nest(3, x)
+
+  # expect-error(type, "graph.recursive")
+  fn ping(x: i64) -> i64 => pong(x) + 1
+  fn pong(x: i64) -> i64 => ping(x)
+  ```
+
+  In `settle` the condition is a connection. The `if` is temporal, and
+  wiring evaluates both its branches. So the call is always wired and
+  `settle` rejects, though nothing calls it. In `nest` the condition is
+  an ordinary value and wiring composes one branch. `three` wires `nest`
+  four times and returns its input: `x: [5, _, 6]` gives `[5, _, 6]`.
+  `ping` and `pong` always call each other, and the pair is reported
+  once, at the call of `pong` in `ping`. A graph that calls `nest(-1, x)`
+  passes the source check. Its depth never reaches zero, so its wiring
+  fails at startup (`graph.depth_limit`). Conformance planned.
+
+  For the source check, count calls of graphs whose declarations are known
+  where the calling graph is declared. Count a call of a generic graph
+  whatever its generic arguments are, and a call of an operator where the
+  declaration settles which graph candidate it calls (GEN-7). Count a graph
+  called by `capture` as the same graph called directly (ERR-7). Giving a
+  function as an argument makes no call of it here. A call through a
+  function parameter does not count (FN-17).
+
+  Such a call is *always wired* unless it is in the operand of `type`
+  (TYPE-18), in an anonymous function's body, in a branch of an ordinary
+  `if` or a case of an ordinary `switch` (including `default`), or in a
+  loop body, including the expression a loop repeats (EXPR-17, FN-19a). A
+  call is also left out where an earlier `return` can skip it, including
+  one in an ordinary branch, case or loop. Ignore returns inside `type` and
+  anonymous functions. The expression a `return` gives is evaluated before
+  it returns. A `return` in a temporal branch or case can skip later work
+  in that same branch or case only (CTRL-5, CTRL-14, CTRL-15). The check
+  uses no condition's value, even a literal's.
+
+  A graph is rejected where declared if a sequence of one or more
+  always-wired calls leads from it back to itself, even if nothing calls it
+  (`graph.recursive`). Only such a sequence gives this code. The bound on
+  generic instances still applies at compilation (GEN-13d).
+
+  *Wiring that nests too deep fails at startup.* An implementation bounds
+  the number of graph calls being wired one inside another. A completed
+  call no longer counts. Exceeding the bound fails wiring at startup
+  (`graph.depth_limit`, RUN-4, ERR-8). The bound is low enough that wiring
+  fails with this code before the stack ends, on every supported platform.
 - **FN-4.** A temporal/value pair may share a name. A call written in
   composition takes the definition it matches directly, before one it
   matches only by lifting, as among an operator's candidates (GEN-5, R8): a
