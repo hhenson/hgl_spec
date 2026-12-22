@@ -132,6 +132,14 @@ Local source/native declaration matching is defined in the native chapter.
   candidate, and in value code the candidate selected must be one
   (GEN-5).
 
+  *A node runs whether or not its result is read.* That holds of a call
+  written as a statement, of one whose result is bound and never used, of
+  a lifted call (FN-6) and of a source (SOURCE-1). The node starts and
+  stops with the graph it belongs to (TIME-5, RUN-4), in a branch only
+  while that branch is selected (CTRL-2), and its inputs and scheduled
+  wakes still say when it evaluates (TIME-2, TIME-3). A call inside the
+  operand of `type` composes no node (TYPE-18).
+
   *Equal calls share one node.* In one graph lifetime, equal calls of a
   node are one node with one output, if it has any (FN-9). A lifted call
   of a value function or of an operator's candidate is such a call (FN-6).
@@ -2167,6 +2175,34 @@ connection is expected, each wired as a constant. `lots` is an ordinary
 value. Deliberate source rejections: `switch lots { case price: ... }` and
 `pair[price]` for a tuple `pair`, a connection where a constant is required
 (`connection.as_constant`).
+
+Accepted illustration of FN-3, complete module, a node whose result nothing
+reads:
+
+```hgl
+module examples.invoice
+
+fn charge(x: i64) -> i64 {
+    start { debug_print("open") }
+    when {
+        debug_print("charge {}", x)
+        return 10 // x
+    }
+    stop { debug_print("close") }
+}
+fn invoice(x: i64) -> i64 {
+    let amount = charge(x)
+    return x
+}
+```
+
+Give `invoice` the prices 5, 0 and 2 in successive cycles. It returns
+the price connection. The run prints `open`, `charge 5`, `charge 0`
+and `close`. The division by zero fails the run at the second price
+(`numeric.division_by_zero`). There is no third evaluation and the
+failed run has no output (RUN-4, core's CRUN-6). Replacing the
+binding with the statement `charge(x)` gives the same failure.
+Conformance planned.
 
 Accepted FN-11 binding illustration using `scale` above, with temporal inputs
 supplied for both parameters. Both endpoints start invalid; a dash denotes no
