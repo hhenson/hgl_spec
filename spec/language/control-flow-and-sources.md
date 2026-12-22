@@ -4,9 +4,9 @@ Status: agreed conditionals, switch design, and phase-dependent
 iteration, unrolled in composition where the graph is built. A sentence
 of CTRL-15 that begins "Proposed:" is proposed.
 CTRL-16 and CTRL-17 are agreed.
-Generator syntax and the shape of a source's body are agreed, as
-is the sentence of SOURCE-3 that begins "Agreed:"; the rest of the timing
-of a `yield` is proposed.
+Generator syntax and the shape of a source's body are agreed.
+The sentences of SOURCE-2 and SOURCE-3 that begin "Agreed:" are
+agreed. The rest of the timing of a `yield` is proposed.
 
 ## Grammar
 
@@ -871,6 +871,14 @@ proposed, but for the sentences of SOURCE-2 and SOURCE-3 that begin
   start on; a current target publishes now; a future target retains its
   payload and suspends, and on wake it publishes and resumes after the
   `yield`.
+  Agreed: if a captured failure ends the pass before a suspended
+  source can run at its absolute target (ERR-8), the live source
+  skips that publication and requests a turn one smallest step
+  later (core's CRUN-3), even if nothing else requests a cycle.
+  Agreed: the source resumes after that `yield` on its next turn. If
+  another captured failure skips the turn, the live source requests the
+  next smallest step. Stopping the source cancels the turn (CTRL-2,
+  SOURCE-1).
 - **SOURCE-4.** A bare return or body completion finishes the source. Locals
   survive suspension but are reconstructible, not recorded state. After restore
   the body restarts. A valued return and yield inside a value expression reject.
@@ -931,6 +939,60 @@ to write (SOURCE-1; proposed: `source.result`).
 Proposed timing in `two_values`: the second delay is relative to the resumed
 evaluation, so publications occur one and two seconds after the initial
 evaluation. Conformance planned.
+
+Accepted illustration of SOURCE-3 and ERR-8, complete module.
+
+```hgl
+module examples.closing_prices
+fn price_at(x: i64) -> i64 {
+    when { return 12 // x }
+}
+fn close_at(const t: datetime) -> i64 {
+    yield t + 3us: 7
+    yield t + 5us: 8
+}
+fn session(x: i64, const t: datetime) -> i64 {
+    let p = price_at(x)
+    return if p > 0 { close_at(t) } else { -1 }
+}
+fn status(value: i64, problem: error) -> i64 {
+    when modified(problem) && valid(problem) {
+        if modified(value) { return -9 }
+        if problem.code == "numeric.division_by_zero" { return 0 }
+        return -8
+    }
+    when modified(value) && valid(value) { return value }
+}
+fn day(x: i64, const t: datetime) -> i64 {
+    let c = capture(session, x, t)
+    return status(c.value, c.error)
+}
+fn stamped(const t: datetime) -> i64 {
+    inject clock
+    {
+        yield t + 3us: 7
+        let at = clock.evaluation_time
+        if at == t + 3us { yield t + 5us: 3 }
+        else if at == t + 4us { yield t + 5us: 4 }
+        else { yield t + 5us: 5 }
+    }
+}
+```
+
+Start `day` at `t` with `x` equal to 2. Give it 0 at 3us and 2 at
+4us, both times measured from `t`. At 3us the division fails before
+the source runs. The capture reports the error and `status` gives 0.
+The source skips 7. At 4us the same branch stays selected. At 5us
+`status` gives 8. With the zero at 4us instead and no other change
+after the first input, `status` gives 7, 0 and 8 at 3, 4 and 5us.
+Calling `session` without the capture lets the failure end the run
+(ERR-7, RUN-4).
+
+Now call `stamped(t)` in place of `close_at(t)` in `session`. Give
+`x` the values 2 at the start, 0 at 3us and 2 at 5us. The error
+still gives 0 at 3us. The source resumes at 4us, reads its clock
+and publishes 4 at 5us. The result is the same if there is other
+work at 4us or if the input at 5us is absent. Conformance planned.
 
 ## Core boundary
 
