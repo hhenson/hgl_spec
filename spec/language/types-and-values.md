@@ -1412,8 +1412,8 @@ delta includes `prices: 4.0`.
 Conformance planned.
 
 Accepted illustration, complete module (TYPE-2, GEN-19). Conformance
-planned. The two literals denote the same instant. The first gives its
-UTC day and hour. The second gives those in London.
+planned. `instant` and `london` denote the same instant. `instant` gives
+its UTC day and hour, and `london` gives those in London.
 
 ```hgl
 module examples.date_parts

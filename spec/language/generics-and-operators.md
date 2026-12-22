@@ -6778,14 +6778,16 @@ expression; group a constant expression that uses them as operand data.
   const fn bought(side: Side) -> bool => side.buy         # the candidate above
 
   impl const fn getattr_(value: Quote, const name: str) -> f64 => 0.0   # rejects where declared
+  impl const fn getattr_(value: date, const name: str) -> i64 => 0      # rejects where declared
   ```
 
   A value of `Side` has no member of its own, so `side.buy` selects the
   program's candidate; `Side.buy` is a qualified name, and calls none
-  (GEN-19c). `Quote` is a struct, and the candidate for it rejects
-  where it is declared. Whatever candidates are declared, a generic one
-  among them, `quote.bid` and `getattr_(quote, "bid")` read the field,
-  and `quote.mid` rejects (`member.unknown`).
+  (GEN-19c). `Quote` is a struct and a `date` has date properties
+  (TYPE-2), and the candidate for each rejects where it is declared
+  (GEN-37 proposes the code). Whatever candidates are declared, a
+  generic one among them, `quote.bid` and `getattr_(quote, "bid")` read
+  the field, and `quote.mid` rejects (`member.unknown`).
 
   GEN-19a. **The candidate a read calls.** Which candidate a read calls
   turns on what is read, an ordinary value or a connection, and, of a
@@ -7039,11 +7041,13 @@ expression; group a constant expression that uses them as operand data.
   2. E is any type, and the two nest: a `result<list<i64>?, str>`.
      `.value` and `.error` stay the result's own (GEN-19c).
   3. A [read](#terms) of the operand follows ERR-12 and ERR-15. TIME-9
-     covers a child selected through a nullable. A date has no child.
+     covers a child selected through a nullable. None of the six types
+     with date or clock properties (TYPE-2) has a child.
      Where `trade` is an ordinary `date?`, `trade.month` reads the date
-     and fails with `value.null` on null. In composition a connection
-     still typed as `date?` or `result<date, error>` there rejects
-     (`type.mismatch`). ERR-5 says
+     and fails with `value.null` on null. In composition, a read of a
+     date or clock property from a connection of the `T?` or the
+     `result<T, error>` of its type rejects (`type.mismatch`, ERR-15),
+     but where a null test has proved the `T?` a T (ERR-12). ERR-5 says
      where a failure of an E is raised and where the read rejects
      (`result.propagation_type`).
   4. A candidate whose first parameter's type is a type parameter alone
@@ -7181,15 +7185,15 @@ expression; group a constant expression that uses them as operand data.
      The language's own types keep the narrower codes of EXPR-3 and
      EXPR-7. A struct's field is assigned by core's candidate alone,
      as it is read (GEN-19, condition 6). An `error`'s fields and
-     TYPE-2's properties are read-only (GEN-20b). A candidate of
-     `setattr_` declared outside core's mandatory module (UNIT-11) for
-     any type in GEN-19 condition 6 is never selected. One that writes
-     such a type as its first parameter's type rejects where it is
-     declared (GEN-37 proposes the code). A list's element, a
-     dictionary's entry and a tuple's position are assigned by core's
-     candidate alone, as they are read (GEN-19d): a candidate of
-     `setitem_` declared outside core's mandatory module is none for
-     them, whatever its key's type, and one that writes a list, a
+     TYPE-2's properties are read-only (GEN-20b). No candidate of
+     `setattr_` declared outside core's mandatory module (UNIT-11),
+     even a generic one, takes an assignment into a type in GEN-19
+     condition 6. One that writes such a type as its first parameter's
+     type rejects where it is declared (GEN-37 proposes the code). A
+     list's element, a dictionary's entry and a tuple's position are
+     assigned by core's candidate alone, as they are read (GEN-19d): a
+     candidate of `setitem_` declared outside core's mandatory module is
+     none for them, whatever its key's type, and one that writes a list, a
      dictionary or a tuple as its first parameter's type rejects where
      it is declared (GEN-38 proposes the code). So does a candidate of
      `setattr_` that writes there a native type (GEN-19c), or the `T?`
