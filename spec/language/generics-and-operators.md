@@ -7046,10 +7046,10 @@ expression; group a constant expression that uses them as operand data.
      Where `trade` is an ordinary `date?`, `trade.month` reads the date
      and fails with `value.null` on null. In composition, a read of a
      date or clock property from a connection of the `T?` or the
-     `result<T, error>` of its type rejects (`type.mismatch`, ERR-15),
-     but where a null test has proved the `T?` a T (ERR-12). ERR-5 says
-     where a failure of an E is raised and where the read rejects
-     (`result.propagation_type`).
+     `result<T, error>` of one of the six types rejects
+     (`type.mismatch`, ERR-15), but where a null test has proved the
+     binding a T (ERR-12). ERR-5 says where a failure of an E is raised
+     and where the read rejects (`result.propagation_type`).
   4. A candidate whose first parameter's type is a type parameter alone
      is none for such a read, as it is none for the T, though it would
      take the operand [whole](#terms) (GEN-5f, GEN-5k).
