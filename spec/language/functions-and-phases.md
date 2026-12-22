@@ -113,8 +113,8 @@ Local source/native declaration matching is defined in the native chapter.
   symbol, a condition, a bound local, or what is returned. Where an
   ordinary value or a compile-time constant
   is required, a `switch` label, a `const` parameter's argument, a generic
-  argument, a size, a tuple's index, or the condition of a `while`
-  (CTRL-15), a connection rejects. An ordinary
+  argument, a size, a tuple's index, the option of an `if` (CTRL-13), or
+  the condition of a `while` (CTRL-15), a connection rejects. An ordinary
   value of type T is accepted where composition expects a connection of T,
   and is wired as a constant, one publication when the graph starts: a
   literal, a constant (UNIT-13), a `const` parameter, or an all-scalar call

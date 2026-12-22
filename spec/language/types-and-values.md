@@ -460,16 +460,21 @@ and the `...` of a `value_tuple_member` stand for.
   A branch samples a valid outer window when it starts, including one
   that becomes valid in that cycle. If the branch or a mapped child
   returns that window, the result carries the sample (CTRL-2, CTRL-7,
-  CTRL-13). If the child makes a fresh window, its first publication
-  is an arrival. A mapped result then has an update for that key.
+  CTRL-13), unless an `if` with `tick_on_change: false` leaves it out, as
+  below. If the child makes a fresh window, its first publication is an
+  arrival. A mapped result then has an update for that key.
   Whenever a selection or designation brings a reader to a valid
   window it was not already following, the reader samples it
   (TIME-10). This includes returning to a window after another
-  selection or an empty designation. A constant key selects an entry
-  when it appears or reappears. A constant index selects a position
-  when a growing list brings it into bounds. The collection's delta
-  can carry an arrival while the reader selecting the child has no
-  window delta.
+  selection or an empty designation. An `if` with
+  `tick_on_change: false` leaves out the sample its own selection would
+  give a reader outside it (CTRL-13). That reader reads the held values
+  at once, and a window wired outside the `if` and returned directly
+  passes an arrival as its delta, in the cycle of the selection too. A
+  constant key selects an entry when it appears or reappears. A constant
+  index selects a position when a growing list brings it into bounds. The
+  collection's delta can carry an arrival while the reader selecting the
+  child has no window delta.
   The same selection rule applies to a `subscribe` client (SVC-37).
   A present key can select a window before it is valid. If the
   selection stays the same, the first ordinary arrival keeps its delta.

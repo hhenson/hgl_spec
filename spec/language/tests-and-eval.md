@@ -225,8 +225,11 @@ is written, the run's (RUN-6).
   window in the cycle in which a value arrives samples it: the trace omits
   that value, though the window's producer published it then. A parent that
   ticks for such a child has a delta with no update for it (CTRL-2, ERR-14).
-  That delta gives a tuple, even where it names no change. The trace is an eval's, bound or not. A sequence written where
-  a `const fn` takes an argument is the list it is written as:
+  That delta gives a tuple, even where it names no change. The selection of
+  an `if` with `tick_on_change: false` adds no sample of its own: the trace
+  keeps a value that arrives in that cycle where it passes with its own
+  delta (CTRL-13). The trace is an eval's, bound or not. A sequence written
+  where a `const fn` takes an argument is the list it is written as:
   `ticks([(@2026-01-01T00:00:00Z, 7)])` gives `ticks` one tuple. The
   parameter is written with that type, and what the function returns is
   ordinary data.
