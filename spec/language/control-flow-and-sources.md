@@ -43,10 +43,11 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
 
 ## Agreed rules
 
-- **CTRL-1.** A wiring-time condition chooses which branch to compose. A
-  temporal condition in composition selects a child graph at runtime. A value
-  or node-hook condition executes ordinary local control flow. Conditional
-  syntax does not classify a function as a node.
+- **CTRL-1.** In composition a condition that is an ordinary value chooses
+  which branch to compose, in wiring (FN-3). A temporal condition there
+  selects a child graph at runtime. A value or node-hook condition executes
+  ordinary local control flow. Conditional syntax does not classify a
+  function as a node.
 - **CTRL-2.** Only the selected temporal child runs. A changed selector stops
   the old child and starts the selected child fresh. Repeated equal selector
   values do not recreate it. Producers composed outside the conditional keep
@@ -108,7 +109,7 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   `switch.unmatched`, in composition as in a value function or a hook.
   Enum coverage can establish exhaustiveness; partial coverage is admitted.
 - **CTRL-7.** A composition loop is unrolled where the graph is built
-  (CTRL-15). Over ordinary wiring-time data it receives values; over a
+  (CTRL-15). Over an ordinary value it receives values; over a
   connection of a fixed-size list, child connections; over a struct, the
   names of its fields. No loop makes a child for each member of a
   collection whose members change while the program runs. Core's
@@ -259,17 +260,18 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   condition is checked as it is with no option.
   With no `else`, under a temporal condition it is a connection
   of `T` that never ticks, and is not valid, while the condition is false
-  (CTRL-3): `T`, not `T?`. Under a wiring-time condition a branch that is an
+  (CTRL-3): `T`, not `T?`. Under an ordinary condition a branch that is an
   ordinary value makes it a `T?`, as in a value function, and a branch that
   is a connection makes it a connection of `T` that never ticks where the
   branch is not composed.
-- **CTRL-14.** In composition a `var` assigned in a branch of a wiring-time
-  `if` is assigned after it as CTRL-11 says. A `var` keeps the category of
-  its first value (EXPR-3): a connection assigned to one that holds an
-  ordinary value, or the reverse, rejects (EXPR-4). Under a temporal
-  condition a `var` declared before the `if` is assigned in a branch only
-  where it is a connection: one that holds an ordinary value would have its
-  value chosen at runtime, and the assignment rejects. After the `if` the
+- **CTRL-14.** In composition a `var` assigned in a branch of an `if` whose
+  condition is an ordinary value is assigned after it as CTRL-11 says. A
+  `var` keeps the category of its first value (EXPR-3): a connection assigned
+  to one that holds an ordinary value, or the reverse, rejects (EXPR-4).
+  Under a temporal condition a `var` declared before the `if` is assigned in
+  a branch only where it is a connection: one that holds an ordinary value
+  would have its value chosen at runtime, and the assignment rejects. After
+  the `if` the
   `var` is one connection: the branch's binding while that branch is
   selected, and the binding it had before for a branch that does not assign
   it (CTRL-4). With none before, every branch that does not return assigns

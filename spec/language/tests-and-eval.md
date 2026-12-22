@@ -103,11 +103,12 @@ is written, the run's (RUN-6).
   written out or another eval, and given to a `const fn` as an argument.
   It is not a temporal argument outside an eval, is stored in no field, and
   no function returns one.
-- **TST-4.** Assert requires a wiring-time bool. Harness comparison is intrinsic:
-  compare presence, exact present data, and shape/length, a dense trace's
-  length after its trailing placeholders are dropped (TST-6); overload
-  candidates cannot change it. A mismatch identifies the first differing cycle/time and
-  expected/observed data. Approximate float comparison is not implicit.
+- **TST-4.** An assert requires an ordinary `bool`. Harness comparison is
+  intrinsic: compare presence, exact present data, and shape/length, a dense
+  trace's length after its trailing placeholders are dropped (TST-6);
+  overload candidates cannot change it. A mismatch identifies the first
+  differing cycle/time and expected/observed data. Approximate float
+  comparison is not implicit.
 
 ## Dense trace extent
 

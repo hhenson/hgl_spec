@@ -95,7 +95,14 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   expected rejects (`result.propagation_type`): in a function that gives a
   `result<U,E>`, one of another E, and elsewhere one whose E is not
   `error`. No success output is written; completed effects stand.
-  Returning Err as result data does not fail the node.
+  A node that returns Err as result data does not fail: the Err is an
+  ordinary tick (ERR-2). An evaluation failure that escapes every capture
+  ends the run (ERR-7, ERR-8). Evaluation stops at once: a node of the same
+  rank may have run already, their order being unspecified (TIME-2), no node
+  of a higher rank runs in that cycle, and no later cycle runs. Normal
+  teardown still runs the `stop` hooks of the nodes that started (RUN-4),
+  which see the writes completed before the failure, each read guarded as
+  TIME-5 says.
 - **ERR-6.** Brackets on an ordinary or atomic dictionary are a strict
   point-in-time read: absence fails (`value.missing_key`). Core's
   `get(dictionary, key)` is the read that can fail and says so (ERR-15).
@@ -309,28 +316,37 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
 - **ERR-7.** In composition, `capture(callable, args...)` creates a temporal
   error boundary. It names a callable and gives it the arguments its own call
   takes, positional or named, read, checked, and selected as that call's are
-  (EXPR-2, FN-4, GEN-5). In a value function or a hook it rejects
+  (EXPR-2, FN-4, GEN-5). Where the call returns a reference, itself or
+  through a graph, `.value` passes that reference on (FN-7, FN-16): a `ref`
+  parameter given it observes each new designation, and an ordinary reader
+  samples a valid target on a change of designation and then follows its
+  publications (TIME-10). In a value function or a hook it rejects
   (`capture.phase`). What it gives is bound with `let` and read through two
   connections: `.value` retains the normal output type; outputless calls
   expose only `.error`, a connection of `error`, and `.value` rejects there
-  (`capture.output_field`). Capture of wiring-time scalar work rejects
-  (`capture.phase`). Capturing a node covers its evaluation; capturing a
-  graph covers failures that leave that subgraph. Each
-  evaluation failure ticks its canonical error; before failure the stream is
+  (`capture.output_field`). Capture of a call evaluated where the graph is
+  built rejects (`capture.phase`). Capturing a node covers its evaluation;
+  capturing a graph covers the evaluation failures that leave that subgraph.
+  Each such failure ticks its canonical error; before failure the stream is
   invalid, and later success leaves its retained error valid but unmodified.
-  A result the callable returns as data, an Err included, is its `.value`
-  and no failure.
+  A result the callable returns as data, an Err included, is its `.value` and
+  no failure.
 - **ERR-8.** Capture ends the failed pass without rollback or immediate retry.
   The child remains live for future ordinary work; unrelated outer/sibling
-  work continues. The nearest boundary consumes the event once. Start/stop
-  failures escape, including lifecycle work triggered during evaluation.
+  work continues. The nearest boundary consumes the event once.
+  Construction, start and stop failures escape every capture, those of a
+  child started or stopped during evaluation among them, and tick no error.
+  The operation that fails says which phase it is, whatever context its error
+  already has (ERR-4, RUN-4).
   Child errors follow child membership/lifetime. Earlier writes remain visible.
   A consumer that raises a retained error again (ERR-5) makes a new failure
   event, whose error keeps its first provenance.
-- **ERR-9.** Required constant failures reject where specified. Optional
-  folding of executed operations must preserve their execution-failure phase.
-  Failure during argument evaluation precedes later admission checks. Do not
-  demand cascaded diagnostics after an earlier error prevents checking.
+- **ERR-9.** Required constant failures reject where specified. The
+  provider's check of a zone is no part of evaluating a constant or a
+  default: it fails at execution (LEX-12). Optional folding of executed
+  operations must preserve their execution-failure phase. Failure during
+  argument evaluation precedes later admission checks. Do not demand cascaded
+  diagnostics after an earlier error prevents checking.
 - **ERR-11.** Numeric policies prefer representable ordinary outcomes and
   explicit HGL errors over exception mechanisms. NaN, infinity, and an unordered
   comparison outcome are ordinary data, not execution errors or silence. Core
@@ -396,8 +412,9 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | parse | `duration.invalid` | Run that has the form of a duration violates LEX-13 (LEX-18); literal |
 | parse | `tenor.invalid` | Run that has the form of a tenor violates LEX-28 (LEX-18); literal |
 | parse | `date_time.malformed` | `@` run matches no temporal form (LEX-18); run |
-| parse | `date_time.invalid_field` | Date, time, or offset field violates LEX-11 or LEX-19; literal |
+| parse | `date_time.invalid_field` | Date or time field violates LEX-11, or offset hours or minutes violate LEX-19; literal |
 | parse | `date_time.invalid_zone` | Zone name violates LEX-12's source form, an empty component included; literal |
+| parse | `date_time.instant_range` | UTC year of a literal instant is outside 1 to 9999 (LEX-19); literal |
 | parse | `doc.unattached` | Documentation comment documents no declaration (SDOC-1); comment |
 | parse | `doc.repeated` | Documentation comment before the one a declaration has (SDOC-1); earlier comment |
 | module | `module.duplicate_unnamed` | Module has a second unnamed file (UNIT-1); module path of every unnamed file but one (TST-20 where a file owns a rejection case) |
@@ -606,6 +623,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | `numeric.division_by_zero` | A division's divisor is zero under the `fail` policy of its `zero` option, or a checked division's Err is raised, given where its value is expected (ERR-5, ERR-15); see the [core numeric contract](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md) (NUM-3) |
 | `numeric.out_of_range` | A result is outside its type's range: an `i64`, a `duration`, an instant or a count of a `tenor`; or a `str` is repeated a count below zero; or a `sample` of core's `format` or `debug_print` is below 1 (core's FMT-8); see the core [numeric](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md), [scalar operator](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md) and [formatting](https://github.com/hhenson/hgl_core/blob/main/spec/formatting.md) contracts |
 | `numeric.invalid_tolerance` | A tolerance of `==` or `!=`, `abs` or `rel`, is negative or not finite; see the [core numeric contract](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md) |
+| `date_time.zone_resolution` | A literal's zone is absent from the selected provider's catalog or its offset disagrees with the zone at the written instant (LEX-12) |
 | `tenor.mixed_units` | A sum or a difference of a `tenor` of business days and one of months and days; see the core [scalar operator contract](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md) |
 | `convert.invalid` | A conversion fails under `invalid: .fail`, or a checked conversion's Err is raised, given where its value is expected (ERR-5, ERR-15); see the core [scalar operator contract](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md) |
 | `yield.negative_duration` | Both yield operands succeeded; delay is negative |
@@ -811,8 +829,8 @@ fn wired(const value: i64) -> i64 => checked(value)
 | `trusted(7)`, `trusted(-1)` | 7, and an execution failure with that error: `trusted` declares no result |
 | `present` given a success holding 7, one holding null, and a failure | 7; an execution failure coded `value.null`, the read of the null; and an execution failure with the failure's own error |
 | `diagnostic(checked(-1))` | "negative price" |
-| `required` over the publications 7, -1 | Publishes 7; then the node fails with that error and publishes nothing |
-| `tagged` over the publications 7, -1, -1 | Three ticks: a success, a failure, and the equal failure again. The node does not fail |
+| `required` over the publications 5, -1, 7, with no capture | Publishes 5; the failure at -1 ends the run, and the 7 is never received |
+| `tagged` over the publications 5, -1, -1, 7 | Four ticks: a success holding 5, a failure, the equal failure again, and a success holding 7. The node does not fail |
 | `is_failure` over a success, a failure, a failure | `false`, `true`, `true`: `is_err` lifted over the connection |
 | `lifted_or_null` over the publications 7, -1 | Publishes 7, then null |
 | `wired(value: 7)`, `wired(value: -1)` | A graph that publishes 7 once, when it starts; and a failure of the graph's building with that error: the call is evaluated as the graph is built (ERR-5) |
@@ -931,6 +949,55 @@ fn members(r: result<set<i64>, error>) -> set<i64>? => r
 Where `r` publishes two successes that each hold the set of 7 alone, `r`
 ticks twice, and `members(r)` once, at the first. Conformance planned.
 
+Accepted illustration, complete module (ERR-7, FN-16, TIME-10).
+
+```hgl
+module examples.saved_price
+
+fn quote(side: i64, bid: i64, ask: i64) -> ref i64 {
+    when modified(side) && valid([]) {
+        if side == 1 { return bid }
+        if side == 2 { return ask }
+    }
+}
+
+fn remember(take: bool, ref price: i64) -> ref i64 {
+    when modified(take) { return price }
+}
+
+fn report(saved: i64, current: i64) -> tuple<i64, i64> {
+    when { return (saved, current) }
+}
+
+fn prices(side: i64, bid: i64, ask: i64, take: bool) -> tuple<i64, i64> {
+    let seen = capture(quote, side, bid, ask)
+    let saved = remember(take, seen.value)
+    return report(saved, seen.value)
+}
+
+fn routed(side: i64, bid: i64, ask: i64) -> i64 => quote(side, bid, ask)
+
+fn routed_prices(side: i64, bid: i64, ask: i64, take: bool) -> tuple<i64, i64> {
+    let seen = capture(routed, side, bid, ask)
+    let saved = remember(take, seen.value)
+    return report(saved, seen.value)
+}
+```
+
+| Cycle | `side` | `bid` | `ask` | `take` | `prices`, `routed_prices` |
+| --- | --- | --- | --- | --- | --- |
+| 0 | 0 | 7 | 7 | _ | _ |
+| 1 | 1 | _ | _ | true | (7, 7) |
+| 2 | 2 | 8 | 11 | _ | (8, 11) |
+| 3 | _ | 9 | 12 | _ | (9, 12) |
+
+In cycle 1, `remember` saves the reference to `bid`. Both readers
+sample its 7. In cycle 2, `seen.value` designates `ask`. The ordinary
+input `current` follows it immediately. Without another `take`,
+`saved` keeps following `bid`. `routed` is a graph that returns the
+reference of `quote`: it passes the designation on, and the capture of it
+gives the same trace. Conformance planned.
+
 Accepted illustration, complete module:
 
 ```hgl
@@ -993,6 +1060,105 @@ clears the error nor publishes it again. Each failure's `context` names
 Deliberate rejections: `capture(required, value)` in a `const fn` or in a
 `when`; `capture(checked, 1)`, a call evaluated while the graph is built;
 and `.value` of the capture of a callable that declares no result.
+Conformance planned.
+
+Accepted illustration, complete module (ERR-7, ERR-8, FN-3, FN-9,
+CTRL-17, RUN-4).
+
+```hgl
+module examples.child_construction
+
+fn scale(n: i64, const k: i64) -> i64 { when { return n * k } }
+
+fn quote(b: bool, n: i64) -> i64 {
+    inject global_state
+    if b {
+        let k: i64 = get(global_state, "factor")
+        scale(n, k)
+    } else { n }
+}
+
+fn early(b: bool, n: i64) -> i64 {
+    inject global_state
+    let k: i64 = get(global_state, "factor")
+    if b { scale(n, k) } else { n }
+}
+
+fn watch(b: bool, n: i64) -> str? {
+    let seen = capture(quote, b, n)
+    return seen.error.code
+}
+
+fn scaled(b: bool, n: i64) -> i64 {
+    inject global_state
+    if b {
+        let factors: list<i64> = get(global_state, "factors")
+        var total = n
+        for k in factors { total = scale(total, k) }
+        total
+    } else { scale(n, 1) }
+}
+
+fn save(factors: list<i64>) {
+    inject global_state
+    when { put(global_state, "factors", factors) }
+}
+
+fn stored(b: bool, n: i64, factors: list<i64>) -> i64 {
+    inject global_state
+    put(global_state, "factors", [2, 3])
+    save(factors)
+    return scaled(b, n)
+}
+
+const fn share(d: i64) -> i64 => 6 // d
+
+fn shares(ds: dict<str, i64>) -> dict<str, i64> => map(share, ds)
+
+fn scaled_all(ns: dict<str, i64>, const d: i64) -> dict<str, i64> =>
+    map(fn(n: i64) => scale(n, share(d)), ns)
+
+fn chosen(b: bool, n: i64, const d: i64) -> i64 {
+    if b {
+        if share(d) > 3 { scale(n, 2) } else { n }
+    } else { n }
+}
+
+fn read_factor(n: i64) -> i64 {
+    inject global_state
+    when {
+        let k: i64 = get(global_state, "factor")
+        return n * k
+    }
+}
+
+fn later(b: bool, n: i64) -> i64 {
+    if b { read_factor(n) } else { n }
+}
+
+fn watch_later(b: bool, n: i64) -> str? {
+    let seen = capture(later, b, n)
+    return seen.error.code
+}
+```
+
+Each eval starts with an empty store, `n` is `[7, 8]`, and `b` is
+`[false, true]` unless the row says otherwise:
+
+| Call | Outcome |
+| --- | --- |
+| `watch` | Fails at startup (`value.missing_key`), before the first cycle: wiring evaluates the read in the arm. The error stream ticks nothing |
+| `watch`, `b` false throughout | The same |
+| `watch_later` | `[_, "value.missing_key"]`: the read is in a handler |
+| `early`, `b` false throughout | Fails at startup (`value.missing_key`) |
+| `scaled` | Fails at startup (`value.missing_key`), whatever `b` is |
+| `stored(b: [false, true, _, false, true], n: [1, _, 10, _, _], factors: [[2, 3], _, [2, 3, 5], _, _])` | `[1, 6, 60, 10, 60]`. The arm has two passes each time it starts, though the store holds three factors from the third cycle |
+| `chosen`, `d` 0, `b` false throughout | Fails at startup (`numeric.division_by_zero`) |
+| `chosen`, `d` 0 | Fails at startup, before the first cycle |
+| `chosen`, `d` 1 | `[7, 16]` |
+| `shares(ds: [["a": 2], ["b": 0]])` | Publishes 3 for `"a"`. In the second cycle the child of `"b"` divides by zero, and the run fails in evaluation (`numeric.division_by_zero`). `share` is lifted: with no entry it is never evaluated |
+| `scaled_all(ns: [_, _], d: 0)` | Fails at startup (`numeric.division_by_zero`), though no child is ever made: `share(d)` stands in the body of a graph |
+
 Conformance planned.
 
 ## Error-code registry
