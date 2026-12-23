@@ -57,11 +57,19 @@ chapter.
   read only where a value is required of it: a `let` that writes no
   type, `let entry = parts[i]`, holds the endpoint and reads nothing,
   and a hook's `var`, `var entry = parts[i]`, requires a value and
-  reads it there (ERR-14). A read of a struct, a tuple or a fixed list
-  whole, `return quote`, requires `all_valid` of it. So does one of a child
-  that is a struct, a tuple or a fixed list: `return rows[0]`, for
+  reads it there (ERR-14). A place that requires a value of an input
+  converts the temporal value to a constant, the value that an `atomic`
+  of it holds. For a struct, a tuple or a fixed list that takes every
+  part: a read of one whole, `label(order)` or `var held = quote`,
+  requires `all_valid` of it. So does one of a child
+  that is a struct, a tuple or a fixed list: `var first = rows[0]`, for
   `rows: list<Quote, 2>`, requires `all_valid(rows[0])`, which
-  `all_valid(rows)`, one level deep, does not give. In the value it reads,
+  `all_valid(rows)`, one level deep, does not give. An input passed on
+  (TIME-7) converts nothing and is no such read: `return quote` to a
+  `Quote` result publishes the delta that `quote` received and requires
+  the admission of `quote` and no `all_valid`, and `return rows[0]`
+  requires `valid(rows[0])` or `all_valid(rows)`, as `delta_value(rows[0])`
+  does, and no `all_valid(rows[0])`. In the value a whole read gives,
   an optional child (TIME-9) that is not valid is null, and `valid` of that
   child tells it from a published null (TYPE-15). Where such a read is
   seen when the program is compiled and `all_valid` does not admit it, it
@@ -208,7 +216,9 @@ chapter.
   among them, is a test of `all_valid` of what it reads, `all_valid(quote)`
   for `quote` and `all_valid(rows[0])` for `rows[0]`; of a
   dictionary or an unsized list, `valid` or `modified` of it, as of any
-  input. A `when`
+  input. An input passed on (TIME-7) is no whole read: its guard is that
+  of any input, `valid(quote)` or `modified(quote)` for `return quote`,
+  and for a child that of the child (TIME-1). A `when`
   header that has the test alone or as a top-level
   conjunct guards its body, `when all_valid(quote)` and
   `when modified(a) && valid([])`.
@@ -286,7 +296,9 @@ chapter.
   `list<V>`, dictionary or set valid and empty, and so gives it one. An
   assignment, a compound one among them, and a `return` with a value
   are writes, and so is a call that takes the place as a `var` endpoint
-  (FN-15) where it gives a value; a second `invalidate` gives none.
+  (FN-15) where it gives a value; a second `invalidate` gives none. An
+  input passed on (below) writes the delta it received, and none where
+  it received none.
   For a `ref` result, `return x` and `out = x` each give `out` a
   designation, even an empty or expired one (FN-16, TIME-10). After
   `invalidate(out)` in the same evaluation either is the error, whatever
@@ -312,7 +324,8 @@ chapter.
   a `Quote?`, a `list<V>` or a dictionary may leave out; a delta
   written out, `delta<T>(...)`, where no entry that is no
   [constant](types-and-values.md#terms) and no entry's value that may
-  be null decides it, and no held delta; a compound assignment, to its
+  be null decides it, and no held delta, which an input passed on is
+  (below); a compound assignment, to its
   place and to nothing else. A designation always gives the whole
   `ref` result a value for this check, so only the handler and the
   paths to the write decide whether the compiler rejects it.
@@ -343,6 +356,46 @@ chapter.
   (TYPE-16d). Where TYPE-16 gives
   `delta<T>` as T itself, as it does for a scalar, `delta<T>` is T and the
   two are one.
+  An input passed on is published as the delta it received, and is the
+  one value of T that is not published whole. In a handler, a `return`
+  or an assignment with `=` to `out` or to a place in it passes an
+  input on where three things hold. Its expression names a temporal input of the
+  node or a child of one, `quote`, `rows[0]` or `quote.inner`, by its
+  name or by a `let` that holds the endpoint (ERR-14). The type of what
+  it names has children, membership or arrivals: a struct, a tuple, a
+  list, a dictionary, a set or the nullable of one (TYPE-9), or a
+  window (TYPE-11). And the place written has that type, or the
+  nullable of it: `out.quote = q` passes a `Quote` on to a field
+  `quote: Quote?`, which publishes the delta a `Quote` does (TYPE-9,
+  TYPE-16g). It publishes
+  what `delta_value` of that endpoint gives in the cycle (TYPE-16), and
+  converts nothing: no value is read, so it requires the admission that
+  `delta_value` requires and no `all_valid` (TIME-1, TIME-4). Where the
+  endpoint has no delta in the cycle it writes nothing and nothing
+  fails: another
+  input woke the node, a window ticked with no arrival (TYPE-11), or a
+  child read at an index that is no constant has none. `delta_value`
+  written out in a place for the delta alone fails there (ERR-14), and
+  of a window of a duration it rejects (`payload.unguarded`, TYPE-11).
+  Such a window is passed on as any other is: `return prices`, for
+  `prices` and the result each a `rolling_window<f64, 3s>`, publishes
+  each arrival and nothing at an exit. A delta the
+  input received in an earlier cycle, where no handler passed it on, is
+  not published later, so the result may then hold less than the input
+  does. Nor is a change that leaves the input not valid passed on: no
+  handler that has the input's admission runs for it (TIME-3, TIME-4).
+  Every other `return`
+  and assignment writes a value. That is so for an input whose type
+  publishes whole, an `i64`, an `error` or an `atomic<Quote>`: its
+  value is written at every wake, an equal one included (TIME-1). It is
+  so for a place of any other type, `atomic<Quote>` or
+  `result<Quote, error>` for a `Quote`, which takes the input whole
+  (TIME-1); for a hook's `var`, which holds a value, so that
+  `var held = quote` and then `return held` writes the whole; and for
+  what is no input, `Quote(bid: 1.0, ask: 2.0)` or what a call gives. A
+  `ref` result takes a designation and no delta (FN-16). For an input
+  whose type names a type parameter, `return a` for `a: T`, each instance
+  does what its type does, and none rejects for it (GEN-7q).
   A delta that names no change, `delta<set<i64>>()`,
   `delta<dict<str, i64>>()` or `delta<list<i64>>()`, ticks only where it
   changes validity. For a never-published or wholly invalidated `list<V>`,
@@ -524,7 +577,15 @@ chapter.
   list or a dictionary read whole or lifted, they say of the nullable of
   one: a `Quote?` whose `bid` alone is valid is valid and not all valid.
   `all_valid` takes only a type with children or a window; another
-  endpoint, a set's among them, is rejected (`endpoint.argument`). A hook gives a fixed endpoint parameter
+  endpoint, a set's among them, is rejected (`endpoint.argument`). An
+  input whose type names a type parameter is one only where its
+  declaration makes it one: by the declared type, `list<T, 2>`, or by
+  the `requires`, `S in struct`, `S == Quote` or a membership whose
+  every type is one. For `a: T` with
+  nothing said of `T`, or with `requires T in {i64, Quote}`,
+  `all_valid(a)` rejects where the body is declared, whatever a call
+  gives (GEN-7, D1), and each instance is judged for the whole read
+  that such a body cannot guard (GEN-7q). A hook gives a fixed endpoint parameter
   or an entry of a native endpoint pack (FN-8) a temporal input of its
   node, a child of one (`parts[1]`, `quote.bid` or `parts[i]`), or `out`.
   Proposed: or a child of `out`, `out.bid`, so that `valid(out.bid)`
@@ -775,9 +836,14 @@ the child tells the null from none. A dictionary or an unsized list would
 need only `valid` to be read whole: a `dict<str, i64>` whose entry for
 `"a"` holds 1 and whose entry for `"b"` is not valid reads whole as
 `["a": 1]`. Deliberate rejections: `labelled` with
-`when { return label(order) }`, and a function of a `Quote` result with
-`when { return quote }`: whole reads that the default admission, `valid`
-alone, does not admit (`payload.unguarded`). Conformance planned.
+`when { return label(order) }`, and a function of an `atomic<Quote>`
+result with `when { return quote }`: whole reads that the default
+admission, `valid` alone, does not admit (`payload.unguarded`). A
+function of a `Quote` result with `when { return quote }` is accepted:
+it passes `quote` on and reads nothing whole (TIME-7). Once the bid
+alone has published it publishes that bid, as `delta<Quote>(bid: 1.0)`
+for a bid of 1.0, and its result is valid and not all valid, as `quote`
+is. Conformance planned.
 
 Accepted illustration, bounded fragment, the nullable of a type with
 children (TYPE-9, TIME-9):

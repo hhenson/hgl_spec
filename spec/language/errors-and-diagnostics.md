@@ -120,9 +120,13 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
 - **ERR-14.** A child of a type with children (TIME-9), `parts[i]`, is an endpoint (TIME-1),
   and an endpoint becomes a value only where a value is required of it:
   as an operand, as an argument a parameter takes as a value, in a
-  `return` of a value, in a binding that writes a type, or in a hook's
+  `return` or an assignment that writes a value, in a binding that
+  writes a type, or in a hook's
   `var`, which is a place for a value: `var entry = parts[i]` reads the
-  child where it is written. A graph's `var` denotes a connection and
+  child where it is written. A `return` or an assignment that passes
+  its input on (TIME-7) requires none: it publishes the delta the
+  endpoint received and reads nothing, and where there is no delta it
+  writes nothing and fails nothing. A graph's `var` denotes a connection and
   reads nothing (EXPR-4). A `let` that writes no type,
   `let entry = parts[i]`, requires none and holds the
   endpoint: nothing is read there and nothing fails there, `valid(entry)`
@@ -300,7 +304,7 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   - *A success taken as the `T?` of a collection or a structure.* The
     result ticks for each success, an equal one included (ERR-2). The
     `T?` keeps its temporal form (TYPE-9), and each success is written to
-    it whole, as a node's `return` of that value is, which gives its tick
+    it whole, which gives its tick
     and its delta (TIME-7). So a set equal to the one held, or an empty
     list or dictionary after an empty one, is no tick of the `T?`. The
     first empty one ticks, as does an empty one after null (TYPE-9). Each
@@ -500,9 +504,9 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | phase | `out.tick_read` | `delta_value` or `modified` given `out` or a place in it, or `removed_value` given a window that is `out` or a place in it, in a handler's condition, in its body or in `stop`, whatever place the read stands in (TIME-9); the argument. Of a `ref` result, `modified` alone: `delta_value` of its `out` or of a place in it, and `removed_value` of a window that is a child of it, are `ref.read` (FN-16) |
 | phase | `out.write_after_invalidate` | An assignment, a compound one among them, or a `return` with a value, where what is written shows that it gives a value to `out`, or to a place in it, that an `invalidate` in the same handler has invalidated on every path to the write, or to a part of that place. The overlap must be fixed without relying on a nonconstant key or index or an index counted from the end of a growing list. Any designation given to `out` of a `ref` result counts as a value (TIME-7); the write |
 | phase | `input.lifecycle` | A temporal input read, or given to an endpoint operation, in `start`, or given to `activate` or `passivate` in `stop` (TIME-5); the use |
-| phase | `payload.unguarded` | In a handler's condition, in its body or in `stop`, a payload read under manual admission that no guard dominates (TIME-4, TIME-5), a read without admission of a field or of a child at a constant index, a whole read of a struct, tuple or fixed list that its `all_valid` does not admit (TIME-1), `delta_value` of a window of a duration where the place takes neither a `result` nor a `delta<T>?`, or `removed_value` of any window where the place takes no `result` (TYPE-11); read. This code excludes every read rejected with `out.tick_read` (TIME-9) or `ref.read` (FN-16) |
+| phase | `payload.unguarded` | In a handler's condition, in its body or in `stop`, a payload read under manual admission that no guard dominates (TIME-4, TIME-5), a read without admission of a field or of a child at a constant index, a whole read of a struct, tuple or fixed list that its `all_valid` does not admit (TIME-1), one in an instance of a body that could not ask `all_valid` of its input among them (GEN-7, I12), `delta_value` of a window of a duration where the place takes neither a `result` nor a `delta<T>?`, or `removed_value` of any window where the place takes no `result` (TYPE-11); read. This code excludes every read rejected with `out.tick_read` (TIME-9) or `ref.read` (FN-16) |
 | phase | `ref.read` | In a handler's condition, in its body or in `stop`, a read of the value or `delta_value` of a `ref` parameter, of `out` of a `ref` result or of a place in either, or of `removed_value` of a window in either (FN-16). In an `expect` condition, a read of the value of a `ref` parameter or a child of one (FN-20); the read. In a handler or in `stop`, `modified` of `out` of a `ref` result or of a place in it is `out.tick_read` (TIME-9) |
-| phase | `endpoint.argument` | Fixed endpoint parameter or borrowed pack entry given what is no temporal input of its function, no child of one, and neither `out` nor a place in it (TIME-9, FN-15), or `all_valid` given neither a type with children (a list, tuple, struct or dictionary, or the nullable of one) nor a window (TIME-9); argument |
+| phase | `endpoint.argument` | Fixed endpoint parameter or borrowed pack entry given what is no temporal input of its function, no child of one, and neither `out` nor a place in it (TIME-9, FN-15), or `all_valid` given neither a type with children (a list, tuple, struct or dictionary, or the nullable of one) nor a window, an input whose type names a type parameter and that its declaration does not make one among them (TIME-9); argument |
 | type | `schedule.duration_bounds` | A wake asked for with a `duration` that is not more than zero, other than a zero in `start`, whose value the compiler sees (TIME-8); the duration |
 | phase | `scheduled.lifecycle` | `scheduled()` in `start` or `stop` (TIME-9); the selector |
 | phase | `connection.as_constant` | Temporal connection where composition requires a constant (FN-3), given to a function that declares a `var` parameter, which is not lifted (FN-15), a temporal candidate of `setitem_` or `setattr_` aside, which an assignment into a connection alone selects among: one that no temporal candidate takes is `operator.no_candidate` and not this code (GEN-5, GEN-21); given to a value function's configuration parameter (EXPR-14), given to a call on the store a graph injects (FN-9), or read by the condition of a graph's `expect` (FN-20); expression |

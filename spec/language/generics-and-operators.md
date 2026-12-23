@@ -3682,7 +3682,7 @@ expression; group a constant expression that uses them as operand data.
      is given: the entries D1 to D4.
   2. Each instance, the declaration with the generic arguments a call
      gives (GEN-13), is judged for what those arguments decide, and for
-     that alone: the entries I1 to I11.
+     that alone: the entries I1 to I12.
   3. Both lists are closed for a body: each thing judged of it is judged
      in one of the two places.
   4. What is no body is judged by its own rule and is no entry here: a
@@ -3723,6 +3723,7 @@ expression; group a constant expression that uses them as operand data.
   | I9 | The delta of a type that names a type parameter (TYPE-16) | `delta.unsupported_shape`; for the window's read, `payload.unguarded` | GEN-7m |
   | I10 | An application of a generic struct in which an argument is an [expansion](#terms) of a type pack (GEN-10) | `generic.argument_count` | GEN-7n |
   | I11 | A type parameter that the instance binds to `signal`, with `?` or without (TYPE-12, TYPE-14) | `signal.position` | GEN-7o |
+  | I12 | The admission of a value required of an input that the declaration cannot ask `all_valid` of (TIME-1, TIME-9, ERR-14) | `payload.unguarded` | GEN-7q |
 
   GEN-7a. **The body where it is declared (D1).** Where it is declared a
   body is checked as any body is, with each generic parameter an
@@ -4450,7 +4451,7 @@ expression; group a constant expression that uses them as operand data.
   is reported at the call, written outside every generic body, that led
   to that instance, since the declaration itself is sound.
 
-  1. An instance in which an entry of I1 to I6 or I8 to I11 does not
+  1. An instance in which an entry of I1 to I6 or I8 to I12 does not
      hold rejects at the call that makes the instance, with the code its
      entry gives.
   2. The report names the instance and what in the body does not hold:
@@ -4491,6 +4492,96 @@ expression; group a constant expression that uses them as operand data.
   `label<i64>`, in which `return text` does not fit. The call rejected
   is `relabel(7)`, written in the test, and the report names both
   instances and `shown(value)`, the call in the body.
+
+  GEN-7q. **A value required of an input the body cannot guard (I12).**
+  A place that requires a value of a struct, a tuple or a fixed list
+  needs `all_valid` of it (TIME-1), and a body may ask that only of an
+  input its declaration makes a type with children (TIME-9). Where it
+  may not, each instance is judged for the guard the body has.
+
+  1. I12 judges a place that requires a value (ERR-14) of an input, or
+     of a child of one, whose type names a type parameter and which
+     neither the declared type nor the `requires` makes a type with
+     children (TIME-9): `a: T` or `a: T?` with nothing said of `T`, or
+     with `requires T in {i64, Quote}`.
+  2. Where it is declared such a body is accepted under the guard it
+     writes, `valid(a)` or the default admission. It can write no more:
+     `all_valid(a)` rejects there (`endpoint.argument`, TIME-9). A read
+     that no guard dominates rejects there, as in any body (TIME-4).
+  3. An instance in which that input's type is a struct, a tuple, a
+     fixed list or the nullable of one rejects (`payload.unguarded`):
+     `valid(a)` admits no whole read of one (TIME-1). So `a: T` given a
+     `Quote` rejects, and `a: T?` given a `Quote?`. An instance in which
+     it is any other type is accepted.
+  4. Where the declared type or the `requires` makes the input a type
+     with children, `list<T, 2>`, `requires S in struct` or
+     `requires S == Quote`, the body can write `all_valid(a)`. D1 judges
+     its guard where it is declared, as in a declaration that has no
+     generic parameter, and I12 judges nothing. Under a membership the
+     read must be admitted for every listed type, as a conversion must
+     (D4): with `requires S in {Quote, dict<str, i64>}` a whole
+     read of `a` needs `all_valid(a)`, though `valid(a)` would admit
+     that of the dictionary (TIME-1).
+  5. An input passed on, `return a` to a result of its type, requires
+     no value (TIME-7) and is no entry here: it is accepted for every
+     instance.
+  6. A generic node that needs a struct whole in every instance takes
+     an `atomic<T>`.
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.generic_whole_read
+
+  struct Quote {
+      bid: f64
+      ask: f64
+  }
+
+  const fn double<V>(x: V) -> V => x
+
+  fn twice<T>(a: T) -> T {
+      when valid(a) { return double(a) }
+  }
+
+  fn complete(a: Quote) -> Quote {
+      when all_valid(a) { return double(a) }
+  }
+
+  fn pass<T>(a: T) -> T {
+      when valid(a) { return a }
+  }
+
+  fn counted(count: i64) -> i64 => twice(count)
+
+  fn named(name: str) -> str => twice(name)
+
+  fn whole(q: Quote) -> Quote => complete(q)
+
+  fn passed(q: Quote) -> Quote => pass(q)
+
+  fn partial(q: Quote) -> Quote {
+      # expect-error(phase, "payload.unguarded")
+      let half = twice(q)
+      return half
+  }
+
+  test whole_read_of_instance {
+      assert eval counted(count: [1, 2]) == [1, 2]
+      assert eval named(name: ["a"]) == ["a"]
+  }
+  ```
+
+  `twice` is accepted where declared: nothing makes `T` a type with
+  children, so `valid(a)` is all it can ask. `twice(count)` and
+  `twice(name)` are accepted. `twice(q)` rejects at that call, the
+  report naming the instance and the read `double(a)`: a `Quote` given
+  to a value function is read whole, and `valid(a)` holds once the bid
+  alone has published. `complete` names its `Quote`, asks `all_valid`
+  of it and is accepted. `pass(q)` is accepted: it passes `a` on.
+  Deliberate rejection, bounded fragment: `twice` written with
+  `when all_valid(a)` rejects where it is declared
+  (`endpoint.argument`), whatever its calls give.
 - **GEN-8.** A call may write [generic arguments](#terms) of its callee
   itself, where GEN-2 would otherwise resolve them: types and values
   after the name, `count<i64>(3)` and `window<f64, 5>(x)`, or a generic
@@ -9216,6 +9307,7 @@ declarations of one row stand together.
 | I9 | `watch`, below, with `count` a connection of `i64`, `prices` one of `rolling_window<f64, 3s, 2s>` and `tick` a `signal` | `watch` is accepted where declared, and so are `watch(count)` and `watch(prices)`. `watch(tick)` rejects at that call (`delta.unsupported_shape`), the report naming the instance and the `delta<T>`. With `let d: delta<T> = delta_value(x)` in its place, `watch` is still accepted where declared and `watch(count)` with it, and `watch(prices)` rejects at that call (`payload.unguarded`) |
 | I10 | `struct Pair<A, B> { fields: tuple<A, B> }`, and `check` and `flagged`, below | `check` is accepted where declared: a pack of two fits `Pair`. `check((1, 2))` is accepted. `check((1,))` rejects at that call (`generic.argument_count`), the report naming the instance and `Pair<...Ts>`. With `...Ts{3:*}`, `check` rejects where it is declared (`generic.argument_count`): no length it admits fits. `flagged` counts its `bool` with the pack: `flagged((1,))` is accepted, and `flagged((1, 2))`, whose list is three, rejects at that call (`generic.argument_count`), the report naming `Pair<bool, ...Ts>` |
 | I11 | `second_of`, below, with `bid` a connection of `f64` and `tick` a `signal` | `second_of` is accepted where declared, and so is `second_of(bid, bid)`. `second_of(tick, bid)` rejects at that call (`signal.position`), the report naming the instance and the entry `x`: `tuple<signal, f64>` is no type (EXPR-8) |
+| I12 | `twice` and `entire`, below, with `const fn double<V>(x: V) -> V => x`, `count` a connection of `i64` and `q` one of a struct `Quote` | `twice` is accepted where declared, and so is `twice(count)`. `twice(q)` rejects at that call (`payload.unguarded`), the report naming the instance and the read `double(a)`. With `when all_valid(a)`, `twice` rejects where it is declared (`endpoint.argument`). `entire` is judged where it is declared (D1), since its `requires` makes `S` a struct: it is accepted as written, and with `when valid(a)` it rejects there (`payload.unguarded`), with no call |
 
 ```hgl
 const fn pick<const K: i64>(v: i64) -> str {
@@ -9244,6 +9336,14 @@ const fn flagged<...Ts>(xs: tuple<...Ts>) -> bool {
 }
 
 fn second_of<T>(x: T, bid: f64) -> f64 => (x, bid)[1]
+
+fn twice<T>(a: T) -> T {
+    when valid(a) { return double(a) }
+}
+
+fn entire<S>(a: S) -> S requires S in struct {
+    when all_valid(a) { return double(a) }
+}
 ```
 
 Conformance planned.
