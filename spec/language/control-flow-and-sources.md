@@ -264,10 +264,11 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   The branches may each give a `signal` input instead, where the `if` is
   the argument of a `signal` parameter (TYPE-12). That parameter then
   ticks as it does for two prices. At a selection it ticks once if the
-  selected input has ticked before, though the input is quiet in that
-  cycle. With `tick_on_change: false` it ticks only where the selected
-  input does. An input that has never ticked gives no tick by being
-  selected. The `if` reads nothing and adds no payload or delta. This
+  selected input is valid, though the input is quiet in that cycle.
+  With `tick_on_change: false` it ticks only where the selected input
+  does. An input that is not valid, one that has never ticked among them,
+  gives no tick by being selected.
+  The `if` reads nothing and adds no payload or delta. This
   listener is outside the branches. A node inside a branch starts with it
   and counts its inputs as CTRL-2 says.
   The option is for an `if` in composition whose condition is a
@@ -748,10 +749,13 @@ second cycle.
 
 | `b` | `observed` | `quiet_observed` | In the second cycle |
 | --- | --- | --- | --- |
-| `[9, _, 10]` | `[true, true, true]` | `[true, _, true]` | `b` has ticked before and is quiet. Only the default ticks |
+| `[9, _, 10]` | `[true, true, true]` | `[true, _, true]` | `b` is valid and quiet. Only the default ticks |
 | `[_, _, 10]` | `[true, _, true]` | `[true, _, true]` | `b` has never ticked. Neither ticks |
 | `[9, 9, _]` | `[true, true, _]` | `[true, true, _]` | `b` ticks as it is selected. Both tick once |
 
+Let `b` tick in the first cycle and lose its value in the second. With
+`side: [true, true, false]` and `a: [7, _, _]`, `b` is selected in the
+third, where it is not valid, and both functions give `[true, _, _]`.
 Conformance planned.
 
 Accepted illustration, complete module, a window that a branch gives

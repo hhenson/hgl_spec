@@ -118,7 +118,8 @@ is written, the run's (RUN-6).
   (NUM-4, NUM-5, NUM-11) for the options and each pair of corresponding
   numbers in the value or delta being checked (TST-5), at any depth.
   All other data and the shape must agree exactly. That includes keys,
-  set membership, indices and which entries a delta updates or removes.
+  set membership, indices, sizes, a list delta's `size_modified` among
+  them (TYPE-16), and which entries a delta updates or removes.
   A tolerance never changes a time or makes a record match `_`.
   With the same options `!=` negates the whole comparison.
 
