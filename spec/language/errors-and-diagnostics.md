@@ -59,7 +59,16 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   `binding.value` is the T and `binding.error` the E; `.value`/`.error`
   requires the matching fact, and without it, or on what is no such binding,
   rejects (`result.required_variant`). Track
-  negation, short-circuit paths, terminating branches, and merges. A saved bool,
+  negation, short-circuit paths, terminating branches, and merges. A fact
+  holds at a read where every path that reaches the read has proved it:
+  after an `if` each of whose branches returns under `is_err`, the
+  binding is a success, and one path that proves nothing leaves it
+  unproved. A block hands on what it proved. A loop's body, which may run
+  no times, proves nothing after the loop, and a `while` is left only
+  where its condition does not hold, which is proved after it. What
+  follows a `switch` is reached through each case that does not return
+  and, where the cases leave a value out, through that value, which
+  proves only what the selector proves of it (CTRL-11). A saved bool,
   alias, fresh expression, or mutable var supplies no retained fact. Tag facts
   grant no temporal validity or modification fact. In composition a test of
   a connection is an ordinary lifted call (FN-6): it gives a connection of
@@ -94,7 +103,10 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   so too. Any other result given where its T is
   expected rejects (`result.propagation_type`): in a function that gives a
   `result<U,E>`, one of another E, and elsewhere one whose E is not
-  `error`. No success output is written; completed effects stand.
+  `error`. A null read (ERR-12) never rejects so: in a function that
+  gives a `result<U,E>` whose E is not `error`, no E holds it, and it is
+  an execution failure there, as it is in a function that gives no
+  result. No success output is written; completed effects stand.
   A node that returns Err as result data does not fail: the Err is an
   ordinary tick (ERR-2). An evaluation failure that escapes every capture
   ends the run (ERR-7, ERR-8). Evaluation stops at once: a node of the same
@@ -131,7 +143,20 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   `let entry = parts[i]`, requires none and holds the
   endpoint: nothing is read there and nothing fails there, `valid(entry)`
   and the other operations of an endpoint take it, and a later use of
-  `entry` that requires a value reads it then. Where a value is required
+  `entry` that requires a value reads it then. It holds a whole input as
+  it holds a child: after `let held = book`, `held` is the endpoint
+  `book`, `valid(held)` asks it, and `return held` passes it on (TIME-7)
+  or designates it (FN-16) as `return book` does. A child reached
+  through the name, `held["a"]`, is the child `book["a"]`, and a read of
+  it requires that child's admission (TIME-1), which the `let` does not
+  give. It holds a whole `ref` parameter and a `signal` so too: a use of
+  the name that requires a value rejects at that use, as the parameter's
+  own name does there (FN-16, TYPE-12). The two names are one endpoint,
+  so a guard of its validity on either, `valid(book)` or `valid(held)`,
+  holds for both. A null test and the tag of a result hold for the name
+  that was tested (ERR-3, ERR-12): after `let held = quote`,
+  `is_ok(quote)` proves nothing of `held.value`. `var held = book`, and a
+  `let` that writes a type, read `book` whole. Where a value is required
   and the read is checked when it runs (TIME-1), it is a read that can
   fail: it gives the child's value, or, for a child that is not valid,
   the failure of an `error` whose code is `value.unset_read`, and it
@@ -142,7 +167,11 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   for a child that is not valid. Where it expects the T it gives the T,
   and
   a child that is not valid fails the read with `value.unset_read`: in a
-  `when` the node fails, as a raised failure makes it (ERR-5). A read of a
+  `when` the node fails, as a raised failure makes it (ERR-5). An entry
+  at a constant key, or a position of an unsized list at a constant
+  index, that `all_valid` of its parent admits is such a read (TIME-1):
+  under `all_valid(book)`, `book["a"]` for a key the book has not gives
+  the `err`, the null or the failure, as `book[key]` does. A read of a
   struct, a tuple or a fixed list whole that is checked when it runs,
   `rows[i]`, takes its form the same way, for one that is not all valid
   (TIME-1), though a field or a position of it is valid, and so does a
@@ -168,7 +197,8 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   (CTRL-2). A modified endpoint of any other type that admits the
   read gives `ok` in the `result` form.
   `removed_value` of a window is read only where its place expects
-  `result<V, error>`, V the window's value type. At a sample or where
+  `result<V, error>`, or `result<V, error>?`, which takes the result
+  whole (ERR-15), V the window's value type. At a sample or where
   no value left it gives an `err` coded `value.unset_read`. A reader
   already following the window gets `ok` of the value that left in
   the cycle, even when another reader samples it (TYPE-11).
@@ -209,7 +239,8 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   `checked(value) == null` tests for a failure. Where T is nullable that
   place expects T, and takes the T form: the comparison is of a success's
   value, and a failure is raised. What a member or an index is read from,
-  a condition, and what a `for` iterates each expect the T too, but for
+  a condition, the selector of a `switch`, and what a `for` iterates each
+  expect the T too, but for
   `.value` and `.error` read from a result, which are the result's own
   (ERR-3). Where nothing gives the place a type, a `let` that writes none
   among them, the result is held whole: `let outcome = checked(value)`
@@ -331,7 +362,11 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   (`capture.phase`). What it gives is bound with `let` and read through two
   connections: `.value` retains the normal output type; outputless calls
   expose only `.error`, a connection of `error`, and `.value` rejects there
-  (`capture.output_field`). Capture of a call evaluated where the graph is
+  (`capture.output_field`). A capture is no value: its name is read only
+  as `.value` or `.error`, and given whole anywhere else, another `let`
+  included, it rejects (`type.mismatch`). So does the call itself given
+  whole as a value: as an argument or a result, or to a `var` or a `let`
+  that writes a type. Capture of a call evaluated where the graph is
   built rejects (`capture.phase`). Capturing a node covers its evaluation;
   capturing a graph covers the evaluation failures that leave that subgraph.
   Each such failure ticks its canonical error; before failure the stream is
@@ -757,13 +792,87 @@ fn at(parts: list<i64, 2>, slot: i64) -> i64 {
 fn checked_at(parts: list<i64, 2>, slot: i64) -> result<i64, error> {
     when { return parts[slot] }
 }
+
+fn keyed(book: dict<str, f64>) -> f64? {
+    when all_valid(book) { return book["a"] }
+}
+
+fn checked_keyed(book: dict<str, f64>) -> result<f64, error> {
+    when all_valid(book) { return book["a"] }
+}
+
+test child_reads {
+    assert eval keyed(book: [["b": 1.0], ["a": 2.0]]) == [null, 2.0]
+}
 ```
 
 With position 0 alone published, as 3, and `slot` publishing 0 and then 1,
 `at` publishes 3 and then fails with `value.unset_read`; `checked_at`
 publishes `ok(3)` and then an `err` whose error has that code, and does not
 fail. Deliberate rejection: `return parts[1]` in either, a child at a
-constant index that nothing admits (`payload.unguarded`). Conformance planned.
+constant index that nothing admits (`payload.unguarded`). `all_valid(book)`
+admits the entries `book` holds, and cannot show that `"a"` is among them:
+while the book holds `"b"` alone, `keyed` publishes null, `checked_keyed`
+an `err` coded `value.unset_read`, and the same read for an `f64` result
+fails its node with that code. Under `when valid(book["a"])` the read is
+guarded and is checked no further. Conformance planned.
+
+Accepted illustration, complete module, a `let` that holds an endpoint
+(ERR-14, FN-16, TYPE-12):
+
+```hgl
+module examples.held_endpoints
+
+fn guarded(a: i64) -> i64 {
+    when valid([]) {
+        let x = a
+        if valid(x) { return x }
+    }
+}
+
+fn entry(book: dict<str, f64>) -> f64 {
+    when {
+        let held = book
+        if valid(held["a"]) { return held["a"] }
+    }
+}
+
+fn designated(ref low: i64, high: i64, first: bool) -> ref i64 {
+    when valid(first) {
+        let chosen = low
+        if first { return chosen }
+        return high
+    }
+}
+
+fn ticked(tick: signal, a: i64) -> bool {
+    when valid(a) {
+        let seen = tick
+        return modified(seen)
+    }
+}
+
+test held_endpoints {
+    assert eval guarded(a: [_, 5]) == [_, 5]
+    assert eval entry(book: [["b": 1.0], ["a": 2.0]]) == [_, 2.0]
+    assert eval ticked(tick: [true, _], a: [1, 2]) == [true, false]
+}
+```
+
+Each `let` writes no type, holds the endpoint and reads nothing. `x` is the
+input `a`: `valid(x)` asks it, and `return x` reads it under that guard, as
+it would under `valid(a)`. `held` is `book`, so `held["a"]` is the child
+`book["a"]`, guarded by `valid(held["a"])`. `chosen` is the `ref` parameter
+`low`, and `return chosen` designates as `return low` does. `seen` is the
+signal. Deliberate rejections: in `entry`, `return held["a"]` with no guard
+of that child (`payload.unguarded`), as `return book["a"]` is; in
+`designated`, `return chosen + 1`, a read of a `ref` parameter (`ref.read`,
+at `chosen`); in `ticked`, `seen` given where a value is required, as
+`tick` is refused there; and, for `quote: result<i64, error>` and
+`let held = quote`, `held.value` under `is_ok(quote)`, the tag being a fact
+of the name it tested (`result.required_variant`). `var held = book`, and a `let`
+that writes the type, `let held: dict<str, f64> = book`, read `book` whole,
+and `held["a"]` is then no endpoint. Conformance planned.
 
 ## Result forms
 
@@ -783,9 +892,9 @@ permits the read (TIME-1, TIME-9, FN-16).
 | A connection where a connection of another of these types is expected | A T, a `T?`, a `result<T, error>` or a `result<T?, error>`, in composition, T not nullable | As ERR-15's table has it; nothing is read or raised | `type.mismatch`; for an operator, `operator.no_candidate` where no candidate is left |
 | `parts[i]` where `result<T, error>` is expected | A child of a type with children read when it runs (ERR-14) | `ok` of its value; `err` coded `value.unset_read` for a child that is not valid | None |
 | `delta_value(x)` where `result<delta<T>, error>` is expected | An endpoint (ERR-14) | `ok` of the delta; `err` coded `value.unset_read` where the endpoint has no delta in the cycle | None |
-| `removed_value(x)` | A window, where `result<V, error>` is expected (ERR-14) | `err` coded `value.unset_read` at a sample or where no value left, otherwise `ok` of the value that left | `payload.unguarded` elsewhere |
+| `removed_value(x)` | A window, where `result<V, error>` or `result<V, error>?` is expected (ERR-14) | `err` coded `value.unset_read` at a sample or where no value left, otherwise `ok` of the value that left | `payload.unguarded` elsewhere |
 | `error(message: text, code: code)` | A `str`, and a `str?` | An `error` | `type.mismatch`; `error_code.unknown` for a `code` written as a string literal that is no accepted code of its module (ERR-4, ERR-16) |
-| `capture(callable, args...)` | A temporal call | `.value` and `.error` connections | `capture.phase`, `capture.output_field` |
+| `capture(callable, args...)` | A temporal call | `.value` and `.error` connections | `capture.phase`, `capture.output_field`; `type.mismatch` where the capture is given whole (ERR-7) |
 
 Accepted illustration, complete module:
 
@@ -886,7 +995,73 @@ gives a connection of the result where one of `i64` is expected
 `outcome.value` with no guard, and under `is_err(outcome)`; a
 `result<i64, str>` given where an `i64` is expected, in a `when` and in a
 `const fn` that returns an `i64` (`result.propagation_type`); and a
-function named `ok`. Conformance planned.
+function named `ok`. As the selector of a `switch`,
+`switch checked(value) { ... }` takes the `i64` as a condition takes a
+`bool`, and raises a failure (ERR-15). Conformance planned.
+
+Accepted illustration, complete module, a proof where paths meet (ERR-3,
+ERR-12):
+
+```hgl
+module examples.proof_paths
+
+enum Side { buy, sell }
+
+const fn price(quote: result<i64, str>, retail: bool) -> i64 {
+    if retail {
+        if is_err(quote) { return 0 }
+    } else {
+        if is_err(quote) { return -1 }
+    }
+    return quote.value
+}
+
+const fn sided(quote: result<i64, str>, side: Side) -> i64 {
+    switch side {
+        case .buy: if is_err(quote) { return 0 }
+        case .sell: if is_err(quote) { return -1 }
+    }
+    return quote.value
+}
+
+const fn waited(quote: result<i64, str>) -> i64 {
+    while is_err(quote) { return 0 }
+    return quote.value
+}
+
+const fn present(retail: bool, size: i64?) -> i64 {
+    if retail {
+        if size == null { return 0 }
+    } else {
+        if size == null { return -1 }
+    }
+    return size
+}
+
+test proof_paths {
+    let good: result<i64, str> = ok(5)
+    let bad: result<i64, str> = err("none")
+    assert price(good, true) == 5
+    assert price(bad, true) == 0
+    assert price(bad, false) == -1
+    assert sided(good, .sell) == 5
+    assert sided(bad, .sell) == -1
+    assert waited(bad) == 0
+    assert present(true, 5) == 5
+    assert present(false, null) == -1
+}
+```
+
+In `price` each branch returns where `quote` is a failure, so both paths
+to `quote.value` have proved it a success. In `sided` the two cases cover
+the enum, and each proves it. `waited` leaves its loop only where
+`is_err(quote)` does not hold. In `present` both paths prove `size` no
+null, so `return size` gives an `i64` and makes no read that can fail
+(ERR-12). Deliberate rejections (`result.required_variant`): `price` with
+the guard under `retail` alone, one path proving nothing; `sided` over an
+enum of three members with a guard under two of them and no `default`,
+the member left out being a path that proves nothing; and a guard in the
+body of a `for`, with `quote.value` after the loop. Conformance planned.
 
 Accepted illustration, complete module, connections of a result (ERR-15):
 
@@ -1099,7 +1274,11 @@ clears the error nor publishes it again. Each failure's `context` names
 `required`'s node, the phase `"evaluate"`, and that cycle's evaluation time.
 Deliberate rejections: `capture(required, value)` in a `const fn` or in a
 `when`; `capture(checked, 1)`, a call evaluated while the graph is built;
-and `.value` of the capture of a callable that declares no result.
+`.value` of the capture of a callable that declares no result; and a
+capture given whole (`type.mismatch`): `let again = seen`,
+`forward(seen)`, and, at the call, `forward(capture(required, value))`,
+`return capture(required, value)` and `var held = capture(required, value)`.
+`let price = seen.value` is accepted, and `price` is that connection.
 Conformance planned.
 
 Accepted illustration, complete module (ERR-7, ERR-8, FN-3, FN-9,
@@ -1306,7 +1485,8 @@ executable conformance is planned.
   connection of its own, and no such place (ERR-15, TIME-9). An immutable
   nullable parameter or local may be tested directly against null: that
   same binding is a T on paths proving a non-null value, including after
-  a terminating null branch. Its read there does not fail, and it is given
+  a terminating null branch and where every path that reaches the read
+  has proved it (ERR-3). Its read there does not fail, and it is given
   there as a T. A `null` written where a T is expected rejects (TYPE-14).
   A null test establishes value presence, not temporal input validity.
 

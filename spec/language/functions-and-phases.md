@@ -945,7 +945,11 @@ Local source/native declaration matching is defined in the native chapter.
   children, `xs[i]` and `quote.bid`, are endpoints, not values: the
   endpoint operations take them (TIME-9), `delta_value` aside, and a
   `return` to a `ref` result designates them. A read of the value or of
-  the `delta_value` of one rejects when the program is compiled.
+  the `delta_value` of one rejects when the program is compiled. A `let`
+  that writes no type holds one and reads nothing, the whole parameter
+  as a child of it (ERR-14): after `let chosen = low`, `return chosen`
+  designates as `return low` does, and a use of `chosen` that requires
+  a value is that read.
   That read rejects with the code `ref.read`, and a mark on what is no
   node, or on a `signal` parameter, with `ref.position`. A mark on a
   window rejects with `ref.position` too. `removed_value` (TYPE-11) of a
