@@ -95,7 +95,9 @@ and the `...` of a `value_tuple_member` stand for.
   `civil_datetime`, named `timezone`, resolved `zoned_datetime`, and
   date-independent `zoned_time`. Instants/durations use signed 64-bit
   microseconds. Literal instants must fall in years 1 to 9999 in UTC
-  (LEX-19).
+  (LEX-19, LEX-12).
+  A `zoned_datetime` has its offset however it was written, with one or
+  without (LEX-12), and its text gives it.
   Two `zoned_datetime` values are equal when both their instants and their
   zone names are: one instant in two zones, or under two aliases of one
   zone, is two values. Compared as UTC, they are equal when their instants

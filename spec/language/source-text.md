@@ -175,7 +175,8 @@ endpoint delta error
 
 ```ebnf
 TEMPORAL_LITERAL = "@", temporal_body | duration_literal | tenor_literal ;
-temporal_body = calendar_date, [ "T", clock_time, [ utc_offset, [ zone_annotation ] ] ]
+temporal_body = calendar_date, [ "T", clock_time,
+                                 [ utc_offset, [ zone_annotation ] | zone_annotation ] ]
               | clock_time, [ zone_annotation ] | zone_annotation ;
 calendar_date = digit4, "-", digit2, "-", digit2 ;
 clock_time = digit2, ":", digit2, [ ":", digit2, [ ".", fraction ] ] ;
@@ -196,12 +197,13 @@ tenor_unit = "Y" | "M" | "W" | "D" | "B" ;
 
 - **LEX-11.** `T`/`Z` are uppercase. Seconds and offset minutes default to
   zero. Fractional seconds have one to six digits. Calendar fields must exist;
-  time excludes `24:00:00` and leap seconds. Offset-free date/time is civil,
-  not an implicit UTC instant. A zoned datetime requires an explicit offset.
+  time excludes `24:00:00` and leap seconds. Date/time with no offset and no
+  zone is civil, not an implicit UTC instant. A zoned datetime may leave out
+  its offset, which its zone then gives (LEX-12).
   A literal has the type of the parts it writes: a date is a `date`; a time
   a `time`, and with a zone a `zoned_time`; a date and time a
-  `civil_datetime`, with an offset a `datetime`, and with an offset and a
-  zone a `zoned_datetime`; a zone alone a `timezone`.
+  `civil_datetime`, with an offset a `datetime`, and with a zone, with an
+  offset or without one, a `zoned_datetime`; a zone alone a `timezone`.
 - **LEX-12.** Zone components are nonempty, neither `.` nor `..`, with no
   leading/trailing/repeated slash; the name is at most 255 bytes. A bracketed
   name that breaks this form, an empty one included, is an invalid zone and
@@ -211,9 +213,30 @@ tenor_unit = "Y" | "M" | "W" | "D" | "B" ;
   `zoned_datetime` it also checks the written offset at the instant the date,
   time and offset give (LEX-19). A name outside the provider's catalog or an
   offset that differs from the zone's at that instant fails with
-  `date_time.zone_resolution`. A constant or a default keeps the name and
-  offset as written, and forming the constant or default makes no such check,
-  so neither failure is a `constant.failure` (UNIT-13, UNIT-8, ERR-9). The
+  `date_time.zone_resolution`.
+
+  A `zoned_datetime` written without an offset takes the one its zone has at
+  that local date and time, which the provider finds where the literal is
+  evaluated. Where a zone's clocks go back, a local time occurs twice, and
+  where they go forward, some do not occur. A literal with no offset whose
+  local time occurs twice fails with `date_time.zone_resolution`, and the
+  message gives both offsets: write the one meant. One whose local time does
+  not occur fails with that code, with an offset or without. So does one
+  whose instant is outside the years 1 to 9999 (TYPE-2). After the last
+  change the provider's data lists, a zone keeps the rule it then has, its
+  yearly changes included.
+
+  The compiler does not find an offset that is left out. A value that is, or
+  holds, a `zoned_datetime` so written is not known where the program is
+  compiled. It is no compile-time constant for a generic value parameter
+  (GEN-8c, `generic.argument_constant`), it is not seen to be the same as
+  another key or member (EXPR-9), and a condition that reads it is a guard as
+  the program runs (FN-20). A constant computed from it is worked out as the
+  program runs, and a failure there is an execution failure.
+
+  A constant or a default keeps the name, and the offset where one is
+  written, and forming the constant or default makes no provider check, so none
+  of these failures is a `constant.failure` (UNIT-13, UNIT-8, ERR-9). The
   same selected provider serves a test or application and its runs (TST-3,
   UNIT-14). It checks a literal when evaluated, a constant when read and a
   default when used, even in a statement before the first run or in a test
@@ -267,6 +290,17 @@ the same code where that name is absent from the provider's catalog.
 `home` fails with that code, and so does a test whose own statement reads
 it, with no `eval`.
 
+Accepted source, a zone with its offset left out or written (LEX-12).
+London's clocks go forward an hour at 01:00 UTC on 29 March 2026 and back at
+01:00 UTC on 25 October 2026:
+
+| Source | Result when evaluated |
+| --- | --- |
+| `@2026-09-03T09:30[Europe/London]` | The same value as `@2026-09-03T09:30+01:00[Europe/London]` |
+| `@2026-10-25T01:30[Europe/London]` | Occurs twice: fails with `date_time.zone_resolution`, and the message gives `+01:00` and `+00:00` |
+| `@2026-10-25T01:30+00:00[Europe/London]` | The second of the two |
+| `@2026-03-29T01:30[Europe/London]`, or the same with any offset | Does not occur: fails with `date_time.zone_resolution` |
+
 Deliberate rejections: `30m1h`, `0.5us`, `6M1Y`, `1M2B`, `1.5M`,
 `@2026-02-29`, and an unclosed string violate the corresponding
 lexical/literal rules. Conformance is planned.
@@ -304,7 +338,9 @@ PUNCTUATION = "..." | "..<" | "<=>" | "//="
   valid literal, all of it is rejected. `12abc` is one malformed literal, not
   `12` followed by `abc`; so are `1.5x`, `1e`, `1_`, and `1h_`. `@` directly
   followed by a digit or `[` begins a temporal literal and is rejected when
-  none matches. A run in which every part is a digit run (LEX-22), with
+  none matches. A fraction of more than six digits matches no temporal form:
+  `@09:30:00.1234567` rejects with `date_time.malformed`. A run in which
+  every part is a digit run (LEX-22), with
   a fraction that is a digit run or without one, followed by a unit, the
   units all a duration's or all a tenor's, has the form of a duration or
   of a tenor: where it breaks LEX-13 it rejects with `duration.invalid`,
@@ -313,10 +349,11 @@ PUNCTUATION = "..." | "..<" | "<=>" | "//="
   with a digit and has the form of no literal rejects with
   `number.malformed`: `1e5m` (LEX-8), `5q`, `1hh`, `1_s`, `1__0s`, `1h1D`.
 - **LEX-19.** A UTC offset has hours `00` to `23` and minutes `00` to `59`.
-  Subtract the offset from the written date and time to get the UTC
-  instant. If its year is outside 1 to 9999 (TYPE-2), reject the literal
-  with `date_time.instant_range`, with or without a zone name. This
-  check uses only the source, even in a branch that never runs.
+  Where a literal writes an offset, subtract it from the written date and
+  time to get the UTC instant. If its year is outside 1 to 9999 (TYPE-2),
+  reject the literal with `date_time.instant_range`, with or without a zone
+  name. This check uses only the source, even in a branch that never runs.
+  LEX-12 has the instant of a literal that leaves its offset out.
 - **LEX-20.** A float literal denotes the f64 nearest its exact decimal value,
   ties to even. One that rounds to infinity is rejected under LEX-7. A nonzero
   literal that rounds to zero or to a subnormal is accepted.
@@ -435,8 +472,9 @@ statement of its own. Had the line after `let half = sum /` been `-2.0`, its
 right. The `\` joins `result` to `return`: without it `return` would end
 there, and `result` would begin a statement of its own.
 
-Deliberate rejections: `12abc`, `1.5x`, `1e`, `1_`, `1h_`, `0x`, and
-`0b102` (LEX-18); `1__000` (LEX-22); `0xFFFF_FFFF_FFFF_FFFF` (LEX-23);
+Deliberate rejections: `12abc`, `1.5x`, `1e`, `1_`, `1h_`, `0x`, `0b102`,
+and `@09:30:00.1234567` (LEX-18);
+`1__000` (LEX-22); `0xFFFF_FFFF_FFFF_FFFF` (LEX-23);
 `"\u{D800}"` (LEX-24); `"""text"""` on one line, a text-block line holding
 `"""` after other text, a text-block line indented less than its closing
 delimiter, a text-block line ending in `\`, and a text block the file ends
