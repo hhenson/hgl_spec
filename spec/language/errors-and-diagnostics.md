@@ -351,7 +351,11 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
 
   A graph that needs the T gives the result or the nullable whole to a
   node, whose handler reads it as an ordinary value and says what a
-  failure or a null does.
+  failure or a null does. Core has three such nodes (core's
+  [filters](https://github.com/hhenson/hgl_core/blob/main/spec/value-filters.md)):
+  `ok_value(r)` publishes the value of each success, `err_value(r)` the
+  error of each failure, and `not_null(p)` each value that is not null.
+  What each drops is no tick, and its output keeps its value.
 
   A call that is evaluated where the graph is built and gives no
   connection (FN-6, FN-9) takes its form as value code does.
@@ -1135,7 +1139,9 @@ test result_connections {
 }
 ```
 
-`successes` takes each outcome whole and publishes the prices alone. In
+`successes` takes each outcome whole and publishes the prices alone.
+Core's `ok_value(quote(x))` publishes the same prices, and loses its value
+where the result does; `successes` keeps the last price then. In
 `price` a success that holds null and a failure each publish null.
 `implicit` and `explicit` publish the same successes, and neither holds
 one once `x` is not valid.
@@ -1500,7 +1506,8 @@ executable conformance is planned.
   `value.null`, an execution failure raised as a result's failure is
   (ERR-5). An assignment through a place that holds one tries it the
   same way (GEN-20g). A connection of `T?` is not read so: it rejects at each place
-  of ERR-15 that expects a connection of T, though no null would ever be
+  of ERR-15 that expects a connection of T (core's `not_null` gives one),
+  though no null would ever be
   published. A structural child selected through a nullable is a
   connection of its own, and no such place (ERR-15, TIME-9). Nor is
   `next` one in `next.bid = price`, for a connection `next` of `Quote?`:
