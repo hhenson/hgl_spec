@@ -2406,6 +2406,9 @@ expression; group a constant expression that uses them as operand data.
      outranks an unsized one, `list<T>` (TYPE-10).
   4. A fixed-length tuple pattern outranks a tuple pattern with a pack
      that admits the same tuple (GEN-10).
+  5. A value written in a parameter's type outranks a generic value
+     parameter in the same place: `Sc<1>` outranks `Sc<k>`, and
+     `list<i64, 2>` outranks `list<i64, n>`.
 
   Accepted illustration, complete module:
 
@@ -2438,6 +2441,40 @@ expression; group a constant expression that uses them as operand data.
   operator, each is more specific at one parameter of `amb(1, 1)`.
   Neither outranks, both go on (GEN-5e), no later step parts them, and
   the call is ambiguous (`operator.ambiguous`).
+
+  Accepted illustration, complete module, a value written beside a
+  generic value parameter (condition 5):
+
+  ```hgl
+  module examples.selection_written_value
+
+  struct Sc<const k: i64> {
+      v: f64
+  }
+
+  operator label<T>(x: T) -> str
+
+  impl const fn label(x: Sc<1>) -> str => "one"
+  impl const fn label<const k: i64>(x: Sc<k>) -> str => "any"
+
+  operator shape<T>(xs: T) -> str
+
+  impl const fn shape(xs: list<i64, 2>) -> str => "pair"
+  impl const fn shape<const n: i64>(xs: list<i64, n>) -> str => "sized"
+
+  test written_value {
+      assert label(Sc<1>(v: 0.5)) == "one"
+      assert label(Sc<2>(v: 0.5)) == "any"
+      assert shape([1, 2]) == "pair"
+      assert shape([1, 2, 3]) == "sized"
+  }
+  ```
+
+  Both candidates of `label` take an `Sc<1>`, and the call selects the
+  one that writes the 1. An `Sc<2>` has the other alone. Both
+  candidates of `shape` take a list of two `i64`, and the call selects
+  the one that writes the size. A list of three has the other alone.
+  Neither pair ties (GEN-6h), so neither warns where it is declared.
 
   GEN-5o. **Direct or lifted (R8).** Where a value candidate and a
   temporal candidate take the same parameter types, the call selects the
@@ -3025,7 +3062,11 @@ expression; group a constant expression that uses them as operand data.
   warns, and `amb(1, 1)` rejects (`operator.ambiguous`). With candidates
   `add(lhs: i64 = 1, rhs: i64 = 1)` and
   `add(lhs: f64 = 1.0, rhs: f64 = 2.0)`, each warns, and `add()` is such
-  a call.
+  a call. Accepted illustration, bounded fragment: candidates
+  `shape(xs: list<i64, 2>)` and `shape<const n: i64>(xs: list<i64, n>)`
+  of one operator do not tie, and neither warns. A list of two `i64` is
+  the one argument both take, and for it the first is the more specific
+  by the size it writes (GEN-5n, condition 5).
 
   GEN-6i. **Value and temporal candidates.** An operator may have
   candidates of both kinds. Two with the same parameter types do not
@@ -5111,11 +5152,21 @@ expression; group a constant expression that uses them as operand data.
   every component, and more specific at one.
 
   1. The components are the parameters the operator declares, one by
-     one (GEN-5e), and the parts of a parameter's type, one by one.
+     one (GEN-5e), and the parts of a parameter's type, one by one. A
+     value in a type, a list's size or a generic value argument of a
+     struct, is a part as a type in it is.
   2. A candidate outranks another where it is at least as specific at
      every component and more specific at one.
   3. Where each is more specific at a different component, neither
      outranks (GEN-5e).
+  4. At a part that is a value, a candidate that writes the value is
+     more specific than one that writes a generic value parameter there
+     (GEN-5n), and either is more specific than a list that writes no
+     size. A value is written where the part is a constant that names
+     no generic parameter of the candidate: `2`, the name of a constant,
+     `WIDTH`, or `WIDTH + 1`, as in `list<i64, WIDTH>` (TYPE-10). Two
+     that write the value are as specific as each other, whichever way
+     each spells it.
 
   Accepted illustration, complete module:
 
@@ -5141,16 +5192,30 @@ expression; group a constant expression that uses them as operand data.
   ```
 
   The components of `paired` are its parameters `a` and `b`, and in `b`
-  the parts of a list: its element, and whether it has a fixed size
+  the parts of a list: its element and its size
   (GEN-5n). "first i64" is more specific than "any" at `a` and as
   specific at `b`. "sized" is as specific as that at `a` and more at
-  `b`. "exact" is as specific as "sized" at `a` and at the size, both
-  lists being of a fixed size, and more at the element: `i64` over
-  `T`. So each outranks those before it for a call all of them take.
+  `b`. "exact" is as specific as "sized" at `a`, and more at both parts
+  of `b`: `i64` over `T` at the element, and 2 over `N` at the size
+  (condition 4). So each outranks those before it for a call all of
+  them take.
   Bounded fragment: candidates for `tuple<i64, B>` and for
   `tuple<A, i64>` are each more specific at one part of a `(1, 1)`.
   Neither outranks, and the call is ambiguous (`operator.ambiguous`,
-  GEN-5).
+  GEN-5). So it is with values: for
+  `struct Grid<const r: i64, const c: i64>`, candidates for
+  `Grid<r, 1>` and for `Grid<1, c>` each write one value of a
+  `Grid<1, 1>`, and that call is ambiguous. A `Grid<2, 1>` has the
+  first alone, and a `Grid<1, 2>` the second.
+  Bounded fragment, a constant's name (condition 4): with
+  `const WIDTH: i64 = 2`, a candidate for `list<i64, WIDTH>` writes the
+  size, and a list of two `i64` selects it before one for
+  `list<i64, n>`. Beside a candidate for `list<i64, 2>` it writes the
+  same value in another spelling: the two tie (GEN-6h), and that call
+  is ambiguous (`operator.ambiguous`).
+  Bounded fragment, no size: of candidates for `list<i64, 2>` and for
+  `list<i64>`, with none for `list<i64, n>`, a list of two `i64`
+  selects the first, and a list of three has the second alone.
 
   GEN-12b. **A repeated variable.** A candidate that writes one
   variable in two components asks that both be of one type. Beside a
