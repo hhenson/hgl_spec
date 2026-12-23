@@ -487,7 +487,9 @@ argument for a parameter that takes a function (SVC-3a).
   `isub_` for `-=`, `imul_` for `*=`, `idiv_` for `/=`, `ifloordiv_` for
   `//=`, and `imod_` for `%=`, so `count += by` is `iadd_(count, by)`. The
   candidate selected says what the place holds afterwards; core owns the
-  candidates of the language's own types. It gives no result: a compound
+  candidates of the language's own types. A place reached through a
+  `T?`, `o.x += 1` for a `var o: P?`, is given as the T's is, and a null
+  fails the statement with `value.null` (GEN-20g). It gives no result: a compound
   assignment is a statement. It may carry configuration after its token,
   `count //={zero: .fail} step`, bound as a symbol's is (EXPR-10).
   In composition, where the place is a connection (EXPR-4), a compound
@@ -578,7 +580,7 @@ argument for a parameter that takes a function (SVC-3a).
 
   fn metered(reading: Meter) -> Meter {
       inject out
-      when all_valid(reading) {           # each `Meter` is read whole (TIME-4)
+      when all_valid(reading) {           # += reads each Meter whole (TIME-4)
           if all_valid(out) { out +={mode: .fast} reading }  # `.fast` to the same candidate
           else { out = reading }
       }

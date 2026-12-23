@@ -1,8 +1,8 @@
 # Units and names
 
 Status: agreed module, application, visibility, default-binding, lookup, and
-constant rules. UNIT-15, that no other declaration takes the name
-`scheduled`, is proposed.
+constant rules. UNIT-15, that no other declaration and no import alias
+takes the name `scheduled`, is proposed.
 
 ## Grammar
 
@@ -55,7 +55,10 @@ admits one as a member name.
   exported, a native function and a native type among them (NATIVE-1). A
   candidate, `impl fn` or
   `impl const fn`, is attached to its operator and is reached only through
-  it: it takes no `export` of its own, and is seen wherever its operator is. Exported signatures are closed over reachable types and required
+  it: it takes no `export` of its own, and is seen wherever its operator
+  is, but that one an application declares is seen in that application
+  alone (UNIT-14).
+  Exported signatures are closed over reachable types and required
   defining metadata; private dependencies do not become source-importable.
   Import cycles are rejected, a module that imports itself included.
 - **UNIT-4.** Types have module-qualified nominal identity where specified.
@@ -79,7 +82,15 @@ admits one as a member name.
   declares (GEN-18). Imported defaults retain their
   defining closure, including private references.
 - **UNIT-8.** Defaults remain required-constant/cold expressions checked against
-  the expected type. A pack, a `var` parameter (FN-15) and a parameter that
+  the expected type. A default whose fit turns on a generic argument is
+  checked against that type for the call, or the construction of a struct,
+  that leaves it out, and rejects there: with
+  `const fn first<const N: i64>(values: list<i64, N> = [N, N]) -> i64`,
+  `first<3>()` rejects (`type.mismatch`, TYPE-10), and `first<2>()` and
+  `first<3>([7, 8, 9])` do not. One that fits for no generic arguments, as
+  `"a"` in place of `[N, N]`, rejects where it is declared, and no
+  `requires` is read for that.
+  A pack, a `var` parameter (FN-15) and a parameter that
   takes a function (FN-17) have no default. A declaration's other
   parameters may have one. An omitted temporal argument is
   wired as a constant of its default, so the default is a value a constant of
@@ -143,7 +154,10 @@ admits one as a member name.
   capability receivers select their capability operation; reserved activation
   forms are not shadowable identifiers. A function named for one,
   `scheduled` (TIME-9), rejects where it is declared. UNIT-15 proposes
-  the same of the other declarations of that name.
+  the same of the other declarations of that name, and of an import alias.
+  A function or an operator named `type` rejects so too: `type(x)` is
+  always the type of `x` (TYPE-18), never a call of it. A constant, a
+  struct, an enum and a member may take the name.
   Resolution grants no payload read
   during composition and does not change default binding (UNIT-7). A name
   in a type position names a struct, an enum, a native type, or a generic
@@ -174,7 +188,10 @@ admits one as a member name.
   binding is a warning (`name.hides_function`), the one warning it then
   has. It takes none of the names
   of the language's forms: `scheduled`, `modified`, and `valid` (TIME-9),
-  and the contextual names of ERR-13. `state`, `cache`,
+  and the contextual names of ERR-13. A parameter of a function type does not
+  take `type` either, since `type(x)` would not call it (UNIT-10):
+  `type: const fn(i64) -> i64` rejects, and `type: i64` does not.
+  `state`, `cache`,
   and `inject` bind locals; an `each` constraint binds a generic parameter
   within its braces. A `use` binds no name another `use` of its file has
   bound. A declaration takes no name its module imports or uses as an import
@@ -188,15 +205,24 @@ admits one as a member name.
 - **UNIT-13.** A constant, `const name: T = expression`, names one ordinary
   value of the type T. Its expression is a const expression (EXPR-5) checked
   against T: of literals, enum members, constructors, other constants, and
-  calls of value functions and operators on those. It reads no parameter,
-  local, temporal value, or capability. The constant has that one value
-  wherever it is read, and a failure in evaluating it is a required-constant
-  failure (ERR-9). The provider's check of a zone written in it is made where
+  calls of value functions and operators, and an `if`, on those. It reads
+  no parameter, local, temporal value, or capability. The constant has
+  that one value
+  wherever it is read, but that each application has its own (UNIT-14). A
+  failure in evaluating it is a required-constant failure (ERR-9). The provider's check of a zone written in it is made where
   the constant is read at execution, and an offset left out is found in the
   same place (LEX-12). A constant is read by its name
   wherever an ordinary value is. It is a constant expression where a `const`
   parameter requires one (FN-1), and a compile-time constant where a generic
-  value argument (GEN-8) or a `switch` label (CTRL-12) requires one. It is
+  value argument (GEN-8) or a `switch` label (CTRL-12) requires one. What
+  a constant may hold may be written in its place in two of those: the
+  argument of a `const` parameter in a hook or a value function (FN-1) and
+  the value a call gives a generic value parameter (GEN-8c) each take a
+  const expression, a call
+  of a value function among them, and each is the constant its value is.
+  None of these is such a place: a `switch` label (CTRL-12), a size
+  written in a type (TYPE-10, TYPE-11), and an application of a struct
+  (GEN-2a), in a type or before a constructor's arguments. A constant is
   referenced forward as any module declaration is (UNIT-6), and its value
   depends on no constant that depends on it (`constant.cycle`). That
   dependence is read from what is written, in the expression and in the
@@ -239,11 +265,18 @@ admits one as a member name.
   temporal rejects the same way. Nothing there is lifted (FN-6). Those
   rejections have the code `call.role`. An application's path is no
   module's and no other application's. Its declarations are private: an application
-  exports nothing, and no `use` names one. It declares the codes of its
-  own failures as a module does, in one `errors` block (ERR-16).
+  exports nothing, and no `use` names one. Where several applications are
+  compiled together, each is a program of its own: a candidate it declares for
+  a module's operator is a candidate in that application alone, and every
+  call it reaches, one in a module's function among them, selects as if
+  the others were not there. A constant or a default of a module is
+  worked out for each application the same way. An application declares
+  the codes of its own failures as a module does, in one `errors` block (ERR-16).
 - **UNIT-15.** Proposed: any other declaration of the name `scheduled`
   (TIME-9), an operator, a struct, an enum or a constant, rejects where
-  it is declared, as a function of that name does (UNIT-10).
+  it is declared, as a function of that name does (UNIT-10). An import
+  alias of that name rejects too, as one named for a result form does
+  (`name.duplicate`, ERR-13).
 
 Accepted illustration, complete module:
 
@@ -271,7 +304,7 @@ or a local named `scale`, `delta_value`, or for a declaration its file
 imports is that binding within its scope, where it hides the other
 (UNIT-12). An `i64` local named `scale`, whichever statement declares
 it, is warned of (`name.hides_declaration`), and an `i64` parameter named
-`scale` has no warning. A local or a parameter of a function type named
+`scale` has no warning. A parameter of a function type named
 `seed` hides the module's function with the one warning
 `name.hides_function`.
 Accepted illustration, bounded fragment, executable conformance planned
@@ -288,6 +321,44 @@ fn left_out(bid: f64) -> f64 => use_w(bid)
 place of `w`, `x: null` is the constant null, valid from when the graph
 starts, and `x` left out is never valid.
 
+Accepted illustration and deliberate rejections, complete module, a
+default that fits for one generic argument and not for another (UNIT-8,
+TYPE-5):
+
+```hgl
+module examples.default_fit
+
+struct Levels<const N: i64> {
+    values: list<i64, N> = [N, N]
+}
+
+const fn first<const N: i64>(values: list<i64, N> = [N, N]) -> i64 => values[0]
+
+const fn top(levels: Levels<3>) -> i64 => levels.values[0]
+
+# expect-error(type, "type.mismatch")
+const fn unfit<const N: i64>(values: list<i64, N> = "a") -> i64 => 0
+
+test default_fits {
+    assert first<2>() == 2
+    assert first<3>([7, 8, 9]) == 7
+    assert Levels<2>().values == [2, 2]
+    assert top(Levels<3>(values: [4, 5, 6])) == 4
+}
+
+test default_too_short {
+    # expect-error(type, "type.mismatch")
+    assert first<3>() == 3
+    # expect-error(type, "type.mismatch")
+    assert Levels<3>().values[0] == 3
+}
+```
+
+`[N, N]` has two entries, so it fits where `N` is 2. `first` and `Levels`
+are accepted where they are declared, and so are the type `Levels<3>` and
+each use that gives `values`. A `str` is no list whatever `N` is, so
+`unfit` rejects with no call. Conformance is planned.
+
 Deliberate source rejections: a default of `base` in place of `seed()` reads
 a formal argument (UNIT-7);
 `fn latest(price: f64 = null) -> f64`, `value: any = null`, and
@@ -298,17 +369,22 @@ declared, each a null default of a type written with no `?`
 `base` in a block body of `choose`, a local of an inner block named for an
 earlier local of a block around it, a local declared in two cases of one
 `switch`, a test helper named `choose`, a function named `delta_value` or
-for a declaration its file imports, or a parameter or a local named
-`scheduled`, takes a name that is not free to it (UNIT-12); and
+for a declaration its file imports, a parameter or a local named
+`scheduled`, or a parameter of a function type named `type`, takes a name
+that is not free to it (UNIT-12); and
 `const twice: i64 = twice + 1`, a constant
 whose value depends on itself (`constant.cycle`). Conformance is planned.
 
 Deliberate source rejection, a bounded fragment (UNIT-10):
 `const fn scheduled() -> i64 => 1`, a function named for an activation
-form, rejects where it is declared. Proposed illustration, bounded
-fragments (UNIT-15): `operator scheduled(value: i64) -> i64`,
+form, rejects where it is declared, and so do
+`const fn type(x: i64) -> i64 => x` and `operator type(x: i64) -> i64`,
+which `type(x)` would not call (`name.reserved`). Proposed
+illustration, bounded fragments (UNIT-15):
+`operator scheduled(value: i64) -> i64`,
 `struct scheduled { value: i64 }`, `enum scheduled { first, second }` and
-`const scheduled: i64 = 2` each reject where they are declared.
+`const scheduled: i64 = 2` each reject where they are declared, and
+`use examples.defaults as scheduled` rejects at the alias.
 
 Accepted illustration, complete module (UNIT-9):
 
@@ -341,6 +417,47 @@ field `d`, reached through both parents: `Right` writes no default and has
 last, and reading `Right` before `Left` in `RightLeft` leaves `1` last. A
 parent is read whole, with the default it has, however it came by it.
 Conformance is planned.
+
+Accepted illustration, a module and two applications compiled together,
+each with its own candidate (UNIT-14, GEN-4b):
+
+```hgl
+module examples.charges
+
+export operator charge(amount: i64) -> i64
+
+export const fn billed(amount: i64) -> i64 => amount + charge(amount)
+```
+
+```hgl
+application examples.charges.retail
+
+use examples.charges::{charge, billed}
+
+impl const fn charge(amount: i64) -> i64 => amount * 2
+
+fn bill() -> i64 => billed(10)
+
+eval bill()
+```
+
+```hgl
+application examples.charges.wholesale
+
+use examples.charges::{charge, billed}
+
+impl const fn charge(amount: i64) -> i64 => 1
+
+fn bill() -> i64 => billed(10)
+
+eval bill()
+```
+
+The three files are accepted, and the two candidates do not tie. `billed`, a
+function of the module, selects the candidate of the application that is
+run: `retail` gives 30 and `wholesale` gives 11. With
+`const least: i64 = charge(1)` in the module, `least` is 2 in `retail`
+and 1 in `wholesale`. Conformance is planned.
 
 Accepted illustration, a fragment of that module, a name used before a
 later local takes it (UNIT-10, UNIT-12):
