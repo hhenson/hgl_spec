@@ -262,7 +262,9 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   that connection does (TYPE-12): at a sample, and not at a quiet
   selection.
   The branches may each give a `signal` input instead, where the `if` is
-  the argument of a `signal` parameter (TYPE-12). That parameter then
+  the argument of a `signal` parameter (TYPE-12). So may the one branch of
+  an `if` with no `else`: the missing branch never ticks and holds no value
+  (CTRL-3). That parameter then
   ticks as it does for two prices. At a selection it ticks once if the
   selected input is valid, though the input is quiet in that cycle.
   With `tick_on_change: false` it ticks only where the selected input
@@ -722,7 +724,8 @@ of a value function or a hook, `if{tick_on_change: false} valid(price)` in
 `const ticks: bool` is accepted. Conformance planned.
 
 Accepted illustration, complete module, an `if` that chooses between two
-`signal` inputs (CTRL-13, TYPE-12):
+`signal` inputs, and an `if` with no `else` over one (CTRL-3, CTRL-13,
+TYPE-12):
 
 ```hgl
 module examples.choice
@@ -741,9 +744,19 @@ fn observed(side: bool, a: i64, b: i64) -> bool => choose(side, a, b)
 
 fn quiet_observed(side: bool, a: i64, b: i64) -> bool =>
     quiet_choose(side, a, b)
+
+fn while_open(open: bool, a: signal) -> bool => heard(if open { a })
+
+fn quiet_while_open(open: bool, a: signal) -> bool =>
+    heard(if{tick_on_change: false} open { a })
+
+fn observed_open(open: bool, a: i64) -> bool => while_open(open, a)
+
+fn quiet_observed_open(open: bool, a: i64) -> bool => quiet_while_open(open, a)
 ```
 
-`heard` gives `true` at each tick of its signal. Each function takes
+`heard` gives `true` at each tick of its signal. `observed` and
+`quiet_observed` each take
 `side: [true, false, _]` and `a: [7, _, _]`, so `b` is selected in the
 second cycle.
 
@@ -756,6 +769,17 @@ second cycle.
 Let `b` tick in the first cycle and lose its value in the second. With
 `side: [true, true, false]` and `a: [7, _, _]`, `b` is selected in the
 third, where it is not valid, and both functions give `[true, _, _]`.
+
+With no `else`, `a` is heard only while `open` is true. `observed_open` and
+`quiet_observed_open` each take `open: [false, _, true, _, false, _]` and
+`a: [1, 2, _, 3, _, 4]`, so `a` is selected in the third cycle, where it is
+valid and quiet, and the missing branch in the fifth:
+
+| Function | Result | Why |
+| --- | --- | --- |
+| `observed_open` | `[_, _, true, true, _, _]` | One tick as `a` is selected, and one as it ticks |
+| `quiet_observed_open` | `[_, _, _, true, _, _]` | Only the tick of `a` while it is selected |
+
 Conformance planned.
 
 Accepted illustration, complete module, a window that a branch gives
