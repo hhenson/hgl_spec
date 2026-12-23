@@ -16,7 +16,5 @@ chmod +x "$pack/rule-heads/scripts/test_check_rule_heads.py"
 tar -cf "$HGL_AI_BUILD_DIR/rule-heads.tar" -C "$pack" rule-heads
 '''
 platforms = ["linux"]
-memcap_gb = 2
-time = "10m"
 artifacts = ["$HGL_AI_BUILD_DIR/rule-heads.tar"]
 needs = ["tool:python3", "tool:tar"]
