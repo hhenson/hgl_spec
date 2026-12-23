@@ -96,6 +96,11 @@ is written, the run's (RUN-6).
   (TST-17), stands among the test's own statements and in no helper's
   body (RUN-3): a helper takes a trace such a statement made (TST-16)
   and writes no eval or run of its own.
+  A test may use either form of `assert` in its own statements,
+  including in nested control flow and in the block of `assert raises`
+  (TST-11). The declarations it begins with (TST-1) and the bodies of
+  functions, including helpers and anonymous functions, are outside
+  those statements. In any other block, `assert` rejects.
   An example that runs in a documentation comment is a named test
   as well (SDOC-9).
   Eval traces are test-local values. An eval of a target that has a result
@@ -681,6 +686,25 @@ never lifted. `assert twice(2) == 4` and
 `1 + 2`. `1 +{invalid: .identity} 2`, whose one candidate that takes the
 option is temporal (core's OPS-9), rejects the same way. Both reject with
 `call.role`.
+
+Deliberate rejection, complete module, an assertion in a helper (TST-3).
+
+```hgl
+module examples.prices
+
+test lots {
+    const fn price(x: i64) -> i64 {
+        assert x > 0
+        x
+    }
+    if true { assert price(1) == 1 }
+}
+```
+
+The assertion in `price` rejects at source, even if the test never
+calls the helper. The assertion inside the `if` belongs to the test
+and is admitted. Removing `assert x > 0` leaves an accepted test that
+checks the price the helper returns. Conformance planned.
 
 Deliberate rejection, complete module, an eval in a function body (RUN-3):
 
