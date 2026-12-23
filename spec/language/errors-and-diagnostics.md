@@ -448,7 +448,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | name | `name.used_before_declaration` | Local used before the statement that declares it, where without that local the name would be unknown (UNIT-6, UNIT-10); use |
 | name | `constant.cycle` | Constant whose value depends on itself (UNIT-13); name |
 | name | `default.cycle` | Default whose evaluation needs that default again: a field's default that constructs its own struct leaving that field out, or a parameter's default that calls its own function leaving that parameter out, directly or through a function it calls (UNIT-8); the default |
-| name | `name.reserved` | Proposed: a function named `scheduled` (UNIT-10, TIME-9), or a declaration introducing a type named `Type`, including a type parameter (TYPE-18); the declared name |
+| name | `name.reserved` | Proposed: a function named `scheduled` (UNIT-10, TIME-9), a function or an operator named `type` (UNIT-10, TYPE-18), or a declaration introducing a type named `Type`, including a type parameter (TYPE-18); the declared name |
 | name | `name.test_only` | Test-only declaration used outside the tests (TST-2); use |
 | name | `name.captured` | Anonymous function uses an enclosing `var`, `state`, `cache`, or injected capability (FN-14); use |
 | name | `default.formal_argument` | Default names a parameter of its declaration or a field of its struct (UNIT-7); use |
@@ -720,7 +720,7 @@ warning_annotation = "@", "suppress_warning", "(", STRING_LITERAL, ")" ;
 | Warning code | Condition |
 | --- | --- |
 | `date_time.offset_chosen` | A `zoned_datetime` literal with no offset whose local time occurs twice, or does not occur, in its zone (LEX-12); the literal |
-| `name.hides_function` | A local, a parameter, or an iteration binding of a function type that takes the name of a function or an operator, which it hides in its scope (UNIT-12); the binding |
+| `name.hides_function` | A parameter of a function type that takes the name of a function or an operator, which it hides in its scope (UNIT-12); the binding |
 | `name.hides_declaration` | A local, declared by `let`, `var`, `state`, `cache` or `inject`, that takes the name of a module declaration, one of the test scope among them, of a `use` of its file, or of the prelude, which it hides in its scope, where `name.hides_function` is not its warning (UNIT-12); the binding |
 | `node.no_activation` | The dormant-handler warning: `modified([])` in a node that injects neither `scheduler` nor `alarm`, or that uses the one it injects neither in `start` nor in a handler whose header subscribes to an input and has no `scheduled()` alone or as a top-level conjunct (TIME-3); the selector |
 | `operator.candidates_tie` | Two candidates of an operator that some call would match equally, with no other candidate the more specific for it (GEN-6); each of the two candidates |

@@ -1490,6 +1490,8 @@ expression; group a constant expression that uses them as operand data.
      alone.
   3. A candidate of an exported operator may stand in any module that
      imports it, in a file whose selective import binds it (GEN-4a).
+  4. One that an application declares is a candidate in that application
+     alone (UNIT-14).
 
   Accepted illustration and deliberate rejections, two complete modules:
 
