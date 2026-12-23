@@ -911,7 +911,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
      binds in its body (UNIT-10, UNIT-12), and is given only where the
      adaptor is bound (SVC-11).
   2. Its body is composition, as a graph's is (FN-2, FN-9): a node-only
-     construct rejects there, and so does a `return`.
+     construct rejects there (`node.in_composition`), and so does a
+     `return`.
   3. In the body the name of a served service gives its read-only
      members, each a connection: `keys` for a `subscribe`, `requests`
      for a `request` (SVC-9), and for a `publish` the member that has
@@ -979,8 +980,9 @@ through the channel bound at that path (SVC-12). Conformance planned.
      (RUN-2), and no option of a `bind`.
   7. [Admission](#terms) fails where an instance that is called is not
      bound. An instance is called where a call that names it stands in
-     the graph of the run's entry, in a graph built from it, when the
-     run starts or while it is under way (CTRL-2, core's CRUN-7), or in
+     what wiring lays out for the run's entry, each branch of a temporal
+     `if`, each case of a temporal `switch` and each function given to an
+     operator that makes children among it, selected or not (FN-3), or in
      the body of a bound adaptor.
   8. Admission fails where two bound adaptors serve one instance: one
      interface with the same generic arguments (SVC-3b) at one path.
@@ -2003,8 +2005,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
   feedback of SVC-23 and SVC-24 is in place. The graph judged is the
   whole of it: the entry's and each bound adaptor's, with each client
   joined to what serves it. A cycle leaves it no ranks (TIME-2), and
-  fails admission, or, where only the building of a child shows it,
-  that child's construction (RUN-4).
+  fails admission, or, where only the building of the graph shows it,
+  the graph's construction (RUN-4).
 
   1. A feedback is no step of a cycle, and nor is an arrival: the step
      from what serves a channel to the result of its call (SVC-25).

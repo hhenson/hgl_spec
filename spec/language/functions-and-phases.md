@@ -83,11 +83,19 @@ Local source/native declaration matching is defined in the native chapter.
   It is not inherently pure or compile-time-only. Parameter-level `const`
   instead fixes configuration: a `const` parameter takes what is fixed when
   the graph is built. In composition that is any ordinary value. In a hook
-  and in a value function it is a constant expression: of literals, enum
-  members, constants (UNIT-13), generic value parameters, and the enclosing
-  function's own `const` parameters. These expressions admit a field of,
-  or an entry at a constant index of, a constant, a generic value parameter,
-  an enclosing `const` parameter, or another read admitted by this rule.
+  and in a value function it is a constant expression: a const expression
+  as UNIT-13 has it, which here may also read generic value parameters and
+  the enclosing function's own `const` parameters. So it is of literals,
+  enum members, constants (UNIT-13) and those parameters, and of
+  constructors, calls of value functions and operators, and an `if`, on
+  those: `pick(double(WIDTH))` for a constant `WIDTH`. These expressions admit a
+  field of, or an entry at a constant index of, a constant, a generic value
+  parameter, an enclosing `const` parameter, or another read admitted by
+  this rule. One that reads no parameter is evaluated as a constant's
+  expression is, and a failure in evaluating it rejects as a constant's
+  does (`constant.failure`, ERR-9). One that reads a `const` parameter of
+  the enclosing function is evaluated where the function runs, for each
+  call, and fails there as any expression does.
   A temporal `fn` has temporal non-const parameters and a temporal result;
   an omitted result arrow means outputless.
   A parameter that takes a function is neither temporal nor `const`, in a
@@ -98,7 +106,8 @@ Local source/native declaration matching is defined in the native chapter.
   composition: the function is a graph. `state`, `cache`, `start`, `when`,
   `stop`, `yield`, or an `inject` of any capability but `global_state`
   classifies that complete body as runtime: the function is a node. A graph
-  may inject `global_state` (FN-9). Classification precedes phase
+  may inject `global_state` (FN-9). An anonymous function is never a node:
+  FN-17a says what its body is. Classification precedes phase
   checking, even if the trigger occurs in an invalid nested position. Generic
   selection, target choice, and optimizer decisions cannot change the role.
   A node's body is its `state`, `cache`, and `inject` declarations and then
@@ -450,7 +459,10 @@ Local source/native declaration matching is defined in the native chapter.
      (`pack.const`), and follow all fixed parameters (`pack.order`).
   5. A declaration has at most one positional pack and at most one named
      pack: a second of either kind rejects (`pack.duplicate`), since
-     nothing would say which of the two an argument is for.
+     nothing would say which of the two an argument is for. A positional
+     pack beside a pack declared for a function (FN-8b) rejects the same
+     way: every argument after that function is the function's own
+     (FN-18), so the positional pack could never be given.
   6. Cardinality and reflection follow the generic chapter (GEN-10c,
      GEN-17).
   7. A native value function's packs may borrow endpoints (FN-8a). A
@@ -806,6 +818,29 @@ Local source/native declaration matching is defined in the native chapter.
   are passed where FN-11 supplies them, and an optional child that is
   not valid is passed as null. Unchanged
   inputs supply retained values; they need not publish together.
+  The value passed is an ordinary value (TYPE-12): at any depth of the
+  argument's type but inside the argument of a `delta`, an `atomic<S>`
+  is passed as its S, and a `rolling_window<V, Max, Min>` as the
+  `list<V>` of the values it holds, oldest first (TYPE-9, TYPE-11). So
+  a connection of `dict<str, atomic<Order>>` is given to a value
+  function that takes a `dict<str, Order>`, a
+  `tuple<i64, atomic<Order>>` to one that takes a `tuple<i64, Order>`,
+  a `Box<atomic<Order>>` to one that takes a
+  `Box<Order>`, and a `dict<str, rolling_window<f64, 5>>` to one that
+  takes a `dict<str, list<f64>>`. The argument of a `delta` is passed
+  as it is written, since `delta<atomic<Order>>` and `delta<Order>` are
+  two types: where a `struct Both<T>` has a field `change: delta<T>`
+  beside its `value: T`, a `Both<atomic<Order>>` is no `Both<Order>`,
+  and a value function that takes a `Both<Order>` does not take it
+  (`type.mismatch`). An `atomic` inside is one child, valid or not, and
+  is passed as any child is: an entry of a dictionary that is not valid
+  is left out (TIME-1). A window inside holds the helper
+  back while it is valid and not all valid (FN-11). This is the value
+  the connection holds, which a hook reads and writes whole as the
+  same type (TYPE-9), and no fit of one connection for another: a
+  temporal parameter of `dict<str, Order>` does not take a connection
+  of `dict<str, atomic<Order>>` (`type.mismatch`), and as connections
+  the arguments of a type stay distinct (TYPE-3).
 - **FN-13.** Each invocation observes a stable ordinary argument value or an
   admitted read-only view. Retained results must remain independent of later
   temporal changes. Lifting does not turn a borrowed view into an owned value
@@ -835,7 +870,9 @@ Local source/native declaration matching is defined in the native chapter.
   parameter's type. An entry of a dictionary, `counts[key]`, is a place
   for a key the dictionary has; for one it has not, the call fails with
   `value.missing_key`, where the dictionary is an ordinary value: GEN-21
-  says what a place in a connection does. The parameter is always given: it has no default,
+  says what a place in a connection does. A place reached through a
+  `T?`, `o.x` for a `var o: P?`, is a place as well, and the call fails
+  with `value.null` where the `T?` holds null (GEN-20g). The parameter is always given: it has no default,
   and is not left out where its type is written `T?` (UNIT-8). What is
   read-only rejects, a `let`,
   a parameter that is not `var`, a constant, or an iteration binding
@@ -1085,7 +1122,10 @@ Local source/native declaration matching is defined in the native chapter.
 
   1. An anonymous function given where `fn(...)` is expected has a body
      that is composed where the graph is built, as a graph's is, and may
-     call a temporal function.
+     call a temporal function. A node-only construct (FN-2) rejects there
+     (`node.in_composition`), a `yield` with its own code (SOURCE-1). The
+     function injects `global_state` and no other capability, as a graph
+     does (FN-9).
   2. Given where `const fn(...)` is expected its body is value code,
      and such a call rejects there (`call.role`).
   3. A value function given where `fn(...)` is expected is
@@ -1146,7 +1186,10 @@ Local source/native declaration matching is defined in the native chapter.
   them.
 
   1. The function given has the function type's parameter types, in
-     order, and its result type.
+     order, and its result type. A value function lifted there
+     (FN-17a, condition 3) has each parameter's type as lifting passes
+     it (FN-12): a `const fn(book: dict<str, Order>) -> i64` fits
+     `fn(dict<str, atomic<Order>>) -> i64`.
   2. Where it writes a parameter's name,
      `fn(key: str, value: f64) -> f64`, the function given has a
      parameter of that name at that position; where it writes none,
@@ -2102,24 +2145,51 @@ struct Settings {
 }
 
 const SETTINGS: Settings = Settings(pattern: "x", width: 3)
+const WIDTH: i64 = 2
 const fn take(const p: str) -> str => p
+const fn pick(const n: i64) -> i64 => n
+const fn width_of(const s: Settings) -> i64 => s.width
+const fn double(x: i64) -> i64 => x * 2
 
 const fn from_parameter(const settings: Settings) -> str => take(settings.pattern)
 const fn from_pair(const pair: tuple<str, i64>) -> str => take(pair[0])
 const fn from_constant() -> str => take(SETTINGS.pattern)
 const fn from_nested(const pair: tuple<Settings, i64>) -> str => take(pair[0].pattern)
+const fn from_call() -> i64 => pick(double(WIDTH))
+const fn from_if() -> i64 => pick(if WIDTH > 0 { 1 } else { 2 })
+const fn from_constructor() -> i64 => width_of(Settings(pattern: "y", width: 5))
+const fn from_own(const n: i64) -> i64 => pick(double(n))
+const fn from_share(const n: i64) -> i64 => pick(10 // n)
+
+test fixed {
+    assert from_constant() == "x"
+    assert from_call() == 4
+    assert from_if() == 1
+    assert from_constructor() == 5
+    assert from_own(3) == 6
+    assert from_share(5) == 2
+    assert raises("numeric.division_by_zero") { from_share(0) }
+}
 ```
 
 The first three calls to `take` receive the argument's `pattern` field,
 the tuple's first entry, and `"x"` from `SETTINGS.pattern`, respectively.
 In `from_nested`, `pair[0].pattern` reads the first tuple entry and then
-its `pattern` field.
-Adding the following declaration is a deliberate source rejection.
-The index is a value of one call, so the entry is refused as a constant
-argument (`argument.constant`).
+its `pattern` field. `from_call`, `from_if` and `from_constructor` write
+in place what a constant may hold: a call of a value function, an `if`
+and a constructor, each on constants. `from_own` calls `double` on its
+own `const` parameter, which is fixed wherever `from_own` is called.
+`from_share` divides by its own `const` parameter, so the division is
+made for each call as the function runs: `from_share(0)` is accepted and
+fails there.
+Adding either of the following declarations is a deliberate source
+rejection. The index, and the argument of `double`, is a value of one
+call, so the entry and the call are each refused as a constant argument
+(`argument.constant`).
 
 ```hgl
 const fn indexed(const items: list<str>, index: i64) -> str => take(items[index])
+const fn from_value(x: i64) -> i64 => pick(double(x))
 ```
 
 Conformance planned.
@@ -2641,6 +2711,67 @@ its third is given the dictionary as it then is, `"a"` with the `ask`
 of the second. Both fields of `Sided` are optional, so one with either
 field is all valid: `early` is invoked in its first cycle, with `bid`
 null (FN-12). Conformance planned.
+
+Accepted declaration fragments, bounded (FN-12, FN-17b, TYPE-9), an
+`atomic` and a window inside the type of a lifted argument, and of a
+value a hook reads and writes whole:
+
+```hgl
+struct Order {
+    id: i64
+    qty: i64
+}
+
+struct Box<T> {
+    value: T
+}
+
+const fn qty_a(book: dict<str, Order>) -> i64 => book["a"].qty
+const fn second(pair: tuple<i64, Order>) -> i64 => pair[1].qty
+const fn boxed(box: Box<Order>) -> i64 => box.value.qty
+const fn newest(recent: dict<str, list<f64>>) -> f64 => recent["a"][1]
+
+fn first(book: dict<str, atomic<Order>>) -> i64 => qty_a(book)
+fn in_pair(pair: tuple<i64, atomic<Order>>) -> i64 => second(pair)
+fn in_box(box: Box<atomic<Order>>) -> i64 => boxed(box)
+fn latest(recent: dict<str, rolling_window<f64, 2>>) -> f64 => newest(recent)
+
+fn applied(f: fn(dict<str, atomic<Order>>) -> i64, book: dict<str, atomic<Order>>) -> i64 => f(book)
+fn through(book: dict<str, atomic<Order>>) -> i64 => applied(qty_a, book)
+
+fn kept(book: dict<str, atomic<Order>>) -> dict<str, atomic<Order>> {
+    when {
+        var held: dict<str, Order> = book
+        return held
+    }
+}
+```
+
+Each row is an `eval` of one of them, a cell to a cycle:
+
+| Program | Given | Publishes |
+| --- | --- | --- |
+| `first`, and `through` | `book`, a `delta<dict<str, atomic<Order>>>` a cycle, with `updated` in turn `["a": Order(id: 1, qty: 5)]` and `["b": Order(id: 2, qty: 7)]` | `[5, 5]` |
+| `latest` | `recent`, a `delta<dict<str, rolling_window<f64, 2>>>` a cycle, with `updated` in turn `["a": 1.0]`, `["a": 2.0]` and `["a": 3.0]` | `[_, 2.0, 3.0]` |
+
+`qty_a` takes a `dict<str, Order>`, and `first` gives it a connection
+of `dict<str, atomic<Order>>`: each entry is passed as its `Order`. So
+it is for a tuple's position in `in_pair` and for the field of a
+generic struct in `in_box`, whose `Box<atomic<Order>>` is passed as a
+`Box<Order>`. `latest` passes each window as the list of what it holds:
+in its first cycle the window at `"a"` is valid and not all valid, and
+the helper is not invoked (FN-11). `through` gives `qty_a` where
+`fn(dict<str, atomic<Order>>) -> i64` is expected, and it is lifted
+there (FN-17b). In its hook `kept` reads `book` whole into a local
+that writes `dict<str, Order>`, and returns that local to its result
+of `dict<str, atomic<Order>>`: the value is one type, read or written
+(TYPE-9). Deliberate rejections, each `type.mismatch`: for a temporal
+`fn taken(book: dict<str, Order>) -> i64`, `taken(book)` with that
+`book`, since no connection is given for another; and, for a
+`struct Both<T>` with the fields `value: T` and `change: delta<T>`,
+`both_qty(both)` with a `both: Both<atomic<Order>>` and a
+`const fn both_qty(both: Both<Order>) -> i64`, since the argument of
+a `delta` is passed as it is written. Conformance planned.
 
 Accepted FN-12 aggregate illustration, with a temporal unsized list supplied
 to this value helper:

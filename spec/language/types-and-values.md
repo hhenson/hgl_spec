@@ -13,7 +13,7 @@ first uses it.
 
 | Term | Reading | Rule |
 | --- | --- | --- |
-| Ordinary value type | A type written with no `rolling_window`, `atomic` or `signal` at any depth, but inside the argument of a `delta`, which is any type: `delta<atomic<list<i64>?>>` is an ordinary value type. A dictionary's value is any type too, and the dictionary is an ordinary value type only where its value is one | TYPE-12 |
+| Ordinary value type | A type written with no `rolling_window`, `atomic` or `signal` at any depth, but inside the argument of a `delta`, which is any type: `delta<atomic<list<i64>?>>` is an ordinary value type. A dictionary's value is any type too, and the dictionary is an ordinary value type only where its value is one. A struct is one by its fields | TYPE-12 |
 | Type of its own | Of a delta: a type the language has for that T alone, read by its properties, as a set's delta is. Other deltas are a type the language already has, as a scalar's, which is the scalar | TYPE-16 |
 | Optional | Of a delta: the delta of a nullable ordinary value type or of an `atomic<W?>`. It is a type of its own with the one property `value`, which holds what was published, a null among them | TYPE-16 |
 | Constant | Of an entry written in a property's sequence in a delta's constructor, a position, a key, a member or a field's name: given as a compile-time constant, whose value the compiler sees, `updated: [0: 5]` | TYPE-16 |
@@ -149,7 +149,12 @@ and the `...` of a `value_tuple_member` stand for.
   by its value (UNIT-13). A struct is a value
   where an abstract struct it inherits from is expected, through any number
   of parents, each with the arguments the struct below gives it; a
-  `list<Child>` is no `list<Base>`.
+  `list<Child>` is no `list<Base>`. So it is with connections: one of
+  `Child` is taken where one of `Base` is expected, and one of
+  `atomic<Child>` where one of `atomic<Base>` is, since it carries one
+  whole `Child`. Each is the widening to a struct its type inherits from
+  (GEN-5d). An `atomic<list<Child>>` is no `atomic<list<Base>>`, and an
+  `atomic<Base>` is no `atomic<Child>`.
 - **TYPE-4.** A typed field introduction fixes its type and optionality. A
   field is optional when its type is nullable, `T?`, or an `atomic<...>` of
   a nullable type, `atomic<T?>`, and only an optional field's default may
@@ -351,6 +356,7 @@ and the `...` of a `value_tuple_member` stand for.
   It does not make null an admitted value of unqualified T. An ordinary
   `T?` given where a T is expected is read, and a null
   fails the read; a connection of `T?` given there rejects (ERR-12).
+  A place that holds one is assigned through as it is read (GEN-20g).
   Payload use follows
   [nullable refinement](errors-and-diagnostics.md#nullable-value-refinement).
 - **TYPE-15.** The suffix applies to the complete preceding type: `list<f64?>`
@@ -407,6 +413,15 @@ and the `...` of a `value_tuple_member` stand for.
   non-composite S, `atomic<S>` normalizes to S before matching, recursively.
   A nullable is composite where its V is: `atomic<i64?>` normalizes to
   `i64?`, and `atomic<list<i64>?>` is kept.
+  The value a connection holds is an ordinary value (TYPE-12): read
+  whole or written whole in a hook, or passed to a lifted helper
+  (FN-12), an `atomic<S>` at any depth of its type but inside the
+  argument of a `delta` is its S, so the value of a
+  `dict<str, atomic<Order>>` is a `dict<str, Order>`. A hook's result
+  of that type, given by `return` or written whole to `out`, a field
+  of that type in a struct the hook builds, and a local that writes
+  either type each take a `dict<str, Order>`. The two types stay
+  distinct as connections.
   A temporal `V?` of a composite V has V's temporal form, and may hold a
   null in place of a V: `Quote?` has the children `bid` and `ask`, each valid on
   its own, and publishes a `delta<Quote>` as a `Quote` does (TYPE-16),
@@ -521,7 +536,8 @@ and the `...` of a `value_tuple_member` stand for.
   displaced or expires in the sampled cycle.
   A read of it whose place is not a `result` rejects for every
   window (`payload.unguarded`), since in most cycles no value leaves. A
-  node publishes a V to a window, an arrival, and nothing else (TIME-7).
+  node publishes a V to a window, an arrival, or passes on a window it is
+  given, whose arrival is published, and nothing else (TIME-7).
   `valid` of a window is true once it holds a value, fewer than its
   minimum included. One emptied by exits stays valid.
   `all_valid` is true where it holds at least its minimum (TIME-9): of a
@@ -532,7 +548,11 @@ and the `...` of a `value_tuple_member` stand for.
   arrival or at a sample that holds the minimum. A window of a duration
   may stop being all valid at an exit. A window's value, read
   in a hook or given to a lifted helper (FN-12), is a `list<V>` of the
-  values held, oldest first.
+  values held, oldest first. So is that of a window inside a value so
+  read or given, at any depth but inside the argument of a `delta`: a
+  `dict<str, rolling_window<f64, 5>>` is read as a
+  `dict<str, list<f64>>`. A window is only read so: no list is written
+  to one (TIME-7), and `ref` stands on none (FN-16).
   A read of it before the window is `all_valid` fails with
   `value.unset_read`, or gives an `err` of an `error` with that code where
   its place takes a `result<list<V>, error>`, as a child's read checked
@@ -549,6 +569,35 @@ and the `...` of a `value_tuple_member` stand for.
   An ordinary value type is written with no `rolling_window`, `atomic`, or
   `signal` at any depth: `set<list<rolling_window<f64, 5>>>` rejects. A
   dictionary's value and the argument of `delta` are any type.
+  A struct is an ordinary value type by its fields, those it has from its
+  parents and those of the structs its fields name included. A struct that
+  inherits from an abstract one does not change what the abstract one is.
+  A struct with a window in one of these fields is none, the argument of a
+  `delta` apart: with `struct Recent` of the field
+  `prices: rolling_window<i64, 2>`, neither `Recent` nor `Box<Recent>` is
+  one. A connection of a struct whose own declaration writes the window,
+  in a field's type or in an argument it gives a parent, holds no ordinary
+  value. Nor does one of a type with such a struct at any depth,
+  `dict<str, Recent>`, but inside the argument of a `delta`. A place that
+  requires its value rejects what it is given (`type.not_ordinary`):
+  `var held = recent` in a hook, or `recent` given to a value function, a
+  generic one among them. Each field is read by its own type,
+  `recent.prices` as a `list<i64>`, and `return recent` to a `Recent`
+  result passes it on (TIME-7). A window given as a generic argument is
+  read as its list: a connection of `Box<rolling_window<i64, 2>>` as a
+  `Box<list<i64>>` (TYPE-11). An `atomic` makes a struct none only as a generic argument written
+  in the type itself, where the parameter it is given for stands outside
+  the argument of a `delta` (GEN-1a): with `struct Box<T>` of the field
+  `value: T`, `Box<atomic<list<i64>>>` is none, and with
+  `struct TimedValue<T>` of the field `value: delta<T>`,
+  `TimedValue<atomic<list<i64>>>` is one, whose `value` is a `list<i64>`
+  (TYPE-16a). A parameter given to another struct, by a field
+  `inner: TimedValue<T>` or to a parent, stands where that struct's own
+  parameter stands. An `atomic` that a struct's own declaration writes, in
+  a field's type or in an argument it gives a parent, leaves the struct
+  one: the payload `list<Tree>` of `children: atomic<list<Tree>>` needs
+  `Tree` to be one (TYPE-6, TYPE-9), and as a value that field is a
+  `list<Tree>`.
   `signal` is a complete temporal input constraint with no readable payload:
   the whole type of a function's temporal parameter, or of its positional
   pack, `ticks: ...signal`. It is not a result, nested shape, field, const
@@ -556,7 +605,8 @@ and the `...` of a `value_tuple_member` stand for.
   input may be given on as the argument of another `signal` parameter,
   directly or as the value of an `if` in composition whose branches each
   give one, or whose one branch does where it has no `else` (CTRL-3,
-  CTRL-13). A function still declares no `signal` result.
+  CTRL-13). A branch may itself give the value of such an `if`, as with
+  `else if`. A function still declares no `signal` result.
   A `signal` input takes no default but `null`, and is not marked `ref`
   (FN-16): it has no payload to designate.
   `endpoint<T>` is the endpoint of a temporal value of T, for a function
@@ -1677,6 +1727,93 @@ no list from one with an empty list. Deliberate rejections:
 its cycle; `size: i64 = null`, a null default on a field that is not
 optional; and, in a generic `Node<T>`, `next: atomic<Node<list<T>>?> = null`,
 which names a new type at every step. Conformance is planned.
+
+Accepted illustration and deliberate rejections, complete module, the
+structs that are ordinary value types (TYPE-12, TYPE-16a):
+
+```hgl
+module examples.ordinary_structs
+
+struct TimedValue<T> {
+    time: datetime
+    value: delta<T>
+}
+
+struct Box<T> {
+    value: T
+}
+
+struct Page {
+    lines: atomic<list<i64>>
+}
+
+struct Recent {
+    prices: rolling_window<i64, 2>
+}
+
+const fn held(change: TimedValue<atomic<list<i64>>>) -> list<i64> => change.value
+
+const fn lines(page: Page) -> list<i64> => page.lines
+
+# expect-error(type, "type.not_ordinary")
+const fn boxed(box: Box<atomic<list<i64>>>) -> i64 => 1
+
+# expect-error(type, "type.not_ordinary")
+const fn newest(recent: Recent) -> i64 => 1
+
+test ordinary_structs {
+    assert held(TimedValue<atomic<list<i64>>>(time: @2026-03-02T09:30+00:00, value: [1, 2])) == [1, 2]
+    assert lines(Page(lines: [3])) == [3]
+}
+```
+
+The `T` of `TimedValue` stands only in `delta<T>`, so an `atomic` given
+for it leaves the struct an ordinary value type, and `value` is a
+`list<i64>`. The `T` of `Box` is the field's own type. `Page` writes its
+`atomic` itself, and as a value its field is the list. `Recent` has a
+window in a field. Conformance planned.
+
+Accepted illustration and deliberate rejections, complete module, an
+`atomic` of a struct given for one of its parent (TYPE-3):
+
+```hgl
+module examples.atomic_parents
+
+abstract struct Shape {
+    id: i64
+}
+
+struct Round : Shape {
+    radius: f64
+}
+
+fn id_of(shape: atomic<Shape>) -> i64 {
+    when { return shape.id }
+}
+
+fn given(round: atomic<Round>) -> i64 => id_of(round)
+
+fn returned(round: atomic<Round>) -> atomic<Shape> => round
+
+fn narrowed(shape: atomic<Shape>) -> atomic<Round> {
+    # expect-error(type, "type.mismatch")
+    return shape
+}
+
+fn listed(rounds: atomic<list<Round>>) -> atomic<list<Shape>> {
+    # expect-error(type, "type.mismatch")
+    return rounds
+}
+
+test atomic_parents {
+    assert eval given(round: [Round(id: 1, radius: 2.0), Round(id: 3, radius: 0.5)]) == [1, 3]
+}
+```
+
+`given` and `returned` each take the `atomic<Round>` where an
+`atomic<Shape>` is expected, as an argument and as a graph's result.
+`narrowed` would take a `Shape` that may be no `Round`, and `listed`
+would take one list type for another. Conformance planned.
 
 Accepted illustration, complete module:
 

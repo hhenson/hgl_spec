@@ -420,7 +420,7 @@ expression; group a constant expression that uses them as operand data.
   | A struct's application: every argument or none | `generic.argument_count` | GEN-2a |
   | A call: what decides a parameter, and in what order | `type.mismatch`, `sequence.context_type`; of an [operator](#terms), `operator.no_candidate` | GEN-2b |
   | A result that is a type parameter, in a nullable place | `generic.unresolved` | GEN-2c |
-  | The default of a generic value parameter | `requires.unmet`; of an operator, `operator.no_candidate` | GEN-2d |
+  | The default of a generic value parameter | `requires.unmet`, `generic.unresolved`, `generic.argument_constant`, `constant.failure`; of an operator, `operator.no_candidate` | GEN-2d |
   | A struct's constructor that writes no arguments | `type.mismatch` | GEN-2e |
 
   GEN-2a. **A struct's generic arguments.** An application of a generic
@@ -705,8 +705,13 @@ expression; group a constant expression that uses them as operand data.
      what is written, the place, the arguments and what `requires`
      binds, by an equality or a positive `any` (GEN-3, GEN-10), leave
      unresolved takes its default.
-  3. A default that names an earlier generic parameter is of what that
-     parameter takes.
+  3. A default that names another generic parameter, earlier or later,
+     is of what that parameter takes. A default that names its own
+     parameter gives no value, and neither do defaults that name one
+     another round a ring, of two or of more, where every parameter of
+     the ring is left to its default. A call or an application that
+     leaves them so rejects at the name of the callee or of the struct
+     (`generic.unresolved`, GEN-8).
   4. `requires` may then bind another parameter from the defaults.
      Where it does not hold of them, a function's call or a struct's
      application rejects (`requires.unmet`, GEN-3), and an operator's
@@ -714,8 +719,22 @@ expression; group a constant expression that uses them as operand data.
   5. So the order parameters are declared in never changes whether a
      call is admitted or what it resolves.
   6. A type parameter and a pack have none.
+  7. A default that names a generic parameter may fail for one call and
+     not for another. Where its evaluation fails, the call or the
+     application that takes it rejects at the name of the callee or of
+     the struct (`generic.argument_constant`, GEN-8c) where its value is
+     required: where a `requires` or a type that the call is fitted
+     against reads it, and where the candidate that takes it is
+     selected. Elsewhere it is not evaluated. An operator's candidate is
+     neither passed over nor selected for it: it is ranked as if the
+     default had a value.
+  8. A default that names no generic parameter has one value, whatever
+     a call or an application gives. Where its evaluation fails it
+     rejects at its expression, where it is declared, as a parameter's
+     default does (`constant.failure`, UNIT-8), whether anything takes
+     it or not. No call and no application reports it again.
 
-  Accepted illustration and deliberate rejection, complete module:
+  Accepted illustration and deliberate rejections, complete module:
 
   ```hgl
   module examples.generic_defaults
@@ -735,6 +754,32 @@ expression; group a constant expression that uses them as operand data.
       return both()
   }
 
+  const fn back<const a: i64 = 10 // b, const b: i64 = 5>() -> i64 => a
+
+  const fn ring<const a: i64 = b, const b: i64 = a>() -> i64 => a
+
+  const fn unbroken() -> i64 {
+      # expect-error(type, "generic.unresolved")
+      return ring()
+  }
+
+  const fn share<const parts: i64, const each_part: i64 = 100 // parts>() -> i64 => each_part
+
+  const fn nothing_to_share() -> i64 {
+      # expect-error(type, "generic.argument_constant")
+      return share<0>()
+  }
+
+  struct Split<const parts: i64 = 0, const each_part: i64 = 100 // parts> {
+      n: i64
+  }
+
+  # expect-error(type, "generic.argument_constant")
+  const fn first_part(s: Split) -> i64 => s.n
+
+  # expect-error(type, "constant.failure")
+  const fn always<const n: i64 = 10 // 0>() -> i64 => n
+
   const fn sized<T, const size: i64 = 3>(value: T) -> list<T, size> => [for i in 0..<size: value]
 
   operator window<T, const size: i64 = 3>(value: T) -> list<T, size>
@@ -751,6 +796,12 @@ expression; group a constant expression that uses them as operand data.
       assert linked(0) == 4
       assert pinned() == 3
       assert both<4>() == 4
+      assert back() == 2
+      assert back(b: 2) == 5
+      assert ring(a: 1) == 1
+      assert share<5>() == 20
+      let s = Split<4, 25>(n: 1)
+      assert s.n == 1
       let three = sized(1.0)
       assert three[2] == 1.0
       let five: list<f64, 5> = sized(1.0)
@@ -766,9 +817,19 @@ expression; group a constant expression that uses them as operand data.
   `n`, and its `requires` then binds `m` as 4. In `pinned()` the
   `requires` resolves `n` as 3, so its default is not taken. `both<4>()`
   writes `n`, and the `requires` binds `m`. `both()` takes both
-  defaults at once, 2 and 3, and its `requires` does not hold. The
-  places of `five` and `wide` say what `size` is before a default does,
-  of a function as of an operator.
+  defaults at once, 2 and 3, and its `requires` does not hold. In
+  `back()` the default of `a` names `b`, which is declared after it:
+  `a` is `10 // 5`, and `10 // 2` given `b: 2`. The defaults of `ring`
+  name each other, so `ring()` resolves neither, and `ring(a: 1)` gives
+  one, which the other takes. `share<5>()` takes the default
+  `100 // 5`. In `share<0>()` the default divides by zero, and the call
+  that takes it rejects. `Split`, named with no arguments in
+  `first_part`, takes both of its defaults, and the second divides by
+  zero: the application rejects at the struct's name. `Split<4, 25>`
+  writes both and takes no default. The default of `always` names no
+  parameter, so it rejects once, in its declaration. The places of
+  `five` and `wide` say what `size` is before a default does, of a
+  function as of an operator.
 
   GEN-2e. **A constructor that writes no arguments.** A constructor
   that writes none infers them: from the type expected, then from its
@@ -1430,6 +1491,8 @@ expression; group a constant expression that uses them as operand data.
      alone.
   3. A candidate of an exported operator may stand in any module that
      imports it, in a file whose selective import binds it (GEN-4a).
+  4. One that an application declares is a candidate in that application
+     alone (UNIT-14).
 
   Accepted illustration and deliberate rejections, two complete modules:
 
@@ -1795,7 +1858,7 @@ expression; group a constant expression that uses them as operand data.
   | Made a success: a connection of T to a `result<T, error>`, or of `T?` to a `result<T?, error>`, T not nullable. Neither conversion is one of the five widenings | ERR-15 |
   | Wired into an `atomic`: in composition, an ordinary V, to an `atomic<V>`, as the constant it is. This is none of the five widenings | FN-3, TYPE-5 |
   | From its parameter's type: a literal, a constructor, an enum member written `.member`, or a tuple or a collection written out, which the expected type contextualizes. An integer literal so fits an `f64` (R3) | EXPR-5, EXPR-8, EXPR-9, TYPE-5, TYPE-7 |
-  | In composition, a connection given to a value candidate, as lifting passes it: its value, an `atomic<S>` as its S, a window as the list it reads as | FN-6, FN-11, FN-12, TYPE-9, TYPE-11 |
+  | In composition, a connection given to a value candidate, as lifting passes it: its value, an `atomic<S>` as its S and a window as the list it reads as, each at any depth of its type but inside the argument of a `delta`, so that a `dict<str, atomic<Order>>` fits a `dict<str, Order>`. A type parameter the argument decides is decided from the value passed: T of a `dict<str, T>` is `Order` there | FN-6, FN-11, FN-12, TYPE-9, TYPE-11, GEN-2b |
 
   A declared unsized list keeps what it takes where the parameter's
   type puts it in a `?` (TYPE-15). A `list<i64, 2>` is widened to a
@@ -2884,7 +2947,11 @@ expression; group a constant expression that uses them as operand data.
   3. Two candidates are of the same parameter types where, bound for the
      call, each parameter the operator declares has the same type in
      both: a parameter the call omits and a pack the call leaves empty
-     included, a pack with its element types and cardinality.
+     included, a pack with its element types and cardinality. A
+     temporal candidate's parameter is compared as the value lifting
+     passes for it (FN-12): `Order` beside `atomic<Order>`, `list<f64>`
+     beside `rolling_window<f64, 5>`, and `dict<str, Order>` beside
+     `dict<str, atomic<Order>>` are the same parameter type.
   4. An option only one of them declares (GEN-6) is no parameter of the
      operator and does not make them differ where the call does not
      give it. A call that gives it admits only the candidates that
@@ -2938,6 +3005,12 @@ expression; group a constant expression that uses them as operand data.
   are of the same parameter types, and the temporal one is selected.
   `marked{upper: true}(count)` gives an option the value candidate alone
   declares: A3 admits it alone, and it is lifted (condition 4).
+  Accepted fragment, bounded (condition 3): with the candidates
+  `impl const fn held(o: Order) -> i64` and
+  `impl fn held(o: atomic<Order>) -> i64` of an
+  `operator held<T>(o: T) -> i64`, the two are of the same parameter
+  type, and `held(o)` for a connection `o: atomic<Order>` selects the
+  temporal candidate, which it matches directly. Conformance planned.
 - **GEN-6.** An [operator](#terms) is a contract: it declares the
   parameters and the result that every [candidate](#terms) takes and
   gives. This rule says how closely a candidate must match its operator,
@@ -3622,7 +3695,7 @@ expression; group a constant expression that uses them as operand data.
      is given: the entries D1 to D4.
   2. Each instance, the declaration with the generic arguments a call
      gives (GEN-13), is judged for what those arguments decide, and for
-     that alone: the entries I1 to I11.
+     that alone: the entries I1 to I12.
   3. Both lists are closed for a body: each thing judged of it is judged
      in one of the two places.
   4. What is no body is judged by its own rule and is no entry here: a
@@ -3663,6 +3736,7 @@ expression; group a constant expression that uses them as operand data.
   | I9 | The delta of a type that names a type parameter (TYPE-16) | `delta.unsupported_shape`; for the window's read, `payload.unguarded` | GEN-7m |
   | I10 | An application of a generic struct in which an argument is an [expansion](#terms) of a type pack (GEN-10) | `generic.argument_count` | GEN-7n |
   | I11 | A type parameter that the instance binds to `signal`, with `?` or without (TYPE-12, TYPE-14) | `signal.position` | GEN-7o |
+  | I12 | The admission of a value required of an input that the declaration cannot ask `all_valid` of (TIME-1, TIME-9, ERR-14) | `payload.unguarded` | GEN-7q |
 
   GEN-7a. **The body where it is declared (D1).** Where it is declared a
   body is checked as any body is, with each generic parameter an
@@ -4390,7 +4464,7 @@ expression; group a constant expression that uses them as operand data.
   is reported at the call, written outside every generic body, that led
   to that instance, since the declaration itself is sound.
 
-  1. An instance in which an entry of I1 to I6 or I8 to I11 does not
+  1. An instance in which an entry of I1 to I6 or I8 to I12 does not
      hold rejects at the call that makes the instance, with the code its
      entry gives.
   2. The report names the instance and what in the body does not hold:
@@ -4431,6 +4505,96 @@ expression; group a constant expression that uses them as operand data.
   `label<i64>`, in which `return text` does not fit. The call rejected
   is `relabel(7)`, written in the test, and the report names both
   instances and `shown(value)`, the call in the body.
+
+  GEN-7q. **A value required of an input the body cannot guard (I12).**
+  A place that requires a value of a struct, a tuple or a fixed list
+  needs `all_valid` of it (TIME-1), and a body may ask that only of an
+  input its declaration makes a type with children (TIME-9). Where it
+  may not, each instance is judged for the guard the body has.
+
+  1. I12 judges a place that requires a value (ERR-14) of an input, or
+     of a child of one, whose type names a type parameter and which
+     neither the declared type nor the `requires` makes a type with
+     children (TIME-9): `a: T` or `a: T?` with nothing said of `T`, or
+     with `requires T in {i64, Quote}`.
+  2. Where it is declared such a body is accepted under the guard it
+     writes, `valid(a)` or the default admission. It can write no more:
+     `all_valid(a)` rejects there (`endpoint.argument`, TIME-9). A read
+     that no guard dominates rejects there, as in any body (TIME-4).
+  3. An instance in which that input's type is a struct, a tuple, a
+     fixed list or the nullable of one rejects (`payload.unguarded`):
+     `valid(a)` admits no whole read of one (TIME-1). So `a: T` given a
+     `Quote` rejects, and `a: T?` given a `Quote?`. An instance in which
+     it is any other type is accepted.
+  4. Where the declared type or the `requires` makes the input a type
+     with children, `list<T, 2>`, `requires S in struct` or
+     `requires S == Quote`, the body can write `all_valid(a)`. D1 judges
+     its guard where it is declared, as in a declaration that has no
+     generic parameter, and I12 judges nothing. Under a membership the
+     read must be admitted for every listed type, as a conversion must
+     (D4): with `requires S in {Quote, dict<str, i64>}` a whole
+     read of `a` needs `all_valid(a)`, though `valid(a)` would admit
+     that of the dictionary (TIME-1).
+  5. An input passed on, `return a` to a result of its type, requires
+     no value (TIME-7) and is no entry here: it is accepted for every
+     instance.
+  6. A generic node that needs a struct whole in every instance takes
+     an `atomic<T>`.
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.generic_whole_read
+
+  struct Quote {
+      bid: f64
+      ask: f64
+  }
+
+  const fn double<V>(x: V) -> V => x
+
+  fn twice<T>(a: T) -> T {
+      when valid(a) { return double(a) }
+  }
+
+  fn complete(a: Quote) -> Quote {
+      when all_valid(a) { return double(a) }
+  }
+
+  fn pass<T>(a: T) -> T {
+      when valid(a) { return a }
+  }
+
+  fn counted(count: i64) -> i64 => twice(count)
+
+  fn named(name: str) -> str => twice(name)
+
+  fn whole(q: Quote) -> Quote => complete(q)
+
+  fn passed(q: Quote) -> Quote => pass(q)
+
+  fn partial(q: Quote) -> Quote {
+      # expect-error(phase, "payload.unguarded")
+      let half = twice(q)
+      return half
+  }
+
+  test whole_read_of_instance {
+      assert eval counted(count: [1, 2]) == [1, 2]
+      assert eval named(name: ["a"]) == ["a"]
+  }
+  ```
+
+  `twice` is accepted where declared: nothing makes `T` a type with
+  children, so `valid(a)` is all it can ask. `twice(count)` and
+  `twice(name)` are accepted. `twice(q)` rejects at that call, the
+  report naming the instance and the read `double(a)`: a `Quote` given
+  to a value function is read whole, and `valid(a)` holds once the bid
+  alone has published. `complete` names its `Quote`, asks `all_valid`
+  of it and is accepted. `pass(q)` is accepted: it passes `a` on.
+  Deliberate rejection, bounded fragment: `twice` written with
+  `when all_valid(a)` rejects where it is declared
+  (`endpoint.argument`), whatever its calls give.
 - **GEN-8.** A call may write [generic arguments](#terms) of its callee
   itself, where GEN-2 would otherwise resolve them: types and values
   after the name, `count<i64>(3)` and `window<f64, 5>(x)`, or a generic
@@ -4599,7 +4763,13 @@ expression; group a constant expression that uses them as operand data.
   3. The value a call gives a generic value parameter is a compile-time
      constant: a literal, an enum member however it is written (TYPE-7),
      `Zero.nan` or `.nan`, a constant (UNIT-13), a generic value
-     parameter in scope, or a constant expression of those.
+     parameter in scope, or a const expression of those as UNIT-13 has
+     it: an operator, a call of a value function, a constructor or an
+     `if` on them. Such an expression is the constant its value is
+     (UNIT-13): `sized<f64, double(width)>(1.0)` and
+     `sized<f64, 8>(1.0)` are one instance (GEN-13). A failure in
+     evaluating it rejects as a constant's does (`constant.failure`,
+     ERR-9).
   4. Any other rejects, after the name or by name
      (`generic.argument_constant`).
 
@@ -4627,6 +4797,8 @@ expression; group a constant expression that uses them as operand data.
 
   const width: i64 = 4
 
+  const fn double(x: i64) -> i64 => x * 2
+
   const fn chosen(policy: Zero) -> f64 {
       # expect-error(type, "generic.argument_constant")
       return ratio(1.0, 2.0, zero: policy)
@@ -4647,6 +4819,8 @@ expression; group a constant expression that uses them as operand data.
       assert sized<f64, 5>(1.0)[4] == 1.0
       assert sized<f64, width + 1>(1.0)[4] == 1.0
       assert sized(1.0, size: width + 1)[4] == 1.0
+      assert sized<f64, double(width)>(1.0)[7] == 1.0
+      assert sized(1.0, size: double(width))[7] == 1.0
   }
   ```
 
@@ -4654,8 +4828,9 @@ expression; group a constant expression that uses them as operand data.
   `Zero.nan`, as the constant `fallback`, and in `passed_on` as `z`, a
   generic value parameter in scope. `/{zero: .ieee}` gives it in a
   symbol's configuration, to core's `div_`. `passed_on<.error>` and
-  `sized<f64, 5>` write the value after the name, and `width + 1` is a
-  constant expression in either place. `policy` and `n` are parameters,
+  `sized<f64, 5>` write the value after the name, and `width + 1` and
+  `double(width)`, a call of a value function on a constant, are const
+  expressions in either place. `policy` and `n` are parameters,
   not known where the program is compiled, and each rejects.
 
   GEN-8d. **A generic value parameter the call does not give.** A
@@ -7414,7 +7589,11 @@ expression; group a constant expression that uses them as operand data.
      selected as any candidate is (GEN-5): a read that none
      [admits](#terms) rejects (`operator.no_candidate`). The language's
      own types keep the narrower codes of EXPR-7 (`type.mismatch`,
-     `member.unknown`, `tuple.index`).
+     `member.unknown`, `tuple.index`). So a member read of a language
+     type that has no members, as `xs.length` of a list or `n.foo` of an
+     `i64`, asks the program's candidates, a generic one among them, and
+     rejects with `member.unknown` where none admits it. The written
+     call with a constant name does the same (GEN-19b).
   6. A struct and an `error` have only their fields. Each of the six
      types with date or clock properties has only the members TYPE-2
      lists for it. No candidate a program declares, even a generic
@@ -7873,7 +8052,10 @@ expression; group a constant expression that uses them as operand data.
      an assignment that none [admits](#terms) rejects
      (`operator.no_candidate`).
      The language's own types keep the narrower codes of EXPR-3 and
-     EXPR-7. A struct's field is assigned by core's candidate alone,
+     EXPR-7: an assignment to a member of a language type that has none
+     asks the program's candidates of `setattr_`, and rejects with
+     `member.unknown` where none admits it. A struct's field is assigned
+     by core's candidate alone,
      as it is read (GEN-19, condition 6). An `error`'s fields and
      TYPE-2's properties are read-only (GEN-20b). No candidate of
      `setattr_` declared outside core's mandatory module (UNIT-11),
@@ -7903,6 +8085,7 @@ expression; group a constant expression that uses them as operand data.
   | A compound assignment, `x[k] += v` | `operator.no_candidate` | GEN-20d |
   | A place that a program's candidate reads: assigned inside, or given to a `var` parameter | `operator.no_candidate` | GEN-20e |
   | A step that fails | | GEN-20f |
+  | A place that may be null: assigned through its `T?`, and never through a `result` | `binding.immutable` | GEN-20g |
 
   GEN-20a. **The call an assignment is.** Brackets on the left of `=`
   are `setitem_`, and a member there is `setattr_`. The first argument
@@ -7968,7 +8151,7 @@ expression; group a constant expression that uses them as operand data.
   | Of an ordinary value: in a value function, a hook, a source's statements (SOURCE-1), a test, or [composition](#terms) where the place holds one | The [value candidate](#terms), the place its `var` |
   | Of a connection, in composition (EXPR-15) | The [temporal candidate](#terms), the place its `var`, rebound to the connection the candidate leaves it (GEN-21); no storage is created |
   | In `out`, in a `when` (TIME-7), of a shape EXPR-18 admits | The candidate whose first parameter is a `var` `endpoint<T>` (FN-15): the publication TIME-7 gives |
-  | A date or clock property (TYPE-2), a property of a capability, of a native type or of a `delta<T>`; a field of an `error`; `.value` and `.error` of a result or a capture; a part of `out` of a `ref` result | Rejects, as EXPR-3 and FN-16 have it (`binding.immutable`) |
+  | A date or clock property (TYPE-2), a property of a capability, of a native type or of a `delta<T>`; a field of an `error`; `.value` and `.error` of a result or a capture; a part of `out` of a `ref` result; in a `when`, a value that a window in `out` holds, at any depth, with any assignment operator | Rejects, as EXPR-3, FN-16 and TYPE-11 have it (`binding.immutable`). A window takes the value that arrives and nothing else. A place that is itself a window, as `out[0] = x` for a list of windows, takes that arrival, and a copy, `var held = out`, is assigned as any value is |
 
   Accepted illustration, complete module:
 
@@ -8196,6 +8379,140 @@ expression; group a constant expression that uses them as operand data.
   not called. In `spread(high: next[9], low: next[0])` the read of
   `next[0]`, for `low`, is made first and the read of `next[9]` fails:
   nothing is written back, and that failure is the call's.
+
+  GEN-20g. **Through a `T?`.** A place that may be null is assigned
+  through as it is read through (GEN-19e). The assignment is the one
+  into the T, and a null fails it as the program runs.
+
+  1. An assignment into a field of a place that holds the `T?` of a
+     struct, or into an element, an entry or a position of one that
+     holds the `T?` of a list, a dictionary or a tuple, is the
+     assignment into the T: `o.x = 4` for a `var o: P?`, and
+     `n[0] = 9` for a `var n: list<i64>?`. It binds what the T's
+     assignment binds (GEN-20b), whatever candidates are declared
+     (GEN-20, condition 4), and `setattr_` or `setitem_` called by
+     name binds the same.
+  2. Where the place holds null, the assignment fails with
+     `value.null` as it runs, as the read does (ERR-12). The null is
+     found when the place is looked up, once the right side and every
+     argument of the call are evaluated (FN-15): `o.x = 8 // by` for a
+     null `o` and a `by` of 0 fails with `numeric.division_by_zero`,
+     and an assignment whose right side gives `o` a `P` assigns.
+     GEN-20f says what the steps before it leave.
+  3. Any level of a nested place may be null, a field written `P?` or
+     `list<P>?` among them: `o.inner.x = 4` and `o.rows[0].x = 7`. A
+     null at any of them fails the assignment.
+  4. A compound assignment takes such a place as it takes the T's
+     (GEN-20d, EXPR-18), `o.x += 1`, and so does a `var` parameter
+     (FN-15), `bump(o.x)`. Each fails the same way on a null.
+  5. A `result` is not assigned through. Its `.value` is never
+     assigned (GEN-20b), so `r[0] = 9` and `r.x = 9`, for a `var r`
+     that is a `result<T, E>`, reject as `r.value[0] = 9` does
+     (`binding.immutable`). Each rejects the same way where it is
+     given to a `var` parameter.
+  6. This detail is of a place that holds an ordinary value: a `var`,
+     a `state` or a `cache`, or a place inside one (EXPR-3). GEN-21
+     gives a place in a connection.
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.assignment_through
+
+  struct P {
+      x: i64
+  }
+
+  struct Holder {
+      inner: P?
+      rows: list<P>?
+  }
+
+  const fn bump(var count: i64) {
+      count = count + 1
+  }
+
+  const fn set_x(p: P?) -> P? {
+      var o: P? = p
+      o.x = 4
+      return o
+  }
+
+  const fn set_first(xs: list<i64>?) -> list<i64>? {
+      var n: list<i64>? = xs
+      n[0] = 9
+      return n
+  }
+
+  const fn deep(h: Holder?) -> Holder? {
+      var o: Holder? = h
+      o.inner.x = 4
+      o.rows[0].x += 7
+      return o
+  }
+
+  const fn bumped(p: P?) -> P? {
+      var o: P? = p
+      bump(o.x)
+      return o
+  }
+
+  const fn late(by: i64, p: P?) -> P? {
+      var o: P? = p
+      o.x = 8 // by
+      return o
+  }
+
+  const fn filled(p: P?) -> P? {
+      var o: P? = p
+      o.x = {
+          o = P(x: 1)
+          4
+      }
+      return o
+  }
+
+  test through {
+      assert set_x(P(x: 1)).x == 4
+      assert raises("value.null") { let lost = set_x(null) }
+      assert set_first([1, 2])[0] == 9
+      assert raises("value.null") { let lost = set_first(null) }
+      let whole = deep(Holder(inner: P(x: 1), rows: [P(x: 1)]))
+      assert whole.inner.x == 4
+      assert whole.rows[0].x == 8
+      assert raises("value.null") { let lost = deep(Holder(inner: P(x: 1), rows: null)) }
+      assert bumped(P(x: 1)).x == 2
+      assert raises("value.null") { let lost = bumped(null) }
+      assert late(2, P(x: 1)).x == 4
+      assert raises("numeric.division_by_zero") { let lost = late(0, null) }
+      assert raises("value.null") { let lost = late(2, null) }
+      assert filled(null).x == 4
+  }
+  ```
+
+  `o.x = 4` assigns the field of the `P` that `o` holds, and `o` is a
+  `P?` still. `set_x(null)` fails where the assignment runs, as the
+  read `o.x` would. `n[0] = 9` is the list's assignment. In `deep`
+  three levels may be null, `o`, `o.inner` and `o.rows`: with `rows`
+  null the compound assignment fails, after `o.inner.x` is assigned.
+  `bump(o.x)` gives the field as a place. In `late` the right side is
+  evaluated before the place is looked up, so with `by` 0 the division
+  fails first, whatever `p` holds. In `filled` the right side gives
+  `o` a `P`, and the place looked up after it holds one:
+  `filled(null)` assigns.
+
+  Deliberate rejection, a fragment. Conformance planned:
+
+  ```hgl
+  const fn through_result(r: result<list<i64>, error>) -> result<list<i64>, error> {
+      var n = r
+      n[0] = 9      # rejects: binding.immutable
+      return n
+  }
+  ```
+
+  The read `n[0]` reads the list of a success (GEN-19e). The
+  assignment would change the result's value, which nothing assigns.
 - **GEN-21.** A [connection](#terms) has no storage to change. In
   [composition](#terms), reading a part of one selects or computes
   another connection, and assigning into one rebinds its place. This
@@ -9014,6 +9331,7 @@ declarations of one row stand together.
 | I9 | `watch`, below, with `count` a connection of `i64`, `prices` one of `rolling_window<f64, 3s, 2s>` and `tick` a `signal` | `watch` is accepted where declared, and so are `watch(count)` and `watch(prices)`. `watch(tick)` rejects at that call (`delta.unsupported_shape`), the report naming the instance and the `delta<T>`. With `let d: delta<T> = delta_value(x)` in its place, `watch` is still accepted where declared and `watch(count)` with it, and `watch(prices)` rejects at that call (`payload.unguarded`) |
 | I10 | `struct Pair<A, B> { fields: tuple<A, B> }`, and `check` and `flagged`, below | `check` is accepted where declared: a pack of two fits `Pair`. `check((1, 2))` is accepted. `check((1,))` rejects at that call (`generic.argument_count`), the report naming the instance and `Pair<...Ts>`. With `...Ts{3:*}`, `check` rejects where it is declared (`generic.argument_count`): no length it admits fits. `flagged` counts its `bool` with the pack: `flagged((1,))` is accepted, and `flagged((1, 2))`, whose list is three, rejects at that call (`generic.argument_count`), the report naming `Pair<bool, ...Ts>` |
 | I11 | `second_of`, below, with `bid` a connection of `f64` and `tick` a `signal` | `second_of` is accepted where declared, and so is `second_of(bid, bid)`. `second_of(tick, bid)` rejects at that call (`signal.position`), the report naming the instance and the entry `x`: `tuple<signal, f64>` is no type (EXPR-8) |
+| I12 | `twice` and `entire`, below, with `const fn double<V>(x: V) -> V => x`, `count` a connection of `i64` and `q` one of a struct `Quote` | `twice` is accepted where declared, and so is `twice(count)`. `twice(q)` rejects at that call (`payload.unguarded`), the report naming the instance and the read `double(a)`. With `when all_valid(a)`, `twice` rejects where it is declared (`endpoint.argument`). `entire` is judged where it is declared (D1), since its `requires` makes `S` a struct: it is accepted as written, and with `when valid(a)` it rejects there (`payload.unguarded`), with no call |
 
 ```hgl
 const fn pick<const K: i64>(v: i64) -> str {
@@ -9042,6 +9360,14 @@ const fn flagged<...Ts>(xs: tuple<...Ts>) -> bool {
 }
 
 fn second_of<T>(x: T, bid: f64) -> f64 => (x, bid)[1]
+
+fn twice<T>(a: T) -> T {
+    when valid(a) { return double(a) }
+}
+
+fn entire<S>(a: S) -> S requires S in struct {
+    when all_valid(a) { return double(a) }
+}
 ```
 
 Conformance planned.
