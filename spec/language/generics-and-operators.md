@@ -600,10 +600,17 @@ expression; group a constant expression that uses them as operand data.
   `Round`. `same(1, held)` reads `held`, and `same(held, 1)` is an
   `i64?`.
 
-  Accepted declaration fragments, bounded (condition 6), with `Shape`
-  and `Round` as above:
+  Accepted declaration fragments, bounded (condition 6):
 
   ```hgl
+  abstract struct Shape {
+      name: str
+  }
+
+  struct Round : Shape {
+      radius: f64
+  }
+
   fn both<T>(a: atomic<T>, b: atomic<T>) -> str {
       when valid(a, b) { return "both" }
   }
@@ -4987,8 +4994,9 @@ expression; group a constant expression that uses them as operand data.
   `str` and the second `i64`, so K stays unresolved (GEN-3c,
   condition 3), and `paired<str>(names, sizes, manifest, routes)`
   settles it (condition 4).
-  Bounded fragment, two generics (condition 5), with `wholes` a
-  `set<i64>`, `texts` a `set<str>`, and
+  Bounded fragment, two generics (condition 5), with `names` a
+  `list<str>`, `sizes` a `list<i64>`, `wholes` a `set<i64>`, `texts` a
+  `set<str>`, and
   `const fn joined<K, J, ...Ts>(items: ...Ts) -> i64 requires any T in types(Ts) { T == list<K> } && any U in types(Ts) { U == set<J> } && K == J`:
   every conjunct holds with K and J both `str`, and with both `i64`. In
   `joined(names, sizes, wholes, texts)` the first `any` takes the pair
