@@ -215,24 +215,25 @@ tenor_unit = "Y" | "M" | "W" | "D" | "B" ;
   offset that differs from the zone's at that instant fails with
   `date_time.zone_resolution`.
 
-  A `zoned_datetime` written without an offset takes the one its zone has at
-  that local date and time, which the provider finds where the literal is
-  evaluated. Where a zone's clocks go back, a local time occurs twice, and
-  where they go forward, some do not occur. A literal with no offset whose
-  local time occurs twice fails with `date_time.zone_resolution`, and the
-  message gives both offsets: write the one meant. One whose local time does
-  not occur fails with that code, with an offset or without. So does one
-  whose instant is outside the years 1 to 9999 (TYPE-2). After the last
-  change the provider's data lists, a zone keeps the rule it then has, its
-  yearly changes included.
+  A `zoned_datetime` written without an offset takes it from its zone, which
+  the provider finds where the literal is evaluated. Where a zone's clocks go
+  back, a local time occurs twice, and where they go forward, some do not
+  occur. In both cases the offset in force before the change is used. So the
+  first of two equal local times is taken, and a time that does not occur is
+  moved forward by the length of the gap. Each such choice is warned of
+  (`date_time.offset_chosen`, ERR-10). A written offset is checked and never
+  replaced. A literal with no offset whose instant is outside the years 1 to
+  9999 (TYPE-2) fails with `date_time.zone_resolution`. After the last change
+  the provider's data lists, a zone keeps the rule it then has, its yearly
+  changes included.
 
-  The compiler does not find an offset that is left out. A value that is, or
-  holds, a `zoned_datetime` so written is not known where the program is
-  compiled. It is no compile-time constant for a generic value parameter
-  (GEN-8c, `generic.argument_constant`), it is not seen to be the same as
-  another key or member (EXPR-9), and a condition that reads it is a guard as
-  the program runs (FN-20). A constant computed from it is worked out as the
-  program runs, and a failure there is an execution failure.
+  A value that is, or holds, a `zoned_datetime` written without an offset is
+  not known where the program is compiled. It is no compile-time constant for
+  a generic value parameter (GEN-8c, `generic.argument_constant`), it is not
+  seen to be the same as another key or member (EXPR-9), and a condition that
+  reads it is a guard as the program runs (FN-20). A constant computed from it
+  is worked out as the program runs, and a failure there is an execution
+  failure.
 
   A constant or a default keeps the name, and the offset where one is
   written, and forming the constant or default makes no provider check, so none
@@ -241,8 +242,14 @@ tenor_unit = "Y" | "M" | "W" | "D" | "B" ;
   UNIT-14). It checks a literal when evaluated, a constant when read and a
   default when used, even in a statement before the first run or in a test
   with no run. A default that is not used needs no check. Zone aliases retain
-  their names. Provider checks do not depend on the compiler's local
-  time-zone database.
+  their names.
+
+  The compiler warns, at the literal, where its own zone data shows a choice.
+  The warning fixes nothing: the run's provider decides, and its data may be
+  newer. The compiler does not report a zone that its data does not have. The
+  run's log warns of a choice that the compiler did not report, or that
+  differs from the one it reported: once for each literal while a program
+  executes, however often it is evaluated and in however many runs.
 - **LEX-13.** Duration units occur once each, in descending order. Only the
   final part may have a fraction. Exact decimal scaling must yield whole
   microseconds in the duration domain. No exponent or internal whitespace is
@@ -297,9 +304,10 @@ London's clocks go forward an hour at 01:00 UTC on 29 March 2026 and back at
 | Source | Result when evaluated |
 | --- | --- |
 | `@2026-09-03T09:30[Europe/London]` | The same value as `@2026-09-03T09:30+01:00[Europe/London]` |
-| `@2026-10-25T01:30[Europe/London]` | Occurs twice: fails with `date_time.zone_resolution`, and the message gives `+01:00` and `+00:00` |
+| `@2026-10-25T01:30[Europe/London]` | Occurs twice: the first, `+01:00`, with the warning `date_time.offset_chosen` |
 | `@2026-10-25T01:30+00:00[Europe/London]` | The second of the two |
-| `@2026-03-29T01:30[Europe/London]`, or the same with any offset | Does not occur: fails with `date_time.zone_resolution` |
+| `@2026-03-29T01:30[Europe/London]` | Does not occur: `@2026-03-29T02:30+01:00[Europe/London]`, with the warning `date_time.offset_chosen` |
+| `@2026-03-29T01:30+00:00[Europe/London]`, or with `+01:00` | Fails with `date_time.zone_resolution` |
 
 Deliberate rejections: `30m1h`, `0.5us`, `6M1Y`, `1M2B`, `1.5M`,
 `@2026-02-29`, and an unclosed string violate the corresponding

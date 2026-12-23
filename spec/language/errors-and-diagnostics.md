@@ -625,7 +625,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | `numeric.division_by_zero` | A division's divisor is zero under the `fail` policy of its `zero` option, or a checked division's Err is raised, given where its value is expected (ERR-5, ERR-15); see the [core numeric contract](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md) (NUM-3) |
 | `numeric.out_of_range` | A result is outside its type's range: an `i64`, a `duration`, an instant or a count of a `tenor`; or a `str` is repeated a count below zero; or a `sample` of core's `format` or `debug_print` is below 1 (core's FMT-8); see the core [numeric](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md), [scalar operator](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md) and [formatting](https://github.com/hhenson/hgl_core/blob/main/spec/formatting.md) contracts |
 | `numeric.invalid_tolerance` | A tolerance of `==` or `!=`, `abs` or `rel`, is negative or not finite; see the [core numeric contract](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md) |
-| `date_time.zone_resolution` | A literal's zone is absent from the selected provider's catalog; its written offset disagrees with the zone at the written instant; its local time does not occur in the zone; or, with no offset written, its local time occurs twice or its instant is outside the years 1 to 9999 (LEX-12) |
+| `date_time.zone_resolution` | A literal's zone is absent from the selected provider's catalog; its written offset disagrees with the zone at the written instant; or, with no offset written, its instant is outside the years 1 to 9999 (LEX-12) |
 | `tenor.mixed_units` | A sum or a difference of a `tenor` of business days and one of months and days; see the core [scalar operator contract](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md) |
 | `convert.invalid` | A conversion fails under `invalid: .fail`, or a checked conversion's Err is raised, given where its value is expected (ERR-5, ERR-15); see the core [scalar operator contract](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md) |
 | `yield.negative_duration` | Both yield operands succeeded; delay is negative |
@@ -698,6 +698,10 @@ warning_annotation = "@", "suppress_warning", "(", STRING_LITERAL, ")" ;
   the table below rejects, at the string (`warning.unknown`):
   `@suppress_warning("node.no_activations")`. Suppression
   cannot hide source errors. `node.no_activation` is not an expected source/execution error code.
+  `@suppress_warning("date_time.offset_chosen")` acknowledges that warning for
+  the literals of that function, in the run's log too (LEX-12). Elsewhere,
+  writing the offset ends the warning, or for a skipped time, writing the
+  time taken.
   An expression statement that holds no call, assignment, or `return` at
   any depth has no effect, and its dropped value is a warning,
   `statement.no_effect`: `a + 1` on a line of its own. A call is not
@@ -705,6 +709,7 @@ warning_annotation = "@", "suppress_warning", "(", STRING_LITERAL, ")" ;
 
 | Warning code | Condition |
 | --- | --- |
+| `date_time.offset_chosen` | A `zoned_datetime` literal with no offset whose local time occurs twice, or does not occur, in its zone (LEX-12); the literal |
 | `name.hides_function` | A local, a parameter, or an iteration binding of a function type that takes the name of a function or an operator, which it hides in its scope (UNIT-12); the binding |
 | `name.hides_declaration` | A local, declared by `let`, `var`, `state`, `cache` or `inject`, that takes the name of a module declaration, one of the test scope among them, of a `use` of its file, or of the prelude, which it hides in its scope, where `name.hides_function` is not its warning (UNIT-12); the binding |
 | `node.no_activation` | The dormant-handler warning: `modified([])` in a node that injects neither `scheduler` nor `alarm`, or that uses the one it injects neither in `start` nor in a handler whose header subscribes to an input and has no `scheduled()` alone or as a top-level conjunct (TIME-3); the selector |
