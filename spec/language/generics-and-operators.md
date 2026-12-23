@@ -1711,8 +1711,9 @@ expression; group a constant expression that uses them as operand data.
      `result<T, error>` or `result<T?, error>` meets no request for a
      T; one that gives either result meets a request for `T?`, so a
      `result<i64?, error>` meets an `i64?`; and one that gives a T
-     meets a request for `T?` or `result<T, error>`. The request changes
-     no option (EXPR-12).
+     meets a request for `T?` or `result<T, error>`. One that gives
+     `T?` also meets a request for `result<T?, error>`. The request
+     changes no option (EXPR-12).
   4. Where the operator declares `result<T, error>` and the candidate
      guarantees its T (GEN-6), the candidate meets a request for the
      complete result: the call gives a success containing the
@@ -1790,7 +1791,7 @@ expression; group a constant expression that uses them as operand data.
   | Widened: to a `T?`; a delta's, to the delta of the nullable; a `tuple<delta<A>?, delta<B>?>`, to the `delta<tuple<A, B>>`; to a struct its type inherits from; to `any`. These five are the widenings R5 compares | TYPE-14, TYPE-16, TYPE-3, TYPE-8 |
   | Read: an ordinary `T?` as its T; an ordinary `result<T, error>` as its T or its `T?`; a read that is checked when it runs, in the form the parameter expects | ERR-12, ERR-15, ERR-14 |
   | Taken as a nullable: a connection of `result<T, error>` or of `result<T?, error>`, to a `T?`, T not nullable. No payload is read; R1 counts it with the reads | ERR-15 |
-  | Made a success: a connection of T, to a `result<T, error>`, T not nullable. This is none of the five widenings | ERR-15 |
+  | Made a success: a connection of T to a `result<T, error>`, or of `T?` to a `result<T?, error>`, T not nullable. Neither conversion is one of the five widenings | ERR-15 |
   | Wired into an `atomic`: in composition, an ordinary V, to an `atomic<V>`, as the constant it is. This is none of the five widenings | FN-3, TYPE-5 |
   | From its parameter's type: a literal, a constructor, an enum member written `.member`, or a tuple or a collection written out, which the expected type contextualizes. An integer literal so fits an `f64` (R3) | EXPR-5, EXPR-8, EXPR-9, TYPE-5, TYPE-7 |
   | In composition, a connection given to a value candidate, as lifting passes it: its value, an `atomic<S>` as its S, a window as the list it reads as | FN-6, FN-11, FN-12, TYPE-9, TYPE-11 |

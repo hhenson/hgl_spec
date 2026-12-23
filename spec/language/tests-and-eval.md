@@ -1,6 +1,7 @@
 # Tests and eval
 
-Status: a test's value code (TST-3), the eval rules, TST-5 to TST-9,
+Status: a test's value code (TST-3), trace comparison (TST-4),
+the eval rules, TST-5 to TST-9,
 what a `const fn` is given for a trace, TST-16, and integration tests,
 TST-17, are agreed, and so are which modules' tests are a run's cases
 and that a case an integration test owns goes with its test (TST-14).
@@ -95,6 +96,11 @@ is written, the run's (RUN-6).
   (TST-17), stands among the test's own statements and in no helper's
   body (RUN-3): a helper takes a trace such a statement made (TST-16)
   and writes no eval or run of its own.
+  A test may use either form of `assert` in its own statements,
+  including in nested control flow and in the block of `assert raises`
+  (TST-11). The declarations it begins with (TST-1) and the bodies of
+  functions, including helpers and anonymous functions, are outside
+  those statements. In any other block, `assert` rejects.
   An example that runs in a documentation comment is a named test
   as well (SDOC-9).
   Eval traces are test-local values. An eval of a target that has a result
@@ -103,12 +109,51 @@ is written, the run's (RUN-6).
   written out or another eval, and given to a `const fn` as an argument.
   It is not a temporal argument outside an eval, is stored in no field, and
   no function returns one.
-- **TST-4.** An assert requires an ordinary `bool`. Harness comparison is
-  intrinsic: compare presence, exact present data, and shape/length, a dense
-  trace's length after its trailing placeholders are dropped (TST-6);
-  overload candidates cannot change it. A mismatch identifies the first
-  differing cycle/time and expected/observed data. Approximate float
-  comparison is not implicit.
+- **TST-4.** An assert requires an ordinary `bool`. Trace comparison
+  is intrinsic. No candidate a program declares changes it, even for a
+  field of a recorded value. Two traces are equal when their lengths,
+  times, presence at each time and present data agree. Drop trailing
+  placeholders first (TST-6). A mismatch identifies the first differing
+  cycle or time and the expected and observed data.
+
+  Trace `==` and `!=` admit only the options `abs` and `rel`. Any other
+  name rejects there (`argument.unknown`), whatever a candidate of either
+  operator declares. With neither option, data compare exactly. Evaluate
+  each supplied option once in
+  written order (EXPR-10, EXPR-13) and check it even for empty traces.
+  Use the [Core numeric contract](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md)
+  (NUM-4, NUM-5, NUM-11) for the options and each pair of corresponding
+  numbers in the value or delta being checked (TST-5), at any depth.
+  All other data and the shape must agree exactly. That includes keys,
+  set membership, indices, sizes, a list delta's `size_modified` among
+  them (TYPE-16), and which entries a delta updates or removes.
+  A tolerance never changes a time or makes a record match `_`.
+  With the same options `!=` negates the whole comparison.
+
+Accepted illustration, complete module (TST-4). Conformance planned.
+
+```hgl
+module examples.trace_tolerance
+
+fn third(value: f64) -> f64 => value / 3.0
+
+test thirds {
+    let seen = eval third(value: [1.0, _, 2.0])
+    assert seen != [0.33, _, 0.67]
+    assert seen =={abs: 0.01} [0.33, _, 0.67]
+    assert seen !={rel: 1.0} [0.33, 0.0, 0.67]
+}
+```
+
+`third` gives a third and two thirds, which differ from 0.33 and 0.67 and
+are within 0.01 of them. In the last assertion every pair of numbers is
+within the tolerance, and the traces still differ: the written one has a
+record in the second cycle, where `seen` has none.
+
+Deliberate rejection, in place of the last assertion:
+`assert seen =={scale: 2.0} [1.0]`, whose `scale` is neither `abs` nor
+`rel` (`argument.unknown`). It rejects the same way in a module that
+declares a candidate of `==` with an option `scale`.
 
 ## Dense trace extent
 
@@ -649,6 +694,25 @@ never lifted. `assert twice(2) == 4` and
 option is temporal (core's OPS-9), rejects the same way. Both reject with
 `call.role`.
 
+Deliberate rejection, complete module, an assertion in a helper (TST-3).
+
+```hgl
+module examples.prices
+
+test lots {
+    const fn price(x: i64) -> i64 {
+        assert x > 0
+        x
+    }
+    if true { assert price(1) == 1 }
+}
+```
+
+The assertion in `price` rejects at source, even if the test never
+calls the helper. The assertion inside the `if` belongs to the test
+and is admitted. Removing `assert x > 0` leaves an accepted test that
+checks the price the helper returns. Conformance planned.
+
 Deliberate rejection, complete module, an eval in a function body (RUN-3):
 
 ```hgl
@@ -740,9 +804,12 @@ as an argument (TST-16).
   error belongs to the item that ends the file, and to no item when an
   unnamed context or text that fits no declaration ends it. Every other
   lexical or syntax error is the surviving source's (TST-14). Text that fits
-  no declaration, after an item on its line, is not inside the item, and
-  neither is a comment after a whole item, closed or not; comments after
-  an item that is itself cut short by the end of the file are. Every other
+  no declaration, after a whole item on its line, is not inside the item,
+  and neither is a comment after a whole item, closed or not; comments after
+  an item that is itself cut short by the end of the file are. After an item
+  that is not whole such text is inside it: the error at its first token is
+  the item's, for what is missing there, and that the rest fits no
+  declaration is no second error. Every other
   error that checking an owner alongside the surviving module reports is
   that case's, wherever it is located.
 - **TST-14.** Invalid metadata, ambiguous boundaries, or surviving-source errors
@@ -871,6 +938,24 @@ comment opened on a line of its own under `fn open() {`, the annotations
 would stand before that line, which is `open`'s too. After a whole item,
 as in `const A: i64 = 1 /* never closed`, the comment is not inside the
 item, and its error is the surviving source's (TST-14).
+
+Proposed/reviewed illustration, declaration fragment of a module, a wrong
+token where something is missing (TST-13):
+
+```text
+# expect-error(parse, "syntax.expected_token")
+fn f(x: i64) -> 5 => x
+
+# expect-error(parse, "syntax.expected_token")
+const LIMIT: i64 = )
+```
+
+The type of `f` is missing after `->`, and the value of `LIMIT` after `=`.
+Each error is reported at the token that stands there instead, and each
+item owns its error. That `=> x` fits no declaration is no second one. In
+`fn f(x: i64) i64 => x` the error at the second `i64` is `f`'s too, since a
+function needs a body there. In `operator g(x: i64) i64` it is the
+surviving source's (TST-14): `operator g(x: i64)` is whole.
 
 Accepted illustration, a module of two files that share a part name
 (TST-18, UNIT-1). One file:
