@@ -98,7 +98,8 @@ Local source/native declaration matching is defined in the native chapter.
   composition: the function is a graph. `state`, `cache`, `start`, `when`,
   `stop`, `yield`, or an `inject` of any capability but `global_state`
   classifies that complete body as runtime: the function is a node. A graph
-  may inject `global_state` (FN-9). Classification precedes phase
+  may inject `global_state` (FN-9). An anonymous function is never a node:
+  FN-17a says what its body is. Classification precedes phase
   checking, even if the trigger occurs in an invalid nested position. Generic
   selection, target choice, and optimizer decisions cannot change the role.
   A node's body is its `state`, `cache`, and `inject` declarations and then
@@ -450,7 +451,10 @@ Local source/native declaration matching is defined in the native chapter.
      (`pack.const`), and follow all fixed parameters (`pack.order`).
   5. A declaration has at most one positional pack and at most one named
      pack: a second of either kind rejects (`pack.duplicate`), since
-     nothing would say which of the two an argument is for.
+     nothing would say which of the two an argument is for. A positional
+     pack beside a pack declared for a function (FN-8b) rejects the same
+     way: every argument after that function is the function's own
+     (FN-18), so the positional pack could never be given.
   6. Cardinality and reflection follow the generic chapter (GEN-10c,
      GEN-17).
   7. A native value function's packs may borrow endpoints (FN-8a). A
@@ -1085,7 +1089,10 @@ Local source/native declaration matching is defined in the native chapter.
 
   1. An anonymous function given where `fn(...)` is expected has a body
      that is composed where the graph is built, as a graph's is, and may
-     call a temporal function.
+     call a temporal function. A node-only construct (FN-2) rejects there
+     (`node.in_composition`), a `yield` with its own code (SOURCE-1). The
+     function injects `global_state` and no other capability, as a graph
+     does (FN-9).
   2. Given where `const fn(...)` is expected its body is value code,
      and such a call rejects there (`call.role`).
   3. A value function given where `fn(...)` is expected is

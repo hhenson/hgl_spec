@@ -420,7 +420,7 @@ expression; group a constant expression that uses them as operand data.
   | A struct's application: every argument or none | `generic.argument_count` | GEN-2a |
   | A call: what decides a parameter, and in what order | `type.mismatch`, `sequence.context_type`; of an [operator](#terms), `operator.no_candidate` | GEN-2b |
   | A result that is a type parameter, in a nullable place | `generic.unresolved` | GEN-2c |
-  | The default of a generic value parameter | `requires.unmet`; of an operator, `operator.no_candidate` | GEN-2d |
+  | The default of a generic value parameter | `requires.unmet`, `generic.unresolved`, `generic.argument_constant`, `constant.failure`; of an operator, `operator.no_candidate` | GEN-2d |
   | A struct's constructor that writes no arguments | `type.mismatch` | GEN-2e |
 
   GEN-2a. **A struct's generic arguments.** An application of a generic
@@ -705,8 +705,12 @@ expression; group a constant expression that uses them as operand data.
      what is written, the place, the arguments and what `requires`
      binds, by an equality or a positive `any` (GEN-3, GEN-10), leave
      unresolved takes its default.
-  3. A default that names an earlier generic parameter is of what that
-     parameter takes.
+  3. A default that names another generic parameter, earlier or later,
+     is of what that parameter takes. A default that names its own
+     parameter gives no value, and neither do defaults that name one
+     another round a ring, of two or of more. A call or an application
+     that leaves such a parameter to its default rejects at the name of
+     the callee or of the struct (`generic.unresolved`, GEN-8).
   4. `requires` may then bind another parameter from the defaults.
      Where it does not hold of them, a function's call or a struct's
      application rejects (`requires.unmet`, GEN-3), and an operator's
@@ -714,8 +718,22 @@ expression; group a constant expression that uses them as operand data.
   5. So the order parameters are declared in never changes whether a
      call is admitted or what it resolves.
   6. A type parameter and a pack have none.
+  7. A default that names a generic parameter may fail for one call and
+     not for another. Where its evaluation fails, the call or the
+     application that takes it rejects at the name of the callee or of
+     the struct (`generic.argument_constant`, GEN-8c) where its value is
+     required: where a `requires` or a type that the call is fitted
+     against reads it, and where the candidate that takes it is
+     selected. Elsewhere it is not evaluated. An operator's candidate is
+     neither passed over nor selected for it: it is ranked as if the
+     default had a value.
+  8. A default that names no generic parameter has one value, whatever
+     a call or an application gives. Where its evaluation fails it
+     rejects at its expression, where it is declared, as a parameter's
+     default does (`constant.failure`, UNIT-8), whether anything takes
+     it or not. No call and no application reports it again.
 
-  Accepted illustration and deliberate rejection, complete module:
+  Accepted illustration and deliberate rejections, complete module:
 
   ```hgl
   module examples.generic_defaults
@@ -735,6 +753,32 @@ expression; group a constant expression that uses them as operand data.
       return both()
   }
 
+  const fn back<const a: i64 = 10 // b, const b: i64 = 5>() -> i64 => a
+
+  const fn ring<const a: i64 = b, const b: i64 = a>() -> i64 => a
+
+  const fn unbroken() -> i64 {
+      # expect-error(type, "generic.unresolved")
+      return ring()
+  }
+
+  const fn share<const parts: i64, const each_part: i64 = 100 // parts>() -> i64 => each_part
+
+  const fn nothing_to_share() -> i64 {
+      # expect-error(type, "generic.argument_constant")
+      return share<0>()
+  }
+
+  struct Split<const parts: i64 = 0, const each_part: i64 = 100 // parts> {
+      n: i64
+  }
+
+  # expect-error(type, "generic.argument_constant")
+  const fn first_part(s: Split) -> i64 => s.n
+
+  # expect-error(type, "constant.failure")
+  const fn always<const n: i64 = 10 // 0>() -> i64 => n
+
   const fn sized<T, const size: i64 = 3>(value: T) -> list<T, size> => [for i in 0..<size: value]
 
   operator window<T, const size: i64 = 3>(value: T) -> list<T, size>
@@ -751,6 +795,12 @@ expression; group a constant expression that uses them as operand data.
       assert linked(0) == 4
       assert pinned() == 3
       assert both<4>() == 4
+      assert back() == 2
+      assert back(b: 2) == 5
+      assert ring(a: 1) == 1
+      assert share<5>() == 20
+      let s = Split<4, 25>(n: 1)
+      assert s.n == 1
       let three = sized(1.0)
       assert three[2] == 1.0
       let five: list<f64, 5> = sized(1.0)
@@ -766,9 +816,19 @@ expression; group a constant expression that uses them as operand data.
   `n`, and its `requires` then binds `m` as 4. In `pinned()` the
   `requires` resolves `n` as 3, so its default is not taken. `both<4>()`
   writes `n`, and the `requires` binds `m`. `both()` takes both
-  defaults at once, 2 and 3, and its `requires` does not hold. The
-  places of `five` and `wide` say what `size` is before a default does,
-  of a function as of an operator.
+  defaults at once, 2 and 3, and its `requires` does not hold. In
+  `back()` the default of `a` names `b`, which is declared after it:
+  `a` is `10 // 5`, and `10 // 2` given `b: 2`. The defaults of `ring`
+  name each other, so `ring()` resolves neither, and `ring(a: 1)` gives
+  one, which the other takes. `share<5>()` takes the default
+  `100 // 5`. In `share<0>()` the default divides by zero, and the call
+  that takes it rejects. `Split`, named with no arguments in
+  `first_part`, takes both of its defaults, and the second divides by
+  zero: the application rejects at the struct's name. `Split<4, 25>`
+  writes both and takes no default. The default of `always` names no
+  parameter, so it rejects once, in its declaration. The places of
+  `five` and `wide` say what `size` is before a default does, of a
+  function as of an operator.
 
   GEN-2e. **A constructor that writes no arguments.** A constructor
   that writes none infers them: from the type expected, then from its
@@ -7414,7 +7474,11 @@ expression; group a constant expression that uses them as operand data.
      selected as any candidate is (GEN-5): a read that none
      [admits](#terms) rejects (`operator.no_candidate`). The language's
      own types keep the narrower codes of EXPR-7 (`type.mismatch`,
-     `member.unknown`, `tuple.index`).
+     `member.unknown`, `tuple.index`). So a member read of a language
+     type that has no members, as `xs.length` of a list or `n.foo` of an
+     `i64`, asks the program's candidates, a generic one among them, and
+     rejects with `member.unknown` where none admits it. The written
+     call with a constant name does the same (GEN-19b).
   6. A struct and an `error` have only their fields. Each of the six
      types with date or clock properties has only the members TYPE-2
      lists for it. No candidate a program declares, even a generic
@@ -7873,7 +7937,10 @@ expression; group a constant expression that uses them as operand data.
      an assignment that none [admits](#terms) rejects
      (`operator.no_candidate`).
      The language's own types keep the narrower codes of EXPR-3 and
-     EXPR-7. A struct's field is assigned by core's candidate alone,
+     EXPR-7: an assignment to a member of a language type that has none
+     asks the program's candidates of `setattr_`, and rejects with
+     `member.unknown` where none admits it. A struct's field is assigned
+     by core's candidate alone,
      as it is read (GEN-19, condition 6). An `error`'s fields and
      TYPE-2's properties are read-only (GEN-20b). No candidate of
      `setattr_` declared outside core's mandatory module (UNIT-11),
@@ -7968,7 +8035,7 @@ expression; group a constant expression that uses them as operand data.
   | Of an ordinary value: in a value function, a hook, a source's statements (SOURCE-1), a test, or [composition](#terms) where the place holds one | The [value candidate](#terms), the place its `var` |
   | Of a connection, in composition (EXPR-15) | The [temporal candidate](#terms), the place its `var`, rebound to the connection the candidate leaves it (GEN-21); no storage is created |
   | In `out`, in a `when` (TIME-7), of a shape EXPR-18 admits | The candidate whose first parameter is a `var` `endpoint<T>` (FN-15): the publication TIME-7 gives |
-  | A date or clock property (TYPE-2), a property of a capability, of a native type or of a `delta<T>`; a field of an `error`; `.value` and `.error` of a result or a capture; a part of `out` of a `ref` result | Rejects, as EXPR-3 and FN-16 have it (`binding.immutable`) |
+  | A date or clock property (TYPE-2), a property of a capability, of a native type or of a `delta<T>`; a field of an `error`; `.value` and `.error` of a result or a capture; a part of `out` of a `ref` result; in a `when`, a value that a window in `out` holds, at any depth, with any assignment operator | Rejects, as EXPR-3, FN-16 and TYPE-11 have it (`binding.immutable`). A window takes the value that arrives and nothing else. A place that is itself a window, as `out[0] = x` for a list of windows, takes that arrival, and a copy, `var held = out`, is assigned as any value is |
 
   Accepted illustration, complete module:
 

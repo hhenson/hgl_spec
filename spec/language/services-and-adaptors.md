@@ -911,7 +911,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
      binds in its body (UNIT-10, UNIT-12), and is given only where the
      adaptor is bound (SVC-11).
   2. Its body is composition, as a graph's is (FN-2, FN-9): a node-only
-     construct rejects there, and so does a `return`.
+     construct rejects there (`node.in_composition`), and so does a
+     `return`.
   3. In the body the name of a served service gives its read-only
      members, each a connection: `keys` for a `subscribe`, `requests`
      for a `request` (SVC-9), and for a `publish` the member that has

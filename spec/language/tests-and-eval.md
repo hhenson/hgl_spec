@@ -108,7 +108,12 @@ is written, the run's (RUN-6).
   trace is bound with `let`, compared with `==` or `!=` against a trace
   written out or another eval, and given to a `const fn` as an argument.
   It is not a temporal argument outside an eval, is stored in no field, and
-  no function returns one.
+  no function returns one. Nor is it an element or an entry of another
+  value, or the value of an `any`, of an `any?` or of the `any` that a
+  result holds: `[seen]`, `(seen, 1)`, `let k: any = seen`,
+  `let k: any? = seen` and `ok(seen)` for a `result<any, str>` reject as
+  a field does (`trace.escape`). A `var` declared with a trace rejects at
+  its name (`trace.variable`).
 - **TST-4.** An assert requires an ordinary `bool`. Trace comparison
   is intrinsic. No candidate a program declares changes it, even for a
   field of a recorded value. Two traces are equal when their lengths,
