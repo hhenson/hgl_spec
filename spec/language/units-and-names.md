@@ -225,8 +225,10 @@ admits one as a member name.
   the value a call gives a generic value parameter (GEN-8c) each take a
   const expression, a call
   of a value function among them, and each is the constant its value is.
-  None of these is such a place: a `switch` label (CTRL-12), a size
-  written in a type (TYPE-10, TYPE-11), and an application of a struct
+  None of these is such a place: a `switch` label (CTRL-12) and a size
+  written in a type (TYPE-10, TYPE-11), each of which admits a field or an
+  entry of a constant and an operator on constants, `WIDTH + 1`, and no
+  call, constructor or `if`; and an application of a struct
   (GEN-2a), in a type or before a constructor's arguments. A constant is
   referenced forward as any module declaration is (UNIT-6), and its value
   depends on no constant that depends on it (`constant.cycle`). That

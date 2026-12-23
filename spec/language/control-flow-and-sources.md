@@ -189,7 +189,8 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   `getattr_(quote, name)`, is the read of that field (GEN-19): where
   `name` is `"bid"` it needs what `quote.bid` needs (TIME-1, TIME-4). The
   form with two names binds every field's value, so it reads the struct
-  whole: it needs `all_valid(quote)` (TIME-1), and over a `ref` parameter
+  whole: it needs `all_valid(quote)` (TIME-1), or `valid(quote)` where
+  `quote` is an `atomic<Quote>`, and over a `ref` parameter
   it rejects (FN-16). In `start` both forms reject over an input or a
   child of one (`input.lifecycle`): `start` runs before any input has a
   value (TIME-5). One
@@ -1170,7 +1171,7 @@ an enum do, and neither `switch` needs a `default` (CTRL-6, CTRL-11).
 The labels of `size_of` are entries of a constant, and one is an operator
 on such an entry (CTRL-12). `case STEPS[9]:` there rejects, a label whose
 evaluation fails (`constant.failure`).
-`side` does the same over a connection. In `gate` the path that `open`
+`side` has the `switch` of `signed` over a connection. In `gate` the path that `open`
 selects ends in a `return` with no value: while `open` is true the
 result is not valid and nothing is published, and while it is false the
 result is `x` (CTRL-14). `only_first` gives `x` while `mode` is 1 and
@@ -1306,6 +1307,14 @@ fn sum_whole(quote: Quote) -> f64 {
     }
 }
 
+fn sum_atomic(quote: atomic<Quote>) -> f64 {
+    when valid(quote) {
+        var sum = 0.0
+        for name, value in quote { sum += value }
+        return sum
+    }
+}
+
 fn unguarded_field(quote: Quote) -> f64 {
     when valid(quote.bid) {
         var sum = 0.0
@@ -1332,6 +1341,7 @@ test field_loops {
     assert eval both(quote: [Quote(bid: 1.0, ask: 2.0)]) == [[1.0, 2.0]]
     assert eval sum_valid(quote: [delta<Quote>(bid: 1.0), delta<Quote>(ask: 2.0)]) == [1.0, 3.0]
     assert eval sum_whole(quote: [delta<Quote>(bid: 1.0), delta<Quote>(ask: 2.0)]) == [_, 3.0]
+    assert eval sum_atomic(quote: [Quote(bid: 1.0, ask: 2.0)]) == [3.0]
 }
 ```
 
@@ -1343,7 +1353,9 @@ the loop reads nothing of `quote` and needs no guard of it, and each pass
 tests and reads its own field: with `bid` published
 alone it gives 1.0, and 3.0 once `ask` has published. `sum_whole` binds
 every field's value, so it needs `all_valid(quote)`, and gives nothing in
-the first cycle. `unguarded_field` rejects: `valid(quote.bid)` proves
+the first cycle. `sum_atomic` binds them too: an atomic publishes whole,
+so `valid(quote)` is its guard, and `all_valid(quote)` there rejects
+(`endpoint.argument`, TIME-9). `unguarded_field` rejects: `valid(quote.bid)` proves
 `bid` alone, so the pass that reads `ask` has no guard, and the pass that
 reads `bid` has one. `unguarded_whole` rejects: the form with two names
 reads `quote` whole, and `valid(quote)` admits no whole read (TIME-1).
