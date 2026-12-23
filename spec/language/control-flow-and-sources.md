@@ -403,7 +403,7 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   program is compiled, the keys of a pack (GEN-17), the names of a
   struct's fields (CTRL-15), or a range whose bounds are compile-time
   constants (EXPR-16, GEN-8c), its name is a constant in each pass. Over a
-  range with a bound that is none, a local or a `const` parameter, its name
+  range with a bound that is not one, a local or a `const` parameter, its name
   is an ordinary value, and an `if` on it checks both branches. A loop over a
   connection of a fixed-size list binds a connection, which is none, and
   an `if` on it is the temporal `if` it ever was (CTRL-13). An `if` whose
@@ -425,7 +425,9 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   `key in arg_keys(Ps)`, an `if` checks both its branches, whatever its
   condition, a constant one that names a generic value parameter
   included (GEN-7, D1). A condition that is no constant expression
-  checks both branches, as any `if` does.
+  checks both branches, as any `if` does, and so does one that reads a
+  `zoned_datetime` written without an offset, or a constant computed from
+  one (LEX-12).
 - **CTRL-17.** A `for` evaluates the expression after `in` once, before
   the first pass, and its passes are over the value that gave: the
   elements, entries or fields it had then, each bound as it was then.

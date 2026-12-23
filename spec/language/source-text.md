@@ -234,13 +234,15 @@ tenor_unit = "Y" | "M" | "W" | "D" | "B" ;
   `generic.argument_constant`) or its default (GEN-2d, the same code), a
   `switch` label (CTRL-12, proposed: `switch.label_constant`), an enum's
   number (TYPE-7, `enum.value`), a tuple's index (EXPR-7, `tuple.index`), a
-  list's size (TYPE-10, `list.size`) or a window's size (TYPE-11,
-  `rolling_window.size_kind`). Where none is required, it is an ordinary
+  list's size (TYPE-10, `list.size`), a window's size (TYPE-11,
+  `rolling_window.size_kind`) or the `path` of an interface (SVC-3). Where
+  none is required, it is an ordinary
   value that is not known when compiling, as a `const` parameter is: an index
   outside a list fails where it is evaluated (EXPR-7), a `const` argument's
   failure is an execution failure (FN-1), and an `if` on it in an unrolled
   pass checks both its branches (CTRL-16). A `requires` whose answer needs
-  such a value does not hold (GEN-3). Such a value is not seen to be the same
+  such a value does not hold (GEN-3), unless a default gives the value, where
+  GEN-2d decides. Such a value is not seen to be the same
   as another key or member (EXPR-9), and a condition that reads it is a guard
   as the program runs (FN-20). A constant, or the default of a parameter or of
   a field, computed from it is worked out as the program runs, and a failure
