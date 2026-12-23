@@ -601,7 +601,10 @@ and the `...` of a `value_tuple_member` stand for.
   `signal` is a complete temporal input constraint with no readable payload:
   the whole type of a function's temporal parameter, or of its positional
   pack, `ticks: ...signal`. It is not a result, nested shape, field, const
-  value, local's annotation, or anonymous function's parameter. A `signal`
+  value, local's annotation, or anonymous function's parameter. A `let`
+  that writes no type annotates nothing and may hold one: the endpoint
+  in a hook, which `valid` and `modified` take (ERR-14), and the
+  connection in a graph. A `signal`
   input may be given on as the argument of another `signal` parameter,
   directly or as the value of an `if` in composition whose branches each
   give one, or whose one branch does where it has no `else` (CTRL-3,
