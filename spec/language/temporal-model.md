@@ -52,7 +52,8 @@ chapter.
   read names its child when the program is compiled, at a constant index
   or key, or a field, one that is not admitted rejects (`payload.unguarded`).
   Elsewhere, `parts[i]`, it is checked when it runs: a child that is not
-  valid fails it (`value.unset_read`), or gives an `err` where its place
+  valid, but for an optional one that `all_valid` of its parent admits
+  (TIME-9), fails it (`value.unset_read`), or gives an `err` where its place
   takes a `result` and null where it takes a `T?` (ERR-14). An entry of
   a dictionary and a position of an unsized list are checked when they
   run at a constant key or index too, where `all_valid` of the parent is
@@ -557,10 +558,14 @@ chapter.
   TYPE-4 makes optional, is not asked. For a list of lists, each contained
   list is present and has a valid element or is a published empty list.
   It is true of a valid one that has no child. `all_valid` of one that
-  is not valid is false. Read as the child under `all_valid`,
-  `order.note`, an optional child that is not valid is null, as it is in
-  the whole value. A window is valid and all valid as TYPE-11
-  has it.
+  is not valid is false. Read as the child under `all_valid`, an optional
+  child that is not valid and that the whole value keeps, a field,
+  `order.note`, or a position the parent holds, `parts[1]` or `parts[i]`,
+  is null, as it is in the whole value. An entry of a dictionary that is
+  not valid is left out of the whole value (TIME-1), and a position past
+  the end of an unsized list is not in it: a read of either is a read of a
+  child that is not valid (ERR-14), whatever the child's type. A window is
+  valid and all valid as TYPE-11 has it.
   The nullable of a type with children that holds a published null
   (TYPE-9) is valid and all valid, though no child of it is valid: read
   whole, it is that null. A value required of a child of it (ERR-14),

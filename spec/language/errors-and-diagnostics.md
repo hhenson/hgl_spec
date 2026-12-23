@@ -159,7 +159,8 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   `is_ok(quote)` proves nothing of `held.value`. `var held = book`, and a
   `let` that writes a type, read `book` whole. Where a value is required
   and the read is checked when it runs (TIME-1), it is a read that can
-  fail: it gives the child's value, or, for a child that is not valid,
+  fail: it gives the child's value, which is null for an optional child
+  that TIME-9 reads as null, or, for any other child that is not valid,
   the failure of an `error` whose code is `value.unset_read`, and it
   takes its form from the place that requires it as a call that gives
   `result<T, error>` does (ERR-15), T the child's type. Where the place
@@ -171,8 +172,9 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   `when` the node fails, as a raised failure makes it (ERR-5). An entry
   at a constant key, or a position of an unsized list at a constant
   index, that `all_valid` of its parent admits is such a read (TIME-1):
-  under `all_valid(book)`, `book["a"]` for a key the book has not gives
-  the `err`, the null or the failure, as `book[key]` does. A read of a
+  under `all_valid(book)`, `book["a"]` for a key the book has not, or
+  whose entry is not valid, gives the `err`, the null or the failure, as
+  `book[key]` does. A read of a
   struct, a tuple or a fixed list whole that is checked when it runs,
   `rows[i]`, takes its form the same way, for one that is not all valid
   (TIME-1), though a field or a position of it is valid, and so does a
@@ -804,8 +806,15 @@ fn checked_keyed(book: dict<str, f64>) -> result<f64, error> {
     when all_valid(book) { return book["a"] }
 }
 
+fn entry(d: dict<str, i64?>) -> i64? {
+    when all_valid(d) {
+        if valid(d["b"]) { return d["b"] }
+    }
+}
+
 test child_reads {
     assert eval keyed(book: [["b": 1.0], ["a": 2.0]]) == [null, 2.0]
+    assert eval entry(d: [["a": 1], ["b": null], ["b": 2]]) == [_, null, 2]
 }
 ```
 
@@ -818,7 +827,14 @@ admits the entries `book` holds, and cannot show that `"a"` is among them:
 while the book holds `"b"` alone, `keyed` publishes null, `checked_keyed`
 an `err` coded `value.unset_read`, and the same read for an `f64` result
 fails its node with that code. Under `when valid(book["a"])` the read is
-guarded and is checked no further. Conformance planned.
+guarded and is checked no further.
+
+In `entry` the child's type is itself nullable. While `d` has no `"b"`, or
+its entry is not valid, as after a mapped child's `invalidate(out)`,
+`valid(d["b"])` is false and `entry` is silent. It publishes the null that
+is published to the entry. Without that guard, `return d["b"]` fails its
+node with `value.unset_read`: the result is the child's own type, and a
+null there would be a published one (TIME-9, ERR-15). Conformance planned.
 
 Accepted illustration, complete module, a `let` that holds an endpoint
 (ERR-14, FN-16, TYPE-12):
