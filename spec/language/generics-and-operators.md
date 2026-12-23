@@ -1855,7 +1855,7 @@ expression; group a constant expression that uses them as operand data.
   | Made a success: a connection of T to a `result<T, error>`, or of `T?` to a `result<T?, error>`, T not nullable. Neither conversion is one of the five widenings | ERR-15 |
   | Wired into an `atomic`: in composition, an ordinary V, to an `atomic<V>`, as the constant it is. This is none of the five widenings | FN-3, TYPE-5 |
   | From its parameter's type: a literal, a constructor, an enum member written `.member`, or a tuple or a collection written out, which the expected type contextualizes. An integer literal so fits an `f64` (R3) | EXPR-5, EXPR-8, EXPR-9, TYPE-5, TYPE-7 |
-  | In composition, a connection given to a value candidate, as lifting passes it: its value, an `atomic<S>` as its S, a window as the list it reads as | FN-6, FN-11, FN-12, TYPE-9, TYPE-11 |
+  | In composition, a connection given to a value candidate, as lifting passes it: its value, an `atomic<S>` as its S and a window as the list it reads as, each at any depth of its type but inside the argument of a `delta`, so that a `dict<str, atomic<Order>>` fits a `dict<str, Order>`. A type parameter the argument decides is decided from the value passed: T of a `dict<str, T>` is `Order` there | FN-6, FN-11, FN-12, TYPE-9, TYPE-11, GEN-2b |
 
   A declared unsized list keeps what it takes where the parameter's
   type puts it in a `?` (TYPE-15). A `list<i64, 2>` is widened to a
@@ -2944,7 +2944,11 @@ expression; group a constant expression that uses them as operand data.
   3. Two candidates are of the same parameter types where, bound for the
      call, each parameter the operator declares has the same type in
      both: a parameter the call omits and a pack the call leaves empty
-     included, a pack with its element types and cardinality.
+     included, a pack with its element types and cardinality. A
+     temporal candidate's parameter is compared as the value lifting
+     passes for it (FN-12): `Order` beside `atomic<Order>`, `list<f64>`
+     beside `rolling_window<f64, 5>`, and `dict<str, Order>` beside
+     `dict<str, atomic<Order>>` are the same parameter type.
   4. An option only one of them declares (GEN-6) is no parameter of the
      operator and does not make them differ where the call does not
      give it. A call that gives it admits only the candidates that
@@ -2998,6 +3002,12 @@ expression; group a constant expression that uses them as operand data.
   are of the same parameter types, and the temporal one is selected.
   `marked{upper: true}(count)` gives an option the value candidate alone
   declares: A3 admits it alone, and it is lifted (condition 4).
+  Accepted fragment, bounded (condition 3): with the candidates
+  `impl const fn held(o: Order) -> i64` and
+  `impl fn held(o: atomic<Order>) -> i64` of an
+  `operator held<T>(o: T) -> i64`, the two are of the same parameter
+  type, and `held(o)` for a connection `o: atomic<Order>` selects the
+  temporal candidate, which it matches directly. Conformance planned.
 - **GEN-6.** An [operator](#terms) is a contract: it declares the
   parameters and the result that every [candidate](#terms) takes and
   gives. This rule says how closely a candidate must match its operator,

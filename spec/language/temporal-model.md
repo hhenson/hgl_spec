@@ -82,7 +82,8 @@ chapter.
   its `valid` and no more. A dictionary read whole holds the entries that
   have a value: a key whose entry is not valid is left out. An entry that
   is valid and not all valid, a struct, a tuple or a fixed list with a
-  part that has no value, is not left out: the read of the dictionary
+  part that has no value, or a window that holds less than its minimum
+  (TYPE-11), is not left out: the read of the dictionary
   whole fails as the read of that entry whole does (`value.unset_read`),
   or gives the form its place takes (ERR-14). A position of an
   unsized list that holds no value, a gap or one removed (TYPE-16), reads

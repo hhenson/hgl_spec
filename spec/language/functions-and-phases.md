@@ -818,6 +818,29 @@ Local source/native declaration matching is defined in the native chapter.
   are passed where FN-11 supplies them, and an optional child that is
   not valid is passed as null. Unchanged
   inputs supply retained values; they need not publish together.
+  The value passed is an ordinary value (TYPE-12): at any depth of the
+  argument's type but inside the argument of a `delta`, an `atomic<S>`
+  is passed as its S, and a `rolling_window<V, Max, Min>` as the
+  `list<V>` of the values it holds, oldest first (TYPE-9, TYPE-11). So
+  a connection of `dict<str, atomic<Order>>` is given to a value
+  function that takes a `dict<str, Order>`, a
+  `tuple<i64, atomic<Order>>` to one that takes a `tuple<i64, Order>`,
+  a `Box<atomic<Order>>` to one that takes a
+  `Box<Order>`, and a `dict<str, rolling_window<f64, 5>>` to one that
+  takes a `dict<str, list<f64>>`. The argument of a `delta` is passed
+  as it is written, since `delta<atomic<Order>>` and `delta<Order>` are
+  two types: where a `struct Both<T>` has a field `change: delta<T>`
+  beside its `value: T`, a `Both<atomic<Order>>` is no `Both<Order>`,
+  and a value function that takes a `Both<Order>` does not take it
+  (`type.mismatch`). An `atomic` inside is one child, valid or not, and
+  is passed as any child is: an entry of a dictionary that is not valid
+  is left out (TIME-1). A window inside holds the helper
+  back while it is valid and not all valid (FN-11). This is the value
+  the connection holds, which a hook reads and writes whole as the
+  same type (TYPE-9), and no fit of one connection for another: a
+  temporal parameter of `dict<str, Order>` does not take a connection
+  of `dict<str, atomic<Order>>` (`type.mismatch`), and as connections
+  the arguments of a type stay distinct (TYPE-3).
 - **FN-13.** Each invocation observes a stable ordinary argument value or an
   admitted read-only view. Retained results must remain independent of later
   temporal changes. Lifting does not turn a borrowed view into an owned value
@@ -1163,7 +1186,10 @@ Local source/native declaration matching is defined in the native chapter.
   them.
 
   1. The function given has the function type's parameter types, in
-     order, and its result type.
+     order, and its result type. A value function lifted there
+     (FN-17a, condition 3) has each parameter's type as lifting passes
+     it (FN-12): a `const fn(book: dict<str, Order>) -> i64` fits
+     `fn(dict<str, atomic<Order>>) -> i64`.
   2. Where it writes a parameter's name,
      `fn(key: str, value: f64) -> f64`, the function given has a
      parameter of that name at that position; where it writes none,
@@ -2685,6 +2711,67 @@ its third is given the dictionary as it then is, `"a"` with the `ask`
 of the second. Both fields of `Sided` are optional, so one with either
 field is all valid: `early` is invoked in its first cycle, with `bid`
 null (FN-12). Conformance planned.
+
+Accepted declaration fragments, bounded (FN-12, FN-17b, TYPE-9), an
+`atomic` and a window inside the type of a lifted argument, and of a
+value a hook reads and writes whole:
+
+```hgl
+struct Order {
+    id: i64
+    qty: i64
+}
+
+struct Box<T> {
+    value: T
+}
+
+const fn qty_a(book: dict<str, Order>) -> i64 => book["a"].qty
+const fn second(pair: tuple<i64, Order>) -> i64 => pair[1].qty
+const fn boxed(box: Box<Order>) -> i64 => box.value.qty
+const fn newest(recent: dict<str, list<f64>>) -> f64 => recent["a"][1]
+
+fn first(book: dict<str, atomic<Order>>) -> i64 => qty_a(book)
+fn in_pair(pair: tuple<i64, atomic<Order>>) -> i64 => second(pair)
+fn in_box(box: Box<atomic<Order>>) -> i64 => boxed(box)
+fn latest(recent: dict<str, rolling_window<f64, 2>>) -> f64 => newest(recent)
+
+fn applied(f: fn(dict<str, atomic<Order>>) -> i64, book: dict<str, atomic<Order>>) -> i64 => f(book)
+fn through(book: dict<str, atomic<Order>>) -> i64 => applied(qty_a, book)
+
+fn kept(book: dict<str, atomic<Order>>) -> dict<str, atomic<Order>> {
+    when {
+        var held: dict<str, Order> = book
+        return held
+    }
+}
+```
+
+Each row is an `eval` of one of them, a cell to a cycle:
+
+| Program | Given | Publishes |
+| --- | --- | --- |
+| `first`, and `through` | `book`, a `delta<dict<str, atomic<Order>>>` a cycle, with `updated` in turn `["a": Order(id: 1, qty: 5)]` and `["b": Order(id: 2, qty: 7)]` | `[5, 5]` |
+| `latest` | `recent`, a `delta<dict<str, rolling_window<f64, 2>>>` a cycle, with `updated` in turn `["a": 1.0]`, `["a": 2.0]` and `["a": 3.0]` | `[_, 2.0, 3.0]` |
+
+`qty_a` takes a `dict<str, Order>`, and `first` gives it a connection
+of `dict<str, atomic<Order>>`: each entry is passed as its `Order`. So
+it is for a tuple's position in `in_pair` and for the field of a
+generic struct in `in_box`, whose `Box<atomic<Order>>` is passed as a
+`Box<Order>`. `latest` passes each window as the list of what it holds:
+in its first cycle the window at `"a"` is valid and not all valid, and
+the helper is not invoked (FN-11). `through` gives `qty_a` where
+`fn(dict<str, atomic<Order>>) -> i64` is expected, and it is lifted
+there (FN-17b). In its hook `kept` reads `book` whole into a local
+that writes `dict<str, Order>`, and returns that local to its result
+of `dict<str, atomic<Order>>`: the value is one type, read or written
+(TYPE-9). Deliberate rejections, each `type.mismatch`: for a temporal
+`fn taken(book: dict<str, Order>) -> i64`, `taken(book)` with that
+`book`, since no connection is given for another; and, for a
+`struct Both<T>` with the fields `value: T` and `change: delta<T>`,
+`both_qty(both)` with a `both: Both<atomic<Order>>` and a
+`const fn both_qty(both: Both<Order>) -> i64`, since the argument of
+a `delta` is passed as it is written. Conformance planned.
 
 Accepted FN-12 aggregate illustration, with a temporal unsized list supplied
 to this value helper:

@@ -408,6 +408,15 @@ and the `...` of a `value_tuple_member` stand for.
   non-composite S, `atomic<S>` normalizes to S before matching, recursively.
   A nullable is composite where its V is: `atomic<i64?>` normalizes to
   `i64?`, and `atomic<list<i64>?>` is kept.
+  The value a connection holds is an ordinary value (TYPE-12): read
+  whole or written whole in a hook, or passed to a lifted helper
+  (FN-12), an `atomic<S>` at any depth of its type but inside the
+  argument of a `delta` is its S, so the value of a
+  `dict<str, atomic<Order>>` is a `dict<str, Order>`. A hook's result
+  of that type, given by `return` or written whole to `out`, a field
+  of that type in a struct the hook builds, and a local that writes
+  either type each take a `dict<str, Order>`. The two types stay
+  distinct as connections.
   A temporal `V?` of a composite V has V's temporal form, and may hold a
   null in place of a V: `Quote?` has the children `bid` and `ask`, each valid on
   its own, and publishes a `delta<Quote>` as a `Quote` does (TYPE-16),
@@ -533,7 +542,11 @@ and the `...` of a `value_tuple_member` stand for.
   arrival or at a sample that holds the minimum. A window of a duration
   may stop being all valid at an exit. A window's value, read
   in a hook or given to a lifted helper (FN-12), is a `list<V>` of the
-  values held, oldest first.
+  values held, oldest first. So is that of a window inside a value so
+  read or given, at any depth but inside the argument of a `delta`: a
+  `dict<str, rolling_window<f64, 5>>` is read as a
+  `dict<str, list<f64>>`. A window is only read so: no list is written
+  to one (TIME-7), and `ref` stands on none (FN-16).
   A read of it before the window is `all_valid` fails with
   `value.unset_read`, or gives an `err` of an `error` with that code where
   its place takes a `result<list<V>, error>`, as a child's read checked
