@@ -292,7 +292,7 @@ expression; group a constant expression that uses them as operand data.
      of a constructor; then a call's arguments in declared order, or a
      constructor's fields. What a `requires` binds and a default are as
      GEN-2 has them.
-  2. One later argument changes what an earlier argument decided: an
+  2. One later argument or field changes what an earlier one decided: an
      abstract struct that the type decided inherits from
      [widens](#terms) the parameter to it. What the call writes, or
      its place expects, is not widened (GEN-2).
@@ -1133,11 +1133,12 @@ expression; group a constant expression that uses them as operand data.
      - Where no binding that is offered lets every conjunct hold, the
        `requires` does not hold, with the outcomes of GEN-3,
        condition 3.
-     - Where every conjunct holds with more than one binding, an `any`
-       takes the first of them in its own order (GEN-10b). Two
-       `any`s that would so take different ones leave unresolved each
-       generic the two differ in, no order of conjuncts deciding
-       between them, and a call that writes the generic settles it.
+     - Where every conjunct holds with more than one binding, the call
+       takes the one that is first for every `any`, each by its own
+       order (GEN-10b, condition 5). Where no binding is first for
+       every `any`, the generics the `any`s bind are left unresolved,
+       no order of conjuncts deciding between them, and a call that
+       writes the generic settles it.
      - A generic the call needs that is still unresolved at the fixed
        point, nothing having bound it, rejects (`generic.unresolved`,
        GEN-2).
@@ -2615,10 +2616,11 @@ expression; group a constant expression that uses them as operand data.
   6. An argument that takes its type from its parameter is compared so
      too (GEN-5d): an integer literal, an enum member written `.member`,
      and an `if` or a block with one in it. A parameter of its type
-     takes it as the type it is, and a parameter that is that type's
-     `T?`, or `any`, widens it: `.red` selects a `Color` candidate
-     before a `Color?` one, as `1` selects an `i64` one before an
-     `i64?` one.
+     takes it as the type it is. A parameter that is that type's `T?`
+     widens it, and so does `any` where it admits the argument, which
+     it does not for a `.member` (TYPE-7): `.red` selects a `Color`
+     candidate before a `Color?` one, as `1` selects an `i64` one
+     before an `i64?` one.
 
   Accepted illustration, complete module:
 
@@ -3748,10 +3750,10 @@ expression; group a constant expression that uses them as operand data.
      - A candidate takes every generic argument, and every function,
        they admit
      - A [named operator requirement](#terms) states the call (GEN-16)
-     - Under a membership of a type parameter each listed type has one,
-       and under a membership of a value parameter given as an option
-       each listed value has one that [admits](#terms) it (GEN-3,
-       GEN-6), a listed type or value being one that the rest of the
+     - Under a membership of a type parameter (or an equality with one
+       type, GEN-7d) each listed type has one, and under a membership
+       of a value parameter given as an option each listed value has
+       one that [admits](#terms) it (GEN-3, GEN-6), a listed type or value being one that the rest of the
        `requires` does not rule out (GEN-3b)
      - In a loop over the fields of a struct, an `each` holds of the
        field's type (GEN-10)
@@ -4933,11 +4935,15 @@ expression; group a constant expression that uses them as operand data.
   4. Where the generic is resolved already, by what the call writes, its
      place, or an argument before (GEN-2), the `any` tests with it and
      binds nothing.
-  5. Where the `requires` binds more than one generic, what an `any`
-     takes is one type for each of them together (GEN-3c, condition 3):
-     the first, in its own order, with which every conjunct holds. Two
-     `any`s that so take different ones leave them unresolved, though
-     the body of each names another generic.
+  5. Where the `requires` binds more than one generic, a binding is one
+     type for each of them together (GEN-3c, condition 3). An `any`
+     ranks the bindings with which every conjunct holds by the first
+     element, and then the first alternative, that fits with each.
+     Those that differ only in a generic its body does not name are
+     level, and can be first together. The call takes the binding that
+     is first for every `any`. Where there is none, the `any`s take
+     different ones, and the generics they bind are left unresolved,
+     though the body of each names another generic.
 
   Accepted illustration, complete module:
 
@@ -5006,7 +5012,10 @@ expression; group a constant expression that uses them as operand data.
   `i64`, and `K == J` does not hold. `joined<str>(names, sizes, wholes, texts)`
   is accepted, K being written and J `str` with it, and so is
   `joined(names, sizes, texts, wholes)`, where both take the pair with
-  `str`.
+  `str`. Written without `&& K == J`, the function accepts
+  `joined(names, sizes, wholes, texts)`, with K `str` and J `i64`: both
+  pairs with K `str` are first for the first `any`, both with J `i64`
+  for the second, and the pair of `str` and `i64` is first for both.
   Bounded fragments, with `As` the arguments and `Ps` the parameters of
   a function given (GEN-17):
   `any arg in arg_keys(As) { As[arg] == dict<K, Ps[arg]> }` holds where
