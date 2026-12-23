@@ -8480,8 +8480,9 @@ expression; group a constant expression that uses them as operand data.
      (`binding.immutable`). Each rejects the same way where it is
      given to a `var` parameter.
   6. This detail is of a place that holds an ordinary value: a `var`,
-     a `state` or a `cache`, or a place inside one (EXPR-3). GEN-21
-     gives a place in a connection.
+     a `state` or a `cache`, or a place inside one (EXPR-3). GEN-21c
+     gives a place in a connection: one in a connection of a `T?` is
+     assigned too, and a null fails nothing there.
 
   Accepted illustration, complete module:
 
@@ -8794,6 +8795,20 @@ expression; group a constant expression that uses them as operand data.
   6. The candidate gives no result, as its operator declares none
      (GEN-6, GEN-20): one that declares a result rejects where it is
      declared (`impl.result`, GEN-6).
+  7. A place in a connection of a `T?` is assigned as one in a
+     connection of the T is. An assignment into a field of a
+     connection of the `T?` of a struct, or into an element, an entry
+     or a position of one of the `T?` of a list, a dictionary or a
+     tuple, is the assignment into the T: `next.bid = price` for a
+     connection `next` of `Quote?`. It binds core's temporal candidate
+     for the T, whatever candidates are declared (GEN-20g,
+     condition 1), and the place is rebound to a connection of the
+     `T?`. Nothing is read through the nullable, as nothing is where a
+     child is selected through one (GEN-19e, TIME-9): no cycle fails
+     with `value.null`, where value code fails (GEN-20g, condition 2),
+     and the place of such an assignment is no place that expects a
+     connection of T (ERR-12). GEN-21g says what the place holds where
+     the original holds a null.
 
   Accepted illustration, a fragment; the parameter names of `setitem_`
   are proposed (GEN-27). Conformance planned:
@@ -8817,6 +8832,38 @@ expression; group a constant expression that uses them as operand data.
   the body ends; `track` is as it was. Deliberate rejection:
   `impl fn setitem_(var container: Track, key: i64, value: f64) -> Track`,
   a result its operator does not declare (`impl.result`).
+
+  Accepted illustration of condition 7, complete module:
+
+  ```hgl
+  module examples.composition_through
+
+  struct Quote {
+      bid: f64
+      ask: f64
+  }
+
+  fn rebid_through(price: f64, quote: Quote?) -> Quote? {
+      var next = quote
+      next.bid = price
+      return next
+  }
+
+  fn bid_through(price: f64, quote: Quote?) -> f64 => rebid_through(price, quote).bid
+
+  test writes_through {
+      assert eval rebid_through(price: [5.0], quote: [Quote(bid: 1.0, ask: 3.0)]) == [Quote(bid: 5.0, ask: 3.0)]
+      assert eval bid_through(price: [5.0], quote: [null]) == [5.0]
+      assert eval rebid_through(price: [], quote: [null]) == [null]
+  }
+  ```
+
+  `next.bid = price` is `setattr_(next, "bid", price)`, as it is for a
+  connection of `Quote`: nothing is read through the nullable, and a
+  null that `quote` holds fails nothing. Under that null `next` has
+  `bid` from `price` and holds no null, so `bid_through` gives 5.0.
+  With `price` not valid as well, `next` holds the null (GEN-21g,
+  condition 5).
 
   GEN-21d. **What a temporal write candidate is.** A temporal candidate
   of `setitem_` or `setattr_` is a graph, the one temporal function that
@@ -9001,6 +9048,19 @@ expression; group a constant expression that uses them as operand data.
      the list has not adds (GEN-21e, condition 5).
   4. A candidate a program declares leaves its `var` what its body does
      (GEN-21c).
+  5. Core's IDX-7 gives the write into a connection of a `T?`
+     (GEN-21c, condition 7). A null that the original holds is no
+     payload, as a V published after a null is applied as to a V that
+     is not valid (TYPE-9). The place is what the original and the
+     value assigned hold in the cycle, and holds nothing over from an
+     earlier one. It holds a null exactly while the original holds one
+     and the child written is not valid: a valid value written under a
+     null leaves that child alone valid, and no null. A list or a
+     dictionary that holds a null is written as one that has published
+     none. While a key or an index that is a connection is not valid
+     nothing is written, and the place holds what the original does,
+     its null too. An index outside a `list<V, N>?` fails as one
+     outside a `list<V, N>` does.
 
   Accepted illustration, a fragment; the option's name and values are
   proposed (GEN-26). Conformance planned:
@@ -9039,8 +9099,21 @@ expression; group a constant expression that uses them as operand data.
   `value.index_out_of_range`. With `at` ticking 5 and then 3, either
   gives six positions and then four. `rebid` gives nothing until `quote`
   and `price` are valid: a `Quote` is not constructed from `bid` alone.
-  Core's chapter carries the full contract and the remaining
-  observations.
+  In GEN-21c's `rebid_through`, where `quote` is a connection of
+  `Quote?`, `next` holds in each cycle (condition 5):
+
+  | `quote` holds | `price` holds | `next` holds |
+  | --- | --- | --- |
+  | `Quote(bid: 1.0, ask: 3.0)` | 5.0 | `bid` 5.0 and `ask` 3.0 |
+  | `Quote(bid: 1.0, ask: 3.0)` | Not valid | `ask` 3.0 alone |
+  | A null | 5.0 | `bid` 5.0 alone, and no null |
+  | A null | Not valid | The null |
+  | Not valid | 5.0 | `bid` 5.0 alone |
+  | Not valid | Not valid | Not valid |
+
+  So a null that `quote` publishes while `price` holds 5.0 leaves `bid`
+  alone valid. Core's chapter carries the full contract and the
+  remaining observations.
 - **GEN-22.** Proposed: the rejection of a candidate that declares a
   fixed parameter where its operator declares a pack (GEN-6a,
   condition 1) has the code `impl.pack`, in the category `operator`.

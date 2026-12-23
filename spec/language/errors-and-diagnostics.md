@@ -1304,7 +1304,11 @@ executable conformance is planned.
   same way (GEN-20g). A connection of `T?` is not read so: it rejects at each place
   of ERR-15 that expects a connection of T, though no null would ever be
   published. A structural child selected through a nullable is a
-  connection of its own, and no such place (ERR-15, TIME-9). An immutable
+  connection of its own, and no such place (ERR-15, TIME-9). Nor is the
+  place of an assignment into such a child, `next.bid = price` for a
+  connection `next` of `Quote?`: the child is none, and nothing is read
+  (GEN-21c).
+  An immutable
   nullable parameter or local may be tested directly against null: that
   same binding is a T on paths proving a non-null value, including after
   a terminating null branch. Its read there does not fail, and it is given
