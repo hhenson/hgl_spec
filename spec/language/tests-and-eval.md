@@ -116,8 +116,10 @@ is written, the run's (RUN-6).
   placeholders first (TST-6). A mismatch identifies the first differing
   cycle or time and the expected and observed data.
 
-  Trace `==` and `!=` admit only the options `abs` and `rel`. With
-  neither, data compare exactly. Evaluate each supplied option once in
+  Trace `==` and `!=` admit only the options `abs` and `rel`. Any other
+  name rejects there (`argument.unknown`), whatever a candidate of either
+  operator declares. With neither option, data compare exactly. Evaluate
+  each supplied option once in
   written order (EXPR-10, EXPR-13) and check it even for empty traces.
   Use the [Core numeric contract](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md)
   (NUM-4, NUM-5, NUM-11) for the options and each pair of corresponding
@@ -147,6 +149,11 @@ test thirds {
 are within 0.01 of them. In the last assertion every pair of numbers is
 within the tolerance, and the traces still differ: the written one has a
 record in the second cycle, where `seen` has none.
+
+Deliberate rejection, in place of the last assertion:
+`assert seen =={scale: 2.0} [1.0]`, whose `scale` is neither `abs` nor
+`rel` (`argument.unknown`). It rejects the same way in a module that
+declares a candidate of `==` with an option `scale`.
 
 ## Dense trace extent
 
