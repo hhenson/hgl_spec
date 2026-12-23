@@ -83,11 +83,19 @@ Local source/native declaration matching is defined in the native chapter.
   It is not inherently pure or compile-time-only. Parameter-level `const`
   instead fixes configuration: a `const` parameter takes what is fixed when
   the graph is built. In composition that is any ordinary value. In a hook
-  and in a value function it is a constant expression: of literals, enum
-  members, constants (UNIT-13), generic value parameters, and the enclosing
-  function's own `const` parameters. These expressions admit a field of,
-  or an entry at a constant index of, a constant, a generic value parameter,
-  an enclosing `const` parameter, or another read admitted by this rule.
+  and in a value function it is a constant expression: a const expression
+  as UNIT-13 has it, which here may also read generic value parameters and
+  the enclosing function's own `const` parameters. So it is of literals,
+  enum members, constants (UNIT-13) and those parameters, and of
+  constructors, calls of value functions and operators, and an `if`, on
+  those: `pick(double(WIDTH))` for a constant `WIDTH`. These expressions admit a
+  field of, or an entry at a constant index of, a constant, a generic value
+  parameter, an enclosing `const` parameter, or another read admitted by
+  this rule. One that reads no parameter is evaluated as a constant's
+  expression is, and a failure in evaluating it rejects as a constant's
+  does (`constant.failure`, ERR-9). One that reads a `const` parameter of
+  the enclosing function is evaluated where the function runs, for each
+  call, and fails there as any expression does.
   A temporal `fn` has temporal non-const parameters and a temporal result;
   an omitted result arrow means outputless.
   A parameter that takes a function is neither temporal nor `const`, in a
@@ -2111,24 +2119,51 @@ struct Settings {
 }
 
 const SETTINGS: Settings = Settings(pattern: "x", width: 3)
+const WIDTH: i64 = 2
 const fn take(const p: str) -> str => p
+const fn pick(const n: i64) -> i64 => n
+const fn width_of(const s: Settings) -> i64 => s.width
+const fn double(x: i64) -> i64 => x * 2
 
 const fn from_parameter(const settings: Settings) -> str => take(settings.pattern)
 const fn from_pair(const pair: tuple<str, i64>) -> str => take(pair[0])
 const fn from_constant() -> str => take(SETTINGS.pattern)
 const fn from_nested(const pair: tuple<Settings, i64>) -> str => take(pair[0].pattern)
+const fn from_call() -> i64 => pick(double(WIDTH))
+const fn from_if() -> i64 => pick(if WIDTH > 0 { 1 } else { 2 })
+const fn from_constructor() -> i64 => width_of(Settings(pattern: "y", width: 5))
+const fn from_own(const n: i64) -> i64 => pick(double(n))
+const fn from_share(const n: i64) -> i64 => pick(10 // n)
+
+test fixed {
+    assert from_constant() == "x"
+    assert from_call() == 4
+    assert from_if() == 1
+    assert from_constructor() == 5
+    assert from_own(3) == 6
+    assert from_share(5) == 2
+    assert raises("numeric.division_by_zero") { from_share(0) }
+}
 ```
 
 The first three calls to `take` receive the argument's `pattern` field,
 the tuple's first entry, and `"x"` from `SETTINGS.pattern`, respectively.
 In `from_nested`, `pair[0].pattern` reads the first tuple entry and then
-its `pattern` field.
-Adding the following declaration is a deliberate source rejection.
-The index is a value of one call, so the entry is refused as a constant
-argument (`argument.constant`).
+its `pattern` field. `from_call`, `from_if` and `from_constructor` write
+in place what a constant may hold: a call of a value function, an `if`
+and a constructor, each on constants. `from_own` calls `double` on its
+own `const` parameter, which is fixed wherever `from_own` is called.
+`from_share` divides by its own `const` parameter, so the division is
+made for each call as the function runs: `from_share(0)` is accepted and
+fails there.
+Adding either of the following declarations is a deliberate source
+rejection. The index, and the argument of `double`, is a value of one
+call, so the entry and the call are each refused as a constant argument
+(`argument.constant`).
 
 ```hgl
 const fn indexed(const items: list<str>, index: i64) -> str => take(items[index])
+const fn from_value(x: i64) -> i64 => pick(double(x))
 ```
 
 Conformance planned.

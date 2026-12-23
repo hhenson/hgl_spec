@@ -188,15 +188,24 @@ admits one as a member name.
 - **UNIT-13.** A constant, `const name: T = expression`, names one ordinary
   value of the type T. Its expression is a const expression (EXPR-5) checked
   against T: of literals, enum members, constructors, other constants, and
-  calls of value functions and operators on those. It reads no parameter,
-  local, temporal value, or capability. The constant has that one value
+  calls of value functions and operators, and an `if`, on those. It reads
+  no parameter, local, temporal value, or capability. The constant has
+  that one value
   wherever it is read, and a failure in evaluating it is a required-constant
   failure (ERR-9). The provider's check of a zone written in it is made where
   the constant is read at execution, and an offset left out is found in the
   same place (LEX-12). A constant is read by its name
   wherever an ordinary value is. It is a constant expression where a `const`
   parameter requires one (FN-1), and a compile-time constant where a generic
-  value argument (GEN-8) or a `switch` label (CTRL-12) requires one. It is
+  value argument (GEN-8) or a `switch` label (CTRL-12) requires one. What
+  a constant may hold may be written in its place in two of those: the
+  argument of a `const` parameter in a hook or a value function (FN-1) and
+  the value a call gives a generic value parameter (GEN-8c) each take a
+  const expression, a call
+  of a value function among them, and each is the constant its value is.
+  None of these is such a place: a `switch` label (CTRL-12), a size
+  written in a type (TYPE-10, TYPE-11), and an application of a struct
+  (GEN-2a), in a type or before a constructor's arguments. A constant is
   referenced forward as any module declaration is (UNIT-6), and its value
   depends on no constant that depends on it (`constant.cycle`). That
   dependence is read from what is written, in the expression and in the

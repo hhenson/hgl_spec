@@ -4750,7 +4750,13 @@ expression; group a constant expression that uses them as operand data.
   3. The value a call gives a generic value parameter is a compile-time
      constant: a literal, an enum member however it is written (TYPE-7),
      `Zero.nan` or `.nan`, a constant (UNIT-13), a generic value
-     parameter in scope, or a constant expression of those.
+     parameter in scope, or a const expression of those as UNIT-13 has
+     it: an operator, a call of a value function, a constructor or an
+     `if` on them. Such an expression is the constant its value is
+     (UNIT-13): `sized<f64, double(width)>(1.0)` and
+     `sized<f64, 8>(1.0)` are one instance (GEN-13). A failure in
+     evaluating it rejects as a constant's does (`constant.failure`,
+     ERR-9).
   4. Any other rejects, after the name or by name
      (`generic.argument_constant`).
 
@@ -4778,6 +4784,8 @@ expression; group a constant expression that uses them as operand data.
 
   const width: i64 = 4
 
+  const fn double(x: i64) -> i64 => x * 2
+
   const fn chosen(policy: Zero) -> f64 {
       # expect-error(type, "generic.argument_constant")
       return ratio(1.0, 2.0, zero: policy)
@@ -4798,6 +4806,8 @@ expression; group a constant expression that uses them as operand data.
       assert sized<f64, 5>(1.0)[4] == 1.0
       assert sized<f64, width + 1>(1.0)[4] == 1.0
       assert sized(1.0, size: width + 1)[4] == 1.0
+      assert sized<f64, double(width)>(1.0)[7] == 1.0
+      assert sized(1.0, size: double(width))[7] == 1.0
   }
   ```
 
@@ -4805,8 +4815,9 @@ expression; group a constant expression that uses them as operand data.
   `Zero.nan`, as the constant `fallback`, and in `passed_on` as `z`, a
   generic value parameter in scope. `/{zero: .ieee}` gives it in a
   symbol's configuration, to core's `div_`. `passed_on<.error>` and
-  `sized<f64, 5>` write the value after the name, and `width + 1` is a
-  constant expression in either place. `policy` and `n` are parameters,
+  `sized<f64, 5>` write the value after the name, and `width + 1` and
+  `double(width)`, a call of a value function on a constant, are const
+  expressions in either place. `policy` and `n` are parameters,
   not known where the program is compiled, and each rejects.
 
   GEN-8d. **A generic value parameter the call does not give.** A
