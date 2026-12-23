@@ -261,6 +261,15 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   a price, a `signal` parameter given the `if`'s connection ticks where
   that connection does (TYPE-12): at a sample, and not at a quiet
   selection.
+  The branches may each give a `signal` input instead, where the `if` is
+  the argument of a `signal` parameter (TYPE-12). That parameter then
+  ticks as it does for two prices. At a selection it ticks once if the
+  selected input has ticked before, though the input is quiet in that
+  cycle. With `tick_on_change: false` it ticks only where the selected
+  input does. An input that has never ticked gives no tick by being
+  selected. The `if` reads nothing and adds no payload or delta. This
+  listener is outside the branches. A node inside a branch starts with it
+  and counts its inputs as CTRL-2 says.
   The option is for an `if` in composition whose condition is a
   connection. With a condition that is an ordinary value, and in a value
   function or a hook, it rejects, `true` included. Its value is a `bool`
@@ -710,6 +719,40 @@ condition that is an ordinary value. The option rejects then on any `if`
 of a value function or a hook, `if{tick_on_change: false} valid(price)` in
 `screen` among them. `if{tick_on_change: ticks} side` with a parameter
 `const ticks: bool` is accepted. Conformance planned.
+
+Accepted illustration, complete module, an `if` that chooses between two
+`signal` inputs (CTRL-13, TYPE-12):
+
+```hgl
+module examples.choice
+
+fn heard(tick: signal) -> bool {
+    when modified(tick) { return true }
+}
+
+fn choose(side: bool, a: signal, b: signal) -> bool =>
+    heard(if side { a } else { b })
+
+fn quiet_choose(side: bool, a: signal, b: signal) -> bool =>
+    heard(if{tick_on_change: false} side { a } else { b })
+
+fn observed(side: bool, a: i64, b: i64) -> bool => choose(side, a, b)
+
+fn quiet_observed(side: bool, a: i64, b: i64) -> bool =>
+    quiet_choose(side, a, b)
+```
+
+`heard` gives `true` at each tick of its signal. Each function takes
+`side: [true, false, _]` and `a: [7, _, _]`, so `b` is selected in the
+second cycle.
+
+| `b` | `observed` | `quiet_observed` | In the second cycle |
+| --- | --- | --- | --- |
+| `[9, _, 10]` | `[true, true, true]` | `[true, _, true]` | `b` has ticked before and is quiet. Only the default ticks |
+| `[_, _, 10]` | `[true, _, true]` | `[true, _, true]` | `b` has never ticked. Neither ticks |
+| `[9, 9, _]` | `[true, true, _]` | `[true, true, _]` | `b` ticks as it is selected. Both tick once |
+
+Conformance planned.
 
 Accepted illustration, complete module, a window that a branch gives
 (CTRL-13, TYPE-11):
