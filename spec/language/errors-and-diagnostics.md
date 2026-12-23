@@ -229,16 +229,17 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   binding holds. With T an ordinary type that is not nullable, a place
   takes it as this table says:
 
-  | Connection given | Where T is expected | Where `T?` is expected | Where `result<T, error>` is expected |
-  | --- | --- | --- | --- |
-  | T | The connection itself | Its value | A success holding its value |
-  | `T?` | Rejects | The connection itself | Rejects |
-  | `result<T, error>` | Rejects | A success's value; null for a failure | The connection itself |
-  | `result<T?, error>` | Rejects | A success's value, a null included; null for a failure | Rejects |
+  | Connection given | Where T is expected | Where `T?` is expected | Where `result<T, error>` is expected | Where `result<T?, error>` is expected |
+  | --- | --- | --- | --- | --- |
+  | T | The connection itself | Its value | A success holding its value | Rejects |
+  | `T?` | Rejects | The connection itself | Rejects | A success holding its value, a null included |
+  | `result<T, error>` | Rejects | A success's value; null for a failure | The connection itself | Rejects |
+  | `result<T?, error>` | Rejects | A success's value, a null included; null for a failure | Rejects | The connection itself |
 
-  The table also admits a connection of `T?` where `result<T?, error>`
-  is expected. It gives a success holding its value, just as `ok` of
-  that connection does.
+  Each success here is the one `ok` of that connection gives. A
+  connection of T given where `result<T?, error>` is expected is not
+  widened first and then made a success: `ok(x)` is written there, whose
+  operand takes the T as a `T?` (ERR-2).
   A place that expects `result<T, error>?` takes a connection of
   `result<T, error>` whole. Each rejection is made where the program is
   compiled (`type.mismatch`), though no failure or null would ever be
@@ -440,7 +441,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | phase | `application.statement` | Statement of an application that is no `inject` of `run_config` or of `global_state`, no call of `put` on the store and no `bind` (SVC-11), or that follows the run statement or precedes a declaration; and any of those in a module (UNIT-14); the statement |
 | phase | `cache.input_read` | Proposed: a cache's initializer reads a temporal input (TIME-5, TIME-6); the read |
 | phase | `run.position` | Run statement written outside the own statements of a test or of an application (RUN-3): in a module, in an application before a declaration of it (UNIT-14), in a declaration expression such as a const initializer or a parameter or field default, or in a function body, a helper a test declares included; or `run` in a test that is no integration test; the word |
-| phase | `assert.position` | Proposed: `assert` in a block outside a test's own statements (TST-3); the word `assert` |
+| phase | `assert.position` | Proposed: `assert` in a block outside a test's own statements (TST-3, TST-22); the word `assert` |
 | type | `constant.failure` | A module's constant, the default of a parameter or of a field, the default of a generic value parameter that names no generic parameter, an enum number, a tuple index, a list or window size, a `switch` label, or a const expression written as the argument of a `const` parameter in a hook or a value function, or given to a generic value parameter, whose evaluation fails, an `i64` out of range or a division by zero among them (UNIT-13, UNIT-8, FN-1, GEN-2d, GEN-8c, TYPE-7, EXPR-7, TYPE-10, TYPE-11, CTRL-6, ERR-9). A failed evaluation is this code alone: `enum.value`, `tuple.index`, `list.size`, `rolling_window.size_bounds` and `switch.duplicate_label` are of an expression that gives a value, and `switch.label_constant` is of a label that is no constant expression. A list's index is no required constant, and fails where it is evaluated (EXPR-7); the expression |
 | type | `run.entry` | A run statement's call is of no entry (RUN-1); the call |
 | phase | `run.configuration` | A configuration on an application's run statement (RUN-6); the brace |
@@ -503,7 +504,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | phase | `out.lifecycle` | `out` used in `start` or written in `stop`, a write by a compound assignment or by a call that takes it as a `var` endpoint included (EXPR-18, FN-15), or a `return` with a value in either (TIME-7); the use |
 | phase | `out.tick_read` | `delta_value` or `modified` given `out` or a place in it, or `removed_value` given a window that is `out` or a place in it, in a handler's condition, in its body or in `stop`, whatever place the read stands in (TIME-9); the argument. Of a `ref` result, `modified` alone: `delta_value` of its `out` or of a place in it, and `removed_value` of a window that is a child of it, are `ref.read` (FN-16) |
 | phase | `out.write_after_invalidate` | An assignment, a compound one among them, or a `return` with a value, where what is written shows that it gives a value to `out`, or to a place in it, that an `invalidate` in the same handler has invalidated on every path to the write, or to a part of that place. The overlap must be fixed without relying on a nonconstant key or index or an index counted from the end of a growing list. Any designation given to `out` of a `ref` result counts as a value (TIME-7); the write |
-| phase | `input.lifecycle` | A temporal input read, or given to an endpoint operation, in `start`, or given to `activate` or `passivate` in `stop` (TIME-5); the use |
+| phase | `input.lifecycle` | A temporal input read, traversed by a `for`, or given to an endpoint operation, in `start`, or given to `activate` or `passivate` in `stop` (TIME-5, CTRL-12); the use |
 | phase | `payload.unguarded` | In a handler's condition, in its body or in `stop`, a payload read under manual admission that no guard dominates (TIME-4, TIME-5), a read without admission of a field or of a child at a constant index, a whole read of a struct, tuple or fixed list that its `all_valid` does not admit (TIME-1), one in an instance of a body that could not ask `all_valid` of its input among them (GEN-7, I12), `delta_value` of a window of a duration where the place takes neither a `result` nor a `delta<T>?`, or `removed_value` of any window where the place takes no `result` (TYPE-11); read. This code excludes every read rejected with `out.tick_read` (TIME-9) or `ref.read` (FN-16) |
 | phase | `ref.read` | In a handler's condition, in its body or in `stop`, a read of the value or `delta_value` of a `ref` parameter, of `out` of a `ref` result or of a place in either, or of `removed_value` of a window in either (FN-16). In an `expect` condition, a read of the value of a `ref` parameter or a child of one (FN-20); the read. In a handler or in `stop`, `modified` of `out` of a `ref` result or of a place in it is `out.tick_read` (TIME-9) |
 | phase | `endpoint.argument` | Fixed endpoint parameter or borrowed pack entry given what is no temporal input of its function, no child of one, and neither `out` nor a place in it (TIME-9, FN-15), or `all_valid` given neither a type with children (a list, tuple, struct or dictionary, or the nullable of one) nor a window, an input whose type names a type parameter and that its declaration does not make one among them (TIME-9); argument |
@@ -1309,6 +1310,8 @@ executable conformance is planned.
   a terminating null branch. Its read there does not fail, and it is given
   there as a T. A `null` written where a T is expected rejects (TYPE-14).
   A null test establishes value presence, not temporal input validity.
+  In a graph `p == null` is true of a connection `p` that has lost its
+  value, as of one that holds a null (FN-11).
 
 The accepted `value_or_zero` example in [types and values](types-and-values.md)
 uses this refinement. Accepted fragments, reads that may fail:

@@ -1842,6 +1842,33 @@ expression; group a constant expression that uses them as operand data.
   (condition 2). `scaled` gives an `i64` and meets a request for the
   result (condition 4).
 
+  Accepted illustration and deliberate rejection, complete module, a
+  nullable output (condition 3):
+
+  ```hgl
+  module examples.selection_nullable_output
+
+  operator half(value: i64) -> i64?
+
+  impl const fn half(value: i64) -> i64? => if value % 2 == 0 { value // 2 } else { null }
+
+  fn outcome(count: i64) -> result<i64?, error> => half(count)
+
+  fn required(count: i64) -> result<i64, error> {
+      # expect-error(operator, "operator.no_candidate")
+      return half(count)
+  }
+
+  test output {
+      assert eval outcome(count: [4, 3]) == [ok(2), ok(null)]
+  }
+  ```
+
+  In composition `half(count)` gives a connection of `i64?`. It meets the
+  request for a `result<i64?, error>`: 4 gives a success holding 2, and 3
+  one holding null. It meets none for a `result<i64, error>`, whose
+  payload cannot be null. Conformance planned.
+
   GEN-5d. **How an argument fits (A5).** An argument fits its parameter
   as the rule that owns its form says; this step adds no form. The forms
   a later step names are these. Between the types of ERR-15's table a
@@ -1920,6 +1947,48 @@ expression; group a constant expression that uses them as operand data.
   An `i64` fits `i64?` and a `Round` fits `Shape`, each widened. `1.5`
   fits as the `f64` it is, and `[1, 2]`, written out, from its
   parameter's type. A `str` fits no parameter here.
+
+  Accepted illustration and deliberate rejection, complete module, a
+  connection of a nullable made a success:
+
+  ```hgl
+  module examples.selection_nullable_fits
+
+  operator told<T>(value: T) -> str
+
+  impl const fn told(value: result<i64?, error>) -> str {
+      return if is_ok(value) { "a success" } else { "a failure" }
+  }
+
+  operator strict<T>(value: T) -> str
+
+  impl const fn strict(value: result<i64, error>) -> str => "a success"
+
+  operator either<T>(value: T) -> str
+
+  impl const fn either(value: i64?) -> str => "as it is"
+  impl const fn either(value: result<i64?, error>) -> str => "a success"
+
+  fn wrapped(price: i64?) -> str => told(price)
+
+  fn refused(price: i64?) -> str {
+      # expect-error(operator, "operator.no_candidate")
+      return strict(price)
+  }
+
+  fn exact(price: i64?) -> str => either(price)
+
+  test fits {
+      assert eval wrapped(price: [5, null]) == ["a success", "a success"]
+      assert eval exact(price: [5, null]) == ["as it is", "as it is"]
+  }
+  ```
+
+  `price` fits the parameter of `told`, made a success, and a null is a
+  success too. It does not fit that of `strict`, whose payload is an
+  `i64`. Both candidates of `either` are admitted, and the one that takes
+  `price` as the type it is wins (R5; GEN-5l, condition 1). Conformance
+  planned.
 
   Accepted declaration fragments, bounded, a sized list in a `?`:
 

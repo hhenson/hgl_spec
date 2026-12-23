@@ -575,11 +575,12 @@ and the `...` of a `value_tuple_member` stand for.
   A struct with a window in one of these fields is none, the argument of a
   `delta` apart: with `struct Recent` of the field
   `prices: rolling_window<i64, 2>`, neither `Recent` nor `Box<Recent>` is
-  one. A connection of a struct whose own declaration writes the window,
-  in a field's type or in an argument it gives a parent, holds no ordinary
-  value. Nor does one of a type with such a struct at any depth,
-  `dict<str, Recent>`, but inside the argument of a `delta`. A place that
-  requires its value rejects what it is given (`type.not_ordinary`):
+  one. A connection of a struct whose own declaration, or a parent's,
+  writes the window, in a field's type or in an argument it gives a
+  parent, holds no ordinary value. Nor does one of a type with such a
+  struct at any depth, `dict<str, Recent>`, but inside the argument of a
+  `delta`. A place that requires its value rejects what it is given
+  (`type.not_ordinary`):
   `var held = recent` in a hook, or `recent` given to a value function, a
   generic one among them. Each field is read by its own type,
   `recent.prices` as a `list<i64>`, and `return recent` to a `Recent`
