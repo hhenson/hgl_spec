@@ -95,7 +95,11 @@ and the `...` of a `value_tuple_member` stand for.
   `civil_datetime`, named `timezone`, resolved `zoned_datetime`, and
   date-independent `zoned_time`. Instants/durations use signed 64-bit
   microseconds. Literal instants must fall in years 1 to 9999 in UTC
-  (LEX-19, LEX-12).
+  (LEX-19, LEX-12). A value made as the program runs keeps to those years. A
+  `datetime` is in the years 1 to 9999 in UTC, and a `civil_datetime` in
+  the years 1 to 9999. A `zoned_datetime` is in them both as a UTC instant
+  and on its wall clock. A result outside them fails with
+  `numeric.out_of_range` (core's OPS-10), so every `year` reads 1 to 9999.
   A `zoned_datetime` has its offset however it was written, with one or
   without (LEX-12), and its text gives it.
   Two `zoned_datetime` values are equal when both their instants and their
@@ -121,6 +125,16 @@ and the `...` of a `value_tuple_member` stand for.
 
   No read uses the host's local zone. The [Core member contract](https://github.com/hhenson/hgl_core/blob/main/spec/indexing-and-members.md)
   gives the values (IDX-8).
+
+  Each of these fails where it is evaluated, with `numeric.out_of_range`.
+  Conformance planned.
+
+  | Expression | What is out of range |
+  | --- | --- |
+  | `@9999-12-31T23:30+00:00 + 1h` | The UTC instant, in the year 10000 |
+  | `@9999-12-31T20:00+09:00[Etc/GMT-9] + 5h` | The wall clock, 01:00 on 1 January 10000. The instant, 16:00 UTC, is in range |
+  | `@0001-01-01T03:00-05:00[Etc/GMT+5] - 4h` | The wall clock, in the year 0. The instant is in range |
+  | `@9999-12-31T23:30 + 1h` | A `civil_datetime` in the year 10000 |
 - **TYPE-17.** A `tenor` is a rule for moving a `date`, and no elapsed time.
   It is a count of months and a count of days, or it is a count of business
   days; each count is a signed 64-bit integer. Two tenors are equal when they
