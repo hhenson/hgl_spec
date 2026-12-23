@@ -982,19 +982,37 @@ expression; group a constant expression that uses them as operand data.
   GEN-3c. **What a `requires` binds.** A `requires` tests what is
   already resolved. An equality or an `any` that stands as a plain
   conjunct may also resolve one generic parameter that nothing else
-  has.
+  has. A `requires` is one condition, and the order its conjuncts are
+  written in decides nothing: a binding is taken only where every
+  conjunct holds with it.
 
   1. A positive conjunctive equality may bind one unresolved generic
      from known data, and so may a positive conjunctive `any` (GEN-10).
+     Each offers what would make it hold: an equality one binding, and
+     an `any` one for each element and alternative that can hold, in
+     its own order (GEN-10b).
   2. Under negation/disjunction it only tests already-resolved data: a
      generic that nothing else resolves stays unresolved
      (`generic.unresolved`, GEN-2).
-  3. Solve bindings to a fixed point; reject unresolved/conflicting
-     dependencies. A generic the call needs that is still unresolved at
-     the fixed point, no equality and no `any` having bound it, rejects
-     (`generic.unresolved`, GEN-2). Bindings that conflict leave a
-     `requires` that does not hold, with the outcomes of GEN-3,
-     condition 3.
+  3. The call takes the bindings with which every conjunct of the
+     `requires` holds, solved to a fixed point. Where the `requires`
+     binds more than one generic, a binding is one type for each of
+     them, taken together. A binding that one conjunct offers and with
+     which another does not hold is not taken, and the next that
+     conjunct offers is tried. So exchanging the
+     operands of an `&&` changes neither whether a call is accepted nor
+     what it resolves.
+     - Where no binding that is offered lets every conjunct hold, the
+       `requires` does not hold, with the outcomes of GEN-3,
+       condition 3.
+     - Where every conjunct holds with more than one binding, an `any`
+       takes the first of them in its own order (GEN-10b). Two
+       `any`s that would so take different ones leave unresolved each
+       generic the two differ in, no order of conjuncts deciding
+       between them, and a call that writes the generic settles it.
+     - A generic the call needs that is still unresolved at the fixed
+       point, nothing having bound it, rejects (`generic.unresolved`,
+       GEN-2).
   4. An equality of two constants there is the `==` a program evaluates,
      and not their sameness (UNIT-13): with `const k: f64`,
      `requires k == 0.0` holds where `k` is `-0.0`.
@@ -1021,6 +1039,15 @@ expression; group a constant expression that uses them as operand data.
   const fn same<A, B>() -> i64 requires A == B => 7
 
   const fn zero<const k: f64>() -> bool requires k == 0.0 => true
+
+  const fn whole_key<K, ...Ts>(items: ...Ts) -> list<K>
+      requires any T in types(Ts) { T == list<K> } && K == i64 => []
+
+  const fn key_whole<K, ...Ts>(items: ...Ts) -> list<K>
+      requires K == i64 && any T in types(Ts) { T == list<K> } => []
+
+  const fn real_key<K, ...Ts>(items: ...Ts) -> i64
+      requires any T in types(Ts) { T == list<K> } && K == f64 => 1
 
   const fn negated() -> i64 {
       # expect-error(type, "generic.unresolved")
@@ -1053,6 +1080,23 @@ expression; group a constant expression that uses them as operand data.
       assert zero<0.0>()
       assert zero<-0.0>()
   }
+
+  test either_order {
+      let names: list<str> = ["a"]
+      let sizes: list<i64> = [7]
+      let first = whole_key(names, sizes)
+      let second = key_whole(names, sizes)
+      let wholes: list<i64> = first
+      let same: list<i64> = second
+      assert wholes == same
+  }
+
+  test no_binding_fits {
+      let names: list<str> = ["a"]
+      let sizes: list<i64> = [7]
+      # expect-error(constraint, "requires.unmet")
+      assert real_key(names, sizes) == 1
+  }
   ```
 
   `fixed()` binds `T` as `i64`. `nested()`, in a `let` that expects no
@@ -1060,9 +1104,14 @@ expression; group a constant expression that uses them as operand data.
   written first: `lists` is a `list<list<i64>>`. `other` and `split`
   bind nothing: written, `other<f64>()` and `split<f64>()` hold, and
   left to the `requires` neither is resolved. In `same()` neither `A`
-  nor `B` is known, so the equality binds neither. `clash` binds `T` as
-  `i64`, and its second equality does not hold. `zero<-0.0>()` holds:
-  `-0.0 == 0.0`.
+  nor `B` is known, so the equality binds neither. In `clash` one
+  equality offers `i64` and the other `f64`, and with neither do both
+  hold. `zero<-0.0>()` holds: `-0.0 == 0.0`. In `whole_key` the `any`
+  offers `K` as `str`, from the `list<str>`, and then as `i64`:
+  `K == i64` does not hold with the first, so the second is taken, and
+  `key_whole`, the same conjuncts exchanged, resolves the same
+  (condition 3). `real_key` asks an `f64`, which the `any` does not
+  offer.
 
   GEN-3d. **`strip_null`.** `strip_null(T)` lets a `requires` speak of a
   type without its `?`: of the `i64` in an `i64?`.
@@ -4361,18 +4410,27 @@ expression; group a constant expression that uses them as operand data.
   positive conjunct of its `requires`, under no `!` and no `||`, can do
   more than test: where its body would fix a
   [generic parameter](#terms) that nothing has resolved yet, the first
-  element that fits decides it.
+  element that fits, and that the rest of the `requires` holds with,
+  decides it, unless another `any` of the `requires` so takes a
+  different one (GEN-3c, condition 3). The order is the pack's or the
+  view's, and so that of the
+  call's arguments or the struct's fields. It is never the order the
+  conjuncts are written in.
 
   1. Where an `any` stands as a positive conjunct and its body is an
-     equality that names an unresolved generic, the first element, in
-     the pack's or the view's order, for which the equality can hold
-     binds that generic (GEN-3), and what follows is checked against the
-     binding.
+     equality that names an unresolved generic, each element for which
+     the equality can hold offers a binding of that generic, in the
+     pack's or the view's order. The first with which every other
+     conjunct of the `requires` holds binds it, unless another `any` so
+     takes a different one, which leaves the generic unresolved
+     (GEN-3c, condition 3).
   2. Where the body of such an `any` is a [membership](#terms) of a type
-     in a set of types that each name the unresolved generic, the first element, in
-     the pack's or the view's order, for which an alternative can hold
-     binds it, the alternatives of that element taken in the order
-     written, and what follows is checked against the binding.
+     in a set of types that each name the unresolved generic, each
+     element for which an alternative can hold offers one, in the
+     pack's or the view's order, the alternatives of that element taken
+     in the order written. The first with which every other conjunct
+     holds binds it, unless another `any` so takes a different one
+     (condition 1).
   3. An alternative binds the one unresolved generic only where every
      other part of it is resolved, T of a `strip_null(T)` it names
      included, and the unresolved generic stands inside no `strip_null`
@@ -4380,6 +4438,11 @@ expression; group a constant expression that uses them as operand data.
   4. Where the generic is resolved already, by what the call writes, its
      place, or an argument before (GEN-2), the `any` tests with it and
      binds nothing.
+  5. Where the `requires` binds more than one generic, what an `any`
+     takes is one type for each of them together (GEN-3c, condition 3):
+     the first, in its own order, with which every conjunct holds. Two
+     `any`s that so take different ones leave them unresolved, though
+     the body of each names another generic.
 
   Accepted illustration, complete module:
 
@@ -4389,15 +4452,65 @@ expression; group a constant expression that uses them as operand data.
   const fn first_key<K, ...Ts>(items: ...Ts) -> K
       requires any T in types(Ts) { T == list<K> } => items[0][0]
 
+  const fn stamp<K, ...Xs>(entries: ...Xs) -> i64
+      requires any X in types(Xs) { X in {dict<K, str>, dict<i64, K>} } && K == str => 17
+
+  const fn paired<K, ...Ts>(items: ...Ts) -> list<K>
+      requires any T in types(Ts) { T == list<K> } && any U in types(Ts) { U == dict<K, str> } => []
+
   test binds {
       let names: list<str> = ["a"]
       let sizes: list<i64> = [7]
       assert first_key(names, sizes) == "a"
   }
+
+  test rest_holds {
+      let names: list<str> = ["a"]
+      let sizes: list<i64> = [7]
+      let manifest: dict<i64, str> = {2: "north"}
+      let routes: dict<str, str> = {"north": "east"}
+      assert stamp(false, manifest, routes) == 17
+      let agreed = paired(names, sizes, routes, manifest)
+      let texts: list<str> = agreed
+      let only = paired(names, sizes, manifest)
+      let wholes: list<i64> = only
+      assert texts == []
+      assert wholes == []
+  }
+
+  test two_disagree {
+      let names: list<str> = ["a"]
+      let sizes: list<i64> = [7]
+      let manifest: dict<i64, str> = {2: "north"}
+      let routes: dict<str, str> = {"north": "east"}
+      # expect-error(type, "generic.unresolved")
+      let keys = paired(names, sizes, manifest, routes)
+  }
   ```
 
   `K` is resolved by nothing else, so the first type of `Ts` that is a
   `list<K>` binds it: a `list<str>`, and K is `str` (condition 1).
+  In `stamp` the `bool` offers nothing. The `dict<i64, str>` offers K as
+  `i64` by the first alternative, with which `K == str` does not hold,
+  and as `str` by the second, which is taken (condition 2).
+  `paired(names, sizes, manifest)` binds K as `i64`: the first `any`
+  offers `str` and then `i64`, and the second holds with `i64` alone.
+  With `routes` before `manifest` both hold with either, and each `any`
+  takes `str` first. With `manifest` before `routes` the first takes
+  `str` and the second `i64`, so K stays unresolved (GEN-3c,
+  condition 3), and `paired<str>(names, sizes, manifest, routes)`
+  settles it (condition 4).
+  Bounded fragment, two generics (condition 5), with `wholes` a
+  `set<i64>`, `texts` a `set<str>`, and
+  `const fn joined<K, J, ...Ts>(items: ...Ts) -> i64 requires any T in types(Ts) { T == list<K> } && any U in types(Ts) { U == set<J> } && K == J`:
+  every conjunct holds with K and J both `str`, and with both `i64`. In
+  `joined(names, sizes, wholes, texts)` the first `any` takes the pair
+  with `str` and the second the pair with `i64`, so neither generic is
+  resolved (`generic.unresolved`). It is not that K is `str`, J is
+  `i64`, and `K == J` does not hold. `joined<str>(names, sizes, wholes, texts)`
+  is accepted, K being written and J `str` with it, and so is
+  `joined(names, sizes, texts, wholes)`, where both take the pair with
+  `str`.
   Bounded fragments, with `As` the arguments and `Ps` the parameters of
   a function given (GEN-17):
   `any arg in arg_keys(As) { As[arg] == dict<K, Ps[arg]> }` holds where
@@ -5716,12 +5829,16 @@ expression; group a constant expression that uses them as operand data.
 
   1. An equality under no `!` and no `||` may bind one unresolved
      [generic parameter](#terms) from known data, solved to a fixed
-     point with the other positive conjuncts (GEN-3c).
+     point with the other positive conjuncts, in whatever order they
+     are written: `A && B` and `B && A` accept the same calls and
+     resolve the same (GEN-3c, condition 3).
   2. An equality under a `!` or a `||` only tests, under a double
      negation too. Where its parameter is already resolved, an equality
      tests it and binds nothing.
-  3. Bindings that conflict make the `requires` not hold, with the
-     outcomes of GEN-15, condition 3.
+  3. Where no binding that is offered lets every conjunct hold, the
+     `requires` does not hold, with the outcomes of GEN-15,
+     condition 3. An equality whose binding an `any` beside it offers
+     too is met by it, whichever is written first (GEN-10b).
   4. A parameter the call needs that nothing resolves rejects
      (`generic.unresolved`, GEN-2). Other sources resolve one as well:
      a [generic argument](#terms) the call writes or names, its
@@ -8930,8 +9047,8 @@ Deliberate rejections: `call_through(scaled, quote)`, which gives `factor`
 nothing, as `scaled(quote)` does not (`argument.missing`);
 `call_through(scaled, quote, rate: two)`, which names no parameter of
 `scaled` (`argument.unknown`); and `call_through(scaled, label, two)` with
-`label` a connection of `str`, where the `requires` does not hold
-(`requires.unmet`).
+`label` a connection of `str`, where the operator's `requires` does not
+hold (`operator.no_candidate`, GEN-3, condition 3).
 
 `each_key` leaves the parameter its `key` names out of the matching.
 Given `fn handled(key: str, order: Order) -> f64` and `orders` a
@@ -8976,9 +9093,13 @@ its parameter's type: the first alternative, `dict<K, Ps[arg]>`, holds
 for `prices`, and binds K as `str`; the call writes no type.
 The `each` then admits `two`, whole. Deliberate rejections:
 `keyed(scaled, one, two)` with both an `f64`, where the `any` holds for
-no argument (`requires.unmet`); and `keyed(scaled, prices, by_id)` with
-`by_id` a connection of `dict<i64, f64>`, which the `each` rejects, K
-being `str` from `prices` (`requires.unmet`).
+no argument, and the `requires` being the operator's own the call has
+no candidate (`operator.no_candidate`, GEN-3, condition 3); and
+`keyed(scaled, prices, by_id)` with
+`by_id` a connection of `dict<i64, f64>`, where the `each` holds with
+neither key type the `any` offers: with K as `str` it does not admit
+`by_id`, and with K as `i64` it does not admit `prices`
+(`operator.no_candidate`).
 
 Accepted illustration, a fragment (GEN-3, GEN-10), with `keyed` above:
 
@@ -9025,7 +9146,7 @@ alternative: `xn` is a dictionary of the parameter's own type,
 `dict<K, i64?>`, and `k` is `strip_null(i64?)`. Deliberate rejection:
 `keyed(str_or, names, k)`, the same arguments reversed, where no
 argument is a dictionary of either listed type and the `any` holds for
-none (`requires.unmet`).
+none (`operator.no_candidate`).
 
 Proposed illustration (GEN-34, GEN-35, FN-17), with `keyed` above, `prices` and
 `costs` connections of `dict<str, f64>`, and
