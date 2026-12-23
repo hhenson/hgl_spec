@@ -772,9 +772,12 @@ as an argument (TST-16).
   error belongs to the item that ends the file, and to no item when an
   unnamed context or text that fits no declaration ends it. Every other
   lexical or syntax error is the surviving source's (TST-14). Text that fits
-  no declaration, after an item on its line, is not inside the item, and
-  neither is a comment after a whole item, closed or not; comments after
-  an item that is itself cut short by the end of the file are. Every other
+  no declaration, after a whole item on its line, is not inside the item,
+  and neither is a comment after a whole item, closed or not; comments after
+  an item that is itself cut short by the end of the file are. After an item
+  that is not whole such text is inside it: the error at its first token is
+  the item's, for what is missing there, and that the rest fits no
+  declaration is no second error. Every other
   error that checking an owner alongside the surviving module reports is
   that case's, wherever it is located.
 - **TST-14.** Invalid metadata, ambiguous boundaries, or surviving-source errors
@@ -903,6 +906,24 @@ comment opened on a line of its own under `fn open() {`, the annotations
 would stand before that line, which is `open`'s too. After a whole item,
 as in `const A: i64 = 1 /* never closed`, the comment is not inside the
 item, and its error is the surviving source's (TST-14).
+
+Proposed/reviewed illustration, declaration fragment of a module, a wrong
+token where something is missing (TST-13):
+
+```text
+# expect-error(parse, "syntax.expected_token")
+fn f(x: i64) -> 5 => x
+
+# expect-error(parse, "syntax.expected_token")
+const LIMIT: i64 = )
+```
+
+The type of `f` is missing after `->`, and the value of `LIMIT` after `=`.
+Each error is reported at the token that stands there instead, and each
+item owns its error. That `=> x` fits no declaration is no second one. In
+`fn f(x: i64) i64 => x` the error at the second `i64` is `f`'s too, since a
+function needs a body there. In `operator g(x: i64) i64` it is the
+surviving source's (TST-14): `operator g(x: i64)` is whole.
 
 Accepted illustration, a module of two files that share a part name
 (TST-18, UNIT-1). One file:
