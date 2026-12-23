@@ -1,6 +1,7 @@
 # Tests and eval
 
-Status: a test's value code (TST-3), the eval rules, TST-5 to TST-9,
+Status: a test's value code (TST-3), trace comparison (TST-4),
+the eval rules, TST-5 to TST-9,
 what a `const fn` is given for a trace, TST-16, and integration tests,
 TST-17, are agreed, and so are which modules' tests are a run's cases
 and that a case an integration test owns goes with its test (TST-14).
@@ -103,12 +104,43 @@ is written, the run's (RUN-6).
   written out or another eval, and given to a `const fn` as an argument.
   It is not a temporal argument outside an eval, is stored in no field, and
   no function returns one.
-- **TST-4.** An assert requires an ordinary `bool`. Harness comparison is
-  intrinsic: compare presence, exact present data, and shape/length, a dense
-  trace's length after its trailing placeholders are dropped (TST-6);
-  overload candidates cannot change it. A mismatch identifies the first
-  differing cycle/time and expected/observed data. Approximate float
-  comparison is not implicit.
+- **TST-4.** An assert requires an ordinary `bool`. Trace comparison
+  is intrinsic. No candidate a program declares changes it, even for a
+  field of a recorded value. Two traces are equal when their lengths,
+  times, presence at each time and present data agree. Drop trailing
+  placeholders first (TST-6). A mismatch identifies the first differing
+  cycle or time and the expected and observed data.
+
+  Trace `==` and `!=` admit only the options `abs` and `rel`. With
+  neither, data compare exactly. Evaluate each supplied option once in
+  written order (EXPR-10, EXPR-13) and check it even for empty traces.
+  Use the [Core numeric contract](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md)
+  (NUM-4, NUM-5, NUM-11) for the options and each pair of corresponding
+  numbers in the value or delta being checked (TST-5), at any depth.
+  All other data and the shape must agree exactly. That includes keys,
+  set membership, indices and which entries a delta updates or removes.
+  A tolerance never changes a time or makes a record match `_`.
+  With the same options `!=` negates the whole comparison.
+
+Accepted illustration, complete module (TST-4). Conformance planned.
+
+```hgl
+module examples.trace_tolerance
+
+fn third(value: f64) -> f64 => value / 3.0
+
+test thirds {
+    let seen = eval third(value: [1.0, _, 2.0])
+    assert seen != [0.33, _, 0.67]
+    assert seen =={abs: 0.01} [0.33, _, 0.67]
+    assert seen !={rel: 1.0} [0.33, 0.0, 0.67]
+}
+```
+
+`third` gives a third and two thirds, which differ from 0.33 and 0.67 and
+are within 0.01 of them. In the last assertion every pair of numbers is
+within the tolerance, and the traces still differ: the written one has a
+record in the second cycle, where `seen` has none.
 
 ## Dense trace extent
 
