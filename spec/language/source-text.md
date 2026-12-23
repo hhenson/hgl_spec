@@ -327,7 +327,7 @@ A run that reads `hour` reads 9. One that reads `share` fails with
 
 Deliberate rejections, `hour` where a compile-time constant is required
 (LEX-12): `sized<f64, hour>(1.0)`, with `sized` of
-[GEN-8c](generics-and-operators.md) (`generic.argument_constant`);
+[GEN-8c](generics-and-operators.md#rules) (`generic.argument_constant`);
 `case hour:` (proposed: `switch.label_constant`); `pair[hour - 8]` for a
 tuple `pair` (`tuple.index`); and the type `list<f64, hour>` (`list.size`).
 
