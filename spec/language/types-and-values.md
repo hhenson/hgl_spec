@@ -422,9 +422,14 @@ and the `...` of a `value_tuple_member` stand for.
   `unbounded` is the size sentinel: `list<T>` and `list<T, unbounded>`
   are one type. Size participates in identity;
   a declared unsized parameter, `values: list<T>`, accepts a list of any
-  size, as does a type parameter the call writes or its place expects
+  size, an ordinary value or a connection,
+  and so does one declared in a `?`, `values: list<T>?` (GEN-5d),
+  as does a type parameter the call writes or its place expects
   as a `list<T>`; a type parameter an argument decided as a `list<T>`
-  accepts no other size (GEN-2b). A size variable stands for
+  accepts no other size (GEN-2b). This is said of the parameter's own
+  type, not of a type inside it: a `list<list<i64, 2>, 3>` is no
+  `list<list<i64>>`, as a `list<Child>` is no `list<Base>` (TYPE-3).
+  A size variable stands for
   a fixed size, never for `unbounded`: a sized pattern, `list<T, N>`, does not
   admit an unsized list, and the size sentinel is no argument for a size variable;
   a generic argument spelled `unbounded` is an ordinary name (LEX-10, GEN-14).
@@ -1435,6 +1440,53 @@ fn quote(bid: f64, ask: f64) -> Quote {
 The result is a structural temporal Quote. `atomic<Quote>` instead denotes
 whole snapshots. Deliberate rejection: a concrete struct used as a parent.
 Conformance is planned.
+
+Accepted illustration and deliberate rejection, complete module, lists of
+a fixed size given to parameters that declare none (TYPE-10, GEN-5d):
+
+```hgl
+module examples.given_list_sizes
+
+const fn first(xs: list<f64>) -> f64 => xs[0]
+
+fn first_seen(xs: list<f64>) -> f64 {
+    when valid(xs[0]) { return xs[0] }
+}
+
+fn lifted(pair: list<f64, 2>) -> f64 => first(pair)
+
+fn observed(pair: list<f64, 2>) -> f64 => first_seen(pair)
+
+const fn corner(rows: list<list<i64>>) -> i64 => rows[0][0]
+
+const fn sized_corner<const N: i64>(rows: list<list<i64, N>>) -> i64 => rows[0][0]
+
+const fn outer_size(rows: list<list<i64, 2>, 3>) -> i64 => sized_corner(rows)
+
+const fn both_sizes(rows: list<list<i64, 2>, 3>) -> i64 {
+    # expect-error(type, "type.mismatch")
+    return corner(rows)
+}
+
+test given_list_sizes {
+    assert eval lifted(pair: [
+        delta<list<f64, 2>>(updated: [0: 1.0]),
+        delta<list<f64, 2>>(updated: [1: 2.0]),
+    ]) == [_, 1.0]
+    assert eval observed(pair: [
+        delta<list<f64, 2>>(updated: [0: 1.0]),
+        delta<list<f64, 2>>(updated: [1: 2.0]),
+    ]) == [1.0, 1.0]
+    assert outer_size([[1, 2], [3, 4], [5, 6]]) == 1
+}
+```
+
+`first` is lifted, and waits until both positions of `pair` have a value.
+`first_seen` is a node: it reads the `list<f64>` it declares, and runs
+when the first position has its value, and again when the second gets one.
+`corner` takes a list of any number of rows, each a `list<i64>`, which a
+row of `rows` is not; `sized_corner` takes rows of any one fixed size.
+Conformance planned.
 
 Accepted illustration, complete module, a window of a duration (TYPE-11):
 
