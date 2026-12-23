@@ -209,12 +209,17 @@ admits one as a member name.
   no parameter, local, temporal value, or capability. The constant has
   that one value
   wherever it is read, but that each application has its own (UNIT-14). A
-  failure in evaluating it is a required-constant failure (ERR-9). The provider's check of a zone written in it is made where
-  the constant is read at execution, and an offset left out is found in the
-  same place (LEX-12). A constant is read by its name
+  failure in evaluating it is a required-constant failure (ERR-9). The
+  provider's check of a zone written in it is made where the constant is read
+  at execution, and an offset left out is found in the same place. A constant
+  computed from a `zoned_datetime` written without an offset is evaluated
+  there too, and a failure in it is an execution failure (LEX-12). A constant
+  is read by its name
   wherever an ordinary value is. It is a constant expression where a `const`
   parameter requires one (FN-1), and a compile-time constant where a generic
-  value argument (GEN-8) or a `switch` label (CTRL-12) requires one. What
+  value argument (GEN-8) or a `switch` label (CTRL-12) requires one. One that
+  is, holds or is computed from a `zoned_datetime` written without an offset
+  is no compile-time constant (LEX-12). What
   a constant may hold may be written in its place in two of those: the
   argument of a `const` parameter in a hook or a value function (FN-1) and
   the value a call gives a generic value parameter (GEN-8c) each take a

@@ -101,7 +101,8 @@ and the `...` of a `value_tuple_member` stand for.
   and on its wall clock. A result outside them fails with
   `numeric.out_of_range` (core's OPS-10), so every `year` reads 1 to 9999.
   A `zoned_datetime` has its offset however it was written, with one or
-  without (LEX-12), and its text gives it.
+  without (LEX-12), and its text gives it. Where the offset's seconds are not
+  zero the text gives them too, `-04:56:02`, and is then no literal (LEX-19).
   Two `zoned_datetime` values are equal when both their instants and their
   zone names are: one instant in two zones, or under two aliases of one
   zone, is two values. Compared as UTC, they are equal when their instants

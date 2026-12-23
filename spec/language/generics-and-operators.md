@@ -4838,7 +4838,8 @@ expression; group a constant expression that uses them as operand data.
      (UNIT-13): `sized<f64, double(width)>(1.0)` and
      `sized<f64, 8>(1.0)` are one instance (GEN-13). A failure in
      evaluating it rejects as a constant's does (`constant.failure`,
-     ERR-9).
+     ERR-9). One that is, holds or is computed from a `zoned_datetime`
+     written without an offset is no such constant (LEX-12).
   4. Any other rejects, after the name or by name
      (`generic.argument_constant`).
 

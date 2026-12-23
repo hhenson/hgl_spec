@@ -423,7 +423,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | parse | `date_time.malformed` | `@` run matches no temporal form, one with a fraction of more than six digits included (LEX-18); run |
 | parse | `date_time.invalid_field` | Date or time field violates LEX-11, other than in the number of fraction digits (`date_time.malformed`), or offset hours or minutes violate LEX-19; literal |
 | parse | `date_time.invalid_zone` | Zone name violates LEX-12's source form, an empty component included; literal |
-| parse | `date_time.instant_range` | UTC year of a literal instant is outside 1 to 9999 (LEX-19); literal |
+| parse | `date_time.instant_range` | UTC year of the instant of a literal with a written offset is outside 1 to 9999 (LEX-19); literal |
 | parse | `doc.unattached` | Documentation comment documents no declaration (SDOC-1); comment |
 | parse | `doc.repeated` | Documentation comment before the one a declaration has (SDOC-1); earlier comment |
 | module | `module.duplicate_unnamed` | Module has a second unnamed file (UNIT-1); module path of every unnamed file but one (TST-20 where a file owns a rejection case) |
@@ -442,7 +442,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | phase | `cache.input_read` | Proposed: a cache's initializer reads a temporal input (TIME-5, TIME-6); the read |
 | phase | `run.position` | Run statement written outside the own statements of a test or of an application (RUN-3): in a module, in an application before a declaration of it (UNIT-14), in a declaration expression such as a const initializer or a parameter or field default, or in a function body, a helper a test declares included; or `run` in a test that is no integration test; the word |
 | phase | `assert.position` | Proposed: `assert` in a block outside a test's own statements (TST-3, TST-22); the word `assert` |
-| type | `constant.failure` | A module's constant, the default of a parameter or of a field, the default of a generic value parameter that names no generic parameter, an enum number, a tuple index, a list or window size, a `switch` label, or a const expression written as the argument of a `const` parameter in a hook or a value function, or given to a generic value parameter, whose evaluation fails, an `i64` out of range or a division by zero among them (UNIT-13, UNIT-8, FN-1, GEN-2d, GEN-8c, TYPE-7, EXPR-7, TYPE-10, TYPE-11, CTRL-6, ERR-9). A failed evaluation is this code alone: `enum.value`, `tuple.index`, `list.size`, `rolling_window.size_bounds` and `switch.duplicate_label` are of an expression that gives a value, and `switch.label_constant` is of a label that is no constant expression. A list's index is no required constant, and fails where it is evaluated (EXPR-7); the expression |
+| type | `constant.failure` | A module's constant, the default of a parameter or of a field, the default of a generic value parameter that names no generic parameter, an enum number, a tuple index, a list or window size, a `switch` label, or a const expression written as the argument of a `const` parameter in a hook or a value function, or given to a generic value parameter, whose evaluation fails, an `i64` out of range or a division by zero among them (UNIT-13, UNIT-8, FN-1, GEN-2d, GEN-8c, TYPE-7, EXPR-7, TYPE-10, TYPE-11, CTRL-6, ERR-9). A failed evaluation is this code alone: `enum.value`, `tuple.index`, `list.size`, `rolling_window.size_bounds` and `switch.duplicate_label` are of an expression that gives a value, and `switch.label_constant` is of a label that is no constant expression. A constant or a default computed from a `zoned_datetime` written without an offset fails at execution instead (LEX-12). A list's index is no required constant, and fails where it is evaluated (EXPR-7); the expression |
 | type | `run.entry` | A run statement's call is of no entry (RUN-1); the call |
 | phase | `run.configuration` | A configuration on an application's run statement (RUN-6); the brace |
 | name | `name.duplicate` | Binding takes a name that is not free to it (UNIT-5, UNIT-12, TST-2, NATIVE-2); later name |
@@ -712,7 +712,8 @@ warning_annotation = "@", "suppress_warning", "(", STRING_LITERAL, ")" ;
   `@suppress_warning("date_time.offset_chosen")` acknowledges that warning for
   the literals of that function, in the run's log too (LEX-12). Elsewhere,
   writing the offset ends the warning, or for a skipped time, writing the
-  time taken.
+  time taken. Where a time occurs twice and the offset taken has seconds, no
+  literal can write it (LEX-19): outside a function that warning stays.
   An expression statement that holds no call, assignment, or `return` at
   any depth has no effect, and its dropped value is a warning,
   `statement.no_effect`: `a + 1` on a line of its own. A call is not
