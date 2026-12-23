@@ -445,14 +445,26 @@ argument for a parameter that takes a function (SVC-3a).
   `[for i in 0..<n: i * i]` has one entry for each pass—in order for a
   list or a range, while a list made from a set or a dictionary promises
   no order (CTRL-12)—the value of the expression after the `:` with the
-  loop's name or names bound: one name over a list, set, or range, and
-  two names over a dictionary, as `for` does (CTRL-12), with the wrong
+  loop's name or names bound: one name over a list, set, or range,
+  two names over a dictionary, and one or two over a struct, as `for`
+  does (CTRL-12), with the wrong
   number of names rejecting with `type.mismatch`. In
   value code it is a `list<T>`, T the expression's type, or, where its
   place expects a `list<T, N>` and the number of passes is the constant N,
-  that fixed-size list (EXPR-5). In composition
+  that fixed-size list (EXPR-5). Over a struct it has one entry for each
+  field, in the order a `for` takes them (CTRL-15), so the number of
+  passes is the number of fields the struct's type gives, a constant. The
+  expression is typed in each pass, the name being the constant it is
+  there (CTRL-16), so `getattr_(quote, name)` has that pass's field's
+  type. The entries have one type, as those of a sequence written out
+  have (EXPR-9), and passes of two types reject (`type.mismatch`):
+  `[for name in quote: name]` is a list of `str`. A struct with no fields
+  gives no pass, so nothing types the entries: the form is as `[]` is, and
+  takes its type from its place or rejects (`sequence.context_type`,
+  EXPR-9). In composition
   the loop is unrolled: its iterable is a range whose bounds are
-  constants, a connection of a fixed-size list, or an ordinary list, set,
+  constants, a connection of a fixed-size list, a struct, whether an
+  ordinary value or a connection, or an ordinary list, set,
   or dictionary as CTRL-15 iterates them, once for each element or entry
   present before the first pass (CTRL-17). Where the iterable is a
   connection, or an entry is one, each entry is a connection, an entry
@@ -460,7 +472,8 @@ argument for a parameter that takes a function (SVC-3a).
   connection is expected (FN-3). The number of passes N is known when
   the program is compiled where the iterable is a range whose bounds are
   compile-time constants (GEN-8c); a list whose type is `list<V, N>`, a
-  connection or an ordinary value (TYPE-10); or a list, set, or
+  connection or an ordinary value (TYPE-10); a struct, whose type gives
+  its fields (CTRL-15); or a list, set, or
   dictionary that is a compile-time constant (GEN-8c), a generic value
   parameter among them. It is known in the declaration or, where the
   iterable names a generic parameter, in the instance (GEN-7 I6), and
@@ -471,7 +484,7 @@ argument for a parameter that takes a function (SVC-3a).
   a connection of `list<T>` with no size: the loop works, and a consumer
   that requires a fixed size when compiling (`list<T, N>`) rejects
   (`type.mismatch`). Where the iterable
-  is an ordinary value—a range, list, set, or dictionary—and the
+  is an ordinary value—a range, list, set, dictionary, or struct—and the
   expression is an ordinary value in every pass, the result is the
   ordinary value the same entries written out are,
   `[for i in 2..<4: i]` as `[2, 3]` (keeping `list<T, N>` where its place
