@@ -291,8 +291,9 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   once if the selected input is valid, though the input is quiet in that
   cycle.
   With `tick_on_change: false` it ticks only where the selected input
-  does. An input that is not valid, one that has never ticked among them,
-  gives no tick by being selected.
+  does. In a chain each `if` follows its own option, as with prices. An
+  input that is not valid, one that has never ticked among them, gives no
+  tick by being selected.
   The `if` reads nothing and adds no payload or delta. This
   listener is outside the branches. A node inside a branch starts with it
   and counts its inputs as CTRL-2 says.
@@ -796,6 +797,18 @@ fn either(x: bool, y: bool, a: signal, b: signal) -> bool =>
 
 fn observed_either(x: bool, y: bool, a: i64, b: i64) -> bool =>
     either(x, y, a, b)
+
+fn outer_quiet(x: bool, y: bool, a: signal, b: signal) -> bool =>
+    heard(if{tick_on_change: false} x { a } else if y { b })
+
+fn observed_outer_quiet(x: bool, y: bool, a: i64, b: i64) -> bool =>
+    outer_quiet(x, y, a, b)
+
+fn inner_quiet(x: bool, y: bool, a: signal, b: signal) -> bool =>
+    heard(if x { a } else if{tick_on_change: false} y { b })
+
+fn observed_inner_quiet(x: bool, y: bool, a: i64, b: i64) -> bool =>
+    inner_quiet(x, y, a, b)
 ```
 
 `heard` gives `true` at each tick of its signal. `observed` and
@@ -830,6 +843,17 @@ and `y` is true. `observed_either` takes `x: [true, false, _, _, _]`,
 cycle neither is selected, so the tick of `b` is not heard. In the third
 `b` is selected, where it is valid and quiet, and gives one tick. In the
 fifth `a` ticks while `b` is selected, and is not heard.
+
+With an option in the chain, let `a` and `b` tick in the first cycle alone:
+`a: [1, _]` and `b: [2, _]`. In the second cycle `b` is selected, where it
+is valid and quiet. In the first row below `x` turns false, so the outer
+`if` changes its branch and the inner one starts. In the second `y` turns
+true, so the inner `if` alone changes its branch.
+
+| `x` and `y` | `observed_either` | `observed_outer_quiet` | `observed_inner_quiet` |
+| --- | --- | --- | --- |
+| `[true, false]` and `[true, _]` | `[true, true]` | `[true, true]`: the inner `if` samples `b` as it starts, and the outer passes that tick | `[true, true]`: the outer `if` samples what it selects |
+| `[false, _]` and `[false, true]` | `[_, true]` | `[_, true]`: the inner `if` samples `b` | `[_, _]`: the inner `if` adds no sample, and the outer selects nothing new |
 
 Conformance planned.
 

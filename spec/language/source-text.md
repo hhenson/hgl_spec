@@ -228,12 +228,15 @@ tenor_unit = "Y" | "M" | "W" | "D" | "B" ;
   changes included.
 
   A value that is, or holds, a `zoned_datetime` written without an offset is
-  not known where the program is compiled. It is no compile-time constant for
-  a generic value parameter (GEN-8c, `generic.argument_constant`), it is not
-  seen to be the same as another key or member (EXPR-9), and a condition that
-  reads it is a guard as the program runs (FN-20). A constant computed from it
-  is worked out as the program runs, and a failure there is an execution
-  failure.
+  not known where the program is compiled. Neither such a value nor a constant
+  computed from one is a compile-time constant. Where one is required it
+  rejects with that place's code: for a generic value parameter (GEN-8c,
+  `generic.argument_constant`), a `switch` label (CTRL-12, proposed:
+  `switch.label_constant`), a tuple's index (EXPR-7, `tuple.index`) or a
+  list's size (TYPE-10, `list.size`). Such a value is not seen to be the same
+  as another key or member (EXPR-9), and a condition that reads it is a guard
+  as the program runs (FN-20). A constant or a default computed from it is
+  worked out as the program runs, and a failure there is an execution failure.
 
   A constant or a default keeps the name, and the offset where one is
   written, and forming the constant or default makes no provider check, so none
@@ -299,7 +302,8 @@ it, with no `eval`.
 
 Accepted source, a zone with its offset left out or written (LEX-12).
 London's clocks go forward an hour at 01:00 UTC on 29 March 2026 and back at
-01:00 UTC on 25 October 2026:
+01:00 UTC on 25 October 2026. New York's went back by 3 minutes and 58 seconds
+on 18 November 1883, from the offset `-04:56:02` to `-05:00`:
 
 | Source | Result when evaluated |
 | --- | --- |
@@ -308,6 +312,24 @@ London's clocks go forward an hour at 01:00 UTC on 29 March 2026 and back at
 | `@2026-10-25T01:30+00:00[Europe/London]` | The second of the two |
 | `@2026-03-29T01:30[Europe/London]` | Does not occur: `@2026-03-29T02:30+01:00[Europe/London]`, with the warning `date_time.offset_chosen` |
 | `@2026-03-29T01:30+00:00[Europe/London]`, or with `+01:00` | Fails with `date_time.zone_resolution` |
+| `@1883-11-18T12:01[America/New_York]` | Occurs twice: the first, `-04:56:02`, with the warning `date_time.offset_chosen`. No literal can write that offset (LEX-19) |
+
+Accepted declaration fragments, constants computed from such a value (LEX-12):
+
+```hgl
+const opens: zoned_datetime = @2026-09-03T09:30[Europe/London]
+const hour: i64 = opens.hour
+const share: i64 = 1 // (opens.hour - 9)
+```
+
+A run that reads `hour` reads 9. One that reads `share` fails with
+`numeric.division_by_zero`, and the compiler reports no `constant.failure`.
+
+Deliberate rejections, `hour` where a compile-time constant is required
+(LEX-12): `sized<f64, hour>(1.0)`, with `sized` of
+[GEN-8c](generics-and-operators.md#rules) (`generic.argument_constant`);
+`case hour:` (proposed: `switch.label_constant`); `pair[hour - 8]` for a
+tuple `pair` (`tuple.index`); and the type `list<f64, hour>` (`list.size`).
 
 Deliberate rejections: `30m1h`, `0.5us`, `6M1Y`, `1M2B`, `1.5M`,
 `@2026-02-29`, and an unclosed string violate the corresponding

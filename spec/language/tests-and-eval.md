@@ -14,7 +14,7 @@ or `application` line owns, left out of the surviving module and checked
 alongside it (TST-18, TST-19), for where and how often a duplicate is
 reported for such a file (TST-20), for that case's kind and identity
 (TST-21), and for the codes `assert raises` takes (TST-10), which are
-agreed.
+agreed. TST-22, the code of one rejection of TST-3, is proposed.
 
 ## Grammar
 
@@ -114,6 +114,9 @@ is written, the run's (RUN-6).
   `let k: any? = seen` and `ok(seen)` for a `result<any, str>` reject as
   a field does (`trace.escape`). A `var` declared with a trace rejects at
   its name (`trace.variable`).
+- **TST-22.** Proposed: the rejection of an `assert` in a block outside a
+  test's own statements (TST-3) has the code `assert.position`, in the
+  category `phase`. Its primary location is the word `assert`.
 - **TST-4.** An assert requires an ordinary `bool`. Trace comparison
   is intrinsic. No candidate a program declares changes it, even for a
   field of a recorded value. Two traces are equal when their lengths,
@@ -700,7 +703,8 @@ never lifted. `assert twice(2) == 4` and
 option is temporal (core's OPS-9), rejects the same way. Both reject with
 `call.role`.
 
-Deliberate rejection, complete module, an assertion in a helper (TST-3).
+Deliberate rejection, complete module, an assertion in a helper (TST-3;
+TST-22, proposed: `assert.position`).
 
 ```hgl
 module examples.prices

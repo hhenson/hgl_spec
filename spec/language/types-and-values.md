@@ -101,7 +101,8 @@ and the `...` of a `value_tuple_member` stand for.
   and on its wall clock. A result outside them fails with
   `numeric.out_of_range` (core's OPS-10), so every `year` reads 1 to 9999.
   A `zoned_datetime` has its offset however it was written, with one or
-  without (LEX-12), and its text gives it.
+  without (LEX-12), and its text gives it. Where the offset's seconds are not
+  zero the text gives them too, `-04:56:02`, and is then no literal (LEX-19).
   Two `zoned_datetime` values are equal when both their instants and their
   zone names are: one instant in two zones, or under two aliases of one
   zone, is two values. Compared as UTC, they are equal when their instants
@@ -575,11 +576,12 @@ and the `...` of a `value_tuple_member` stand for.
   A struct with a window in one of these fields is none, the argument of a
   `delta` apart: with `struct Recent` of the field
   `prices: rolling_window<i64, 2>`, neither `Recent` nor `Box<Recent>` is
-  one. A connection of a struct whose own declaration writes the window,
-  in a field's type or in an argument it gives a parent, holds no ordinary
-  value. Nor does one of a type with such a struct at any depth,
-  `dict<str, Recent>`, but inside the argument of a `delta`. A place that
-  requires its value rejects what it is given (`type.not_ordinary`):
+  one. A connection of a struct whose own declaration, or a parent's,
+  writes the window, in a field's type or in an argument it gives a
+  parent, holds no ordinary value. Nor does one of a type with such a
+  struct at any depth, `dict<str, Recent>`, but inside the argument of a
+  `delta`. A place that requires its value rejects what it is given
+  (`type.not_ordinary`):
   `var held = recent` in a hook, or `recent` given to a value function, a
   generic one among them. Each field is read by its own type,
   `recent.prices` as a `list<i64>`, and `return recent` to a `Recent`
