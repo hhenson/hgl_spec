@@ -708,9 +708,10 @@ expression; group a constant expression that uses them as operand data.
   3. A default that names another generic parameter, earlier or later,
      is of what that parameter takes. A default that names its own
      parameter gives no value, and neither do defaults that name one
-     another round a ring, of two or of more. A call or an application
-     that leaves such a parameter to its default rejects at the name of
-     the callee or of the struct (`generic.unresolved`, GEN-8).
+     another round a ring, of two or of more, where every parameter of
+     the ring is left to its default. A call or an application that
+     leaves them so rejects at the name of the callee or of the struct
+     (`generic.unresolved`, GEN-8).
   4. `requires` may then bind another parameter from the defaults.
      Where it does not hold of them, a function's call or a struct's
      application rejects (`requires.unmet`, GEN-3), and an operator's

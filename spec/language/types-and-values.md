@@ -575,7 +575,17 @@ and the `...` of a `value_tuple_member` stand for.
   A struct with a window in one of these fields is none, the argument of a
   `delta` apart: with `struct Recent` of the field
   `prices: rolling_window<i64, 2>`, neither `Recent` nor `Box<Recent>` is
-  one. An `atomic` makes a struct none only as a generic argument written
+  one. A connection of a struct whose own declaration writes the window,
+  in a field's type or in an argument it gives a parent, holds no ordinary
+  value. Nor does one of a type with such a struct at any depth,
+  `dict<str, Recent>`, but inside the argument of a `delta`. A place that
+  requires its value rejects what it is given (`type.not_ordinary`):
+  `var held = recent` in a hook, or `recent` given to a value function, a
+  generic one among them. Each field is read by its own type,
+  `recent.prices` as a `list<i64>`, and `return recent` to a `Recent`
+  result passes it on (TIME-7). A window given as a generic argument is
+  read as its list: a connection of `Box<rolling_window<i64, 2>>` as a
+  `Box<list<i64>>` (TYPE-11). An `atomic` makes a struct none only as a generic argument written
   in the type itself, where the parameter it is given for stands outside
   the argument of a `delta` (GEN-1a): with `struct Box<T>` of the field
   `value: T`, `Box<atomic<list<i64>>>` is none, and with
