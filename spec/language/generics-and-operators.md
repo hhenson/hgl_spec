@@ -61,7 +61,7 @@ first uses it.
 | Membership | A term of a `requires` written with `in`: what stands on its left is one of what its right lists or names. The right lists types, `T in {i64, f64}`, or values, `M in {.fast, .slow}`, or names a category, `T in struct`. The left is a parameter, the type of a value parameter, `type(N)`, or another type or constant the `requires` may write | GEN-3, GEN-10, GEN-13 |
 | Constraint predicate | A term of a `requires` written as a call that tests what is known where the program is compiled, as `associative(f)` tests a law of the function given. One may also be the default of a generic value parameter of type `bool`, `<const associative: bool = associative(f)>` | GEN-16, GEN-18 |
 | Named operator requirement | A term of a `requires` that names an operator and types, with a result, `kind_of(U) -> i64`, or without: one most-specific value candidate of the operator takes those types. The types and the result are taken as written, with no `T?` and no `result` read. An argument may state `var` or `const`, `iadd_(var T, T)`, and the candidate then marks it so | GEN-16 |
-| Pass | One turn of a loop that is unrolled where the program is compiled, a statement or a loop form: its body, or its expression, is taken once for each key, field, element or number the loop is over | CTRL-7, CTRL-12, CTRL-15, CTRL-16, EXPR-17, FN-19 |
+| Pass | One turn of a loop that is unrolled, a statement or a loop form: its body, or its expression, is taken once for each key, field, element or number the loop is over | CTRL-7, CTRL-12, CTRL-15, CTRL-16, EXPR-17, FN-19 |
 | Expansion | `...Ts` written among type arguments, `Pair<...Ts>`: it stands for as many arguments as the pack holds | GEN-10 |
 | Configuration parameter | A parameter a declaration writes in braces between its name and its parameters, `rounded{places: i64 = 2}(value: f64)`. A call gives it only by name and only in braces, after the callee, `rounded{places: 3}(x)`, or after a symbol; it may leave out one that has a default | FN-18, EXPR-10 |
 | Parameter pack | A parameter that captures the arguments the fixed parameters leave. A positional pack captures those given by position, all of one type, `values: ...i64`, or each of its own, `items: ...Ts`. A named pack captures those given by name, `named: ...{Fields}`, or those a call of a function parameter takes, `args: ...{As for f}`. A pack follows the fixed parameters and has no default and no `const`. A cardinality bounds how many it takes: `{n}` exactly n, `{n:*}` n or more, `{n:m}` from n to m. With none it takes any number, none included | FN-8, GEN-10 |
@@ -841,7 +841,9 @@ expression; group a constant expression that uses them as operand data.
   it is declared, and so does `1 // (hour - 9)` in its place, which is no
   `constant.failure`. With
   `const fn shifted<const a: i64, const size: i64 = a + hour>() -> i64 => size`,
-  `shifted<1>()` rejects at the callee's name.
+  `shifted<1>()` rejects at the callee's name. With `requires size != 3`
+  on `shifted`, it rejects there with the same code, and not as a
+  `requires` that does not hold (LEX-12).
 
   GEN-2e. **A constructor that writes no arguments.** A constructor
   that writes none infers them: from the type expected, then from its
@@ -5147,7 +5149,7 @@ expression; group a constant expression that uses them as operand data.
   | A type pack among type arguments, as an [expansion](#terms) | `generic.argument_count`, `type.not_a_type`. Proposed code, GEN-28 | GEN-10d |
   | The view `field_types(S)` and how it is written | `field_types.form`, `name.unknown`, `type.not_a_type` | GEN-10e |
   | `each` and `any` over a struct's fields | | GEN-10f |
-  | A requirement that repeats through `field_types` | Proposed code, GEN-24, where a requirement on the way holds only with the repeat left out | GEN-10g |
+  | A requirement that repeats through `field_types` | Proposed code, GEN-24, where a requirement on the way holds only with the repeat left out, and the answer needs it | GEN-10g |
   | What an `each` over fields makes known in a body | | GEN-10h |
 
   GEN-29 to GEN-32 are proposed, and say more of an expansion: among
@@ -5559,7 +5561,7 @@ expression; group a constant expression that uses them as operand data.
   struct holds itself. With no negation on the way the repeat holds, so
   such a struct meets the requirement where its other fields do. Under a
   negation GEN-16e applies. Where a requirement on the way holds only
-  with the repeat left out, the program rejects.
+  with the repeat left out, and the answer needs it, the program rejects.
 
   1. Where testing a named operator requirement comes, through this view
      and with no negation on the way, to the same requirement of the
@@ -5568,7 +5570,8 @@ expression; group a constant expression that uses them as operand data.
   2. Where a requirement tested on the way to that repeat holds with the
      repeat left out and does not hold with it counted, as where the
      repeat admits a second candidate as specific as the one that took
-     the types (GEN-5), the program rejects as under a negation
+     the types (GEN-5), and the answer of the test needs that
+     requirement (GEN-15b), the program rejects as under a negation
      (GEN-16), at the call or the requirement that began the whole test.
      GEN-24 proposes the diagnostic code.
 
@@ -6635,6 +6638,9 @@ expression; group a constant expression that uses them as operand data.
      [operator](#terms)'s, does not hold is not admitted (GEN-5, A6),
      and an operator's call left with none rejects
      (`operator.no_candidate`).
+  4. A term can have no answer, where its test comes to a repeat. The
+     program rejects only where the `requires` needs that answer
+     (GEN-15b).
 
   GEN-15a. **Which equalities bind.** An equality binds only where the
   grouping leaves it under no `!` and no `||`. Anywhere else it tests
@@ -6702,6 +6708,75 @@ expression; group a constant expression that uses them as operand data.
   `loose()` and `doubled()` leave `T` unresolved, and with `T` written
   each holds. In `sized()` the equalities bind nothing either, and the
   default resolves `n`.
+
+  GEN-15b. **A term with no answer.** The test of a requirement can come
+  to a repeat that has no answer: one under a negation (GEN-16e), or one
+  where a requirement holds only with the repeat left out (GEN-16f, and
+  GEN-10g through `field_types`). The program rejects only where the
+  `requires` needs that answer. So the order in which the terms are
+  written changes neither whether a call is accepted nor its code.
+
+  1. A requirement has no answer of its own where it needs such a
+     repeat, or needs the answer of a candidate's `requires` that is left
+     with none. One whose test comes to such a repeat and does not need
+     it has its answer.
+  2. An `||` with a side that holds, holds, and an `&&` with a side that
+     does not hold, does not hold, whatever the other side is. Neither
+     rejects. An `each` is in this an `&&` of what it asks of each
+     element, and an `any` an `||` (GEN-10a).
+  3. Anywhere else a term with no answer leaves what it stands in with
+     none, a `!` among them.
+  4. Where a call, an application or an `instantiate` request needs the
+     answer of a `requires` that is left with none, a candidate's among
+     them, the program rejects, at the place and with the code that the
+     rule of the repeat gives (GEN-24).
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.requirement_order
+
+  operator left<T>(value: T) -> str
+  operator right<T>(value: T) -> str
+  operator both<T>(value: T) -> str
+
+  impl const fn left<T>(value: T) -> str requires !left(T) || T == i64 => "left"
+  impl const fn right<T>(value: T) -> str requires T == i64 || !right(T) => "right"
+  impl const fn both<T>(value: T) -> str requires !both(T) && T == i64 => "both"
+
+  test other_side_holds {
+      assert left(1) == "left"
+      assert right(1) == "right"
+  }
+
+  test other_side_does_not_hold {
+      # expect-error(operator, "operator.no_candidate")
+      assert both(1.5) == "both"
+  }
+  ```
+
+  The candidate of each operator asks that operator of its own `T` under
+  a `!`, a repeat with no answer. For an `i64` the other side of the
+  `||` holds, on the right in `left` and on the left in `right`, and both
+  calls are accepted. For an `f64` the other side of the `&&` does not
+  hold, so the candidate of `both` is not admitted. Deliberate
+  rejections, bounded fragment, each at the call written (GEN-24,
+  proposed: `requires.cycle`): `left(1.5)`, `right(1.5)` and `both(1)`,
+  where the other side leaves the answer to the repeat. Accepted, bounded
+  fragment: `shown(1)`, with
+  `const fn shown<T>(value: T) -> str requires left(T) -> str => left(value)`
+  beside them. The test of its requirement comes to the repeat too, and
+  `left` takes an `i64` without it (condition 1).
+
+  The same holds of a repeat with no negation. With `R`, `a` and `b` of
+  `examples.requirement_counted` ([GEN-16f](#rules)), where
+  `b(i64, i64)` has no answer, and a `const fn g<A>(x: A) -> str` with
+  the `requires` given, its two sides in either order:
+
+  | The `requires` of `g` | `g(R(x: 1))` | `g(1)` |
+  | --- | --- | --- |
+  | `A == R \|\| b(i64, i64) -> str` | Accepted | Rejects (GEN-24, proposed: `requires.cycle`) |
+  | `A == i64 && b(i64, i64) -> str` | Rejects (`requires.unmet`) | Rejects (GEN-24, proposed: `requires.cycle`) |
 - **GEN-16.** A `requires` may hold a term written as a call,
   `label(T) -> str`. This rule says what such a term means: a
   [constraint predicate](#terms), which tests what is known where the
@@ -6755,8 +6830,8 @@ expression; group a constant expression that uses them as operand data.
   | What it is tested against: [value candidates](#terms) | | GEN-16b |
   | Its types and its result: taken as written, [widened](#terms), never [read](#terms) | | GEN-16c |
   | A test that comes back to a candidate it is testing | `operator.no_candidate`, for a call left with no candidate | GEN-16d |
-  | The same with a negation on the way | Proposed code, GEN-24 | GEN-16e |
-  | The same where a requirement on the way holds only with the candidate left out | Proposed code, GEN-24 | GEN-16f |
+  | The same with a negation on the way | Proposed code, GEN-24, where the answer needs the repeat | GEN-16e |
+  | The same where a requirement on the way holds only with the candidate left out | Proposed code, GEN-24, where the answer needs that requirement | GEN-16f |
   | A modifier, `var` or `const`, before a type | | GEN-16g |
 
   GEN-16a. **A predicate or a requirement.** A term of a `requires`
@@ -7020,11 +7095,13 @@ expression; group a constant expression that uses them as operand data.
 
   GEN-16e. **A repeat under a negation.** Where a `!` stands between a
   candidate's `requires` and the repeat, leaving the candidate out would
-  make the answer turn on where the test began. The program rejects.
+  make the answer turn on where the test began. The program rejects where
+  the answer needs the repeat.
 
   1. Where a test comes to a repeat with a negation on the way, a `!`
      that any requirement stands under from that candidate's `requires`
-     to the repeat, however many there are, the program rejects, at the
+     to the repeat, however many there are, and the answer of the test
+     needs that repeat (GEN-15b), the program rejects, at the
      call or the requirement that began the whole test, not at one
      tested on the way. GEN-24 proposes the diagnostic code.
   2. Two requirements that each negate the other have no one answer:
@@ -7063,13 +7140,14 @@ expression; group a constant expression that uses them as operand data.
   out.** Take a candidate that GEN-16d has left out. In one case that
   is refused: a requirement tested on the way holds with the candidate
   left out, and would not hold with it counted. The program then
-  rejects.
+  rejects, where the answer needs that requirement.
 
   1. What a repeat through `field_types` with no negation on the way
      gives, GEN-10 says.
   2. Of any other repeat with no negation on the way: where a
      requirement tested on the way to it holds with the candidate left
-     out and does not hold with it counted, the program rejects, at the
+     out and does not hold with it counted, and the answer of the test
+     needs that requirement (GEN-15b), the program rejects, at the
      call or the requirement that began the whole test, as GEN-10 says
      of a repeat through `field_types`. GEN-24 proposes the diagnostic
      code.
@@ -9171,7 +9249,8 @@ expression; group a constant expression that uses them as operand data.
   holds with the candidate left out and does not hold with it counted
   (GEN-16f, condition 2); and of one where a requirement tested on the
   way to a repeat through `field_types` holds with the repeat left out
-  and does not hold with it counted (GEN-10g, condition 2). The primary
+  and does not hold with it counted (GEN-10g, condition 2). Each is only
+  where the answer of the test needs the repeat (GEN-15b). The primary
   location of each is the call or the requirement that began the whole
   test.
 - **GEN-25.** Proposed: a modifier stands before a type argument of an

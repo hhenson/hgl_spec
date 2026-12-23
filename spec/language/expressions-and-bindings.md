@@ -218,6 +218,9 @@ argument for a parameter that takes a function (SVC-3a).
   it is compiled (GEN-33, proposed: `list.index`), whatever option the
   call gives and whether or not it is reached as the program runs; a
   branch that a constant `if` does not compose is not checked (CTRL-16).
+  A constant index computed from a `zoned_datetime` written without an
+  offset is not known when compiling: outside the list, it fails as the
+  program runs (LEX-12).
   Where the index is a connection, GEN-21b says where the read fails. A tuple's
   index is a constant from zero within its length, and none counts from
   the end: it selects the element's type.
@@ -326,8 +329,8 @@ argument for a parameter that takes a function (SVC-3a).
   value are one member. The set is published as its change from what the
   node holds (TIME-7): an evaluation whose entries make the set already
   held is no tick. A dictionary written out with a key that is a
-  connection, `[name: bid]`, is the call of core's `make_dict_`
-  (EXPR-33), lifted the same way, and writes the
+  connection, `{name: bid}`, or brackets where a dictionary is expected,
+  is the call of core's `make_dict_` (EXPR-33), lifted the same way, and writes the
   dictionary whole when a key or a value ticks. A dictionary written out
   whose keys are all ordinary values, with a value that is a connection,
   is a connection of its dictionary by the rule of a struct's constructor
@@ -439,8 +442,14 @@ argument for a parameter that takes a function (SVC-3a).
   loop, `[for i in 0..<n: i]` (EXPR-17). Its bounds are `i64`, evaluated
   once, the start and then the end, before the first pass, as what any
   `for` iterates is (CTRL-17). In composition they are
-  ordinary values, fixed when the graph is built, and the loop is
-  unrolled (CTRL-15).
+  ordinary values, fixed when the graph is built, a local or a `const`
+  parameter among them, and the loop is unrolled (CTRL-15). A bound that
+  is a connection rejects (`connection.as_constant`, FN-3). In
+  composition, where both bounds are compile-time constants (GEN-8c), the
+  loop's name is a constant in each pass (CTRL-16) and the number of
+  passes is known when the program is compiled (EXPR-17). Where one is
+  not, the name is an ordinary value and the number is known only when
+  the graph is built.
 - **EXPR-17.** A list is made by a loop:
   `[for i in 0..<n: i * i]` has one entry for each pass—in order for a
   list or a range, while a list made from a set or a dictionary promises
@@ -462,8 +471,8 @@ argument for a parameter that takes a function (SVC-3a).
   gives no pass, so nothing types the entries: the form is as `[]` is, and
   takes its type from its place or rejects (`sequence.context_type`,
   EXPR-9). In composition
-  the loop is unrolled: its iterable is a range whose bounds are
-  constants, a connection of a fixed-size list, a struct, whether an
+  the loop is unrolled: its iterable is a range (EXPR-16), a
+  connection of a fixed-size list, a struct, whether an
   ordinary value or a connection, or an ordinary list, set,
   or dictionary as CTRL-15 iterates them, once for each element or entry
   present before the first pass (CTRL-17). Where the iterable is a
@@ -478,9 +487,10 @@ argument for a parameter that takes a function (SVC-3a).
   parameter among them. It is known in the declaration or, where the
   iterable names a generic parameter, in the instance (GEN-7 I6), and
   the connected result is a connection of `list<T, N>`. Any other
-  ordinary iterable has a count known only when the graph is built, a
-  `const` parameter of `list<T>`, `set<T>`, or `dict<K, V>` and a call
-  of a value function that gives one among them: the connected result is
+  ordinary iterable has a count known only when the graph is built, among
+  them a range with a bound that is no compile-time constant, a `const`
+  parameter of `list<T>`, `set<T>`, or `dict<K, V>` and a call of a value
+  function that gives one: the connected result is
   a connection of `list<T>` with no size: the loop works, and a consumer
   that requires a fixed size when compiling (`list<T, N>`) rejects
   (`type.mismatch`). Where the iterable
@@ -737,11 +747,13 @@ argument for a parameter that takes a function (SVC-3a).
   A set written out with an entry that is a connection, `{bid, ask}`,
   or brackets where a set is expected, is `make_set_(bid, ask)`: each
   entry is one argument, in written order. A dictionary written out
-  with a key that is a connection, `[name: bid]`, is
+  with a key that is a connection, `{name: bid}`, or brackets where a
+  dictionary is expected, `[name: bid]`, is
   `make_dict_((name, bid))`: each pair is one argument, the tuple of its
   key and its value, as a pair in a list is (EXPR-9), in written order.
   Its candidate is selected as any call's is, the type its place
-  expects requested (GEN-5).
+  expects requested (GEN-5). Where a struct is expected, `{field: value}`
+  constructs that struct and is no dictionary (EXPR-9, TYPE-5).
 
   Where GEN-5 selects core's, the call is lifted (FN-6), as EXPR-9
   says. A candidate that a program adds (GEN-4a) and GEN-5 selects
@@ -773,8 +785,9 @@ fn mixed(name: str, bid: f64, ask: f64) -> dict<str, f64> =>
     make_dict_(("bid", bid), (name, ask))
 ```
 
-`members` is `{bid, ask}`, `named` is `[name: bid]` and `mixed` is
-`["bid": bid, name: ask]`. The types chapter has the first two's
+`members` is `{bid, ask}`, `named` is `{name: bid}` and `mixed` is
+`{"bid": bid, name: ask}`; brackets give the same in each, since the result
+is a set or a dictionary. The types chapter has the first two's
 traces. `eval mixed(name: ["a", _, "bid"], bid: [1.0, _, _], ask: [_, 2.0, _])`
 is `[_, ["bid": 1.0, "a": 2.0], ["bid": 2.0]]`: nothing until `ask` is
 valid, and in the third cycle two pairs with one key, the later held.
