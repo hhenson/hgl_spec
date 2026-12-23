@@ -720,7 +720,8 @@ expression; group a constant expression that uses them as operand data.
      call is admitted or what it resolves.
   6. A type parameter and a pack have none.
   7. A default that names a generic parameter may fail for one call and
-     not for another. Where its evaluation fails, the call or the
+     not for another. Where its evaluation fails, or gives no
+     compile-time constant (LEX-12), the call or the
      application that takes it rejects at the name of the callee or of
      the struct (`generic.argument_constant`, GEN-8c) where its value is
      required: where a `requires` or a type that the call is fitted
@@ -732,7 +733,9 @@ expression; group a constant expression that uses them as operand data.
      a call or an application gives. Where its evaluation fails it
      rejects at its expression, where it is declared, as a parameter's
      default does (`constant.failure`, UNIT-8), whether anything takes
-     it or not. No call and no application reports it again.
+     it or not. One that is no compile-time constant (LEX-12) rejects
+     there too (`generic.argument_constant`). No call and no application
+     reports it again.
 
   Accepted illustration and deliberate rejections, complete module:
 
@@ -830,6 +833,15 @@ expression; group a constant expression that uses them as operand data.
   parameter, so it rejects once, in its declaration. The places of
   `five` and `wide` say what `size` is before a default does, of a
   function as of an operator.
+
+  Deliberate rejections (`generic.argument_constant`), with the constant
+  `hour` of [LEX-12](source-text.md#temporal-literals), which is no
+  compile-time constant. The default in
+  `const fn late<const size: i64 = hour>() -> i64 => size` rejects where
+  it is declared, and so does `1 // (hour - 9)` in its place, which is no
+  `constant.failure`. With
+  `const fn shifted<const a: i64, const size: i64 = a + hour>() -> i64 => size`,
+  `shifted<1>()` rejects at the callee's name.
 
   GEN-2e. **A constructor that writes no arguments.** A constructor
   that writes none infers them: from the type expected, then from its
@@ -3802,7 +3814,7 @@ expression; group a constant expression that uses them as operand data.
   | I6 | What a generic argument unrolls or selects (CTRL-15, CTRL-16) | The code the [pass](#terms), the branch or the call written out would have | GEN-7j |
   | I7 | The instances a call makes, within the implementation's bound (GEN-13) | `generic.instance_limit` | GEN-7k |
   | I8 | Every other rule that rejects for the value of a constant, where a generic argument decides it (UNIT-13) | The code the rule gives | GEN-7l |
-  | I9 | The delta of a type that names a type parameter (TYPE-16) | `delta.unsupported_shape`; for the window's read, `payload.unguarded` | GEN-7m |
+  | I9 | The delta of a type that names a type parameter (TYPE-16), and each use the body makes of it | `delta.unsupported_shape`; for the window's read, `payload.unguarded`; for a use, the code the body written out would have | GEN-7m |
   | I10 | An application of a generic struct in which an argument is an [expansion](#terms) of a type pack (GEN-10) | `generic.argument_count` | GEN-7n |
   | I11 | A type parameter that the instance binds to `signal`, with `?` or without (TYPE-12, TYPE-14) | `signal.position` | GEN-7o |
   | I12 | The admission of a value required of an input that the declaration cannot ask `all_valid` of (TIME-1, TIME-9, ERR-14) | `payload.unguarded` | GEN-7q |
@@ -4415,7 +4427,8 @@ expression; group a constant expression that uses them as operand data.
 
   GEN-7m. **The delta of a type parameter (I9).** A `delta<T>` is
   whatever the delta of the instance's type is, so whether that type has
-  one, and how it is read, is checked in the instance.
+  one, how it is read and what the body does with it are checked in the
+  instance.
 
   1. I9 judges the delta of a type that names a type parameter: a
      `delta` type the body writes of one, `delta<T>` or `delta<Box<T>>`,
@@ -4430,6 +4443,9 @@ expression; group a constant expression that uses them as operand data.
      `delta<T>?` (TYPE-11): a place of `result<delta<T>, error>` or of
      `delta<T>?` is one that every instance that has a delta admits
      (ERR-14).
+  5. Each use the body makes of that delta is judged here too, as for
+     the same body written with the instance's types: a property it
+     reads, `change.value`, and the type of the place it is given to.
 
   Accepted illustration, complete module:
 
@@ -4457,6 +4473,29 @@ expression; group a constant expression that uses them as operand data.
   the instance and the `delta<T>`. `watch(prices)` is accepted; with
   `let d: delta<T> = delta_value(x)` in the body's place it rejects at
   that call (`payload.unguarded`), and `watch(count)` is still accepted.
+
+  A use of the delta (condition 5), bounded fragment, with `price` a
+  connection of `i64`, `quote` one of `atomic<Quote>` and `reading` one
+  of `atomic<Reading>`:
+
+  ```hgl
+  struct Quote { bid: i64 }
+  struct Reading { value: i64 }
+
+  fn changed<T>(value: T?) -> bool {
+      when {
+          let change = delta_value(value)
+          let update: delta<T> = change.value
+          return true
+      }
+  }
+  ```
+
+  `changed` is accepted where declared, and so is `changed(price)`.
+  `changed(quote)` rejects at that call (`member.unknown`): `change` is a
+  `Quote` there (TYPE-16a), which has no `value`. `changed(reading)`
+  rejects at that call too (`type.mismatch`): `change` is a `Reading`,
+  so `change.value` is an `i64`, and `update` takes a `Reading`.
 
   GEN-7n. **A pack expansion given to a struct (I10).** `Pair<...Ts>`
   gives a struct as many arguments as the pack holds, a number only an
@@ -9471,7 +9510,7 @@ declarations of one row stand together.
 | I6 | `tagged` and `labelled` of FN-19's fragments ([functions](functions-and-phases.md)), and `fn numbered(key: i64, price: f64) -> f64 => price`, with `price` a connection of `f64` | `tagged(labelled, price)` is accepted. `tagged(numbered, price)` rejects at that call (`type.mismatch`): in its instance the pass for `key` gives a `str`, and `f(...given)` gives it to a parameter that is an `i64` |
 | I7 | `climb`, below | `climb<0>(3)` rejects (`generic.instance_limit`) |
 | I8 | `pick`, below | `pick` is accepted where declared, and so is `pick<2>(v)`. `pick<1>(v)` rejects at that call (`switch.duplicate_label`), the report naming the instance `pick<1>` and the label `K` |
-| I9 | `watch`, below, with `count` a connection of `i64`, `prices` one of `rolling_window<f64, 3s, 2s>` and `tick` a `signal` | `watch` is accepted where declared, and so are `watch(count)` and `watch(prices)`. `watch(tick)` rejects at that call (`delta.unsupported_shape`), the report naming the instance and the `delta<T>`. With `let d: delta<T> = delta_value(x)` in its place, `watch` is still accepted where declared and `watch(count)` with it, and `watch(prices)` rejects at that call (`payload.unguarded`) |
+| I9 | `watch`, below, with `count` a connection of `i64`, `prices` one of `rolling_window<f64, 3s, 2s>` and `tick` a `signal` | `watch` is accepted where declared, and so are `watch(count)` and `watch(prices)`. `watch(tick)` rejects at that call (`delta.unsupported_shape`), the report naming the instance and the `delta<T>`. With `let d: delta<T> = delta_value(x)` in its place, `watch` is still accepted where declared and `watch(count)` with it, and `watch(prices)` rejects at that call (`payload.unguarded`). In `changed` of [GEN-7m](#rules), a use of the delta rejects at `changed(quote)` (`member.unknown`) and at `changed(reading)` (`type.mismatch`) |
 | I10 | `struct Pair<A, B> { fields: tuple<A, B> }`, and `check` and `flagged`, below | `check` is accepted where declared: a pack of two fits `Pair`. `check((1, 2))` is accepted. `check((1,))` rejects at that call (`generic.argument_count`), the report naming the instance and `Pair<...Ts>`. With `...Ts{3:*}`, `check` rejects where it is declared (`generic.argument_count`): no length it admits fits. `flagged` counts its `bool` with the pack: `flagged((1,))` is accepted, and `flagged((1, 2))`, whose list is three, rejects at that call (`generic.argument_count`), the report naming `Pair<bool, ...Ts>` |
 | I11 | `second_of`, below, with `bid` a connection of `f64` and `tick` a `signal` | `second_of` is accepted where declared, and so is `second_of(bid, bid)`. `second_of(tick, bid)` rejects at that call (`signal.position`), the report naming the instance and the entry `x`: `tuple<signal, f64>` is no type (EXPR-8) |
 | I12 | `twice` and `entire`, below, with `const fn double<V>(x: V) -> V => x`, `count` a connection of `i64` and `q` one of a struct `Quote` | `twice` is accepted where declared, and so is `twice(count)`. `twice(q)` rejects at that call (`payload.unguarded`), the report naming the instance and the read `double(a)`. With `when all_valid(a)`, `twice` rejects where it is declared (`endpoint.argument`). `entire` is judged where it is declared (D1), since its `requires` makes `S` a struct: it is accepted as written, and with `when valid(a)` it rejects there (`payload.unguarded`), with no call |
