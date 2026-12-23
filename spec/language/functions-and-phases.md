@@ -267,13 +267,39 @@ Local source/native declaration matching is defined in the native chapter.
   case's owner must compile (TST-13, TST-14), and `pong` without `ping`
   does not. Conformance planned.
 
+  Accepted fragment, bounded, a candidate a test declares:
+
+  ```hgl
+  operator same<T>(x: T) -> T
+  impl fn same<T>(x: T) -> T => x
+
+  fn wired(x: i64) -> i64 => same(x)
+
+  test closed {
+      impl fn same(x: i64) -> i64 => wired(x)
+      assert true
+  }
+  ```
+
+  `same(x)` in `wired` counts the generic candidate, which the module as
+  released selects and which does not call `wired`. The candidate of
+  `closed` calls `wired` and closes no round through it: `wired` is
+  accepted where it is declared, whatever a test declares. Conformance
+  planned.
+
   For the source check, count calls of graphs whose declarations are known
   where the calling graph is declared. A graph of another module is known
   there only if the caller's module imports that module. So graphs whose
   calls lead back to one another are all of one module. Count a call of a
   generic graph whatever its generic arguments are, and a call of an
   operator where the declaration settles which graph candidate it calls
-  (GEN-7). Count a graph called by `capture` as the same graph called
+  (GEN-7). The candidate counted is the one selected where the call is
+  written: in a declaration of the module, the one the module as
+  released selects, and in a declaration of a test, the one that test
+  selects, the candidates the module's tests declare among them
+  (TST-1). So a candidate a test declares closes no round through a
+  declaration of the module. Count a graph called by `capture` as the
+  same graph called
   directly (ERR-7). Giving a function as an argument makes no call of it
   here. A call through a function parameter does not count (FN-17).
 
@@ -341,11 +367,19 @@ Local source/native declaration matching is defined in the native chapter.
   body. In a function that declares no result the expression is a statement
   and its value is dropped; only `return value` rejects there. A `const fn`
   that declares a result ends every path in `return value` or in its body's
-  value: one that can reach its end with no value rejects.
+  value: one that can reach its end with no value rejects
+  (`return.missing`). Whether it can is judged from the body's form, as
+  CTRL-11 judges whether a `var` is assigned: a loop's body may run no
+  times, whatever its condition, so `while true { return 1 }` ends no
+  path.
   An anonymous function takes its kind and the context for its parameter
   and result types from the parameter it is given to (FN-17) or its direct
   call (FN-10). A direct call in composition gives the anonymous function
-  kind `fn`. Elsewhere it gives it kind `const fn`. In a direct call each
+  kind `fn`. Elsewhere it gives it kind `const fn`. An expression that must
+  be a compile-time constant (UNIT-13) is no composition, wherever it
+  stands: a direct call in it is `const fn`. The argument of a `const`
+  parameter in composition is no such expression, since it may be any
+  ordinary value (FN-1): a direct call there is `fn`. In a direct call each
   argument gives the type its parameter leaves unwritten. An unwritten
   result takes the type the call's place expects. If the call's place
   supplies no type either, the result is the type of the body's value, or
@@ -811,7 +845,12 @@ Local source/native declaration matching is defined in the native chapter.
   argument of the call is evaluated (EXPR-2), an argument that changes the
   place included; what it holds when the function returns is
   what the place is given, and a call with several gives each place its value
-  in the order of the parameters. A function that fails leaves the place
+  in the order of the parameters. The place is looked up once, when
+  every argument is evaluated: the expressions it names, its indices and
+  keys, are evaluated in written order with the call's other arguments
+  (EXPR-2), and an index outside its list, a key its dictionary has not
+  and a `getitem_` candidate that fails each fail the call after every
+  argument. A function that fails leaves the place
   holding what its parameter held when it failed: no change it had made is
   undone. A place that a program's candidate reads, `track[0]` for a
   type that declares `getitem_`, is given as a temporary that the
@@ -852,6 +891,12 @@ Local source/native declaration matching is defined in the native chapter.
   parameter, and a `ref` result is a connection of T to whoever reads it.
   A graph that returns such a connection passes the reference on, unmarked
   (FN-7), and so does the `.value` of a capture (ERR-7).
+  A function type may write the mark on its result,
+  `fn(i64) -> ref i64`. It asks nothing there: a function fits the type
+  by its T, whether its own result is marked or not (FN-17b,
+  condition 6). A `const fn(...)` type marks none: it takes a value
+  function, which has no connection to designate, and a mark on its
+  result rejects where the type is written (`ref.position`).
   A value function, a graph, and an operator mark none, and a mark there
   rejects: an operator gives the parameters every candidate takes, and a
   candidate that is a node marks its own. A `signal` parameter is not
@@ -895,7 +940,17 @@ Local source/native declaration matching is defined in the native chapter.
   reader not valid with no tick), and later repeats are quiet (TIME-10).
   Returning an ordinary input or a child path designates the logical
   endpoint named by the path. Readers follow a later rebinding of that
-  endpoint without waking the node for it. No
+  endpoint without waking the node for it. Where the path indexes a list
+  that grows, the index is kept as the `return` gave it and names a
+  position of the list as it then is, as a graph's selection by a
+  constant index does (GEN-21a, conditions 4 and 5): `return prices[-1]`
+  designates the last position, and readers follow the new last position
+  as the list grows or shrinks, without waking the node. An index read
+  from an input is its value when the `return` runs: a later tick of
+  that input moves nothing until the node returns again, where a graph
+  follows an index that is a connection (GEN-21a, condition 3). An index
+  the list does not reach gives the empty designation until the list
+  reaches it (TIME-10). No
   payload is read, so nothing needs admitting (TIME-1), and a child is an
   endpoint whether or not it is valid. A value that names no endpoint
   rejects there (`type.mismatch`). A parameter that is not `ref` may be
@@ -1104,6 +1159,11 @@ Local source/native declaration matching is defined in the native chapter.
   5. Whether a parameter the function given marks `var`, `const` or
      `ref` fits one the function type itself writes is a proposal
      (FN-21).
+  6. A `ref` on a result is a mode and no part of the type (FN-16), so
+     it takes no part in the fit: a node whose result is `-> ref i64`
+     fits `fn(i64) -> i64`, and a function whose result is plain fits
+     `fn(i64) -> ref i64`. The mark on a function type's result asks
+     nothing of the function given.
 
   Accepted illustration and deliberate rejections, complete module:
 
@@ -1166,6 +1226,22 @@ Local source/native declaration matching is defined in the native chapter.
      `record` that gives none.
   4. Among an operator's candidates what its body gives selects (GEN-5,
      R5).
+  5. Several `return`s of an anonymous function that writes no result
+     give the one type their values have, as the two branches of an
+     `if` do (CTRL-10): a `return null` beside a `return` of a T makes
+     it `T?`, and values of two types reject (`type.mismatch`). A body
+     that returns a value on one path is held on every path as a
+     function of its kind that declares a result is (FN-7): one that
+     can reach its end with no value rejects (`return.missing`), and in
+     value code so does a `return` with no value (`type.mismatch`).
+  6. A part of its body's value that has no type rejects where it is
+     written, as it does in any place that expects no type: a `null`
+     (`null.context_type`, TYPE-14), a sequence whose entries give none
+     (`sequence.context_type`, EXPR-9), and a call that leaves a
+     generic parameter unresolved (`generic.unresolved`, GEN-2). The
+     call the function is given to reports nothing more. A nullable
+     place changes none of this: it does not decide such a result
+     (GEN-2c, condition 1).
 
   Accepted illustration and deliberate rejections, complete module:
 
@@ -1190,6 +1266,11 @@ Local source/native declaration matching is defined in the native chapter.
 
   const fn listed<R>(f: const fn(i64) -> R, x: i64) -> list<R, 1> => [f(x)]
 
+  const fn positive(x: i64) -> i64? => mapped(fn(v) {
+      if v > 0 { return v }
+      return null
+  }, x)
+
   const fn gives_result() -> i64 {
       # expect-error(type, "type.mismatch")
       return each_of(add_one, 2)
@@ -1200,6 +1281,11 @@ Local source/native declaration matching is defined in the native chapter.
       return listed(record, 2)
   }
 
+  const fn no_type() -> i64? {
+      # expect-error(type, "null.context_type")
+      return mapped(fn(x) => null, 2)
+  }
+
   test function_results {
       assert each_of(record, 2) == 2
       assert visited(record, 2) == 2
@@ -1208,6 +1294,8 @@ Local source/native declaration matching is defined in the native chapter.
       assert mapped(fn(x) => x + 1, 2) == 3
       assert mapped(fn(x) => "a", 2) == "a"
       assert listed(add_one, 2) == [3]
+      assert positive(2) == 2
+      assert positive(-2) == null
   }
   ```
 
@@ -1217,7 +1305,11 @@ Local source/native declaration matching is defined in the native chapter.
   and `add_one`, and an anonymous function whose body gives none.
   `mapped`'s anonymous functions write no result: `R` is `i64` for
   `x + 1` and `str` for `"a"`. `listed` writes `list<R, 1>`, where `R`
-  needs a type, so `record` does not fit it.
+  needs a type, so `record` does not fit it. `positive`'s anonymous
+  function returns an `i64` on one path and `null` on the other, so `R`
+  is `i64?`. In `no_type` the body's value is a `null` that nothing
+  gives a type: the `i64?` place does not decide `R`, and the `null`
+  rejects where it is written.
 
   FN-17d. **A generic function, or an operator, given.** A generic
   function or an operator is given with generic arguments written, or
@@ -1524,7 +1616,10 @@ Local source/native declaration matching is defined in the native chapter.
   2. Its entries are bound after those arguments: each under a name to
      the parameter of that name, and those under positions, in order,
      to the parameters nothing has yet given, from the first, the
-     callee's positional pack taking what remains.
+     callee's positional pack taking what remains. Several packs given
+     to one call are bound as one pack that holds the entries of each:
+     every entry under a name first, whichever pack holds it, and then
+     those under positions, in the order the packs are written.
   3. So an entry keeps the parameter the matching of FN-8 gave it
      (FN-8b).
   4. The call is then checked as any other (EXPR-2): an entry that
@@ -1547,6 +1642,8 @@ Local source/native declaration matching is defined in the native chapter.
 
   const fn scaled(price: f64, factor: f64) -> f64 => price * factor
 
+  const fn ratio(price: f64, lots: f64) -> f64 => price / lots
+
   const fn total(scale: f64, values: ...f64) -> f64 {
       var sum = 0.0
       for value in values { sum += value }
@@ -1563,6 +1660,8 @@ Local source/native declaration matching is defined in the native chapter.
   const fn tripled<...Fields>(named: ...{Fields}) -> f64 => scaled(...named, factor: 3.0)
 
   const fn doubled_sum<...Ts>(items: ...Ts) -> f64 => total(2.0, ...items)
+
+  const fn both<...Ts, ...Fields>(items: ...Ts, named: ...{Fields}) -> f64 => ratio(...items, ...named)
 
   const fn made<...Fields>(fields: ...{Fields}) -> Point => Point(...fields)
 
@@ -1594,6 +1693,7 @@ Local source/native declaration matching is defined in the native chapter.
       assert doubled_sum() == 0.0
       assert passed_on(total, 2.0, 1.0, 3.0) == 8.0
       assert made(x: 1.0, y: 2.0) == Point(x: 1.0, y: 2.0)
+      assert both(4.0, price: 8.0) == 2.0
   }
   ```
 
@@ -1605,7 +1705,10 @@ Local source/native declaration matching is defined in the native chapter.
   (FN-8c): `f(...given)` binds `scale` by its name, and then the
   entries at 0 and 1 to `total`'s pack, so the call computes
   `total(2.0, 1.0, 3.0)`. `made` gives `x` and `y` to the fields of
-  those names. The rejections, each at the call that makes the
+  those names. In `both(4.0, price: 8.0)` the two packs are bound as
+  one: `price` takes the entry under its name first, though its pack is
+  written second, and the entry at 0 then goes to `lots`, the first
+  parameter nothing has given. The rejections, each at the call that makes the
   instance (GEN-7): `factor` given twice, `price` left with nothing,
   `rate` naming no parameter, and positions given to a struct.
 
@@ -2080,6 +2183,31 @@ function (`parameter.var`); and, for
 `var` parameter is given though its type is nullable (`argument.missing`).
 Executable conformance is planned.
 
+Accepted declaration fragments, bounded (FN-15, EXPR-7), a place looked
+up after every argument:
+
+```hgl
+const fn set_flag_with(var flag: bool, value: bool) {
+    flag = value
+}
+
+test place_after_arguments {
+    var seen = 0
+    var short = [false]
+    assert raises("value.index_out_of_range") {
+        set_flag_with(short[5], {
+            seen = 1
+            true
+        })
+    }
+    assert seen == 1
+}
+```
+
+The index `5` is evaluated in its turn, and `short[5]` is looked up
+once the second argument has run: the call fails there, and `seen` is
+1. Conformance planned.
+
 Accepted illustration, complete module (FN-3, FN-9, TIME-10).
 Every constant of `tagged` and `labelled` counts even though each node
 reads only `x`. In `digits` the order of the keys determines the last
@@ -2245,6 +2373,70 @@ the body `when all_valid(items) { out[0] = items[0] }`, a part of `out`
 assigned; and `ref tick: signal` on a node's parameter, a signal, which
 has no payload to designate (FN-16). Conformance is planned.
 
+Accepted declaration fragments, bounded (FN-16), a position of a list
+that grows:
+
+```hgl
+fn latest(poke: i64, prices: list<f64>) -> ref f64 {
+    when modified(poke) { return prices[-1] }
+}
+
+fn at(idx: i64, prices: list<f64>) -> ref f64 {
+    when modified(idx) { return prices[idx] }
+}
+
+fn picked(poke: i64, idx: i64, prices: list<f64>) -> ref f64 {
+    when modified(poke) && valid(idx) { return prices[idx] }
+}
+```
+
+| Node | Given | Publishes |
+| --- | --- | --- |
+| `latest` | `poke: [1, _, _]`, `prices: [[10.0], [10.0, 20.0], [10.0, 20.0, 30.0]]` | `[10.0, 20.0, 30.0]` |
+| `latest` | `poke: [1, _]`, `prices: [[10.0, 20.0], [10.0]]` | `[20.0, 10.0]` |
+| `at` | `idx: [-3, _]`, `prices: [[10.0, 20.0], [10.0, 20.0, 30.0]]` | `[_, 10.0]` |
+| `at` | `idx: [2, _]`, `prices: [[10.0, 20.0], [10.0, 20.0, 30.0]]` | `[_, 30.0]` |
+| `picked` | `poke: [1, _, _, 2]`, `idx: [0, 1, _, _]`, `prices: [[10.0, 20.0], _, [11.0, 21.0], _]` | `[10.0, _, 11.0, 21.0]` |
+
+`latest` and `at` are woken in the first cycle alone. The index is kept
+as the `return` gave it, and the position it names is that of the list
+as it then is: `latest`'s result follows the last position as the list
+grows and shrinks, and `at`'s designates nothing until the list reaches
+its index. `picked` returns in the first cycle and the fourth. Its
+index is the value of `idx` when the `return` runs, so the tick of
+`idx` in the second cycle moves nothing: the result stays at position 0
+and publishes 11.0 in the third, and designates position 1 from the
+fourth. Conformance planned.
+
+Accepted declaration fragments, bounded (FN-16, FN-17b), a `ref` result
+and a function type:
+
+```hgl
+fn same(x: i64) -> ref i64 {
+    when { return x }
+}
+
+fn copied(x: i64) -> i64 {
+    when { return x }
+}
+
+fn applied(f: fn(i64) -> i64, x: i64) -> i64 => f(x)
+
+fn designated(f: fn(i64) -> ref i64, x: i64) -> i64 => f(x)
+
+fn by_ref(x: i64) -> i64 => applied(same, x)
+
+fn by_value(x: i64) -> i64 => designated(copied, x)
+```
+
+The mark on a result is no part of the type, so `same` fits
+`fn(i64) -> i64` and `copied` fits `fn(i64) -> ref i64`. Given
+`x: [7, _, 8]`, `by_ref` and `by_value` each publish `[7, _, 8]`.
+Deliberate source rejection:
+`const fn cap(f: const fn(i64) -> ref i64, x: i64) -> i64 => f(x)`, a
+mark on the result of a `const fn(...)` type, which takes a value
+function (`ref.position`, FN-16). Conformance planned.
+
 Accepted declaration fragments showing modifier and ordinary-name positions:
 
 ```hgl
@@ -2277,6 +2469,23 @@ Deliberate source rejections: an anonymous-function parameter named `n` takes
 a name already in scope (UNIT-12); a body reading a `var` local of the
 enclosing function uses a binding FN-14 excludes. Executable conformance is
 planned.
+
+Accepted declaration fragment and deliberate rejections, bounded (FN-7),
+a `return` in a loop:
+
+```hgl
+const fn first_of(xs: list<i64>) -> i64 {
+    for x in xs { return x }
+    return 0
+}
+```
+
+`first_of([])` returns 0: the last `return` ends the path on which the
+loop runs no times. Without it the declaration rejects
+(`return.missing`). So does
+`const fn one() -> i64 { while true { return 1 } }`: the end is judged
+from the body's form, and a loop may run no times whatever its
+condition. Executable conformance is planned.
 
 | Phase | A temporal argument denotes | Ordinary calls |
 | --- | --- | --- |
