@@ -1008,6 +1008,17 @@ expression; group a constant expression that uses them as operand data.
      gives M as an [option](#terms) (GEN-6) where each listed value has
      a candidate that admits it (GEN-7, D2), and each instance selects
      its own (GEN-7, I1).
+  5. A listed type or value here is one that the rest of the `requires`
+     does not rule out: under `T in {i64, Tag} && !(T == Tag)` the body
+     is judged for an `i64` alone. One is ruled out, alone or in a
+     combination across parameters, where the whole `requires` is known
+     not to hold with it in place; where that is not known, it is
+     judged as listed. Where every listed type or value is ruled out,
+     the membership authorizes nothing. A use that needs it rejects as
+     it would with no membership: an operation with
+     `operator.no_candidate`, a conversion or a match with
+     `type.mismatch`, and a call whose callee's `requires` needs it
+     with `requires.unmet` (GEN-7, D2 to D4).
 
   Accepted illustration and deliberate rejections, complete module:
 
@@ -1036,11 +1047,39 @@ expression; group a constant expression that uses them as operand data.
       return paced(value, mode: M)
   }
 
+  struct Tag { text: str }
+
+  const fn lower<T>(a: T, b: T) -> bool requires T in {i64, Tag} && !(T == Tag) => a < b
+
+  const fn trimmed<const M: Mode>(value: i64) -> i64
+      requires M in {.fast, .slow, .exact} && !(M == .exact) => paced(value, mode: M)
+
+  const fn none_left<T>(a: T, b: T) -> bool requires T in {Tag} && !(T == Tag) {
+      # expect-error(operator, "operator.no_candidate")
+      return a < b
+  }
+
+  operator kind<T>(a: T) -> i64
+
+  impl const fn kind<T>(a: T) -> i64 => 1
+
+  const fn counted<T>(a: T) -> i64 requires T in {i64} => 1
+
+  const fn none_kind<T>(a: T) -> i64 requires T in {Tag} && !(T == Tag) => kind(a)
+
+  # expect-error(constraint, "requires.unmet")
+  const fn none_counted<T>(a: T) -> i64 requires T in {Tag} && !(T == Tag) => counted(a)
+
+  # expect-error(type, "type.mismatch")
+  const fn none_same<T>(a: T) -> i64 requires T in {i64} && !(T == i64) => a
+
   test membership {
       assert larger(1, 2) == 2
       assert larger(2.5, 1.5) == 2.5
       assert stepped<.fast>(1) == 2
       assert stepped(1, M: .slow) == 3
+      assert lower(1, 2)
+      assert trimmed<.fast>(1) == 2
   }
   ```
 
@@ -1049,7 +1088,15 @@ expression; group a constant expression that uses them as operand data.
   `str` has no candidate of `/`, so the declaration rejects, whatever
   it is called with. `stepped` may give `M` as the option `mode`: each
   listed value has a candidate of `paced`. `loose` lists `.exact`,
-  which has none.
+  which has none. `lower` lists a `Tag`, which has no candidate of `<`,
+  and the rest of its `requires` rules the `Tag` out, so `a < b` is
+  judged for an `i64` alone (condition 5). `trimmed` lists `.exact` and
+  rules it out likewise. In `none_left` the `requires` rules out the
+  one type it lists, so the membership authorizes nothing, and `a < b`
+  rejects as it would with none. `none_counted` and `none_same` reject
+  likewise, the first for the `requires` of `counted` and the second
+  for its result's type. `none_kind` is accepted: `kind` takes every
+  type and needs no membership.
 
   GEN-3c. **What a `requires` binds.** A `requires` tests what is
   already resolved. An equality or an `any` that stands as a plain
@@ -1062,7 +1109,9 @@ expression; group a constant expression that uses them as operand data.
      from known data, and so may a positive conjunctive `any` (GEN-10).
      Each offers what would make it hold: an equality one binding, and
      an `any` one for each element and alternative that can hold, in
-     its own order (GEN-10b).
+     its own order (GEN-10b). Known data is what is resolved for the
+     call. A type that names a generic parameter of the declaration the
+     call stands in is known there (GEN-7a).
   2. Under negation/disjunction it only tests already-resolved data: a
      generic that nothing else resolves stays unresolved
      (`generic.unresolved`, GEN-2).
@@ -1121,6 +1170,13 @@ expression; group a constant expression that uses them as operand data.
   const fn real_key<K, ...Ts>(items: ...Ts) -> i64
       requires any T in types(Ts) { T == list<K> } && K == f64 => 1
 
+  const fn elements<S, U>(x: S) -> list<U> requires S == list<U> => []
+
+  const fn inner<V>(x: list<V>) -> i64 {
+      let found = elements(x)
+      return 7
+  }
+
   const fn negated() -> i64 {
       # expect-error(type, "generic.unresolved")
       return other()
@@ -1151,6 +1207,8 @@ expression; group a constant expression that uses them as operand data.
       assert split<f64>() == 7
       assert zero<0.0>()
       assert zero<-0.0>()
+      let xs: list<i64> = [1]
+      assert inner(xs) == 7
   }
 
   test either_order {
@@ -1183,7 +1241,8 @@ expression; group a constant expression that uses them as operand data.
   `K == i64` does not hold with the first, so the second is taken, and
   `key_whole`, the same conjuncts exchanged, resolves the same
   (condition 3). `real_key` asks an `f64`, which the `any` does not
-  offer.
+  offer. In `inner`, `x` is a `list<V>`, and `V` is known in that body:
+  `elements(x)` binds `U` as `V` (condition 1).
 
   GEN-3d. **`strip_null`.** `strip_null(T)` lets a `requires` speak of a
   type without its `?`: of the `i64` in an `i64?`.
@@ -3605,7 +3664,9 @@ expression; group a constant expression that uses them as operand data.
      is known, and a value parameter, a list's size among them (GEN-13),
      read as the constant it is, of a value not known: in
      `fn f<T, N>(items: list<T, N>)`, `N` may be a range's bound,
-     `0..<N`, or an index.
+     `0..<N`, or an index. A parameter whose kind nothing determines
+     (GEN-13a, condition 4) stands for either. A read of it where a
+     value is required is of no known type.
   2. No rule rejects here for the value such a constant has, D2 and D3
      aside: I5 and I8 judge that.
   3. A generic struct applied to an expansion of a type pack is admitted
@@ -3640,6 +3701,9 @@ expression; group a constant expression that uses them as operand data.
       return a
   }
 
+  # expect-error(type, "type.mismatch")
+  const fn given<X>() -> i64 => X
+
   test declared {
       let xs: list<i64, 3> = [1, 2, 3]
       assert total(xs) == 6
@@ -3649,7 +3713,9 @@ expression; group a constant expression that uses them as operand data.
   `total` reads `N` as a range's bound, its value not known
   (condition 1). `keep` rejects where it is declared. So does `either`:
   both branches of its `if` are checked, whatever `flag` is
-  (condition 5).
+  (condition 5). `given` rejects there too: nothing says what `X` is,
+  so the read of it is no `i64`, though a call might write one.
+  `const X: i64` in its place states it (condition 1).
 
   GEN-7b. **An operator the body uses (D2).** Where a call of the
   declaration decides which candidate a use of an operator selects, the
@@ -3676,7 +3742,9 @@ expression; group a constant expression that uses them as operand data.
      - A [named operator requirement](#terms) states the call (GEN-16)
      - Under a membership of a type parameter each listed type has one,
        and under a membership of a value parameter given as an option
-       each listed value has one that [admits](#terms) it (GEN-3, GEN-6)
+       each listed value has one that [admits](#terms) it (GEN-3,
+       GEN-6), a listed type or value being one that the rest of the
+       `requires` does not rule out (GEN-3b)
      - In a loop over the fields of a struct, an `each` holds of the
        field's type (GEN-10)
 
@@ -3724,10 +3792,12 @@ expression; group a constant expression that uses them as operand data.
      has a `requires` of its own: the body's stated requirements make
      that `requires` known to hold for what the call gives, a type, the
      type of a value parameter (GEN-13), the value of one or a constant
-     worked out from it, and a law of a function the body's own
-     parameter holds (GEN-18) alike.
+     worked out from it, a law of a function the body's own parameter
+     holds (GEN-18), and the entries of a pack that the call gives on
+     (FN-19b) alike.
   2. They make it known where it holds for everything they admit: under
-     a membership, for each listed type or value. The type that a
+     a membership, for each listed type or value that the rest of the
+     `requires` does not rule out (GEN-3b). The type that a
      signature declares for a value parameter, `const N: i64` (GEN-13a),
      is stated as a `requires` states one: a callee's
      `requires type(N) in {i64, str}` is known to hold for that `N`
@@ -3756,23 +3826,42 @@ expression; group a constant expression that uses them as operand data.
   # expect-error(constraint, "requires.unmet")
   const fn bare_outer<const Y: f64>(v: f64) -> f64 => one_only<Y>(v)
 
+  const fn add(a: i64, b: i64) -> i64 => a + b
+
+  const fn need<R, ...Ps, ...As>(f: const fn(...{Ps}) -> R, args: ...{As for f}) -> R
+      requires each k in arg_keys(As) { As[k] == Ps[k] } => f(...args)
+
+  const fn given_on<R, ...Ps, ...As>(f: const fn(...{Ps}) -> R, args: ...{As for f}) -> R
+      requires each k in arg_keys(As) { As[k] == Ps[k] } => need(f, ...args)
+
+  # expect-error(constraint, "requires.unmet")
+  const fn bare_given_on<R, ...Ps, ...As>(f: const fn(...{Ps}) -> R, args: ...{As for f}) -> R => need(f, ...args)
+
   test stated {
       assert relay(1) == 1
       assert narrow(2) == 2
       assert outer<1.0>(2.5) == 2.5
+      assert given_on(add, 2, 3) == 5
   }
   ```
 
   `relay` and `narrow` state enough for `bounded`, and `outer` for
   `one_only`. `bare_relay` rejects where it is declared, though each
   call may give an `i64`, and `bare_outer` though each may give 1.0.
+  `given_on` gives `f` and its whole pack on, so the packs of `need`
+  are its own, and it states the `each` that `need` requires.
+  `bare_given_on` states nothing and rejects where it is declared,
+  though each call may give arguments that fit (condition 1).
 
   GEN-7d. **A conversion a membership authorizes (D4).** Under a
   membership the body may convert, or match a function type, as every
   listed type allows, and not otherwise.
 
   1. D4 judges a conversion or a function-type match under a membership:
-     every listed type admits it (GEN-3).
+     every listed type that the rest of the `requires` does not rule out
+     admits it (GEN-3, GEN-3b). An equality of the type parameter with
+     one type, `requires T == i64`, says as much as the membership that
+     lists that type alone, `T in {i64}`.
   2. It is judged at any place that expects a type (an annotation, a
      `var`, a result, an operand, an element, an argument; EXPR-5) and
      at a parameter of function type (FN-17).
@@ -3811,11 +3900,19 @@ expression; group a constant expression that uses them as operand data.
   const fn parent<T>(x: Child<T>) -> Base<i64> requires T in {i64} => x
 
   const fn go<T>(s: Stamp<T>) -> i64 requires T in {i64} => apply_stamp(s, stamp_of)
+
+  const fn same_parent<T>(x: Child<T>) -> Base<i64> requires T == i64 => x
+
+  const fn whole<T>(x: T) -> i64 requires T == i64 => x
+
+  const fn left_parent<T>(x: Child<T>) -> Base<i64> requires T in {i64, str} && !(T == str) => x
   ```
 
   Under `requires T in {i64}` the one listed type admits each: a
   `Child<i64>` is a `Base<i64>` (TYPE-3), and `stamp_of` takes a
-  `Stamp<i64>`.
+  `Stamp<i64>`. `same_parent` and `whole` state the same with an
+  equality, and in `left_parent` the rest of the `requires` rules the
+  `str` out (condition 1).
 
   GEN-7e. **Each instance selects its own candidate (I1).** D2 and D4
   judge a use once, for every instance. Each instance then selects its
@@ -4050,7 +4147,9 @@ expression; group a constant expression that uses them as operand data.
      it: in a pass, by a condition that names a generic value parameter
      or the name of such a loop, and by `key in arg_keys(Ps)` for such a
      pack, in a pass or outside one.
-  3. The pack given to a call (FN-19).
+  3. The pack given to a call (FN-19): the parameter each entry is
+     bound to, and whether it fits. A `requires` of the callee is D3's
+     (GEN-7c).
 
   Accepted illustration and deliberate rejection, complete module:
 
@@ -4374,7 +4473,7 @@ expression; group a constant expression that uses them as operand data.
 
   | Case | Rejects with | Sub-rule |
   | --- | --- | --- |
-  | `instantiate` | | GEN-8a |
+  | `instantiate` | `requires.unmet`; of an operator, `operator.no_candidate` | GEN-8a |
   | The types a call writes for a type pack | `pack.cardinality` | GEN-8b |
   | What a call gives a generic value parameter, after the name or by name | `generic.argument_constant` | GEN-8c |
   | A generic value parameter the call does not give | | GEN-8d |
@@ -4385,8 +4484,14 @@ expression; group a constant expression that uses them as operand data.
 
   1. `instantiate` requests candidates, not calls or exports.
   2. `_` there retains a generic parameter.
+  3. A request that writes every generic argument is judged as a call
+     that writes them is: a function's or a graph's `requires` that
+     does not hold rejects (`requires.unmet`), and an operator's
+     request that no candidate admits rejects
+     (`operator.no_candidate`), each at the request. A request that
+     leaves one open, with `_` or by writing fewer, is not judged.
 
-  Accepted illustration, complete module:
+  Accepted illustration and deliberate rejections, complete module:
 
   ```hgl
   module examples.instantiate_requests
@@ -4399,7 +4504,17 @@ expression; group a constant expression that uses them as operand data.
 
   impl const fn window<T, const size: i64>(value: T) -> list<T, size> => [for i in 0..<size: value]
 
+  const fn id<T>(x: T) -> T requires T in {i64, f64} => x
+
   instantiate recast<str, i64>, window<f64, _>
+
+  instantiate id<i64>, id<_>, recast<str>
+
+  # expect-error(constraint, "requires.unmet")
+  instantiate id<str>
+
+  # expect-error(operator, "operator.no_candidate")
+  instantiate recast<i64, str>
 
   test requests {
       assert recast<str>(2) == "n"
@@ -4408,7 +4523,12 @@ expression; group a constant expression that uses them as operand data.
 
   `recast<str, i64>` writes both generic arguments. `window<f64, _>`
   writes `T` and retains `size`. Neither is a call: the test's own call
-  of `recast` is one.
+  of `recast` is one. `id<str>` writes the one generic argument of
+  `id`, whose `requires` does not hold of a `str`: the request rejects
+  as the call `id<str>("a")` would. `recast<i64, str>` asks for a
+  candidate that gives an `i64`, and `recast` has none. `id<_>` leaves
+  `T` open, and `recast<str>` writes one of two: neither is judged
+  (condition 3).
 
   GEN-8b. **The types written for a pack.** A type pack stands for a
   sequence of types, as many as its cardinality admits (GEN-10), and
@@ -7116,6 +7236,17 @@ expression; group a constant expression that uses them as operand data.
      `fold{associative: associative}(f, a, b)`: each
      [instance](#terms) then selects its own candidate (GEN-3; GEN-7,
      I1).
+  5. A call that leaves a parameter whose default is a predicate to
+     that default (GEN-18a), of a function the body's own parameter
+     holds and of whose law the `requires` says nothing, rejects where
+     it is declared: the default has no value there. An operator's call
+     rejects with `operator.no_candidate`, also where a candidate takes
+     every value of the parameter. A function's call rejects with
+     `generic.unresolved`: it leaves that parameter of its callee
+     unresolved (GEN-8). The body states the law or its absence
+     (condition 2), gives the parameter in the call (GEN-18a,
+     condition 3), or takes the law as its own parameter and gives it
+     on (condition 4).
 
   Accepted illustration and deliberate rejections, complete module:
 
@@ -7145,6 +7276,9 @@ expression; group a constant expression that uses them as operand data.
   const fn stated_fold<V>(f: const fn(V, V) -> V, items: list<V>) -> str
       requires associative(f) => fold(f, items)
 
+  const fn chained_fold<V>(f: const fn(V, V) -> V, items: list<V>) -> str
+      requires !associative(f) => fold(f, items)
+
   # expect-error(constraint, "requires.unmet")
   const fn bare<T>(f: const fn(T, T) -> T, a: T, b: T, c: T) -> T => regrouped(f, a, b, c)
 
@@ -7153,6 +7287,25 @@ expression; group a constant expression that uses them as operand data.
 
   const fn either<V, const associative: bool = associative(f)>(f: const fn(V, V) -> V, items: list<V>) -> str
       requires associative in {true, false} => fold{associative: associative}(f, items)
+
+  operator red<T, const law: bool = associative(f)>(f: const fn(T, T) -> T, a: T) -> str
+
+  impl const fn red<T, const law: bool = associative(f)>(f: const fn(T, T) -> T, a: T) -> str => "any"
+
+  impl const fn red<const law: bool = associative(f)>(f: const fn(i64, i64) -> i64, a: i64) -> str
+      requires law => "law"
+
+  # expect-error(operator, "operator.no_candidate")
+  const fn bare_red<T>(f: const fn(T, T) -> T, a: T) -> str => red(f, a)
+
+  const fn stated_red<T>(f: const fn(T, T) -> T, a: T) -> str requires associative(f) => red(f, a)
+
+  const fn told_red<T>(f: const fn(T, T) -> T, a: T) -> str => red{law: false}(f, a)
+
+  const fn inner<V, const lawful: bool = associative(f)>(f: const fn(V, V) -> V, a: V) -> V => a
+
+  # expect-error(type, "generic.unresolved")
+  const fn bare_inner<V>(f: const fn(V, V) -> V, a: V) -> V => inner(f, a)
 
   const fn unlawful() -> i64 {
       # expect-error(constraint, "requires.unmet")
@@ -7165,6 +7318,9 @@ expression; group a constant expression that uses them as operand data.
       assert stated_fold(plus, xs) == "tree"
       assert either(plus, xs) == "tree"
       assert either(add, xs) == "chain"
+      assert chained_fold(add, xs) == "chain"
+      assert stated_red(plus, 1) == "law"
+      assert told_red(plus, 1) == "any"
   }
   ```
 
@@ -7173,6 +7329,14 @@ expression; group a constant expression that uses them as operand data.
   where they are declared, `bare_fold` though `fold` has a candidate
   for each case. In `either` the instance for `plus` selects the
   candidate for the law, and the instance for `add` the other.
+  `bare_red` leaves `law` to its default and states no law, so `law`
+  has no value in that body: it rejects where it is declared, though
+  the first candidate of `red` takes either value (condition 5).
+  `stated_red` states the law, and `told_red` gives `law` itself.
+  `chained_fold` states that `f` has not the law: the default is false
+  in its body, and its call of `fold` selects the second candidate.
+  `bare_inner` leaves `lawful` of the function `inner` to its default
+  and states nothing, and rejects there too.
 
 - **GEN-19.** Brackets and a dot read a part of a value or of a
   [connection](#terms). Such a read is a call of an identity,
@@ -8090,7 +8254,9 @@ expression; group a constant expression that uses them as operand data.
      for a structural type selects the child connection and creates no
      node (EXPR-7).
   2. A key or an index may itself be a connection, `prices[symbol]` or
-     `xs[i]`. The candidate takes it as an input.
+     `xs[i]`. The candidate takes it as an input. The key of a
+     dictionary of K is given as a connection of K or of `atomic<K>`: a
+     key is one whole value, which an `atomic<K>` holds (TYPE-9).
   3. Core's candidate for a structural dictionary or list follows the
      child the current key or index selects (TIME-10). A tick of the
      key or index that still selects the same child gives no tick of
@@ -8155,6 +8321,20 @@ expression; group a constant expression that uses them as operand data.
   the selection to the first, and that gives the 1.0 it holds
   (condition 4). A tuple's position is a constant (condition 6).
   Conformance planned for the repeated position in `at` and for `last`.
+
+  Accepted declaration fragment, bounded (condition 2):
+
+  ```hgl
+  struct Pair {
+      a: i64
+      b: i64
+  }
+
+  fn look(held: dict<Pair, i64>, key: atomic<Pair>) -> i64 => held[key]
+  ```
+
+  `held[key]` follows the entry that `key` names, as a client follows
+  its key ([SVC-37](services-and-adaptors.md#interfaces)).
 
   GEN-21b. **A read outside a list, and a read that fails.** A list of a
   fixed size has every position it will have, so an index that is a
@@ -8532,6 +8712,13 @@ expression; group a constant expression that uses them as operand data.
      explicitly written tuple (GEN-3); any other `requires`
      [condition](#terms), an `each` included, supplies no pack number or
      element types here.
+  5. A call that no pack makes right rejects there too (GEN-7,
+     condition 5). A pack given with `...` whose type pack is the one
+     the list expands gives as many arguments as the expansion writes
+     types, whatever the pack holds: `f<...Us>(1, ...xs)` with
+     `xs: ...Us` gives the callee's pack one more than it holds, and
+     rejects (`pack.cardinality`), at `1` where `Us` may hold none
+     (condition 3).
 
   Proposed illustration, bounded fragment:
 
@@ -8550,7 +8737,11 @@ expression; group a constant expression that uses them as operand data.
   `1`, whatever a call of `relay` gives: a `Us` may hold none. In a
   `relay` that states `requires tuple<...Us> == tuple<i64, str>`, every
   `Us` is `i64` and `str`, whatever its cardinality alone admits, and
-  `f<...Us>(1, "a")` is admitted.
+  `f<...Us>(1, "a")` is admitted. In a
+  `const fn pass<...Us>(xs: ...Us) -> i64`, `f<...Us>(...xs)` is
+  admitted and `f<...Us>(1, ...xs)` rejects where `pass` is declared,
+  at `1` (condition 5). In a `pass` that declares `...Us{1:*}`, a `Us`
+  holds at least one, so `1` fits, and the rejection is at `...xs`.
 - **GEN-30.** Proposed: what follows the `...` of an [expansion](#terms)
   may be a pattern, a type that names the pack. The expansion is then
   that pattern once for each type the pack holds: for a `Ts` of `i64`
@@ -8642,16 +8833,42 @@ expression; group a constant expression that uses them as operand data.
   4. Where a more specific choice contradicts those types, the next
      most specific compatible choice is considered.
   5. A matching alternative that gives no binding supplies no type by
-     itself.
+     itself. An alternative that names more than one unresolved type
+     supplies none (GEN-3c). While it could still fit the argument, the
+     membership supplies nothing. A generic value parameter that is
+     unresolved, the `N` of `list<Ps[arg], N>`, is not counted: the
+     alternative supplies the type, and the rest of the `requires`
+     binds the value or leaves it unresolved.
   6. The call must have a unique best compatible interpretation.
   7. Equally specific or incomparable best interpretations with
      different bindings or whole and member choices are ambiguous,
-     regardless of declaration order.
+     regardless of declaration order. Such a membership supplies
+     nothing: the parameter stays unresolved (`generic.unresolved`; of
+     an operator, `operator.no_candidate`, GEN-3c), and the report
+     names the alternatives.
+  8. Given a type that names a generic parameter of the declaration the
+     call stands in, an alternative supplies a type only where no more
+     specific alternative fits a type that parameter may stand for
+     (GEN-7).
 
   Proposed illustration, bounded fragment, for the membership above: a
   `list<i64, 2>` argument first supplies `i64` for `Ps[arg]`. If a
   known type excludes that choice, the bare alternative can supply
   `list<i64, 2>` instead. An `i64` fits only the bare alternative.
+  Under `A in {dict<P, Q>}` a `dict<i64, str>` supplies neither `P` nor
+  `Q`, and under `A in {dict<P, Q>} && Q == str` the equality binds `Q`
+  and the alternative then supplies `P`, whichever is written first
+  (condition 5). Under `A in {P, list<P, N>}` with nothing else to
+  bind `N`, a `list<i64, 2>` supplies `i64` for `P`, and `N` stays
+  unresolved (`generic.unresolved`): a size is not counted, and the
+  membership does not bind it. Under
+  `A in {dict<P, str>, dict<i64, P>}` a `dict<i64, str>` fits both
+  alike, and `P` stays unresolved (condition 7). In a body whose own
+  parameter is `V`, under `S in {P, list<P, 2>}`: an `x: V` of which
+  nothing is stated supplies nothing, since `V` may be a
+  `list<i64, 2>`; an `x: list<V, 2>` supplies `V`; and where the body
+  states `requires V in {i64, f64}`, an `x: V` supplies `V`, no listed
+  type being a list (condition 8).
 - **GEN-35.** Proposed: the types GEN-34 resolves are what a function
   given bare is resolved by, an [operator](#terms) or a generic function
   given with no types written (FN-17).
