@@ -50,7 +50,7 @@ chapter.
   struct, a tuple or a fixed list (below), `valid(parts[1])` or
   `valid(quote.bid)` that one, and `valid(parts)` none (TIME-4). Where the
   read names its child when the program is compiled, at a constant index
-  or a field, one that is not admitted rejects (`payload.unguarded`).
+  or key, or a field, one that is not admitted rejects (`payload.unguarded`).
   Elsewhere, `parts[i]`, it is checked when it runs: a child that is not
   valid fails it (`value.unset_read`), or gives an `err` where its place
   takes a `result` and null where it takes a `T?` (ERR-14). An entry of

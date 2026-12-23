@@ -66,9 +66,10 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   unproved. A block hands on what it proved. A loop's body, which may run
   no times, proves nothing after the loop, and a `while` is left only
   where its condition does not hold, which is proved after it. What
-  follows a `switch` is reached through each case that does not return
-  and, where the cases leave a value out, through that value, which
-  proves only what the selector proves of it (CTRL-11). A saved bool,
+  follows a `switch` counts as reached through each case that does not
+  return and, where the cases leave a value out, through that value, as
+  CTRL-11 counts it for a `var`, though such a value fails the `switch`
+  (CTRL-6). That path proves only what the selector proves of it. A saved bool,
   alias, fresh expression, or mutable var supplies no retained fact. Tag facts
   grant no temporal validity or modification fact. In composition a test of
   a connection is an ordinary lifted call (FN-6): it gives a connection of
@@ -105,8 +106,8 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   `result<U,E>`, one of another E, and elsewhere one whose E is not
   `error`. A null read (ERR-12) never rejects so: in a function that
   gives a `result<U,E>` whose E is not `error`, no E holds it, and it is
-  an execution failure there, as it is in a function that gives no
-  result. No success output is written; completed effects stand.
+  an execution failure there, as it is in a function whose result is not
+  a `result<U,E>`. No success output is written; completed effects stand.
   A node that returns Err as result data does not fail: the Err is an
   ordinary tick (ERR-2). An evaluation failure that escapes every capture
   ends the run (ERR-7, ERR-8). Evaluation stops at once: a node of the same
@@ -477,7 +478,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | phase | `cache.input_read` | Proposed: a cache's initializer reads a temporal input (TIME-5, TIME-6); the read |
 | phase | `run.position` | Run statement written outside the own statements of a test or of an application (RUN-3): in a module, in an application before a declaration of it (UNIT-14), in a declaration expression such as a const initializer or a parameter or field default, or in a function body, a helper a test declares included; or `run` in a test that is no integration test; the word |
 | phase | `assert.position` | Proposed: `assert` in a block outside a test's own statements (TST-3, TST-22); the word `assert` |
-| type | `constant.failure` | A module's constant, the default of a parameter or of a field, the default of a generic value parameter that names no generic parameter, an enum number, a tuple index, a list or window size, a `switch` label, or a const expression written as the argument of a `const` parameter in a hook or a value function, or given to a generic value parameter, whose evaluation fails, an `i64` out of range or a division by zero among them (UNIT-13, UNIT-8, FN-1, GEN-2d, GEN-8c, TYPE-7, EXPR-7, TYPE-10, TYPE-11, CTRL-6, ERR-9). A failed evaluation is this code alone: `enum.value`, `tuple.index`, `list.size`, `rolling_window.size_bounds` and `switch.duplicate_label` are of an expression that gives a value, and `switch.label_constant` is of a label that is no constant expression. A constant or a default computed from a `zoned_datetime` written without an offset fails at execution instead (LEX-12). A list's index is no required constant, and fails where it is evaluated (EXPR-7); the expression |
+| type | `constant.failure` | A module's constant, the default of a parameter or of a field, the default of a generic value parameter that names no generic parameter, an enum number, a tuple index, a list or window size, a `switch` label, or a const expression written as the argument of a `const` parameter in a hook or a value function, or given to a generic value parameter, whose evaluation fails, an `i64` out of range or a division by zero among them (UNIT-13, UNIT-8, FN-1, GEN-2d, GEN-8c, TYPE-7, EXPR-7, TYPE-10, TYPE-11, CTRL-6, ERR-9). A failed evaluation is this code alone: `enum.value`, `tuple.index`, `list.size`, `rolling_window.size_bounds` and `switch.duplicate_label` are of an expression that gives a value, and `switch.label_constant` is of a label that is no constant expression. A constant, the default of a parameter or of a field, or the argument of a `const` parameter, computed from a `zoned_datetime` written without an offset fails at execution instead, and where a compile-time constant is required one so computed has that place's code and not this (LEX-12). A list's index is no required constant, and fails where it is evaluated (EXPR-7); the expression |
 | type | `run.entry` | A run statement's call is of no entry (RUN-1); the call |
 | phase | `run.configuration` | A configuration on an application's run statement (RUN-6); the brace |
 | name | `name.duplicate` | Binding takes a name that is not free to it (UNIT-5, UNIT-12, TST-2, NATIVE-2); later name |
@@ -540,7 +541,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | phase | `out.tick_read` | `delta_value` or `modified` given `out` or a place in it, or `removed_value` given a window that is `out` or a place in it, in a handler's condition, in its body or in `stop`, whatever place the read stands in (TIME-9); the argument. Of a `ref` result, `modified` alone: `delta_value` of its `out` or of a place in it, and `removed_value` of a window that is a child of it, are `ref.read` (FN-16) |
 | phase | `out.write_after_invalidate` | An assignment, a compound one among them, or a `return` with a value, where what is written shows that it gives a value to `out`, or to a place in it, that an `invalidate` in the same handler has invalidated on every path to the write, or to a part of that place. The overlap must be fixed without relying on a nonconstant key or index or an index counted from the end of a growing list. Any designation given to `out` of a `ref` result counts as a value (TIME-7); the write |
 | phase | `input.lifecycle` | A temporal input read, traversed by a `for`, or given to an endpoint operation, in `start`, or given to `activate` or `passivate` in `stop` (TIME-5, CTRL-12); the use |
-| phase | `payload.unguarded` | In a handler's condition, in its body or in `stop`, a payload read under manual admission that no guard dominates (TIME-4, TIME-5), a read without admission of a field or of a child at a constant index, a whole read of a struct, tuple or fixed list that its `all_valid` does not admit (TIME-1), one in an instance of a body that could not ask `all_valid` of its input among them (GEN-7, I12), `delta_value` of a window of a duration where the place takes neither a `result` nor a `delta<T>?`, or `removed_value` of any window where the place takes no `result` (TYPE-11); read. This code excludes every read rejected with `out.tick_read` (TIME-9) or `ref.read` (FN-16) |
+| phase | `payload.unguarded` | In a handler's condition, in its body or in `stop`, a payload read under manual admission that no guard dominates (TIME-4, TIME-5), a read without admission of a field, or of a child at a constant index or key, a whole read of a struct, tuple or fixed list that its `all_valid` does not admit (TIME-1), one in an instance of a body that could not ask `all_valid` of its input among them (GEN-7, I12), `delta_value` of a window of a duration where the place takes neither a `result` nor a `delta<T>?`, or `removed_value` of any window where the place takes no `result` (TYPE-11); read. This code excludes every read rejected with `out.tick_read` (TIME-9) or `ref.read` (FN-16) |
 | phase | `ref.read` | In a handler's condition, in its body or in `stop`, a read of the value or `delta_value` of a `ref` parameter, of `out` of a `ref` result or of a place in either, or of `removed_value` of a window in either (FN-16). In an `expect` condition, a read of the value of a `ref` parameter or a child of one (FN-20); the read. In a handler or in `stop`, `modified` of `out` of a `ref` result or of a place in it is `out.tick_read` (TIME-9) |
 | phase | `endpoint.argument` | Fixed endpoint parameter or borrowed pack entry given what is no temporal input of its function, no child of one, and neither `out` nor a place in it (TIME-9, FN-15), or `all_valid` given neither a type with children (a list, tuple, struct or dictionary, or the nullable of one) nor a window, an input whose type names a type parameter and that its declaration does not make one among them (TIME-9); argument |
 | type | `schedule.duration_bounds` | A wake asked for with a `duration` that is not more than zero, other than a zero in `start`, whose value the compiler sees (TIME-8); the duration |
@@ -567,7 +568,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | type | `nullable.key` | Set element or dictionary key has a `?` (TYPE-14); the nullable type |
 | type | `key.unstable` | Set element or dictionary key is an `f64`, or a type that holds one (TYPE-1); the type |
 | type | `generic.argument_count` | Generic type given the wrong number of arguments, or arguments given to a type or generic parameter that takes none (GEN-2, GEN-10, GEN-13); name. Proposed: an expansion among the generic arguments of a call, or of a function or an operator given with them, that stands for a generic parameter of the callee that is no type pack (GEN-29); its `...` |
-| type | `list.size` | List size is not a nonnegative count (TYPE-10); size |
+| type | `list.size` | List size is not a nonnegative count (TYPE-10), or is no compile-time constant, a call written there among them (UNIT-13, LEX-12); size |
 | type | `generic.kind_conflict` | Generic parameter used as a type and as a value (GEN-13); later use |
 | type | `generic.kind_unresolved` | No field or constraint says what a struct's generic parameter is (GEN-13); parameter name |
 | type | `generic.argument_kind` | Generic argument is a value where the parameter is a type, or a type where it is a value (GEN-14); a lone name of a constant, a generic value parameter, a local or a parameter in a type's place is this alone (GEN-14a); argument |
@@ -575,7 +576,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | type | `graph.recursive` | Always-wired calls lead from a graph back to itself (FN-3); the call, in the graph's declaration |
 | type | `generic.instance_limit` | Instances of one generic declaration past the implementation's bound, as instances that never end when the program is compiled are (GEN-13); the call that makes the first of them |
 | type | `reading.limit` | Statement, or declaration in its expressions that no statement holds, past the implementation's bound on what it judges, for each candidate, of arguments that take their type from their place (EXPR-5); the statement, or the declaration's name |
-| type | `generic.argument_constant` | Call gives a generic value parameter of its callee no compile-time constant (GEN-8), or a call or an application takes for one a default that names a generic parameter and whose evaluation fails where its value is required (GEN-2d), and a type parameter's argument is never this (GEN-14a); argument, or for a default the name of the callee or of the struct |
+| type | `generic.argument_constant` | Call gives a generic value parameter of its callee no compile-time constant (GEN-8), or a call or an application takes for one a default that names a generic parameter and whose evaluation fails, or gives no compile-time constant, where its value is required, or a default that names none is no compile-time constant (GEN-2d, LEX-12), and a type parameter's argument is never this (GEN-14a); argument, for a default that names a generic parameter the name of the callee or of the struct, and for one that names none its expression |
 | constraint | `requirement.operand` | Argument of a named operator requirement that is a value or a set, where it is given types (GEN-16); the argument |
 | constraint | `requires.cycle` | Proposed: a test of a requirement that comes to a candidate whose `requires` it is already testing with the same types (GEN-16), with a negation on the way (GEN-24), or where a requirement tested on the way holds with that candidate left out and does not hold with it counted (GEN-10, GEN-16, GEN-24); the call or the requirement that began the whole test |
 | constraint | `requires.unmet` | Call of a function, or application of a struct, whose `requires` does not hold with its generic arguments (GEN-3, GEN-16), or, in a generic body, whose `requires` the body's stated requirements do not make known to hold (GEN-7, D3); the call or the application. An `instantiate` request that writes every generic argument of a function or a graph whose `requires` does not hold with them (GEN-8a); the request |
@@ -587,7 +588,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | type | `field.duplicate` | Two members of a struct, or two properties of a native type, share a name (TYPE-4, NATIVE-6); later name |
 | type | `field.recursive` | Field that makes its struct hold itself has no value that ends the recursion, being neither optional nor a collection that may be empty, or holds it through collection elements outside an `atomic<...>`, or gives a struct of its cycle a type built from a generic parameter, or has a default that is neither null nor empty, or a descendant's default removes its null (TYPE-6); field name, or the parent whose argument makes the field hold the struct |
 | type | `field.null_default` | Null default on a field that is not optional (TYPE-4); default |
-| type | `enum.value` | Enum number is not an integer (TYPE-7); number |
+| type | `enum.value` | Enum number is not an integer, or is no compile-time constant (TYPE-7, LEX-12); number |
 | type | `enum.duplicate_value` | Two members of an enum share a number (TYPE-7); later member |
 | type | `enum.overflow` | Unnumbered member follows the largest `i64` (TYPE-7); member |
 | type | `enum.duplicate_member` | Two members of an enum share a name (TYPE-7); later name |
@@ -626,8 +627,8 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | operator | `operator.ambiguous` | Call of an operator that two most-specific candidates admit equally (GEN-5), or that one candidate admits by more than one choice of which results to take the value of, none taking fewer than the others (ERR-15); operator |
 | type | `default.order` | Parameter that may not be omitted follows one that may (UNIT-8); the later parameter |
 | type | `list.index` | Proposed: a constant index outside a `list<V, N>`, or outside the payload of an `atomic<list<V, N>>`, read or assigned, whatever option the call gives (EXPR-7, GEN-33); index |
-| type | `tuple.index` | Tuple's index is no constant, a connection aside, which is `connection.as_constant` (FN-3), or is outside the tuple (EXPR-7); index |
-| type | `rolling_window.size_kind` | Wrong/mixed size kind; offending size, the minimum when the two differ in kind |
+| type | `tuple.index` | Tuple's index is no compile-time constant (LEX-12), a connection aside, which is `connection.as_constant` (FN-3), or is outside the tuple (EXPR-7); index |
+| type | `rolling_window.size_kind` | A size is neither a tick count nor a duration, or is no compile-time constant, a call written there among them (UNIT-13, LEX-12), or the two differ in kind; offending size, the minimum when the two differ in kind |
 | type | `rolling_window.size_bounds` | Invalid bounds; offending size/minimum |
 | type | `yield.time_type` | Wrong time type; yield time operand |
 | type | `test.raises_code` | The argument of `assert raises` is not one string literal, or is a literal that is no accepted code of the test's module (TST-10, ERR-16); argument |
@@ -1062,7 +1063,7 @@ null, so `return size` gives an `i64` and makes no read that can fail
 (ERR-12). Deliberate rejections (`result.required_variant`): `price` with
 the guard under `retail` alone, one path proving nothing; `sided` over an
 enum of three members with a guard under two of them and no `default`,
-the member left out being a path that proves nothing; and a guard in the
+the member left out counting as a path that proves nothing; and a guard in the
 body of a `for`, with `quote.value` after the loop. Conformance planned.
 
 Accepted illustration, complete module, connections of a result (ERR-15):
@@ -1279,7 +1280,7 @@ Deliberate rejections: `capture(required, value)` in a `const fn` or in a
 `.value` of the capture of a callable that declares no result; and a
 capture given whole (`type.mismatch`): `let again = seen`,
 `forward(seen)`, and, at the call, `forward(capture(required, value))`,
-`return capture(required, value)` and `var held = capture(required, value)`.
+`return capture(required, value)` and `var whole = capture(required, value)`.
 `let price = seen.value` is accepted, and `price` is that connection.
 Conformance planned.
 
@@ -1484,10 +1485,11 @@ executable conformance is planned.
   same way (GEN-20g). A connection of `T?` is not read so: it rejects at each place
   of ERR-15 that expects a connection of T, though no null would ever be
   published. A structural child selected through a nullable is a
-  connection of its own, and no such place (ERR-15, TIME-9). Nor is the
-  place of an assignment into such a child, `next.bid = price` for a
-  connection `next` of `Quote?`: the child is none, and nothing is read
-  (GEN-21c).
+  connection of its own, and no such place (ERR-15, TIME-9). Nor is
+  `next` one in `next.bid = price`, for a connection `next` of `Quote?`:
+  the assignment asks for no `Quote`, and nothing is read (GEN-21c). What
+  is assigned is still taken as ERR-15 says: a connection of `f64?`
+  rejects there.
   An immutable
   nullable parameter or local may be tested directly against null: that
   same binding is a T on paths proving a non-null value, including after

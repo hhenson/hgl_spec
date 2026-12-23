@@ -535,7 +535,7 @@ and the `...` of a `value_tuple_member` stand for.
   the window in that cycle, `removed_value` gives an `err` coded
   `value.unset_read` (ERR-14). This holds even when a value is
   displaced or expires in the sampled cycle.
-  A read of it whose place is not a `result` rejects for every
+  A read of it whose place takes no `result` rejects for every
   window (`payload.unguarded`), since in most cycles no value leaves. A
   node publishes a V to a window, an arrival, or passes on a window it is
   given, whose arrival is published, and nothing else (TIME-7).

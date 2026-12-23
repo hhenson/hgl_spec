@@ -231,12 +231,20 @@ tenor_unit = "Y" | "M" | "W" | "D" | "B" ;
   not known where the program is compiled. Neither such a value nor a constant
   computed from one is a compile-time constant. Where one is required it
   rejects with that place's code: for a generic value parameter (GEN-8c,
-  `generic.argument_constant`), a `switch` label (CTRL-12, proposed:
-  `switch.label_constant`), a tuple's index (EXPR-7, `tuple.index`) or a
-  list's size (TYPE-10, `list.size`). Such a value is not seen to be the same
+  `generic.argument_constant`) or its default (GEN-2d, the same code), a
+  `switch` label (CTRL-12, proposed: `switch.label_constant`), an enum's
+  number (TYPE-7, `enum.value`), a tuple's index (EXPR-7, `tuple.index`), a
+  list's size (TYPE-10, `list.size`) or a window's size (TYPE-11,
+  `rolling_window.size_kind`). Where none is required, it is an ordinary
+  value that is not known when compiling, as a `const` parameter is: an index
+  outside a list fails where it is evaluated (EXPR-7), a `const` argument's
+  failure is an execution failure (FN-1), and an `if` on it in an unrolled
+  pass checks both its branches (CTRL-16). A `requires` whose answer needs
+  such a value does not hold (GEN-3). Such a value is not seen to be the same
   as another key or member (EXPR-9), and a condition that reads it is a guard
-  as the program runs (FN-20). A constant or a default computed from it is
-  worked out as the program runs, and a failure there is an execution failure.
+  as the program runs (FN-20). A constant, or the default of a parameter or of
+  a field, computed from it is worked out as the program runs, and a failure
+  there is an execution failure.
 
   A constant or a default keeps the name, and the offset where one is
   written, and forming the constant or default makes no provider check, so none
@@ -325,11 +333,26 @@ const share: i64 = 1 // (opens.hour - 9)
 A run that reads `hour` reads 9. One that reads `share` fails with
 `numeric.division_by_zero`, and the compiler reports no `constant.failure`.
 
+Accepted source, such a value where no compile-time constant is required
+(LEX-12). `pick` takes a `const n: i64`, and `xs` is a `list<f64, 3>`:
+
+| Source, in a value function | Result |
+| --- | --- |
+| `pick(1 // (opens.hour - 9))` | Fails as it runs with `numeric.division_by_zero`, and is no `constant.failure` |
+| `xs[hour]` | Fails as it runs with `value.index_out_of_range`, and is no `list.index` |
+| `if hour == 9 { ... } else { ... }`, in a loop over a struct's fields | Both branches are checked, and the first runs |
+
 Deliberate rejections, `hour` where a compile-time constant is required
 (LEX-12): `sized<f64, hour>(1.0)`, with `sized` of
 [GEN-8c](generics-and-operators.md#rules) (`generic.argument_constant`);
 `case hour:` (proposed: `switch.label_constant`); `pair[hour - 8]` for a
-tuple `pair` (`tuple.index`); and the type `list<f64, hour>` (`list.size`).
+tuple `pair` (`tuple.index`); the types `list<f64, hour>` (`list.size`) and
+`rolling_window<f64, hour>` (`rolling_window.size_kind`); and
+`enum Level { low = hour, high }` (`enum.value`), at `hour` alone. GEN-2d has
+the defaults. With `requires a == hour` on a function that declares
+`<const a: i64>`, a call that gives `a` as 9 rejects (`requires.unmet`). With
+`requires a == 9 || a == hour` it is accepted, since the answer does not need
+`hour`.
 
 Deliberate rejections: `30m1h`, `0.5us`, `6M1Y`, `1M2B`, `1.5M`,
 `@2026-02-29`, and an unclosed string violate the corresponding
