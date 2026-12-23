@@ -207,10 +207,13 @@ argument for a parameter that takes a function (SVC-3a).
   key. A list's index, read or assigned (EXPR-3), below zero counts from
   the end: for a list of size n > 0, `row[-1]` is its last position and
   `row[-n]` its first. An index outside an ordinary list, at or past n or
-  below -n, fails where it is evaluated, with code
+  below -n, fails as the program runs, at the read or the write of the
+  element, with code
   `value.index_out_of_range`; in an assignment, `setitem_`'s option under
   which a failing write writes nothing instead (GEN-20c) leaves the row
-  as it was. A constant index outside a `list<T, N>` or
+  as it was. The index expression is evaluated in written order
+  (EXPR-2), and the element of a place given to a `var` parameter is
+  read when FN-15 says: once every argument of the call is evaluated. A constant index outside a `list<T, N>` or
   the payload of an `atomic<list<T, N>>` does not run: it rejects where
   it is compiled (GEN-33, proposed: `list.index`), whatever option the
   call gives and whether or not it is reached as the program runs; a
