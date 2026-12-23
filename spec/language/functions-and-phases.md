@@ -26,7 +26,7 @@ first uses it.
 | Function type | The type of a parameter that takes a function, written as a declaration's signature is: `fn(f64) -> f64` takes a function composed where a graph is built, and `const fn(f64) -> f64` a value function | FN-17 |
 | Template | A function type, read as the signature the function given must fit: its parameter types in order, the names it writes, and its result | FN-17 |
 | Bare | Of a generic function or an operator given to a parameter that takes a function: its name alone, `scale`, with no generic arguments written | FN-17 |
-| Pass | One turn of a loop that is unrolled where the program is compiled, a statement or a loop form: its body, or its expression, is taken once for each key, field, element or number the loop is over | CTRL-7, CTRL-12, CTRL-15, CTRL-16, EXPR-17, FN-19 |
+| Pass | One turn of a loop that is unrolled, a statement or a loop form: its body, or its expression, is taken once for each key, field, element or number the loop is over | CTRL-7, CTRL-12, CTRL-15, CTRL-16, EXPR-17, FN-19 |
 
 ## Grammar
 
@@ -1982,6 +1982,15 @@ fn shifted_unsized(const xs: list<i64>, offset: i64) -> list<i64> =>
     [for x in xs: x + offset]
 
 fn first_fixed<N>(items: list<i64, N>) -> i64 => items[0]
+
+fn ladder(offset: i64, const n: i64) -> list<i64> => [for i in 0..<n: offset + i]
+
+fn raised(offset: i64) -> i64 {
+    let n = 3
+    var sum = offset
+    for i in 0..<n { sum = sum + i }
+    return sum
+}
 ```
 
 `squares(4)` is `[0, 1, 4, 9]`, `below(4)` is 6, and `bounds_order()`
@@ -1998,7 +2007,11 @@ connection; with all-ordinary entries,
 `[for item in fixed_items(): item * 2]` would be the ordinary list
 `[20, 40]` (EXPR-17). `shifted_unsized` iterates a
 `const list<i64>` whose count is known only when the graph is built, so
-its connected result is `list<i64>` with no size (EXPR-17).
+its connected result is `list<i64>` with no size (EXPR-17). The bound of
+`ladder` is a `const` parameter and that of `raised` a local, each fixed
+where the graph is built, so both loops are unrolled there (EXPR-16).
+`eval ladder(offset: [1, 5], n: 3)` is `[[1, 2, 3], [5, 6, 7]]`, a
+`list<i64>` with no size, and `eval raised(offset: [1])` is `[4]`.
 Deliberate rejections:
 `let r = 0..<3`, a range bound as a value (EXPR-16);
 `for i, j in 0..<3 { }`, two names over a range (`type.mismatch`,
@@ -2007,10 +2020,13 @@ CTRL-12, EXPR-16);
 (`type.mismatch`, EXPR-17, CTRL-12);
 `first_fixed([for x in xs: x + offset])` for `const xs: list<i64>`,
 where the connected loop gives `list<i64>` with no size when compiling
-(`type.mismatch`, EXPR-17); and, in a graph,
-`[for i in 0..<n: prices[i]]` with `n` a parameter that is no constant,
-whose number of entries is not known where the graph is built
-(EXPR-17). Conformance planned.
+(`type.mismatch`, EXPR-17);
+`first_fixed([for i in 0..<n: i + offset])` with `n` the local of
+`raised`, which is no compile-time constant though a literal gives it its
+value (`type.mismatch`, EXPR-16, EXPR-17); and, in a graph,
+`[for i in 0..<n: prices[i]]` with `n` a connection, whose value is not
+known where the graph is built (`connection.as_constant`, EXPR-16, FN-3).
+Conformance planned.
 
 Accepted declaration fragments, what a declaration expects of a call
 (FN-20):

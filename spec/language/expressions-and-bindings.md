@@ -439,8 +439,13 @@ argument for a parameter that takes a function (SVC-3a).
   loop, `[for i in 0..<n: i]` (EXPR-17). Its bounds are `i64`, evaluated
   once, the start and then the end, before the first pass, as what any
   `for` iterates is (CTRL-17). In composition they are
-  ordinary values, fixed when the graph is built, and the loop is
-  unrolled (CTRL-15).
+  ordinary values, fixed when the graph is built, a local or a `const`
+  parameter among them, and the loop is unrolled (CTRL-15). A bound that
+  is a connection rejects (`connection.as_constant`, FN-3). Where both
+  bounds are compile-time constants (GEN-8c), the loop's name is a
+  constant in each pass (CTRL-16) and the number of passes is known when
+  the program is compiled (EXPR-17). Where one is not, the name is an
+  ordinary value and the number is known only when the graph is built.
 - **EXPR-17.** A list is made by a loop:
   `[for i in 0..<n: i * i]` has one entry for each pass—in order for a
   list or a range, while a list made from a set or a dictionary promises
@@ -462,8 +467,8 @@ argument for a parameter that takes a function (SVC-3a).
   gives no pass, so nothing types the entries: the form is as `[]` is, and
   takes its type from its place or rejects (`sequence.context_type`,
   EXPR-9). In composition
-  the loop is unrolled: its iterable is a range whose bounds are
-  constants, a connection of a fixed-size list, a struct, whether an
+  the loop is unrolled: its iterable is a range (EXPR-16), a
+  connection of a fixed-size list, a struct, whether an
   ordinary value or a connection, or an ordinary list, set,
   or dictionary as CTRL-15 iterates them, once for each element or entry
   present before the first pass (CTRL-17). Where the iterable is a
@@ -478,9 +483,10 @@ argument for a parameter that takes a function (SVC-3a).
   parameter among them. It is known in the declaration or, where the
   iterable names a generic parameter, in the instance (GEN-7 I6), and
   the connected result is a connection of `list<T, N>`. Any other
-  ordinary iterable has a count known only when the graph is built, a
-  `const` parameter of `list<T>`, `set<T>`, or `dict<K, V>` and a call
-  of a value function that gives one among them: the connected result is
+  ordinary iterable has a count known only when the graph is built, among
+  them a range with a bound that is no compile-time constant, a `const`
+  parameter of `list<T>`, `set<T>`, or `dict<K, V>` and a call of a value
+  function that gives one: the connected result is
   a connection of `list<T>` with no size: the loop works, and a consumer
   that requires a fixed size when compiling (`list<T, N>`) rejects
   (`type.mismatch`). Where the iterable

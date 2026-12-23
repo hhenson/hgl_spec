@@ -360,8 +360,8 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   values bound and the names CTRL-12 requires (the wrong number rejecting
   with `type.mismatch`), and may carry a `var` from one pass to the next.
   Over a connection of `list<T, N>` it composes its body `N` times, `item`
-  a connection of `T`, and over a range whose bounds are constants
-  (EXPR-16) once for each of its values. Each of these loops may carry a
+  a connection of `T`, and over a range, whose bounds are ordinary values
+  (EXPR-16), once for each of its values. Each of these loops may carry a
   `var` likewise: every pass is composed where the graph is built, so an
   assignment in one rebinds the `var` (EXPR-15) to what that pass
   composed, and the next pass reads it. `for name in quote` over a struct, an ordinary
@@ -400,8 +400,10 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   is a source's (SOURCE-4).
 - **CTRL-16.** Where a loop is unrolled over what is known when the
   program is compiled, the keys of a pack (GEN-17), the names of a
-  struct's fields (CTRL-15), or a range whose bounds are constants
-  (EXPR-16), its name is a constant in each pass. A loop over a
+  struct's fields (CTRL-15), or a range whose bounds are compile-time
+  constants (EXPR-16, GEN-8c), its name is a constant in each pass. Over a
+  range with a bound that is none, a local or a `const` parameter, its name
+  is an ordinary value, and an `if` on it checks both branches. A loop over a
   connection of a fixed-size list binds a connection, which is none, and
   an `if` on it is the temporal `if` it ever was (CTRL-13). An `if` whose
   condition is a constant
