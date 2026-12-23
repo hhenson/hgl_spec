@@ -536,7 +536,8 @@ and the `...` of a `value_tuple_member` stand for.
   displaced or expires in the sampled cycle.
   A read of it whose place is not a `result` rejects for every
   window (`payload.unguarded`), since in most cycles no value leaves. A
-  node publishes a V to a window, an arrival, and nothing else (TIME-7).
+  node publishes a V to a window, an arrival, or passes on a window it is
+  given, whose arrival is published, and nothing else (TIME-7).
   `valid` of a window is true once it holds a value, fewer than its
   minimum included. One emptied by exits stays valid.
   `all_valid` is true where it holds at least its minimum (TIME-9): of a

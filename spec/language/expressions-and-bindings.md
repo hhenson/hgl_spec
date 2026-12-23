@@ -580,9 +580,9 @@ argument for a parameter that takes a function (SVC-3a).
 
   fn metered(reading: Meter) -> Meter {
       inject out
-      when all_valid(reading) {           # each `Meter` is read whole (TIME-4)
+      when all_valid(reading) {           # `+=` reads each `Meter` whole (TIME-4)
           if all_valid(out) { out +={mode: .fast} reading }  # `.fast` to the same candidate
-          else { out = reading }
+          else { out = reading }          # passes `reading` on (TIME-7)
       }
   }
   ```

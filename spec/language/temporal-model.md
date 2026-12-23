@@ -361,7 +361,8 @@ chapter.
   one value of T that is not published whole. In a handler, a `return`
   or an assignment with `=` to `out` or to a place in it passes an
   input on where three things hold. Its expression names a temporal input of the
-  node or a child of one, `quote`, `rows[0]` or `quote.inner`, by its
+  node that is not marked `ref` (FN-16), or a child of one, `quote`,
+  `rows[0]` or `quote.inner`, by its
   name or by a `let` that holds the endpoint (ERR-14). The type of what
   it names has children, membership or arrivals: a struct, a tuple, a
   list, a dictionary, a set or the nullable of one (TYPE-9), or a
@@ -394,7 +395,10 @@ chapter.
   (TIME-1); for a hook's `var`, which holds a value, so that
   `var held = quote` and then `return held` writes the whole; and for
   what is no input, `Quote(bid: 1.0, ask: 2.0)` or what a call gives. A
-  `ref` result takes a designation and no delta (FN-16). For an input
+  `ref` result takes a designation and no delta (FN-16). An input marked
+  `ref`, or a child of one, is not passed on: a `return` or an assignment
+  of it to a result that is not marked, or to a place in one, reads its
+  value, and rejects (`ref.read`, FN-16). For an input
   whose type names a type parameter, `return a` for `a: T`, each instance
   does what its type does, and none rejects for it (GEN-7q).
   A delta that names no change, `delta<set<i64>>()`,
@@ -454,7 +458,8 @@ chapter.
   (TYPE-16): `delta<atomic<W?>>()` publishes a null and
   `delta<atomic<W?>>(value: x)` the value x, as a nullable's result takes
   `delta<i64?>()` and `delta<i64?>(value: 7)`. A result of
-  `rolling_window<V, Max, Min>` takes a V, which arrives, and nothing else
+  `rolling_window<V, Max, Min>` takes a V, which arrives, or a window
+  passed on (above), whose arrival it takes, and nothing else
   (TYPE-11): for a nullable V, `return null` is a null that arrives. `out`
   of it, read after a write in the same evaluation, holds that arrival.
   One of a nullable V takes its delta as well, `delta<f64?>(value: 1.0)`

@@ -397,9 +397,10 @@ The target publishes its own output; a composition identity would not exercise
 compute publication. `ticks` is given the trace as a list with a tuple for
 each of its three publications, and none for the cycle in which nothing was
 published (TST-16). In `whole_and_delta_cells` the first input cell
-publishes a quote whole and the second its ask alone; `relayed` publishes
-the whole quote each time, and each expectation cell, written whole, is
-compared with the quote the result holds after its cycle (TST-5).
+publishes a quote whole and the second its ask alone; `relayed` passes
+each on (TIME-7), so in the second cycle it publishes the ask alone, and
+each expectation cell, written whole, is compared with the quote the
+result holds after its cycle (TST-5).
 `beats` never stops of itself, so each run of it is
 given a length: `bounded` evaluates four seconds of it in simulation, and
 `beats_live` runs it for a second of the host clock, when it is asked for
