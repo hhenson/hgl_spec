@@ -95,7 +95,9 @@ and the `...` of a `value_tuple_member` stand for.
   `civil_datetime`, named `timezone`, resolved `zoned_datetime`, and
   date-independent `zoned_time`. Instants/durations use signed 64-bit
   microseconds. Literal instants must fall in years 1 to 9999 in UTC
-  (LEX-19).
+  (LEX-19, LEX-12).
+  A `zoned_datetime` has its offset however it was written, with one or
+  without (LEX-12), and its text gives it.
   Two `zoned_datetime` values are equal when both their instants and their
   zone names are: one instant in two zones, or under two aliases of one
   zone, is two values. Compared as UTC, they are equal when their instants
@@ -532,8 +534,11 @@ and the `...` of a `value_tuple_member` stand for.
   the whole type of a function's temporal parameter, or of its positional
   pack, `ticks: ...signal`. It is not a result, nested shape, field, const
   value, local's annotation, or anonymous function's parameter. A `signal`
-  input takes no default but `null`, and is not marked `ref` (FN-16): it has
-  no payload to designate.
+  input may be given on as the argument of another `signal` parameter,
+  directly or as the value of an `if` in composition whose branches each
+  give one (CTRL-13). A function still declares no `signal` result.
+  A `signal` input takes no default but `null`, and is not marked `ref`
+  (FN-16): it has no payload to designate.
   `endpoint<T>` is the endpoint of a temporal value of T, for a function
   that takes the endpoint and not its payload (TIME-9). Its source positions
   are the whole type of a fixed parameter of a native value function and

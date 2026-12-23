@@ -49,12 +49,18 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   ordinary local control flow. Conditional syntax does not classify a
   function as a node.
 - **CTRL-2.** Only the selected temporal child runs. A changed selector stops
-  the old child and starts the selected child fresh. Repeated equal selector
-  values do not recreate it. Producers composed outside the conditional keep
-  their own lifetime. Selecting between pre-existing outputs is a different
-  operation from controlling child execution. A branch started while the
-  program runs is the child a temporal `if` or `switch` selects. So
-  is one core's mapping operators make for a member (CTRL-7). An input
+  the old child and starts the selected child fresh. While the selector
+  stays valid, silence or a repeat of its value keeps the same child.
+  If the condition of a temporal `if` or the selector of a temporal
+  `switch` loses its value, the running child stops in that cycle.
+  While the condition or selector has no value, no branch is selected.
+  When the value returns, the branch it selects starts with fresh
+  state, even for the same value as before. Producers composed outside
+  the conditional keep their own lifetime. Selecting between pre-existing
+  outputs is a different operation from controlling child execution.
+  A branch started while the program runs is the child a temporal `if`
+  or `switch` selects. So is one core's mapping operators make for a
+  member (CTRL-7). An input
   of a node in such a branch, bound to an endpoint that is already valid,
   counts as modified in the
   cycle the branch starts, published in that cycle or not (TIME-3), and
@@ -191,20 +197,24 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   wired as a constant (FN-3). Under a temporal condition that connection
   follows the selected branch's result: after a change of branch it is not
   valid where that branch's result holds no value, until the branch
-  publishes. Before the condition first has a value, no branch is selected
-  and the connection is not valid. Its readers read the selected result
-  from the cycle in which the branch is selected. The first selection, as
-  the condition first becomes valid, counts as any later one does. In that
-  cycle the connection samples a result that holds a value: it ticks once
-  with the value held and wakes its active readers, whether or not the
+  publishes. While the condition has no value, the connection is not
+  valid (CTRL-2). If the connection loses its value this way, its
+  active readers wake once without a tick (TIME-3) and its
+  `last_modified` becomes null (core's END-6), with either setting of
+  `tick_on_change`. A connection that was not valid already gives no
+  such wake.
+  Its readers read the selected result from the cycle of selection.
+  The first selection and each selection after a loss of the condition
+  count as a change of branch. In that cycle the connection samples a
+  result that holds a value. It ticks once with the value held and
+  wakes its active readers, whether or not the
   result publishes then, and also where both branches give the same
   connection. The sample's delta is the whole one CTRL-2 gives an input of
   a branch that starts, with CTRL-2's exceptions for an endpoint with no
   value to read whole and for a window, and `last_modified` of the
   connection is that cycle's evaluation time, as CTRL-2 has it for such an
   input. A publication of the result in that cycle and the sample are one
-  tick. A repeated equal condition keeps the branch selected and adds no
-  sample.
+  tick. Repeating the condition while it stays valid adds no sample.
   `if{tick_on_change: false}` leaves out that sample and nothing else. The
   selected result is read at once, but its selection gives no tick and no
   wake, and `last_modified` of the connection is the `last_modified` of
@@ -251,6 +261,16 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   a price, a `signal` parameter given the `if`'s connection ticks where
   that connection does (TYPE-12): at a sample, and not at a quiet
   selection.
+  The branches may each give a `signal` input instead, where the `if` is
+  the argument of a `signal` parameter (TYPE-12). That parameter then
+  ticks as it does for two prices. At a selection it ticks once if the
+  selected input is valid, though the input is quiet in that cycle.
+  With `tick_on_change: false` it ticks only where the selected input
+  does. An input that is not valid, one that has never ticked among them,
+  gives no tick by being selected.
+  The `if` reads nothing and adds no payload or delta. This
+  listener is outside the branches. A node inside a branch starts with it
+  and counts its inputs as CTRL-2 says.
   The option is for an `if` in composition whose condition is a
   connection. With a condition that is an ordinary value, and in a value
   function or a hook, it rejects, `true` included. Its value is a `bool`
@@ -276,23 +296,27 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   selected, and the binding it had before for a branch that does not assign
   it (CTRL-4). With none before, every branch that does not return assigns
   it. A `return value` in a branch of a temporal `if` makes the graph's
-  result that value while the branch is selected and the continuation's
-  otherwise (CTRL-5): the continuation returns a value too, and one that can
-  reach its end with none rejects. A `return` with no value inside such a
-  branch of a temporal setter, at any depth in it, gives nothing: while
+  result that value while the branch is selected. A path that reaches
+  the continuation gives its result (CTRL-5). The continuation returns
+  a value too, and one that can reach its end with none rejects.
+  A `return` with no value inside such a branch of a temporal setter,
+  at any depth in it, gives nothing: while
   that branch is selected the setter's place is not valid, whatever the
   branch assigned before the `return`, and while another path is
   selected the place is what that path leaves it, another branch or the
   statements that follow (GEN-21). Such a `var` and such a result each
   follow the binding selected as the `if`'s value follows its branch's
   result, with the same sample and under the same option (CTRL-13).
+  With no branch selected, neither is valid.
 - **CTRL-15.** In composition a `switch` over an ordinary value composes the
   one case selected, and over a connection each case is a child graph
   selected at runtime. The selector is a `bool`, `i64`, `str`, or enum value
   and each label a constant (CTRL-12); a case's assignments and returns
   follow CTRL-14, and over a connection what they give follows the case
   selected as the value of a temporal `if` with no option follows its
-  branch (CTRL-13). A `switch` takes no option.
+  branch (CTRL-13). While the selector has no value, no case runs,
+  `default` included (CTRL-2). Only a value can fail to match a label
+  (CTRL-6). A `switch` takes no option.
   A `for` is unrolled (CTRL-7). Over an ordinary list or set
   (`for item in items`), or an ordinary dictionary
   (`for key, value in entries`), a `for` composes its body once for each
@@ -508,7 +532,16 @@ there is that cycle's time. While `open` is false the result never
 ticks and is not valid: the 1 published before is not held (CTRL-3,
 CTRL-13). So
 `eval counted_while(open: [false, true, false, true], value: [10, _, _, _])`
-is `[_, 1, _, 1]`. Conformance planned.
+is `[_, 1, _, 1]`.
+
+Let `open` give true, lose its value in the second cycle and give true
+again in the fourth. With `value: [7, _, 8, _]`, `counted_while` gives
+`[1, _, _, 1]`. The old counter stops in the second cycle. The new
+one starts in the fourth, with the 8 already held, and counts it once.
+If `open` merely stays silent until the fourth cycle,
+`[true, _, _, true]`, the same counter sees the 8 in the third cycle
+and the result is `[1, _, 2, _]`.
+Conformance planned.
 
 Accepted illustration, complete module, what a reader outside an `if` gets
 as the branch changes (CTRL-2, CTRL-13):
@@ -604,6 +637,16 @@ The first selection. With `side: [_, true]`, `bid: [7, _]` and
 reads -1 and then 7. `last_modified` read there is the second cycle's time
 for `quote` and the first's, in which `bid` published, for `quiet_quote`.
 
+Loss of the condition. Let `side` give true in the first cycle,
+lose its value in the second and give true again in the fourth.
+With `bid: [7, _, 8, _]` and `ask: [9, _, _, _]`, `screen` reads
+`[7, -1, -1, 8]` for both `quote` and `quiet_quote`. The loss wakes
+`visit` once. The 8 arrives while neither branch runs. On the new
+selection `quote` samples it and `quiet_quote` makes it readable in
+silence. So `visit` gives `[true, false, _, true]` and
+`[true, false, _, _]` respectively. If `side` gives false instead
+in the fourth cycle, `screen` reads 9 for both then.
+
 A publication in the cycle of the change. With `side: [true, false, false]`,
 `bid: [7, _, _]` and `ask: [9, 9, _]`, `ask` publishes an equal 9 as it is
 selected. Both functions give `[7, 9, _]`, one tick and one visit in the
@@ -677,6 +720,43 @@ condition that is an ordinary value. The option rejects then on any `if`
 of a value function or a hook, `if{tick_on_change: false} valid(price)` in
 `screen` among them. `if{tick_on_change: ticks} side` with a parameter
 `const ticks: bool` is accepted. Conformance planned.
+
+Accepted illustration, complete module, an `if` that chooses between two
+`signal` inputs (CTRL-13, TYPE-12):
+
+```hgl
+module examples.choice
+
+fn heard(tick: signal) -> bool {
+    when modified(tick) { return true }
+}
+
+fn choose(side: bool, a: signal, b: signal) -> bool =>
+    heard(if side { a } else { b })
+
+fn quiet_choose(side: bool, a: signal, b: signal) -> bool =>
+    heard(if{tick_on_change: false} side { a } else { b })
+
+fn observed(side: bool, a: i64, b: i64) -> bool => choose(side, a, b)
+
+fn quiet_observed(side: bool, a: i64, b: i64) -> bool =>
+    quiet_choose(side, a, b)
+```
+
+`heard` gives `true` at each tick of its signal. Each function takes
+`side: [true, false, _]` and `a: [7, _, _]`, so `b` is selected in the
+second cycle.
+
+| `b` | `observed` | `quiet_observed` | In the second cycle |
+| --- | --- | --- | --- |
+| `[9, _, 10]` | `[true, true, true]` | `[true, _, true]` | `b` is valid and quiet. Only the default ticks |
+| `[_, _, 10]` | `[true, _, true]` | `[true, _, true]` | `b` has never ticked. Neither ticks |
+| `[9, 9, _]` | `[true, true, _]` | `[true, true, _]` | `b` ticks as it is selected. Both tick once |
+
+Let `b` tick in the first cycle and lose its value in the second. With
+`side: [true, true, false]` and `a: [7, _, _]`, `b` is selected in the
+third, where it is not valid, and both functions give `[true, _, _]`.
+Conformance planned.
 
 Accepted illustration, complete module, a window that a branch gives
 (CTRL-13, TYPE-11):

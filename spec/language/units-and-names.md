@@ -192,7 +192,8 @@ admits one as a member name.
   local, temporal value, or capability. The constant has that one value
   wherever it is read, and a failure in evaluating it is a required-constant
   failure (ERR-9). The provider's check of a zone written in it is made where
-  the constant is read at execution (LEX-12). A constant is read by its name
+  the constant is read at execution, and an offset left out is found in the
+  same place (LEX-12). A constant is read by its name
   wherever an ordinary value is. It is a constant expression where a `const`
   parameter requires one (FN-1), and a compile-time constant where a generic
   value argument (GEN-8) or a `switch` label (CTRL-12) requires one. It is

@@ -5,8 +5,9 @@ This is source-language documentation, distinct from specification authoring.
 
 ## Rules
 
-- **SDOC-1.** `/** ... */` immediately before a module, function/native function,
-  operator, constant, struct, field, enum, enum member, native type, a
+- **SDOC-1.** `/** ... */` immediately before a module, an application
+  (UNIT-14), function/native function, operator, constant, struct, field,
+  enum, enum member, native type, a
   native type's property, a code in a module's `errors` block (ERR-16), an
   interface, an adaptor, a native adaptor (SVC-2, SVC-10, SVC-30), or
   test documents that declaration. Only whitespace may intervene. Ordinary comments remain
@@ -58,7 +59,9 @@ This is source-language documentation, distinct from specification authoring.
   name resolves to where the comment stands (UNIT-10): `` `tripled` ``, a
   name with its module, `` `examples.documented.tripled` ``, or a field or
   a member through its owner, `` `Side.buy` ``. A tool that presents
-  documentation links it to that declaration. A code span that names no
+  documentation links it to that declaration. A name that a value and a
+  temporal function share (FN-4) refers to both, and the tool links it to
+  each. A code span that names no
   declaration is code, and no error: an expression, `` `value + 1` ``, a
   parameter of the declaration documented, or a name nothing declares.
 - **SDOC-9.** In an `Examples:` section a fenced block whose info string
@@ -145,6 +148,21 @@ test of the module with two assertions, known as the first example of
 `doubled` (SDOC-9); its fence is of tildes, which Markdown admits as it
 does backticks. Deliberate rejection: `Args:` names a parameter absent
 from that declaration. Conformance planned.
+
+Accepted illustration, complete application:
+
+```hgl
+/** Runs `started`. */
+application examples.documented_run
+
+fn started() -> i64 => 1
+
+run started()
+```
+
+The comment documents the application, as one before a `module` line
+documents the module (SDOC-1), and `` `started` `` in it refers to the
+function (SDOC-8). Conformance planned.
 
 ## Core boundary
 
