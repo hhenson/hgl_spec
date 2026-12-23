@@ -167,8 +167,8 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   expects `result<T, error>` it gives `ok` of the child's value, or the
   `err` of that error. Where it expects `T?` it gives the value, or null
   for a child that is not valid. Where it expects the T it gives the T,
-  and
-  a child that is not valid fails the read with `value.unset_read`: in a
+  null for an optional child that TIME-9 reads as null, and any other
+  child that is not valid fails the read with `value.unset_read`: in a
   `when` the node fails, as a raised failure makes it (ERR-5). An entry
   at a constant key, or a position of an unsized list at a constant
   index, that `all_valid` of its parent admits is such a read (TIME-1):
@@ -664,7 +664,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | `key.unstable` | An `any` that holds an `f64`, or a value of a type that holds one, is given to a set or as a dictionary's key (TYPE-1) |
 | `value.null` | An ordinary `T?` that holds null is read where a T is expected (ERR-12) or is assigned through (GEN-20g), and the nullable of a type with children by a read of a child of it (TIME-9) |
 | `value.index_out_of_range` | An index outside a list, at or past its size or, counted from the end, before its first position, where a read or an assignment evaluates it (EXPR-7). In a graph, of a structural list that grows, only a write before its first position: a write past its end extends it and a read outside it is not valid; a write into an atomic list is of its ordinary payload, and fails outside it (GEN-21). No write under the option of `setitem_` that makes such a write nothing has this code (GEN-20). Each write that TYPE-16 fails for a position of a list's delta or of a tuple's `removed`, where the delta is published: a position made as the program runs that is below zero or outside a fixed list or a tuple, and, where the compiler rejects none (`delta.index_bounds`), an `updated` position, constant or not, at or past the size a `size_modified` of the same delta gives |
-| `value.unset_read` | Executed operation requires an unset ordinary payload, a child of a type with children that is not valid, or a struct, a tuple or a fixed list read whole that is not all valid, read where that is checked when it runs among them (TIME-1, ERR-14), an unsized list read whole with a position that holds no value, where its element type has no value for that (TIME-1), a window's value read before it is `all_valid` (TYPE-11), or a `delta_value` read whose place is no `result` where its endpoint has no delta in the cycle (ERR-14) |
+| `value.unset_read` | Executed operation requires an unset ordinary payload, a child of a type with children that is not valid, one that TIME-9 reads as null aside, or a struct, a tuple or a fixed list read whole that is not all valid, read where that is checked when it runs among them (TIME-1, ERR-14), an unsized list read whole with a position that holds no value, where its element type has no value for that (TIME-1), a window's value read before it is `all_valid` (TYPE-11), or a `delta_value` read whose place is no `result` where its endpoint has no delta in the cycle (ERR-14) |
 | `value.write_after_invalidate` | A write that gives a value to `out`, or to a place in it, that the same evaluation has invalidated, or to a part of that place, where the compiler rejects none (`out.write_after_invalidate`). This includes a write after an `invalidate` on only some paths or in an earlier handler, a write whose overlap depends on a run-time key, index or delta, and one by a call that takes the place as a `var` endpoint. Any designation given to `out` of a `ref` result counts as a value (TIME-7, core's END-4) |
 | `value.no_field` | A struct's delta made as the program runs names in `removed` what is no field of the struct, where the delta is published (TYPE-16) |
 | `enum.no_member` | An enum is constructed, where it is evaluated, from an `i64` or a `str` that is no member's number or name (TYPE-7) |
@@ -833,8 +833,9 @@ In `entry` the child's type is itself nullable. While `d` has no `"b"`, or
 its entry is not valid, as after a mapped child's `invalidate(out)`,
 `valid(d["b"])` is false and `entry` is silent. It publishes the null that
 is published to the entry. Without that guard, `return d["b"]` fails its
-node with `value.unset_read`: the result is the child's own type, and a
-null there would be a published one (TIME-9, ERR-15). Conformance planned.
+node with `value.unset_read` while the entry is not valid: the result is
+the child's own type, and a null there would be a published one (TIME-9,
+ERR-15). Conformance planned.
 
 Accepted illustration, complete module, a `let` that holds an endpoint
 (ERR-14, FN-16, TYPE-12):
@@ -909,7 +910,7 @@ permits the read (TIME-1, TIME-9, FN-16).
 | `outcome` where T is expected, an operand among them | An ordinary `result<T, error>`, or in a function that gives a `result<U, E>` an ordinary `result<T, E>` (ERR-5) | The T; a failure is raised: it leaves a function that gives a result as its failure, fails the node in a `when` and the source in its body, fails the phase of a lifecycle hook, of a graph's building, and of a test's or an application's statements, and is an execution failure in any other value function | `result.propagation_type` |
 | `outcome` where `T?` is expected, compared with `null` among them where T is not nullable | An ordinary `result<T, error>` | The T, or null for a failure | None |
 | A connection where a connection of another of these types is expected | A T, a `T?`, a `result<T, error>` or a `result<T?, error>`, in composition, T not nullable | As ERR-15's table has it; nothing is read or raised | `type.mismatch`; for an operator, `operator.no_candidate` where no candidate is left |
-| `parts[i]` where `result<T, error>` is expected | A child of a type with children read when it runs (ERR-14) | `ok` of its value; `err` coded `value.unset_read` for a child that is not valid | None |
+| `parts[i]` where `result<T, error>` is expected | A child of a type with children read when it runs (ERR-14) | `ok` of its value, null for an optional child that TIME-9 reads as null; `err` coded `value.unset_read` for any other child that is not valid | None |
 | `delta_value(x)` where `result<delta<T>, error>` is expected | An endpoint (ERR-14) | `ok` of the delta; `err` coded `value.unset_read` where the endpoint has no delta in the cycle | None |
 | `removed_value(x)` | A window, where `result<V, error>` or `result<V, error>?` is expected (ERR-14) | `err` coded `value.unset_read` at a sample or where no value left, otherwise `ok` of the value that left | `payload.unguarded` elsewhere |
 | `error(message: text, code: code)` | A `str`, and a `str?` | An `error` | `type.mismatch`; `error_code.unknown` for a `code` written as a string literal that is no accepted code of its module (ERR-4, ERR-16) |

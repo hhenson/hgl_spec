@@ -561,11 +561,14 @@ chapter.
   is not valid is false. Read as the child under `all_valid`, an optional
   child that is not valid and that the whole value keeps, a field,
   `order.note`, or a position the parent holds, `parts[1]` or `parts[i]`,
-  is null, as it is in the whole value. An entry of a dictionary that is
-  not valid is left out of the whole value (TIME-1), and a position past
-  the end of an unsized list is not in it: a read of either is a read of a
-  child that is not valid (ERR-14), whatever the child's type. A window is
-  valid and all valid as TYPE-11 has it.
+  is null, as it is in the whole value. A child that is itself a struct, a
+  tuple or a fixed list, or the nullable of one, is not admitted by it to a
+  whole read (TIME-1), so an unset `rows[0]` of a `list<Quote?, 2>` is not
+  read as null there: its whole read needs `all_valid(rows[0])`. An entry
+  of a dictionary that is not valid is left out of the whole value
+  (TIME-1), and a position past the end of an unsized list is not in it: a
+  read of either is a read of a child that is not valid (ERR-14), whatever
+  the child's type. A window is valid and all valid as TYPE-11 has it.
   The nullable of a type with children that holds a published null
   (TYPE-9) is valid and all valid, though no child of it is valid: read
   whole, it is that null. A value required of a child of it (ERR-14),
@@ -943,6 +946,40 @@ tick of `quote.bid` and `modified(bid)` false (TIME-3), is admitted by
 `valid([])`, and publishes false; `bid_held`, whose handler requires
 `bid` to be valid by default admission, wakes and is not admitted, so
 `read_bid` stays silent. Conformance planned.
+
+Accepted illustration and deliberate rejection, complete module, an optional
+child that is a struct, read whole (TIME-1, TIME-9):
+
+```hgl
+module examples.nullable_rows
+
+struct Quote {
+    bid: f64
+    ask: f64
+}
+
+fn cleared(rows: list<Quote?, 2>) -> bool {
+    when all_valid(rows[0]) {
+        var held: Quote? = rows[0]
+        return held == null
+    }
+}
+
+fn unset(rows: list<Quote?, 2>) -> bool {
+    when all_valid(rows) {
+        # expect-error(phase, "payload.unguarded")
+        var held: Quote? = rows[0]
+        return held == null
+    }
+}
+```
+
+`cleared` publishes true while `rows[0]` holds a published null, false while
+both its fields have a value, and nothing while its `bid` alone is valid.
+`all_valid(rows)` does not ask `rows[0]`, an optional child, and does not
+admit its whole read. With `rows[i]` in place of `rows[0]`, `unset` is
+accepted, and fails when it runs while that child is not all valid
+(`value.unset_read`). Conformance planned.
 
 Accepted illustration, complete module, a node that publishes when the graph
 starts (TIME-7):
