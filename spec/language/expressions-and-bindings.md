@@ -463,8 +463,8 @@ argument for a parameter that takes a function (SVC-3a).
   takes its type from its place or rejects (`sequence.context_type`,
   EXPR-9). In composition
   the loop is unrolled: its iterable is a range whose bounds are
-  constants, a connection of a fixed-size list, a struct, an ordinary
-  value or a connection, or an ordinary list, set,
+  constants, a connection of a fixed-size list, a struct, whether an
+  ordinary value or a connection, or an ordinary list, set,
   or dictionary as CTRL-15 iterates them, once for each element or entry
   present before the first pass (CTRL-17). Where the iterable is a
   connection, or an entry is one, each entry is a connection, an entry

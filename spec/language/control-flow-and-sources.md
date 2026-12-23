@@ -205,7 +205,8 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   or an operator on those, `case WIDTH + 1:`. A label whose evaluation
   fails, `case 1 // 0:`, rejects with `constant.failure` (ERR-9), and a
   constant index outside a list of a fixed size with `list.index` alone
-  (EXPR-7). A `switch` is a statement and has no value.
+  (EXPR-7; the code is GEN-33's, proposed). A `switch` is a statement and
+  has no value.
 - **CTRL-13.** In composition the condition of an `if` is a `bool`, an
   ordinary value or a connection (CTRL-1). An ordinary `bool?` there is
   read where the graph is built, a null failing that phase (ERR-5,
@@ -332,8 +333,8 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   chooses that path, the result is never valid. In a value function, and
   in an anonymous function given as one, a `return` with no value
   rejects where a result is declared (FN-7).
-  A `return` with no value inside such a branch of a temporal setter,
-  at any depth in it, gives nothing: while
+  A `return` with no value inside a branch of a temporal `if` in a
+  temporal setter, at any depth in it, gives nothing: while
   that branch is selected the setter's place is not valid, whatever the
   branch assigned before the `return`, and while another path is
   selected the place is what that path leaves it, another branch or the
