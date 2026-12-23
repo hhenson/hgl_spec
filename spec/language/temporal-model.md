@@ -159,7 +159,18 @@ chapter.
   A header that is `scheduled()` alone is the exception: it requires no
   input to be valid, as one that writes `valid([])` does, since it runs at
   the wake whatever the inputs hold.
-  `valid([])` requires no inputs to be valid. A selector sets subscription or admission
+  `valid([])` requires no inputs to be valid. The validity selector is
+  `valid` of inputs by their names, of every input or of none. An entry
+  of a pack of temporal inputs is an input, and `valid(args[0])` names
+  it. A `valid`
+  that names no input, `valid(out)` or `valid(parts[1])`, a child, is
+  not one, and neither is `all_valid` of anything: it is a condition of
+  the handler and a guard of what it names (TIME-4), and sets no
+  admission: with no validity selector beside it, the default stands.
+  So `when valid(out)` requires every temporal input
+  to be valid, and a handler that runs while one is not writes
+  `when valid(out) && valid([])`. `valid(out, a)` names an input: it
+  requires `out` and `a`, and no other input. A selector sets subscription or admission
   when it stands alone in the header or appears as a top-level conjunct.
   Selectors under negation or disjunction leave the default in place.
   A `when` nested in another block is rejected.
@@ -174,14 +185,25 @@ chapter.
   `modified(input)`, on the input by its
   name, that holds where the read stands: in the branch it holds for, in the
   right operand of the `&&` it guards, and after a branch that returns, the
-  paths a null test is followed along (ERR-12). An input is not modified
+  paths a null test is followed along (ERR-12). It holds too where paths
+  meet, when every path that reaches the read has passed a guard of that
+  read that held (ERR-3), as after an `if` each of whose branches returns
+  where the input is not valid, and after a block that does. One path
+  with no guard leaves the read unguarded, and a guard in code that may
+  not run, the body of a loop, guards nothing after it. An input is not modified
   without being valid, so `modified` of it guards what `valid` of it does;
   `modified(a, b)`, which holds where either is, guards neither. A saved
   bool proves nothing.
   `valid` and `all_valid` retain distinct child-validity rules. A child's
   guard is a test of `all_valid` of its input, or of `valid` or `modified`
   of the child as the read names it, `valid(parts[1])` for `parts[1]`
-  (TIME-1). The
+  (TIME-1). Where paths meet, each path's guard is one of that read:
+  `all_valid(parts)` on one and `valid(parts[1])` on the other guard a
+  read of `parts[1]`, and `valid(parts[0])` on one of them does not.
+  A name that holds an endpoint, `entry` after `let entry = parts[1]`
+  (ERR-14), stands for that endpoint in a guard and in a read alike:
+  `valid(entry)` guards a read of `parts[1]`, and `valid(parts[1])` one
+  of `entry`. The
   guard of a whole read of a struct, a tuple or a fixed list, a child
   among them, is a test of `all_valid` of what it reads, `all_valid(quote)`
   for `quote` and `all_valid(rows[0])` for `rows[0]`; of a
@@ -1147,6 +1169,10 @@ fn while_a_valid(a: f64, b: f64) -> f64 {
     when valid(a) { return a }
 }
 
+fn first_given(args: ...f64) -> f64 {
+    when valid(args[0]) { return args[0] }
+}
+
 fn latest_a(a: f64, b: f64) -> f64 {
     when modified(a) && valid([]) { return a }
 }
@@ -1156,6 +1182,12 @@ fn sum_or_zero(a: f64, b: f64) -> f64 {
         if valid(a) && valid(b) { return a + b }
         return 0.0
     }
+}
+
+fn running_sum(a: f64, b: f64) -> f64 {
+    inject out
+    when !valid(out) { return a + b }
+    when valid(out) { return out + a + b }
 }
 
 fn sampled(a: f64, const every: duration = 1s) -> f64 {
@@ -1187,8 +1219,10 @@ over three cycles, each input keeping its value while it is silent:
 | `default_sum`, `explicit_sum` | None; `modified(a, b) && valid(a, b)` | Nothing, 11.0, 23.0 | Both inputs are valid from the second cycle, and at least one publishes in each cycle |
 | `on_a` | `modified(a)` | Nothing, nothing, 23.0 | `b` cannot wake it; validity is the default, both inputs |
 | `while_a_valid` | `valid(a)` | 1.0, 1.0, 3.0 | Subscription is the default, so `b` wakes it while `a` holds 1.0 |
+| `first_given`, of `a` and `b` | `valid(args[0])` | 1.0, 1.0, 3.0 | An entry of the pack is an input, so the header requires `a` alone, as `while_a_valid`'s does |
 | `latest_a` | `modified(a) && valid([])` | 1.0, nothing, 3.0 | `b` cannot wake it and nothing is required valid; `modified(a)` guards the read of `a` (TIME-4) |
 | `sum_or_zero` | `valid([])` | 0.0, 11.0, 23.0 | Nothing is required of the inputs, and the body guards each read |
+| `running_sum` | `!valid(out)`; `valid(out)` | Nothing, 11.0, 34.0 | Neither header names an input, so validity is the default, both inputs; `valid(out)` is a condition, and chooses the handler |
 
 `sampled` subscribes to no input: `a` is passive for it. Its scheduler,
 which `start` sets going, is all that wakes it, and every wake asks for the
@@ -1200,7 +1234,11 @@ header selects it. In the body of a handler whose header is `scheduled()`,
 it is false at a wake where `a` has ticked. With `inject alarm` in
 place of `inject scheduler`, `sampled` publishes the same: `a` is passive,
 so a wake that lands with its tick is the alarm's, and runs the handler,
-which asks for the next (TIME-11). `later` has no `start`: it asks for
+which asks for the next (TIME-11). With `activate(a)` in that body as
+well, `a` is active from the first wake on: a tick of `a` wakes the node,
+that evaluation is `a`'s and runs no handler, and where the tick lands
+with the wake no further wake is asked for (TIME-11). `later` has no
+`start`: it asks for
 its wake in the handler `a` wakes, so its `modified([])` handler is not
 dormant, and nothing is warned of. A second after each tick of `a` it
 publishes the value `a` then holds, where `a` is still valid. With
@@ -1218,10 +1256,104 @@ acknowledges the warning. Without the annotation it is warned of
 would run. Deliberate
 rejections: in `while_a_valid`, `return a + b`, a read of `b` that neither
 the header requires nor a guard proves (`payload.unguarded`); in
+`first_given`, `return args[1]`, a read of the entry the header does not
+name (`payload.unguarded`); in
 `latest_a`, `modified(a, b)` in place of `modified(a)`, which holds where
-either has published and guards neither (`payload.unguarded`); and
+either has published and guards neither (`payload.unguarded`); in
+`running_sum`, `when valid(out) && valid([])` over the same body, where
+nothing is required of the inputs and no guard proves `a` or `b`
+(`payload.unguarded`); and
 `modified([a, b])` and `valid([a, b])`, where the inputs are named as
 arguments. Conformance planned.
+
+Accepted illustration and deliberate rejections, complete module, a guard
+where paths meet and a guard by a name that holds the endpoint (TIME-4):
+
+```hgl
+module examples.guard_paths
+
+fn priced(quote: f64, retail: bool) -> f64 {
+    when valid(retail) {
+        if retail {
+            if !valid(quote) { return 0.0 }
+        } else {
+            if !valid(quote) { return -1.0 }
+        }
+        return quote
+    }
+}
+
+fn second(parts: list<f64, 2>, strict: bool) -> f64 {
+    when valid(strict) {
+        if strict {
+            if !all_valid(parts) { return 0.0 }
+        } else {
+            if !valid(parts[1]) { return -1.0 }
+        }
+        return parts[1]
+    }
+}
+
+fn held(parts: list<f64, 2>) -> f64 {
+    when {
+        let entry = parts[1]
+        if valid(parts[1]) { return entry }
+        let first = parts[0]
+        if valid(first) { return parts[0] }
+        return 0.0
+    }
+}
+
+fn one_path(quote: f64, retail: bool) -> f64 {
+    when valid(retail) {
+        if retail {
+            if !valid(quote) { return 0.0 }
+        }
+        # expect-error(phase, "payload.unguarded")
+        return quote
+    }
+}
+
+fn other_child(parts: list<f64, 2>, strict: bool) -> f64 {
+    when valid(strict) {
+        if strict {
+            if !valid(parts[0]) { return 0.0 }
+        } else {
+            if !valid(parts[1]) { return -1.0 }
+        }
+        # expect-error(phase, "payload.unguarded")
+        return parts[1]
+    }
+}
+
+fn in_a_loop(quote: f64, tries: list<i64>) -> f64 {
+    when valid(tries) {
+        for attempt in tries {
+            if !valid(quote) { return 0.0 }
+        }
+        # expect-error(phase, "payload.unguarded")
+        return quote
+    }
+}
+
+test guards_where_paths_meet {
+    assert eval priced(quote: [_, _, 5.0], retail: [true, false, _]) == [0.0, -1.0, 5.0]
+    assert eval second(parts: [delta<list<f64, 2>>(updated: [0: 1.0]), delta<list<f64, 2>>(updated: [1: 2.0])], strict: [true, _]) == [0.0, 2.0]
+    assert eval second(parts: [delta<list<f64, 2>>(updated: [0: 1.0]), delta<list<f64, 2>>(updated: [1: 2.0])], strict: [false, _]) == [-1.0, 2.0]
+    assert eval held(parts: [delta<list<f64, 2>>(updated: [0: 1.0]), delta<list<f64, 2>>(updated: [1: 2.0])]) == [1.0, 2.0]
+}
+```
+
+In `priced` each branch returns where `quote` is not valid, so both paths
+to `return quote` have passed a guard that held, and the read is guarded:
+no `valid(quote)` stands over it. In `second` the two paths guard the one
+read by different tests, `all_valid(parts)` and `valid(parts[1])`. In
+`held`, `entry` and `first` hold their endpoints and read nothing (ERR-14):
+the guard by the path guards the read by the name, and the guard by the
+name the read by the path. `one_path` rejects: where `retail` is false
+nothing was tested. `other_child` rejects: one path proves `parts[0]`
+alone. `in_a_loop` rejects: `tries` may be empty, and the body then proves
+nothing. Conformance planned.
 
 Accepted illustration, complete module, an ordinary reader of a `ref`
 result (TIME-10), with connections of `f64` given to `ref` parameters of
@@ -1345,10 +1477,15 @@ inputs publishing these values at the start, `followed` gives true and
   handlers that wake runs, and one that none of them has woken is the
   alarm's, and runs the handlers a wake does (TIME-3). A passive input,
   one that no handler of the node subscribes to or that the node has
-  passivated (TIME-3), wakes nothing, and its tick is not counted: a wake
+  passivated (TIME-3, TIME-9), and that the node has not activated since,
+  wakes nothing, and its tick is not counted: a wake
   that lands with it alone is the alarm's, and an evaluation an active
   input's invalidation wakes is that input's, a passive input ticking
-  then or not. A wake that lands with an input's wake of the node is not
+  then or not. An input the node has activated is active until the node
+  passivates it, whatever its handlers subscribe to: its tick wakes the
+  node, and that evaluation is the input's, the alarm due or not. A wake
+  that lands
+  with an input's wake of the node is not
   told from it. In a node with no temporal
   input every handler subscribes to none, so a `when` with no selector
   handles the wake as `when scheduled()` does. The
