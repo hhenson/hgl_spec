@@ -59,7 +59,17 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   `binding.value` is the T and `binding.error` the E; `.value`/`.error`
   requires the matching fact, and without it, or on what is no such binding,
   rejects (`result.required_variant`). Track
-  negation, short-circuit paths, terminating branches, and merges. A saved bool,
+  negation, short-circuit paths, terminating branches, and merges. A fact
+  holds at a read where every path that reaches the read has proved it:
+  after an `if` each of whose branches returns under `is_err`, the
+  binding is a success, and one path that proves nothing leaves it
+  unproved. A block hands on what it proved. A loop's body, which may run
+  no times, proves nothing after the loop, and a `while` is left only
+  where its condition does not hold, which is proved after it. What
+  follows a `switch` counts as reached through each case that does not
+  return and, where the cases leave a value out, through that value, as
+  CTRL-11 counts it for a `var`, though such a value fails the `switch`
+  (CTRL-6). That path proves only what the selector proves of it. A saved bool,
   alias, fresh expression, or mutable var supplies no retained fact. Tag facts
   grant no temporal validity or modification fact. In composition a test of
   a connection is an ordinary lifted call (FN-6): it gives a connection of
@@ -94,7 +104,10 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   so too. Any other result given where its T is
   expected rejects (`result.propagation_type`): in a function that gives a
   `result<U,E>`, one of another E, and elsewhere one whose E is not
-  `error`. No success output is written; completed effects stand.
+  `error`. A null read (ERR-12) never rejects so: in a function that
+  gives a `result<U,E>` whose E is not `error`, no E holds it, and it is
+  an execution failure there, as it is in a function whose result is not
+  a `result<U,E>`. No success output is written; completed effects stand.
   A node that returns Err as result data does not fail: the Err is an
   ordinary tick (ERR-2). An evaluation failure that escapes every capture
   ends the run (ERR-7, ERR-8). Evaluation stops at once: a node of the same
@@ -120,25 +133,48 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
 - **ERR-14.** A child of a type with children (TIME-9), `parts[i]`, is an endpoint (TIME-1),
   and an endpoint becomes a value only where a value is required of it:
   as an operand, as an argument a parameter takes as a value, in a
-  `return` of a value, in a binding that writes a type, or in a hook's
+  `return` or an assignment that writes a value, in a binding that
+  writes a type, or in a hook's
   `var`, which is a place for a value: `var entry = parts[i]` reads the
-  child where it is written. A graph's `var` denotes a connection and
+  child where it is written. A `return` or an assignment that passes
+  its input on (TIME-7) requires none: it publishes the delta the
+  endpoint received and reads nothing, and where there is no delta it
+  writes nothing and fails nothing. A graph's `var` denotes a connection and
   reads nothing (EXPR-4). A `let` that writes no type,
   `let entry = parts[i]`, requires none and holds the
   endpoint: nothing is read there and nothing fails there, `valid(entry)`
   and the other operations of an endpoint take it, and a later use of
-  `entry` that requires a value reads it then. Where a value is required
+  `entry` that requires a value reads it then. It holds a whole input as
+  it holds a child: after `let held = book`, `held` is the endpoint
+  `book`, `valid(held)` asks it, and `return held` passes it on (TIME-7)
+  or designates it (FN-16) as `return book` does. A child reached
+  through the name, `held["a"]`, is the child `book["a"]`, and a read of
+  it requires that child's admission (TIME-1), which the `let` does not
+  give. It holds a whole `ref` parameter and a `signal` so too: a use of
+  the name that requires a value rejects at that use, as the parameter's
+  own name does there (FN-16, TYPE-12). The two names are one endpoint,
+  so a guard of its validity on either, `valid(book)` or `valid(held)`,
+  holds for both. A null test and the tag of a result hold for the name
+  that was tested (ERR-3, ERR-12): after `let held = quote`,
+  `is_ok(quote)` proves nothing of `held.value`. `var held = book`, and a
+  `let` that writes a type, read `book` whole. Where a value is required
   and the read is checked when it runs (TIME-1), it is a read that can
-  fail: it gives the child's value, or, for a child that is not valid,
+  fail: it gives the child's value, which is null for an optional child
+  that TIME-9 reads as null, or, for any other child that is not valid,
   the failure of an `error` whose code is `value.unset_read`, and it
   takes its form from the place that requires it as a call that gives
   `result<T, error>` does (ERR-15), T the child's type. Where the place
   expects `result<T, error>` it gives `ok` of the child's value, or the
   `err` of that error. Where it expects `T?` it gives the value, or null
   for a child that is not valid. Where it expects the T it gives the T,
-  and
-  a child that is not valid fails the read with `value.unset_read`: in a
-  `when` the node fails, as a raised failure makes it (ERR-5). A read of a
+  null for an optional child that TIME-9 reads as null, and any other
+  child that is not valid fails the read with `value.unset_read`: in a
+  `when` the node fails, as a raised failure makes it (ERR-5). An entry
+  at a constant key, or a position of an unsized list at a constant
+  index, that `all_valid` of its parent admits is such a read (TIME-1):
+  under `all_valid(book)`, `book["a"]` for a key the book has not, or
+  whose entry is not valid, gives the `err`, the null or the failure, as
+  `book[key]` does. A read of a
   struct, a tuple or a fixed list whole that is checked when it runs,
   `rows[i]`, takes its form the same way, for one that is not all valid
   (TIME-1), though a field or a position of it is valid, and so does a
@@ -164,7 +200,8 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   (CTRL-2). A modified endpoint of any other type that admits the
   read gives `ok` in the `result` form.
   `removed_value` of a window is read only where its place expects
-  `result<V, error>`, V the window's value type. At a sample or where
+  `result<V, error>`, or `result<V, error>?`, which takes the result
+  whole (ERR-15), V the window's value type. At a sample or where
   no value left it gives an `err` coded `value.unset_read`. A reader
   already following the window gets `ok` of the value that left in
   the cycle, even when another reader samples it (TYPE-11).
@@ -205,7 +242,8 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   `checked(value) == null` tests for a failure. Where T is nullable that
   place expects T, and takes the T form: the comparison is of a success's
   value, and a failure is raised. What a member or an index is read from,
-  a condition, and what a `for` iterates each expect the T too, but for
+  a condition, the selector of a `switch`, and what a `for` iterates each
+  expect the T too, but for
   `.value` and `.error` read from a result, which are the result's own
   (ERR-3). Where nothing gives the place a type, a `let` that writes none
   among them, the result is held whole: `let outcome = checked(value)`
@@ -225,16 +263,17 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   binding holds. With T an ordinary type that is not nullable, a place
   takes it as this table says:
 
-  | Connection given | Where T is expected | Where `T?` is expected | Where `result<T, error>` is expected |
-  | --- | --- | --- | --- |
-  | T | The connection itself | Its value | A success holding its value |
-  | `T?` | Rejects | The connection itself | Rejects |
-  | `result<T, error>` | Rejects | A success's value; null for a failure | The connection itself |
-  | `result<T?, error>` | Rejects | A success's value, a null included; null for a failure | Rejects |
+  | Connection given | Where T is expected | Where `T?` is expected | Where `result<T, error>` is expected | Where `result<T?, error>` is expected |
+  | --- | --- | --- | --- | --- |
+  | T | The connection itself | Its value | A success holding its value | Rejects |
+  | `T?` | Rejects | The connection itself | Rejects | A success holding its value, a null included |
+  | `result<T, error>` | Rejects | A success's value; null for a failure | The connection itself | Rejects |
+  | `result<T?, error>` | Rejects | A success's value, a null included; null for a failure | Rejects | The connection itself |
 
-  The table also admits a connection of `T?` where `result<T?, error>`
-  is expected. It gives a success holding its value, just as `ok` of
-  that connection does.
+  Each success here is the one `ok` of that connection gives. A
+  connection of T given where `result<T?, error>` is expected is not
+  widened first and then made a success: `ok(x)` is written there, whose
+  operand takes the T as a `T?` (ERR-2).
   A place that expects `result<T, error>?` takes a connection of
   `result<T, error>` whole. Each rejection is made where the program is
   compiled (`type.mismatch`), though no failure or null would ever be
@@ -300,7 +339,7 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   - *A success taken as the `T?` of a collection or a structure.* The
     result ticks for each success, an equal one included (ERR-2). The
     `T?` keeps its temporal form (TYPE-9), and each success is written to
-    it whole, as a node's `return` of that value is, which gives its tick
+    it whole, which gives its tick
     and its delta (TIME-7). So a set equal to the one held, or an empty
     list or dictionary after an empty one, is no tick of the `T?`. The
     first empty one ticks, as does an empty one after null (TYPE-9). Each
@@ -312,7 +351,11 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
 
   A graph that needs the T gives the result or the nullable whole to a
   node, whose handler reads it as an ordinary value and says what a
-  failure or a null does.
+  failure or a null does. Core has three such nodes (core's
+  [filters](https://github.com/hhenson/hgl_core/blob/main/spec/value-filters.md)):
+  `ok_value(r)` publishes the value of each success, `err_value(r)` the
+  error of each failure, and `not_null(p)` each value that is not null.
+  What each drops is no tick, and its output keeps its value.
 
   A call that is evaluated where the graph is built and gives no
   connection (FN-6, FN-9) takes its form as value code does.
@@ -327,7 +370,11 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   (`capture.phase`). What it gives is bound with `let` and read through two
   connections: `.value` retains the normal output type; outputless calls
   expose only `.error`, a connection of `error`, and `.value` rejects there
-  (`capture.output_field`). Capture of a call evaluated where the graph is
+  (`capture.output_field`). A capture is no value: its name is read only
+  as `.value` or `.error`, and given whole anywhere else, another `let`
+  included, it rejects (`type.mismatch`). So does the call itself given
+  whole as a value: as an argument or a result, or to a `var` or a `let`
+  that writes a type. Capture of a call evaluated where the graph is
   built rejects (`capture.phase`). Capturing a node covers its evaluation;
   capturing a graph covers the evaluation failures that leave that subgraph.
   Each such failure ticks its canonical error; before failure the stream is
@@ -418,7 +465,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | parse | `date_time.malformed` | `@` run matches no temporal form, one with a fraction of more than six digits included (LEX-18); run |
 | parse | `date_time.invalid_field` | Date or time field violates LEX-11, other than in the number of fraction digits (`date_time.malformed`), or offset hours or minutes violate LEX-19; literal |
 | parse | `date_time.invalid_zone` | Zone name violates LEX-12's source form, an empty component included; literal |
-| parse | `date_time.instant_range` | UTC year of a literal instant is outside 1 to 9999 (LEX-19); literal |
+| parse | `date_time.instant_range` | UTC year of the instant of a literal with a written offset is outside 1 to 9999 (LEX-19); literal |
 | parse | `doc.unattached` | Documentation comment documents no declaration (SDOC-1); comment |
 | parse | `doc.repeated` | Documentation comment before the one a declaration has (SDOC-1); earlier comment |
 | module | `module.duplicate_unnamed` | Module has a second unnamed file (UNIT-1); module path of every unnamed file but one (TST-20 where a file owns a rejection case) |
@@ -436,15 +483,15 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | phase | `application.statement` | Statement of an application that is no `inject` of `run_config` or of `global_state`, no call of `put` on the store and no `bind` (SVC-11), or that follows the run statement or precedes a declaration; and any of those in a module (UNIT-14); the statement |
 | phase | `cache.input_read` | Proposed: a cache's initializer reads a temporal input (TIME-5, TIME-6); the read |
 | phase | `run.position` | Run statement written outside the own statements of a test or of an application (RUN-3): in a module, in an application before a declaration of it (UNIT-14), in a declaration expression such as a const initializer or a parameter or field default, or in a function body, a helper a test declares included; or `run` in a test that is no integration test; the word |
-| phase | `assert.position` | Proposed: `assert` in a block outside a test's own statements (TST-3); the word `assert` |
-| type | `constant.failure` | A module's constant, or the default of a parameter or of a field, whose evaluation fails, an `i64` out of range or a division by zero among them (UNIT-13, UNIT-8, ERR-9); the expression |
+| phase | `assert.position` | Proposed: `assert` in a block outside a test's own statements (TST-3, TST-22); the word `assert` |
+| type | `constant.failure` | A module's constant, the default of a parameter or of a field, the default of a generic value parameter that names no generic parameter, an enum number, a tuple index, a list or window size, a `switch` label, or a const expression written as the argument of a `const` parameter in a hook or a value function, or given to a generic value parameter, whose evaluation fails, an `i64` out of range or a division by zero among them (UNIT-13, UNIT-8, FN-1, GEN-2d, GEN-8c, TYPE-7, EXPR-7, TYPE-10, TYPE-11, CTRL-6, ERR-9). A failed evaluation is this code alone: `enum.value`, `tuple.index`, `list.size`, `rolling_window.size_bounds` and `switch.duplicate_label` are of an expression that gives a value, and `switch.label_constant` is of a label that is no constant expression. A constant, the default of a parameter or of a field, or the argument of a `const` parameter, computed from a `zoned_datetime` written without an offset fails at execution instead, and where a compile-time constant is required one so computed has that place's code and not this (LEX-12). A list's index is no required constant, and fails where it is evaluated (EXPR-7); the expression |
 | type | `run.entry` | A run statement's call is of no entry (RUN-1); the call |
 | phase | `run.configuration` | A configuration on an application's run statement (RUN-6); the brace |
 | name | `name.duplicate` | Binding takes a name that is not free to it (UNIT-5, UNIT-12, TST-2, NATIVE-2); later name |
 | name | `name.used_before_declaration` | Local used before the statement that declares it, where without that local the name would be unknown (UNIT-6, UNIT-10); use |
 | name | `constant.cycle` | Constant whose value depends on itself (UNIT-13); name |
 | name | `default.cycle` | Default whose evaluation needs that default again: a field's default that constructs its own struct leaving that field out, or a parameter's default that calls its own function leaving that parameter out, directly or through a function it calls (UNIT-8); the default |
-| name | `name.reserved` | Proposed: a function named `scheduled` (UNIT-10, TIME-9), or a declaration introducing a type named `Type`, including a type parameter (TYPE-18); the declared name |
+| name | `name.reserved` | Proposed: a function named `scheduled` (UNIT-10, TIME-9), a function or an operator named `type` (UNIT-10, TYPE-18), or a declaration introducing a type named `Type`, including a type parameter (TYPE-18); the declared name |
 | name | `name.test_only` | Test-only declaration used outside the tests (TST-2); use |
 | name | `name.captured` | Anonymous function uses an enclosing `var`, `state`, `cache`, or injected capability (FN-14); use |
 | name | `default.formal_argument` | Default names a parameter of its declaration or a field of its struct (UNIT-7); use |
@@ -484,11 +531,12 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | injectable | `store.reserved_key` | A key of the global store that is the run's own, `"run.output"` (TIME-12); the key |
 | injectable | `store.key_type` | A key of the global store used with two types in one program: a `put` or a `get` of another type than an earlier use of the key has (TIME-12, core's CAP-6); the later use |
 | phase | `node.nested` | `state`, `cache`, `inject`, `start`, `when`, or `stop` inside a block of a temporal function (TIME-3, TIME-5); keyword |
-| phase | `node.in_value_function` | `state`, `cache`, `inject`, `start`, `when`, or `stop` in a `const fn` whose body is HGL (FN-1, FN-9, NATIVE-3); keyword |
+| phase | `node.in_value_function` | `state`, `cache`, `inject`, `start`, `when`, or `stop` in a `const fn` whose body is HGL, or in an anonymous function of kind `const fn`, one written in a hook among them (FN-1, FN-7, FN-9, FN-17a, NATIVE-3); keyword |
+| phase | `node.in_composition` | `state`, `cache`, `start`, `when`, `stop`, or an `inject` of any capability but `global_state`, in an anonymous function of kind `fn` (FN-7, FN-17a), or in an adaptor's body (SVC-10); keyword |
 | phase | `node.declaration_order` | `state`, `cache`, or `inject` after a `start`, `when`, or `stop` (TIME-5); the declaration |
 | phase | `node.duplicate_hook` | Second `start` or second `stop` (TIME-5); later hook |
 | phase | `node.statement` | Statement of a node's body that is no declaration and no hook, in a node that is no source (FN-2); the statement |
-| phase | `scheduled.outside_node` | Proposed: `scheduled()` in a value function, a graph or a test, which has no schedule of its own (FN-9, TIME-9); the selector |
+| phase | `scheduled.outside_node` | Proposed: `scheduled()` in a value function, a graph or a test, which has no schedule of its own, or in an anonymous function, whatever function encloses it (FN-9, FN-14, TIME-9); the selector |
 | phase | `source.return_value` | A source's `return` has a value, under SOURCE-4, which is a proposed rule: the rejection is proposed with it, and so is this code; the value |
 | phase | `source.statement` | In a source with a declaration or a hook: a statement outside its one block, a second block, a hook out of order, or a `yield` in a hook. In any source: a `var`, or an `inject` of `out`, `scheduler`, or `alarm` (SOURCE-1); the statement |
 | phase | `source.when` | `when` in a source (SOURCE-1); `when` |
@@ -498,10 +546,10 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | phase | `out.lifecycle` | `out` used in `start` or written in `stop`, a write by a compound assignment or by a call that takes it as a `var` endpoint included (EXPR-18, FN-15), or a `return` with a value in either (TIME-7); the use |
 | phase | `out.tick_read` | `delta_value` or `modified` given `out` or a place in it, or `removed_value` given a window that is `out` or a place in it, in a handler's condition, in its body or in `stop`, whatever place the read stands in (TIME-9); the argument. Of a `ref` result, `modified` alone: `delta_value` of its `out` or of a place in it, and `removed_value` of a window that is a child of it, are `ref.read` (FN-16) |
 | phase | `out.write_after_invalidate` | An assignment, a compound one among them, or a `return` with a value, where what is written shows that it gives a value to `out`, or to a place in it, that an `invalidate` in the same handler has invalidated on every path to the write, or to a part of that place. The overlap must be fixed without relying on a nonconstant key or index or an index counted from the end of a growing list. Any designation given to `out` of a `ref` result counts as a value (TIME-7); the write |
-| phase | `input.lifecycle` | A temporal input read, or given to an endpoint operation, in `start`, or given to `activate` or `passivate` in `stop` (TIME-5); the use |
-| phase | `payload.unguarded` | In a handler's condition, in its body or in `stop`, a payload read under manual admission that no guard dominates (TIME-4, TIME-5), a read without admission of a field or of a child at a constant index, a whole read of a struct, tuple or fixed list that its `all_valid` does not admit (TIME-1), `delta_value` of a window of a duration where the place takes neither a `result` nor a `delta<T>?`, or `removed_value` of any window where the place takes no `result` (TYPE-11); read. This code excludes every read rejected with `out.tick_read` (TIME-9) or `ref.read` (FN-16) |
+| phase | `input.lifecycle` | A temporal input read, traversed by a `for`, or given to an endpoint operation, in `start`, or given to `activate` or `passivate` in `stop` (TIME-5, CTRL-12); the use |
+| phase | `payload.unguarded` | In a handler's condition, in its body or in `stop`, a payload read under manual admission that no guard dominates (TIME-4, TIME-5), a read without admission of a field, or of a child at a constant index or key, a whole read of a struct, tuple or fixed list that its `all_valid` does not admit (TIME-1), one in an instance of a body that could not ask `all_valid` of its input among them (GEN-7, I12), `delta_value` of a window of a duration where the place takes neither a `result` nor a `delta<T>?`, or `removed_value` of any window where the place takes no `result` (TYPE-11); read. This code excludes every read rejected with `out.tick_read` (TIME-9) or `ref.read` (FN-16) |
 | phase | `ref.read` | In a handler's condition, in its body or in `stop`, a read of the value or `delta_value` of a `ref` parameter, of `out` of a `ref` result or of a place in either, or of `removed_value` of a window in either (FN-16). In an `expect` condition, a read of the value of a `ref` parameter or a child of one (FN-20); the read. In a handler or in `stop`, `modified` of `out` of a `ref` result or of a place in it is `out.tick_read` (TIME-9) |
-| phase | `endpoint.argument` | Fixed endpoint parameter or borrowed pack entry given what is no temporal input of its function, no child of one, and neither `out` nor a place in it (TIME-9, FN-15), or `all_valid` given neither a type with children (a list, tuple, struct or dictionary, or the nullable of one) nor a window (TIME-9); argument |
+| phase | `endpoint.argument` | Fixed endpoint parameter or borrowed pack entry given what is no temporal input of its function, no child of one, and neither `out` nor a place in it (TIME-9, FN-15), or `all_valid` given neither a type with children (a list, tuple, struct or dictionary, or the nullable of one) nor a window, an input whose type names a type parameter and that its declaration does not make one among them (TIME-9); argument |
 | type | `schedule.duration_bounds` | A wake asked for with a `duration` that is not more than zero, other than a zero in `start`, whose value the compiler sees (TIME-8); the duration |
 | phase | `scheduled.lifecycle` | `scheduled()` in `start` or `stop` (TIME-9); the selector |
 | phase | `connection.as_constant` | Temporal connection where composition requires a constant (FN-3), given to a function that declares a `var` parameter, which is not lifted (FN-15), a temporal candidate of `setitem_` or `setattr_` aside, which an assignment into a connection alone selects among: one that no temporal candidate takes is `operator.no_candidate` and not this code (GEN-5, GEN-21); given to a value function's configuration parameter (EXPR-14), given to a call on the store a graph injects (FN-9), or read by the condition of a graph's `expect` (FN-20); expression |
@@ -515,28 +563,28 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | type | `function.value` | An anonymous function, a parameter that takes a function, or the name of a declared function or operator (with or without generic arguments, FN-17d) used as an ordinary value, neither called nor given to a parameter that takes a function (FN-17); the name or the anonymous function, at that use |
 | type | `pack.function_type` | Positional pack in a function type (FN-17, GEN-17); the pack |
 | type | `pack.name` | `Ps[name]` for a name the pack has not (GEN-17); the name |
-| type | `pack.duplicate` | A second positional pack, or a second named pack, in one declaration (FN-8); the second pack's parameter |
+| type | `pack.duplicate` | A second positional pack, or a second named pack, in one declaration, or a positional pack beside a pack declared for a function, which takes the positional arguments too (FN-8, FN-18); the second pack's parameter |
 | type | `pack.cardinality` | Cardinality's upper bound is below its lower (GEN-10); upper bound. A call that gives a pack a number of arguments its cardinality does not admit; the first argument beyond the upper bound, or the call's closing parenthesis where too few are given. Proposed: in a generic body, a call whose generic arguments write an expansion and which writes out for its callee's pack a number of arguments that is not the number that pack holds for every pack the caller's `requires` and cardinality together admit (GEN-29); the first argument beyond the least number the callee's pack may so hold, or the closing parenthesis |
 | type | `field_types.form` | `field_types` given no argument, several, a named one, or one that is not written as a name (GEN-10); the view |
 | type | `switch.label_constant` | Proposed: a `switch` label that is no compile-time constant (CTRL-12, UNIT-13); the label |
 | type | `type.not_a_type` | Name in a type position is no type: a function, operator, local, generic value parameter, a type pack where one type is needed (UNIT-10, GEN-2, GEN-13), or the `strip_null` of a `requires` written elsewhere (GEN-3); name |
-| type | `type.not_ordinary` | `rolling_window`, `atomic` or `signal` where an ordinary value type is required, or under a `?` that is not on the whole type of an input or a field (TYPE-12, TYPE-14, FN-1); offending type |
+| type | `type.not_ordinary` | `rolling_window`, `atomic` or `signal`, or a struct with a window in a field, where an ordinary value type is required, or under a `?` that is not on the whole type of an input or a field (TYPE-12, TYPE-14, FN-1), or a connection that holds no ordinary value, given where its value is required (TYPE-12); offending type, or what is given |
 | type | `signal.position` | `signal` other than as the whole type of a function's temporal parameter (TYPE-12), or a connection of `signal` or of `signal?` given as an entry of a tuple, a list or a set written out, or as a key or a value of a dictionary written out, where no other type is expected of that entry, or to a field whose type is a type parameter or the nullable of one that this connection decides (GEN-2), in an instance of a generic declaration too (EXPR-8, EXPR-9, TYPE-5; GEN-7, I11). A field whose parameter the constructor's written arguments, the type expected or another field decides has that type, and a signal given to it is `type.mismatch`; `signal`, or what is given |
 | type | `endpoint.position` | Endpoint type outside a native value function's fixed endpoint parameter or endpoint pack (TYPE-12, FN-8); `endpoint` |
 | type | `nullable.key` | Set element or dictionary key has a `?` (TYPE-14); the nullable type |
 | type | `key.unstable` | Set element or dictionary key is an `f64`, or a type that holds one (TYPE-1); the type |
 | type | `generic.argument_count` | Generic type given the wrong number of arguments, or arguments given to a type or generic parameter that takes none (GEN-2, GEN-10, GEN-13); name. Proposed: an expansion among the generic arguments of a call, or of a function or an operator given with them, that stands for a generic parameter of the callee that is no type pack (GEN-29); its `...` |
-| type | `list.size` | List size is not a nonnegative count (TYPE-10); size |
+| type | `list.size` | List size is not a nonnegative count (TYPE-10), or is no compile-time constant, a call written there among them (UNIT-13, LEX-12); size |
 | type | `generic.kind_conflict` | Generic parameter used as a type and as a value (GEN-13); later use |
 | type | `generic.kind_unresolved` | No field or constraint says what a struct's generic parameter is (GEN-13); parameter name |
 | type | `generic.argument_kind` | Generic argument is a value where the parameter is a type, or a type where it is a value (GEN-14); a lone name of a constant, a generic value parameter, a local or a parameter in a type's place is this alone (GEN-14a); argument |
-| type | `generic.unresolved` | Call leaves a generic parameter of its callee unresolved (GEN-2, GEN-8); callee name |
+| type | `generic.unresolved` | Call leaves a generic parameter of its callee unresolved (GEN-2, GEN-8), or an application leaves a struct's generic value parameter to a default that gives no value (GEN-2d); callee name, or for an application the struct's name |
 | type | `graph.recursive` | Always-wired calls lead from a graph back to itself (FN-3); the call, in the graph's declaration |
 | type | `generic.instance_limit` | Instances of one generic declaration past the implementation's bound, as instances that never end when the program is compiled are (GEN-13); the call that makes the first of them |
 | type | `reading.limit` | Statement, or declaration in its expressions that no statement holds, past the implementation's bound on what it judges, for each candidate, of arguments that take their type from their place (EXPR-5); the statement, or the declaration's name |
-| type | `generic.argument_constant` | Call gives a generic value parameter of its callee no compile-time constant (GEN-8), and a type parameter's argument is never this (GEN-14a); argument |
+| type | `generic.argument_constant` | Call gives a generic value parameter of its callee no compile-time constant (GEN-8), or a call or an application takes for one a default that names a generic parameter and whose evaluation fails, or gives no compile-time constant, where its value is required, or a default that names none is no compile-time constant (GEN-2d, LEX-12), and a type parameter's argument is never this (GEN-14a); argument, for a default that names a generic parameter the name of the callee or of the struct, and for one that names none its expression |
 | constraint | `requirement.operand` | Argument of a named operator requirement that is a value or a set, where it is given types (GEN-16); the argument |
-| constraint | `requires.cycle` | Proposed: a test of a requirement that comes to a candidate whose `requires` it is already testing with the same types (GEN-16), with a negation on the way (GEN-24), or where a requirement tested on the way holds with that candidate left out and does not hold with it counted (GEN-10, GEN-16, GEN-24); the call or the requirement that began the whole test |
+| constraint | `requires.cycle` | Proposed: a test of a requirement that comes to a candidate whose `requires` it is already testing with the same types (GEN-16), with a negation on the way (GEN-24), or where a requirement tested on the way holds with that candidate left out and does not hold with it counted (GEN-10, GEN-16, GEN-24), and the answer of the `requires` needs that repeat in each (GEN-15); the call or the requirement that began the whole test |
 | constraint | `requires.unmet` | Call of a function, or application of a struct, whose `requires` does not hold with its generic arguments (GEN-3, GEN-16), or, in a generic body, whose `requires` the body's stated requirements do not make known to hold (GEN-7, D3); the call or the application. An `instantiate` request that writes every generic argument of a function or a graph whose `requires` does not hold with them (GEN-8a); the request |
 | type | `struct.parent` | Parent is not an abstract struct (TYPE-3); parent |
 | type | `struct.duplicate_parent` | Struct lists one parent twice (TYPE-3); later parent |
@@ -546,7 +594,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | type | `field.duplicate` | Two members of a struct, or two properties of a native type, share a name (TYPE-4, NATIVE-6); later name |
 | type | `field.recursive` | Field that makes its struct hold itself has no value that ends the recursion, being neither optional nor a collection that may be empty, or holds it through collection elements outside an `atomic<...>`, or gives a struct of its cycle a type built from a generic parameter, or has a default that is neither null nor empty, or a descendant's default removes its null (TYPE-6); field name, or the parent whose argument makes the field hold the struct |
 | type | `field.null_default` | Null default on a field that is not optional (TYPE-4); default |
-| type | `enum.value` | Enum number is not an integer (TYPE-7); number |
+| type | `enum.value` | Enum number is not an integer, or is no compile-time constant (TYPE-7, LEX-12); number |
 | type | `enum.duplicate_value` | Two members of an enum share a number (TYPE-7); later member |
 | type | `enum.overflow` | Unnumbered member follows the largest `i64` (TYPE-7); member |
 | type | `enum.duplicate_member` | Two members of an enum share a name (TYPE-7); later name |
@@ -561,7 +609,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | type | `format.specifier` | Proposed: a specifier in a place of a format string of core's that its argument's type does not admit (core's FMT-3, FMT-4), or a mark on a place that takes none (core's FMT-9); the specifier or the mark |
 | type | `enum.context_type` | `.member` where no enum type is expected (TYPE-7); the member |
 | name | `binding.unassigned` | `var` read on a path that gives it no value (EXPR-3); the read |
-| name | `binding.immutable` | Assignment to an immutable binding: a `let`, a parameter that is not `var`, an iteration binding, or a field or element of one (EXPR-3), or to a date or clock property (TYPE-2), a property of a capability (TIME-8), of a native type (NATIVE-6) or of a delta (TYPE-16), to a field of an `error` (ERR-4), or to `.value` or `.error` of a result or a capture (GEN-20); or one given to a `var` parameter, a temporal input given to a `var` endpoint parameter among them (FN-15). Also an assignment to a part of `out` of a `ref` result, `out.bid = x` (FN-16); target |
+| name | `binding.immutable` | Assignment to an immutable binding: a `let`, a parameter that is not `var`, an iteration binding, or a field or element of one (EXPR-3), or to a date or clock property (TYPE-2), a property of a capability (TIME-8), of a native type (NATIVE-6) or of a delta (TYPE-16), to a field of an `error` (ERR-4), or to `.value` or `.error` of a result or a capture, or to a member or an index read through a result (GEN-20, GEN-20g); or one given to a `var` parameter, a temporal input given to a `var` endpoint parameter among them (FN-15). Also an assignment to a part of `out` of a `ref` result, `out.bid = x` (FN-16), and one in a `when` into a value that a window in `out` holds, at any depth and with any assignment operator (TYPE-11, GEN-20b); target |
 | type | `binding.category` | Assignment of a connection to a `var` that holds an ordinary value, or the reverse; assignment in a branch of a temporal `if` or `switch` to a `var` declared before it that holds an ordinary value (EXPR-4, CTRL-14); the value |
 | type | `argument.order` | Argument with no name after a named one (EXPR-2); the argument |
 | type | `argument.unexpected` | Positional argument that no parameter is left to take (EXPR-2), one given to a struct's constructor (TYPE-5), or a second given to an enum's (TYPE-7); the argument |
@@ -569,24 +617,24 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | name | `argument.duplicate` | Parameter or field given twice (EXPR-2); later name |
 | type | `argument.missing` | Parameter or field that may not be left out is given nothing (EXPR-2, TYPE-5); callee name |
 | type | `argument.constant` | In a hook or a value function, a `const` parameter given what is no constant expression (FN-1); argument |
-| type | `argument.place` | `var` parameter given what is no place: a literal, what a call gives, or any other expression that nothing assigns, an index or a member read of one among them, `make_track()[0]` (FN-15). An index or a member read whose root is one EXPR-3 admits, a `var` or a `state`, and that reads nothing GEN-20's table has read-only, is a place, whichever candidate reads it: there, one of a type that declares the read and not the write is `operator.no_candidate` (GEN-20). One whose root is read-only, `row[0]` of a `let`, or that reads what the table has read-only, a delta's property, is `binding.immutable`; argument |
+| type | `argument.place` | `var` parameter given what is no place: a literal, what a call gives, or any other expression that nothing assigns, an index or a member read of one among them, `make_track()[0]` (FN-15). An index or a member read whose root is one EXPR-3 admits, a `var` or a `state`, and that reads nothing GEN-20's table has read-only, is a place, whichever candidate reads it: there, one of a type that declares the read and not the write is `operator.no_candidate` (GEN-20). One read through a `T?` is a place too (GEN-20g). One whose root is read-only, `row[0]` of a `let`, or that reads what the table has read-only, a delta's property, is `binding.immutable`; argument |
 | function-kind | `parameter.var` | `var` parameter that is no configuration parameter (FN-18): one of a temporal function, or of a temporal candidate, other than the one parameter its operator marks in a graph that is a candidate of `setitem_` or `setattr_`, and is no native one a program declares (GEN-21), or one whose type is a capability's (FN-15); `var` |
 | function-kind | `parameter.configuration` | Configuration parameter that is `ref`, `var`, a pack, or one that takes a function, in whatever declaration (FN-18); the mark, the pack, or the function type |
 | function-kind | `ref.position` | `ref` on what is no configuration parameter (FN-18): on a parameter or the result of what is no node, a value function, a graph or an operator, or on a `signal` parameter (FN-16, TYPE-12), or on a parameter or a result whose type is a `rolling_window` (FN-16); `ref` |
 | function-kind | `call.role` | Temporal function called from a value function or a runtime hook (FN-3); in a test's or an application's value code, a temporal function called, or an operator applied whose selected candidate is temporal (TST-3, UNIT-14); callee name |
-| type | `return.missing` | Value function that declares a result can reach its end with no value (FN-7), or a graph that returns a value in a branch of a temporal `if` or `switch` can (CTRL-14), or an anonymous function that returns a value on one path can (FN-17c); function name, or the anonymous function |
+| type | `return.missing` | Value function that declares a result can reach its end with no value (FN-7), or a graph that declares one can (CTRL-14), or an anonymous function that returns a value on one path can (FN-17c); function name, or the anonymous function |
 | type | `switch.duplicate_label` | Switch label has the value of an earlier label (CTRL-6); later label |
 | phase | `while.condition` | `while` with no condition in a value function or a graph (CTRL-12, CTRL-15); `while` |
 | type | `for.sequence` | Proposed: `for` in a graph over a connection of a tuple, or over one of `list<T>`, `set<T>`, or `dict<K, V>`, whose members change while the program runs (CTRL-15); the sequence |
 | type | `struct.abstract` | Abstract struct constructed (TYPE-3); name |
 | type | `call.not_callable` | Call of a native type's name, which no call constructs (NATIVE-6); name |
-| name | `member.unknown` | Struct or `error` has no field, a type with date or clock properties (TYPE-2), a native type or a delta that is a type of its own (TYPE-16c) no property, or enum no member, of the name, or of the constant number or name an enum is constructed from, or a struct no field of a constant name that its delta's `removed` gives (EXPR-7, GEN-19, NATIVE-6, TYPE-7, TYPE-16); name or constant |
+| name | `member.unknown` | Struct or `error` has no field, a type with date or clock properties (TYPE-2), a native type or a delta that is a type of its own (TYPE-16c) no property, or enum no member, of the name, or of the constant number or name an enum is constructed from, or a struct no field of a constant name that its delta's `removed` gives; or a member is read or assigned, by the dot or by a written call with a constant name, of a language type that has none, where no candidate of `getattr_` or `setattr_` takes it (EXPR-7, GEN-19, GEN-19b, GEN-20, NATIVE-6, TYPE-7, TYPE-16); name or constant |
 | operator | `operator.no_candidate` | Call of an operator, by symbol or by name, or an operator given where a function type is expected (FN-17), that no candidate admits (GEN-5), or, in a generic body, that its requirements make no candidate known to take (GEN-7, D2); the operator's symbol or name, where it is called or given. An `instantiate` request that writes every generic argument of an operator and that no candidate admits (GEN-8a); the request |
 | operator | `operator.ambiguous` | Call of an operator that two most-specific candidates admit equally (GEN-5), or that one candidate admits by more than one choice of which results to take the value of, none taking fewer than the others (ERR-15); operator |
 | type | `default.order` | Parameter that may not be omitted follows one that may (UNIT-8); the later parameter |
 | type | `list.index` | Proposed: a constant index outside a `list<V, N>`, or outside the payload of an `atomic<list<V, N>>`, read or assigned, whatever option the call gives (EXPR-7, GEN-33); index |
-| type | `tuple.index` | Tuple's index is no constant, a connection aside, which is `connection.as_constant` (FN-3), or is outside the tuple (EXPR-7); index |
-| type | `rolling_window.size_kind` | Wrong/mixed size kind; offending size, the minimum when the two differ in kind |
+| type | `tuple.index` | Tuple's index is no compile-time constant (LEX-12), a connection aside, which is `connection.as_constant` (FN-3), or is outside the tuple (EXPR-7); index |
+| type | `rolling_window.size_kind` | A size is neither a tick count nor a duration, or is no compile-time constant, a call written there among them (UNIT-13, LEX-12), or the two differ in kind; offending size, the minimum when the two differ in kind |
 | type | `rolling_window.size_bounds` | Invalid bounds; offending size/minimum |
 | type | `yield.time_type` | Wrong time type; yield time operand |
 | type | `test.raises_code` | The argument of `assert raises` is not one string literal, or is a literal that is no accepted code of the test's module (TST-10, ERR-16); argument |
@@ -595,7 +643,8 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | type | `trace.placeholder` | `_` in a timed trace, or outside a trace of a test (EXPR-8, TST-7); the `_` |
 | type | `trace.style` | Dense and timed traces in one eval, its expectation included (TST-7); the later trace |
 | type | `trace.key_order` | Constant keys of a timed trace that do not strictly increase (TST-7); the later key |
-| type | `trace.escape` | A trace stored in a field, returned, or given as a temporal argument outside an eval (TST-3); the use |
+| type | `trace.escape` | A trace stored in a field, made an element or an entry of another value, made the value of an `any`, of an `any?` or of the `any` that a result holds, returned, or given as a temporal argument outside an eval (TST-3); the use |
+| type | `trace.variable` | A `var` with no type written for it, declared with a trace (TST-3); the `var`'s name |
 | type | `lookup.default_type` | Non-null fallback of `get` is not exact V (core's IDX-4); fallback |
 | type | `result.context_type` | Missing complete outcome context; constructor |
 | type | `result.required_variant` | Unguarded tag payload; property |
@@ -617,9 +666,9 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | --- | --- |
 | `value.missing_key` | Strict ordinary dictionary lookup has no member; also the code of the failure that `get` of an absent key gives, of a dictionary (ERR-6) or of the global store (TIME-12, core's CAP-6) |
 | `key.unstable` | An `any` that holds an `f64`, or a value of a type that holds one, is given to a set or as a dictionary's key (TYPE-1) |
-| `value.null` | An ordinary `T?` that holds null is read where a T is expected (ERR-12), and the nullable of a type with children by a read of a child of it (TIME-9) |
+| `value.null` | An ordinary `T?` that holds null is read where a T is expected (ERR-12) or is assigned through (GEN-20g), and the nullable of a type with children by a read of a child of it (TIME-9) |
 | `value.index_out_of_range` | An index outside a list, at or past its size or, counted from the end, before its first position, where a read or an assignment evaluates it (EXPR-7). In a graph, of a structural list that grows, only a write before its first position: a write past its end extends it and a read outside it is not valid; a write into an atomic list is of its ordinary payload, and fails outside it (GEN-21). No write under the option of `setitem_` that makes such a write nothing has this code (GEN-20). Each write that TYPE-16 fails for a position of a list's delta or of a tuple's `removed`, where the delta is published: a position made as the program runs that is below zero or outside a fixed list or a tuple, and, where the compiler rejects none (`delta.index_bounds`), an `updated` position, constant or not, at or past the size a `size_modified` of the same delta gives |
-| `value.unset_read` | Executed operation requires an unset ordinary payload, a child of a type with children that is not valid, or a struct, a tuple or a fixed list read whole that is not all valid, read where that is checked when it runs among them (TIME-1, ERR-14), an unsized list read whole with a position that holds no value, where its element type has no value for that (TIME-1), a window's value read before it is `all_valid` (TYPE-11), or a `delta_value` read whose place is no `result` where its endpoint has no delta in the cycle (ERR-14) |
+| `value.unset_read` | Executed operation requires an unset ordinary payload, a child of a type with children that is not valid, one that TIME-9 reads as null aside, or a struct, a tuple or a fixed list read whole that is not all valid, read where that is checked when it runs among them (TIME-1, ERR-14), an unsized list read whole with a position that holds no value, where its element type has no value for that (TIME-1), a window's value read before it is `all_valid` (TYPE-11), or a `delta_value` read whose place is no `result` where its endpoint has no delta in the cycle (ERR-14) |
 | `value.write_after_invalidate` | A write that gives a value to `out`, or to a place in it, that the same evaluation has invalidated, or to a part of that place, where the compiler rejects none (`out.write_after_invalidate`). This includes a write after an `invalidate` on only some paths or in an earlier handler, a write whose overlap depends on a run-time key, index or delta, and one by a call that takes the place as a `var` endpoint. Any designation given to `out` of a `ref` result counts as a value (TIME-7, core's END-4) |
 | `value.no_field` | A struct's delta made as the program runs names in `removed` what is no field of the struct, where the delta is published (TYPE-16) |
 | `enum.no_member` | An enum is constructed, where it is evaluated, from an `i64` or a `str` that is no member's number or name (TYPE-7) |
@@ -705,7 +754,8 @@ warning_annotation = "@", "suppress_warning", "(", STRING_LITERAL, ")" ;
   `@suppress_warning("date_time.offset_chosen")` acknowledges that warning for
   the literals of that function, in the run's log too (LEX-12). Elsewhere,
   writing the offset ends the warning, or for a skipped time, writing the
-  time taken.
+  time taken. Where a time occurs twice and the offset taken has seconds, no
+  literal can write it (LEX-19): outside a function that warning stays.
   An expression statement that holds no call, assignment, or `return` at
   any depth has no effect, and its dropped value is a warning,
   `statement.no_effect`: `a + 1` on a line of its own. A call is not
@@ -714,7 +764,7 @@ warning_annotation = "@", "suppress_warning", "(", STRING_LITERAL, ")" ;
 | Warning code | Condition |
 | --- | --- |
 | `date_time.offset_chosen` | A `zoned_datetime` literal with no offset whose local time occurs twice, or does not occur, in its zone (LEX-12); the literal |
-| `name.hides_function` | A local, a parameter, or an iteration binding of a function type that takes the name of a function or an operator, which it hides in its scope (UNIT-12); the binding |
+| `name.hides_function` | A parameter of a function type that takes the name of a function or an operator, which it hides in its scope (UNIT-12); the binding |
 | `name.hides_declaration` | A local, declared by `let`, `var`, `state`, `cache` or `inject`, that takes the name of a module declaration, one of the test scope among them, of a `use` of its file, or of the prelude, which it hides in its scope, where `name.hides_function` is not its warning (UNIT-12); the binding |
 | `node.no_activation` | The dormant-handler warning: `modified([])` in a node that injects neither `scheduler` nor `alarm`, or that uses the one it injects neither in `start` nor in a handler whose header subscribes to an input and has no `scheduled()` alone or as a top-level conjunct (TIME-3); the selector |
 | `operator.candidates_tie` | Two candidates of an operator that some call would match equally, with no other candidate the more specific for it (GEN-6); each of the two candidates |
@@ -751,13 +801,102 @@ fn at(parts: list<i64, 2>, slot: i64) -> i64 {
 fn checked_at(parts: list<i64, 2>, slot: i64) -> result<i64, error> {
     when { return parts[slot] }
 }
+
+fn keyed(book: dict<str, f64>) -> f64? {
+    when all_valid(book) { return book["a"] }
+}
+
+fn checked_keyed(book: dict<str, f64>) -> result<f64, error> {
+    when all_valid(book) { return book["a"] }
+}
+
+fn entry(d: dict<str, i64?>) -> i64? {
+    when all_valid(d) {
+        if valid(d["b"]) { return d["b"] }
+    }
+}
+
+test child_reads {
+    assert eval keyed(book: [["b": 1.0], ["a": 2.0]]) == [null, 2.0]
+    assert eval entry(d: [["a": 1], ["b": null], ["b": 2]]) == [_, null, 2]
+}
 ```
 
 With position 0 alone published, as 3, and `slot` publishing 0 and then 1,
 `at` publishes 3 and then fails with `value.unset_read`; `checked_at`
 publishes `ok(3)` and then an `err` whose error has that code, and does not
 fail. Deliberate rejection: `return parts[1]` in either, a child at a
-constant index that nothing admits (`payload.unguarded`). Conformance planned.
+constant index that nothing admits (`payload.unguarded`). `all_valid(book)`
+admits the entries `book` holds, and cannot show that `"a"` is among them:
+while the book holds `"b"` alone, `keyed` publishes null, `checked_keyed`
+an `err` coded `value.unset_read`, and the same read for an `f64` result
+fails its node with that code. Under `when valid(book["a"])` the read is
+guarded and is checked no further.
+
+In `entry` the child's type is itself nullable. While `d` has no `"b"`, or
+its entry is not valid, as after a mapped child's `invalidate(out)`,
+`valid(d["b"])` is false and `entry` is silent. It publishes the null that
+is published to the entry. Without that guard, `return d["b"]` fails its
+node with `value.unset_read` while the entry is not valid: the result is
+the child's own type, and a null there would be a published one (TIME-9,
+ERR-15). Conformance planned.
+
+Accepted illustration, complete module, a `let` that holds an endpoint
+(ERR-14, FN-16, TYPE-12):
+
+```hgl
+module examples.held_endpoints
+
+fn guarded(a: i64) -> i64 {
+    when valid([]) {
+        let x = a
+        if valid(x) { return x }
+    }
+}
+
+fn entry(book: dict<str, f64>) -> f64 {
+    when {
+        let held = book
+        if valid(held["a"]) { return held["a"] }
+    }
+}
+
+fn designated(ref low: i64, high: i64, first: bool) -> ref i64 {
+    when valid(first) {
+        let chosen = low
+        if first { return chosen }
+        return high
+    }
+}
+
+fn ticked(tick: signal, a: i64) -> bool {
+    when valid(a) {
+        let seen = tick
+        return modified(seen)
+    }
+}
+
+test held_endpoints {
+    assert eval guarded(a: [_, 5]) == [_, 5]
+    assert eval entry(book: [["b": 1.0], ["a": 2.0]]) == [_, 2.0]
+    assert eval ticked(tick: [true, _], a: [1, 2]) == [true, false]
+}
+```
+
+Each `let` writes no type, holds the endpoint and reads nothing. `x` is the
+input `a`: `valid(x)` asks it, and `return x` reads it under that guard, as
+it would under `valid(a)`. `held` is `book`, so `held["a"]` is the child
+`book["a"]`, guarded by `valid(held["a"])`. `chosen` is the `ref` parameter
+`low`, and `return chosen` designates as `return low` does. `seen` is the
+signal. Deliberate rejections: in `entry`, `return held["a"]` with no guard
+of that child (`payload.unguarded`), as `return book["a"]` is; in
+`designated`, `return chosen + 1`, a read of a `ref` parameter (`ref.read`,
+at `chosen`); in `ticked`, `seen` given where a value is required, as
+`tick` is refused there; and, for `quote: result<i64, error>` and
+`let held = quote`, `held.value` under `is_ok(quote)`, the tag being a fact
+of the name it tested (`result.required_variant`). `var held = book`, and a `let`
+that writes the type, `let held: dict<str, f64> = book`, read `book` whole,
+and `held["a"]` is then no endpoint. Conformance planned.
 
 ## Result forms
 
@@ -775,11 +914,11 @@ permits the read (TIME-1, TIME-9, FN-16).
 | `outcome` where T is expected, an operand among them | An ordinary `result<T, error>`, or in a function that gives a `result<U, E>` an ordinary `result<T, E>` (ERR-5) | The T; a failure is raised: it leaves a function that gives a result as its failure, fails the node in a `when` and the source in its body, fails the phase of a lifecycle hook, of a graph's building, and of a test's or an application's statements, and is an execution failure in any other value function | `result.propagation_type` |
 | `outcome` where `T?` is expected, compared with `null` among them where T is not nullable | An ordinary `result<T, error>` | The T, or null for a failure | None |
 | A connection where a connection of another of these types is expected | A T, a `T?`, a `result<T, error>` or a `result<T?, error>`, in composition, T not nullable | As ERR-15's table has it; nothing is read or raised | `type.mismatch`; for an operator, `operator.no_candidate` where no candidate is left |
-| `parts[i]` where `result<T, error>` is expected | A child of a type with children read when it runs (ERR-14) | `ok` of its value; `err` coded `value.unset_read` for a child that is not valid | None |
+| `parts[i]` where `result<T, error>` is expected | A child of a type with children read when it runs (ERR-14) | `ok` of its value, null for an optional child that TIME-9 reads as null; `err` coded `value.unset_read` for any other child that is not valid | None |
 | `delta_value(x)` where `result<delta<T>, error>` is expected | An endpoint (ERR-14) | `ok` of the delta; `err` coded `value.unset_read` where the endpoint has no delta in the cycle | None |
-| `removed_value(x)` | A window, where `result<V, error>` is expected (ERR-14) | `err` coded `value.unset_read` at a sample or where no value left, otherwise `ok` of the value that left | `payload.unguarded` elsewhere |
+| `removed_value(x)` | A window, where `result<V, error>` or `result<V, error>?` is expected (ERR-14) | `err` coded `value.unset_read` at a sample or where no value left, otherwise `ok` of the value that left | `payload.unguarded` elsewhere |
 | `error(message: text, code: code)` | A `str`, and a `str?` | An `error` | `type.mismatch`; `error_code.unknown` for a `code` written as a string literal that is no accepted code of its module (ERR-4, ERR-16) |
-| `capture(callable, args...)` | A temporal call | `.value` and `.error` connections | `capture.phase`, `capture.output_field` |
+| `capture(callable, args...)` | A temporal call | `.value` and `.error` connections | `capture.phase`, `capture.output_field`; `type.mismatch` where the capture is given whole (ERR-7) |
 
 Accepted illustration, complete module:
 
@@ -880,7 +1019,73 @@ gives a connection of the result where one of `i64` is expected
 `outcome.value` with no guard, and under `is_err(outcome)`; a
 `result<i64, str>` given where an `i64` is expected, in a `when` and in a
 `const fn` that returns an `i64` (`result.propagation_type`); and a
-function named `ok`. Conformance planned.
+function named `ok`. As the selector of a `switch`,
+`switch checked(value) { ... }` takes the `i64` as a condition takes a
+`bool`, and raises a failure (ERR-15). Conformance planned.
+
+Accepted illustration, complete module, a proof where paths meet (ERR-3,
+ERR-12):
+
+```hgl
+module examples.proof_paths
+
+enum Side { buy, sell }
+
+const fn price(quote: result<i64, str>, retail: bool) -> i64 {
+    if retail {
+        if is_err(quote) { return 0 }
+    } else {
+        if is_err(quote) { return -1 }
+    }
+    return quote.value
+}
+
+const fn sided(quote: result<i64, str>, side: Side) -> i64 {
+    switch side {
+        case .buy: if is_err(quote) { return 0 }
+        case .sell: if is_err(quote) { return -1 }
+    }
+    return quote.value
+}
+
+const fn waited(quote: result<i64, str>) -> i64 {
+    while is_err(quote) { return 0 }
+    return quote.value
+}
+
+const fn present(retail: bool, size: i64?) -> i64 {
+    if retail {
+        if size == null { return 0 }
+    } else {
+        if size == null { return -1 }
+    }
+    return size
+}
+
+test proof_paths {
+    let good: result<i64, str> = ok(5)
+    let bad: result<i64, str> = err("none")
+    assert price(good, true) == 5
+    assert price(bad, true) == 0
+    assert price(bad, false) == -1
+    assert sided(good, .sell) == 5
+    assert sided(bad, .sell) == -1
+    assert waited(bad) == 0
+    assert present(true, 5) == 5
+    assert present(false, null) == -1
+}
+```
+
+In `price` each branch returns where `quote` is a failure, so both paths
+to `quote.value` have proved it a success. In `sided` the two cases cover
+the enum, and each proves it. `waited` leaves its loop only where
+`is_err(quote)` does not hold. In `present` both paths prove `size` no
+null, so `return size` gives an `i64` and makes no read that can fail
+(ERR-12). Deliberate rejections (`result.required_variant`): `price` with
+the guard under `retail` alone, one path proving nothing; `sided` over an
+enum of three members with a guard under two of them and no `default`,
+the member left out counting as a path that proves nothing; and a guard in the
+body of a `for`, with `quote.value` after the loop. Conformance planned.
 
 Accepted illustration, complete module, connections of a result (ERR-15):
 
@@ -934,7 +1139,9 @@ test result_connections {
 }
 ```
 
-`successes` takes each outcome whole and publishes the prices alone. In
+`successes` takes each outcome whole and publishes the prices alone.
+Core's `ok_value(quote(x))` publishes the same prices, and loses its value
+where the result does; `successes` keeps the last price then. In
 `price` a success that holds null and a failure each publish null.
 `implicit` and `explicit` publish the same successes, and neither holds
 one once `x` is not valid.
@@ -1093,7 +1300,11 @@ clears the error nor publishes it again. Each failure's `context` names
 `required`'s node, the phase `"evaluate"`, and that cycle's evaluation time.
 Deliberate rejections: `capture(required, value)` in a `const fn` or in a
 `when`; `capture(checked, 1)`, a call evaluated while the graph is built;
-and `.value` of the capture of a callable that declares no result.
+`.value` of the capture of a callable that declares no result; and a
+capture given whole (`type.mismatch`): `let again = seen`,
+`forward(seen)`, and, at the call, `forward(capture(required, value))`,
+`return capture(required, value)` and `var whole = capture(required, value)`.
+`let price = seen.value` is accepted, and `price` is that connection.
 Conformance planned.
 
 Accepted illustration, complete module (ERR-7, ERR-8, FN-3, FN-9,
@@ -1293,15 +1504,25 @@ executable conformance is planned.
 - **ERR-12.** An ordinary `T?` value given where a T is expected is read
   as its value: the place tries it, and a null fails the read with the code
   `value.null`, an execution failure raised as a result's failure is
-  (ERR-5). A connection of `T?` is not read so: it rejects at each place
-  of ERR-15 that expects a connection of T, though no null would ever be
+  (ERR-5). An assignment through a place that holds one tries it the
+  same way (GEN-20g). A connection of `T?` is not read so: it rejects at each place
+  of ERR-15 that expects a connection of T (core's `not_null` gives one),
+  though no null would ever be
   published. A structural child selected through a nullable is a
-  connection of its own, and no such place (ERR-15, TIME-9). An immutable
+  connection of its own, and no such place (ERR-15, TIME-9). Nor is
+  `next` one in `next.bid = price`, for a connection `next` of `Quote?`:
+  the assignment asks for no `Quote`, and nothing is read (GEN-21c). What
+  is assigned is still taken as ERR-15 says: a connection of `f64?`
+  rejects there.
+  An immutable
   nullable parameter or local may be tested directly against null: that
   same binding is a T on paths proving a non-null value, including after
-  a terminating null branch. Its read there does not fail, and it is given
+  a terminating null branch and where every path that reaches the read
+  has proved it (ERR-3). Its read there does not fail, and it is given
   there as a T. A `null` written where a T is expected rejects (TYPE-14).
   A null test establishes value presence, not temporal input validity.
+  In a graph `p == null` is true of a connection `p` that has lost its
+  value, as of one that holds a null (FN-11).
 
 The accepted `value_or_zero` example in [types and values](types-and-values.md)
 uses this refinement. Accepted fragments, reads that may fail:

@@ -113,7 +113,8 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   and not by their sameness as constants. There is no fallthrough. An
   unmatched selector uses `default`, and with none fails with the code
   `switch.unmatched`, in composition as in a value function or a hook.
-  Enum coverage can establish exhaustiveness; partial coverage is admitted.
+  Coverage of an enum, or of a `bool` by `true` and `false`, can establish
+  exhaustiveness; partial coverage is admitted.
 - **CTRL-7.** A composition loop is unrolled where the graph is built
   (CTRL-15). Over an ordinary value it receives values; over a
   connection of a fixed-size list, child connections; over a struct, the
@@ -129,7 +130,9 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   no ordering. A hook's `for` is the one a value function writes (CTRL-12):
   over a list, a set, a dictionary, or a struct, with the names CTRL-12
   gives each, and no other form traverses one. Iteration reads what it
-  traverses, so over a `ref` parameter it rejects (FN-16). Its passes are
+  traverses, so over a `ref` parameter it rejects (FN-16). A `for` with
+  one name over a struct traverses the names its type gives and reads
+  nothing of the struct, so there it is accepted (CTRL-12). Its passes are
   over what the expression after `in` gave before the first (CTRL-17): a
   hook assigns no input (EXPR-3), and a `state` that the body assigns
   changes no pass. Conditions inside a loop retain their own
@@ -163,7 +166,8 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   assigned after an `if` when every branch that does not return assigns it,
   so not by an `if` with no `else`; after a `switch` when every case that
   does not return assigns it and the cases leave no value out, with a
-  `default` or by covering an enum (CTRL-6); and never by a loop's body,
+  `default` or by covering an enum or a `bool` (CTRL-6); and never by a
+  loop's body,
   which may run no times. A `var` whose type is written `T?` is null where
   it is declared with no value, as an omitted parameter of that type is
   (UNIT-8): it is assigned from there, and after a loop holds what the loop
@@ -175,7 +179,21 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   once, and an assignment in the body changes no pass (CTRL-17). Over a
   struct it runs its body
   for each field, as in composition (CTRL-15), in a hook as in a value
-  function: `for name in quote`, or `for name, value in quote`. One
+  function: `for name in quote`, or `for name, value in quote`. In a
+  `when` or in `stop`, over an input or a child of one, the form with one
+  name reads nothing of the struct: the names come from the type, as they
+  do over an `atomic<S>` in composition (CTRL-15). So it needs no guard of
+  the struct, and it takes a `ref` parameter. An index on the way to the
+  struct is read as any expression is: `for name in rows[i]`, `i` an
+  input, needs `valid(i)`. Each read the body makes by the name,
+  `getattr_(quote, name)`, is the read of that field (GEN-19): where
+  `name` is `"bid"` it needs what `quote.bid` needs (TIME-1, TIME-4). The
+  form with two names binds every field's value, so it reads the struct
+  whole: it needs `all_valid(quote)` (TIME-1), or `valid(quote)` where
+  `quote` is an `atomic<Quote>`, and over a `ref` parameter
+  it rejects (FN-16). In `start` both forms reject over an input or a
+  child of one (`input.lifecycle`): `start` runs before any input has a
+  value (TIME-5). One
   name over a dictionary, two over a list, a set, or a range (EXPR-16),
   and any other type after
   `in` reject with `type.mismatch`; a nullable list, set, or dictionary there is read, and a
@@ -183,8 +201,13 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   while the condition holds; the form with no condition is a source's (SOURCE-4) and
   rejects there. A `switch` there selects on a `bool`, `i64`, `str`, or enum
   value. Each label is a constant of the selector's type (CTRL-6): a
-  literal, an enum member, a constant (UNIT-13), or a generic value
-  parameter. A `switch` is a statement and has no value.
+  literal, an enum member, a constant (UNIT-13), a generic value
+  parameter, a field or an entry of a constant, `case STEPS[0]:` (FN-1),
+  or an operator on those, `case WIDTH + 1:`. A label whose evaluation
+  fails, `case 1 // 0:`, rejects with `constant.failure` (ERR-9), and a
+  constant index outside a list of a fixed size with `list.index` alone
+  (EXPR-7; the code is GEN-33's, proposed). A `switch` is a statement and
+  has no value.
 - **CTRL-13.** In composition the condition of an `if` is a `bool`, an
   ordinary value or a connection (CTRL-1). An ordinary `bool?` there is
   read where the graph is built, a null failing that phase (ERR-5,
@@ -264,12 +287,14 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   The branches may each give a `signal` input instead, where the `if` is
   the argument of a `signal` parameter (TYPE-12). So may the one branch of
   an `if` with no `else`: the missing branch never ticks and holds no value
-  (CTRL-3). That parameter then
-  ticks as it does for two prices. At a selection it ticks once if the
-  selected input is valid, though the input is quiet in that cycle.
+  (CTRL-3). A branch may be another such `if`, as with `else if`. That
+  parameter then ticks as it does for two prices. At a selection it ticks
+  once if the selected input is valid, though the input is quiet in that
+  cycle.
   With `tick_on_change: false` it ticks only where the selected input
-  does. An input that is not valid, one that has never ticked among them,
-  gives no tick by being selected.
+  does. In a chain each `if` follows its own option, as with prices. An
+  input that is not valid, one that has never ticked among them, gives no
+  tick by being selected.
   The `if` reads nothing and adds no payload or delta. This
   listener is outside the branches. A node inside a branch starts with it
   and counts its inputs as CTRL-2 says.
@@ -299,10 +324,20 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   it (CTRL-4). With none before, every branch that does not return assigns
   it. A `return value` in a branch of a temporal `if` makes the graph's
   result that value while the branch is selected. A path that reaches
-  the continuation gives its result (CTRL-5). The continuation returns
-  a value too, and one that can reach its end with none rejects.
-  A `return` with no value inside such a branch of a temporal setter,
-  at any depth in it, gives nothing: while
+  the continuation gives its result (CTRL-5). A graph that declares a
+  result ends every path in a `return`, with a value or with none, or in
+  its body's value, whichever kind of condition chooses the path: one
+  that can reach its end with no value rejects (`return.missing`), as a
+  value function that can does (FN-7). A `return` with no value ends its
+  path and gives the result nothing: while that path is selected the
+  graph's result is not valid, as the value of an `if` with no `else` is
+  not while its condition is false (CTRL-13), and while another is
+  selected the result is that path's. Where no temporal condition
+  chooses that path, the result is never valid. In a value function, and
+  in an anonymous function given as one, a `return` with no value
+  rejects where a result is declared (FN-7).
+  A `return` with no value inside a branch of a temporal `if` in a
+  temporal setter, at any depth in it, gives nothing: while
   that branch is selected the setter's place is not valid, whatever the
   branch assigned before the `return`, and while another path is
   selected the place is what that path leaves it, another branch or the
@@ -326,8 +361,8 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   values bound and the names CTRL-12 requires (the wrong number rejecting
   with `type.mismatch`), and may carry a `var` from one pass to the next.
   Over a connection of `list<T, N>` it composes its body `N` times, `item`
-  a connection of `T`, and over a range whose bounds are constants
-  (EXPR-16) once for each of its values. Each of these loops may carry a
+  a connection of `T`, and over a range, whose bounds are ordinary values
+  (EXPR-16), once for each of its values. Each of these loops may carry a
   `var` likewise: every pass is composed where the graph is built, so an
   assignment in one rebinds the `var` (EXPR-15) to what that pass
   composed, and the next pass reads it. `for name in quote` over a struct, an ordinary
@@ -366,8 +401,10 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   is a source's (SOURCE-4).
 - **CTRL-16.** Where a loop is unrolled over what is known when the
   program is compiled, the keys of a pack (GEN-17), the names of a
-  struct's fields (CTRL-15), or a range whose bounds are constants
-  (EXPR-16), its name is a constant in each pass. A loop over a
+  struct's fields (CTRL-15), or a range whose bounds are compile-time
+  constants (EXPR-16, GEN-8c), its name is a constant in each pass. Over a
+  range with a bound that is not one, a local or a `const` parameter, its name
+  is an ordinary value, and an `if` on it checks both branches. A loop over a
   connection of a fixed-size list binds a connection, which is none, and
   an `if` on it is the temporal `if` it ever was (CTRL-13). An `if` whose
   condition is a constant
@@ -388,10 +425,16 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   `key in arg_keys(Ps)`, an `if` checks both its branches, whatever its
   condition, a constant one that names a generic value parameter
   included (GEN-7, D1). A condition that is no constant expression
-  checks both branches, as any `if` does.
+  checks both branches, as any `if` does, and so does one that reads a
+  `zoned_datetime` written without an offset, or a constant computed from
+  one (LEX-12).
 - **CTRL-17.** A `for` evaluates the expression after `in` once, before
   the first pass, and its passes are over the value that gave: the
-  elements, entries or fields it had then, each bound as it was then. An
+  elements, entries or fields it had then, each bound as it was then.
+  Evaluating the expression is no read of every field: a `for` with one
+  name over a struct binds the names its type gives and reads none, and
+  in a `when` or in `stop`, over an input or a child of one, no payload
+  of the struct is read until the body reads a field (CTRL-12). An
   assignment in the body to the place the expression read, or a call that
   assigns that place (FN-15), changes the place and no pass: the number of
   passes, their order and what each binds stay as they were, and after the
@@ -724,8 +767,8 @@ of a value function or a hook, `if{tick_on_change: false} valid(price)` in
 `const ticks: bool` is accepted. Conformance planned.
 
 Accepted illustration, complete module, an `if` that chooses between two
-`signal` inputs, and an `if` with no `else` over one (CTRL-3, CTRL-13,
-TYPE-12):
+`signal` inputs, an `if` with no `else` over one, and an `else if` chain
+over two (CTRL-3, CTRL-13, TYPE-12):
 
 ```hgl
 module examples.choice
@@ -753,6 +796,24 @@ fn quiet_while_open(open: bool, a: signal) -> bool =>
 fn observed_open(open: bool, a: i64) -> bool => while_open(open, a)
 
 fn quiet_observed_open(open: bool, a: i64) -> bool => quiet_while_open(open, a)
+
+fn either(x: bool, y: bool, a: signal, b: signal) -> bool =>
+    heard(if x { a } else if y { b })
+
+fn observed_either(x: bool, y: bool, a: i64, b: i64) -> bool =>
+    either(x, y, a, b)
+
+fn outer_quiet(x: bool, y: bool, a: signal, b: signal) -> bool =>
+    heard(if{tick_on_change: false} x { a } else if y { b })
+
+fn observed_outer_quiet(x: bool, y: bool, a: i64, b: i64) -> bool =>
+    outer_quiet(x, y, a, b)
+
+fn inner_quiet(x: bool, y: bool, a: signal, b: signal) -> bool =>
+    heard(if x { a } else if{tick_on_change: false} y { b })
+
+fn observed_inner_quiet(x: bool, y: bool, a: i64, b: i64) -> bool =>
+    inner_quiet(x, y, a, b)
 ```
 
 `heard` gives `true` at each tick of its signal. `observed` and
@@ -779,6 +840,25 @@ valid and quiet, and the missing branch in the fifth:
 | --- | --- | --- |
 | `observed_open` | `[_, _, true, true, _, _]` | One tick as `a` is selected, and one as it ticks |
 | `quiet_observed_open` | `[_, _, _, true, _, _]` | Only the tick of `a` while it is selected |
+
+In the chain, `a` is heard while `x` is true, and `b` while `x` is false
+and `y` is true. `observed_either` takes `x: [true, false, _, _, _]`,
+`y: [false, _, true, _, _]`, `a: [1, _, _, _, 5]` and
+`b: [_, 2, _, 3, _]`, and gives `[true, _, true, true, _]`. In the second
+cycle neither is selected, so the tick of `b` is not heard. In the third
+`b` is selected, where it is valid and quiet, and gives one tick. In the
+fifth `a` ticks while `b` is selected, and is not heard.
+
+With an option in the chain, let `a` and `b` tick in the first cycle alone:
+`a: [1, _]` and `b: [2, _]`. In the second cycle `b` is selected, where it
+is valid and quiet. In the first row below `x` turns false, so the outer
+`if` changes its branch and the inner one starts. In the second `y` turns
+true, so the inner `if` alone changes its branch.
+
+| `x` and `y` | `observed_either` | `observed_outer_quiet` | `observed_inner_quiet` |
+| --- | --- | --- | --- |
+| `[true, false]` and `[true, _]` | `[true, true]` | `[true, true]`: the inner `if` samples `b` as it starts, and the outer passes that tick | `[true, true]`: the outer `if` samples what it selects |
+| `[false, _]` and `[false, true]` | `[_, true]` | `[_, true]`: the inner `if` samples `b` | `[_, _]`: the inner `if` adds no sample, and the outer selects nothing new |
 
 Conformance planned.
 
@@ -1006,6 +1086,103 @@ covers. In `side_of` each branch's value is a member of the enum the
 function returns: `.member` is an expression where it is the first
 statement of its block (LEX-5).
 
+Accepted illustration and deliberate rejections, complete module, the
+paths of a function that declares a result (CTRL-6, CTRL-11, CTRL-14):
+
+```hgl
+module examples.result_paths
+
+const STEPS: list<i64> = [1, 5]
+
+const fn signed(up: bool) -> i64 {
+    switch up {
+        case true: return 1
+        case false: return -1
+    }
+}
+
+const fn stepped(up: bool) -> i64 {
+    var step: i64
+    switch up {
+        case true: step = 1
+        case false: step = -1
+    }
+    return step
+}
+
+const fn size_of(step: i64) -> str {
+    switch step {
+        case STEPS[0]: return "small"
+        case STEPS[1]: return "large"
+        case STEPS[1] + 1: return "larger"
+        default: return "other"
+    }
+}
+
+fn gate(open: bool, x: i64) -> i64 {
+    if open { return }
+    return x
+}
+
+fn side(buy: bool, bid: i64, ask: i64) -> i64 {
+    switch buy {
+        case true: return bid
+        case false: return ask
+    }
+}
+
+fn only_first(mode: i64, x: i64) -> i64 {
+    switch mode {
+        case 1: return x
+        default: return
+    }
+}
+
+# expect-error(type, "return.missing")
+const fn one_label(up: bool) -> i64 {
+    switch up {
+        case true: return 1
+    }
+}
+
+# expect-error(type, "return.missing")
+fn open_end(x: i64, const wide: bool) -> i64 {
+    if wide { return x * 2 }
+}
+
+const fn no_value(up: bool) -> i64 {
+    # expect-error(type, "type.mismatch")
+    if up { return }
+    return 1
+}
+
+test result_paths {
+    assert signed(true) == 1
+    assert stepped(false) == -1
+    assert size_of(5) == "large"
+    assert size_of(6) == "larger"
+    assert eval gate(open: [true, false, true], x: [1, 2, 3]) == [_, 2, _]
+    assert eval side(buy: [true, false], bid: [1, 3], ask: [2, 4]) == [1, 4]
+    assert eval only_first(mode: [1, 2], x: [5, 6]) == [5, _]
+}
+```
+
+`signed` returns from both labels of a `bool`, and `stepped` assigns
+`step` under both: the two labels leave no value out, as the members of
+an enum do, and neither `switch` needs a `default` (CTRL-6, CTRL-11).
+The labels of `size_of` are entries of a constant, and one is an operator
+on such an entry (CTRL-12). `case STEPS[9]:` there rejects, a label whose
+evaluation fails (`constant.failure`).
+`side` has the `switch` of `signed` over a connection. In `gate` the path that `open`
+selects ends in a `return` with no value: while `open` is true the
+result is not valid and nothing is published, and while it is false the
+result is `x` (CTRL-14). `only_first` gives `x` while `mode` is 1 and
+nothing for any other value. `one_label` rejects: `false` is left out,
+so a path reaches the end. `open_end` rejects though `wide` is fixed
+where the graph is built: its path is judged as a value function's is,
+and with `wide` false it has no value. `no_value` rejects: a value
+function that declares a result returns a value. Conformance planned.
+
 Accepted illustration, complete module, loops whose bodies assign to
 what they iterate (CTRL-17):
 
@@ -1089,6 +1266,107 @@ evaluated once for three passes. `eval seen_passes(value: [0, 0])` is
 `[2, 4]`: each cycle's loop is over the `state` as that cycle's hook
 found it, two elements and then four. `added` composes its body twice,
 so `eval added(value: [10])` is `[13]`. Conformance planned.
+
+Accepted illustration and deliberate rejections, complete module, loops
+and loop forms over the fields of a struct (CTRL-8, CTRL-12, CTRL-17,
+EXPR-17):
+
+```hgl
+module examples.field_loops
+
+struct Quote {
+    bid: f64
+    ask: f64
+}
+
+const fn field_names(quote: Quote) -> list<str> {
+    return [for name in quote: name]
+}
+
+const fn legs(quote: Quote) -> list<f64, 2> {
+    return [for name, value in quote: value]
+}
+
+fn both(quote: Quote) -> list<f64, 2> {
+    return [for name in quote: getattr_(quote, name)]
+}
+
+fn sum_valid(quote: Quote) -> f64 {
+    when valid(quote) {
+        var sum = 0.0
+        for name in quote {
+            if valid(getattr_(quote, name)) { sum += getattr_(quote, name) }
+        }
+        return sum
+    }
+}
+
+fn sum_whole(quote: Quote) -> f64 {
+    when all_valid(quote) {
+        var sum = 0.0
+        for name, value in quote { sum += value }
+        return sum
+    }
+}
+
+fn sum_atomic(quote: atomic<Quote>) -> f64 {
+    when valid(quote) {
+        var sum = 0.0
+        for name, value in quote { sum += value }
+        return sum
+    }
+}
+
+fn unguarded_field(quote: Quote) -> f64 {
+    when valid(quote.bid) {
+        var sum = 0.0
+        for name in quote {
+            # expect-error(phase, "payload.unguarded")
+            sum += getattr_(quote, name)
+        }
+        return sum
+    }
+}
+
+fn unguarded_whole(quote: Quote) -> f64 {
+    when valid(quote) {
+        var sum = 0.0
+        # expect-error(phase, "payload.unguarded")
+        for name, value in quote { sum += value }
+        return sum
+    }
+}
+
+test field_loops {
+    assert field_names(Quote(bid: 1.0, ask: 2.0)) == ["bid", "ask"]
+    assert legs(Quote(bid: 1.0, ask: 2.0)) == [1.0, 2.0]
+    assert eval both(quote: [Quote(bid: 1.0, ask: 2.0)]) == [[1.0, 2.0]]
+    assert eval sum_valid(quote: [delta<Quote>(bid: 1.0), delta<Quote>(ask: 2.0)]) == [1.0, 3.0]
+    assert eval sum_whole(quote: [delta<Quote>(bid: 1.0), delta<Quote>(ask: 2.0)]) == [_, 3.0]
+    assert eval sum_atomic(quote: [Quote(bid: 1.0, ask: 2.0)]) == [3.0]
+}
+```
+
+`field_names` has one entry for each field, in the struct's order, and
+`legs` is a `list<f64, 2>`: the number of passes is the number of fields,
+which the type gives. `both` is unrolled where the graph is built, and
+its result is a connection of `list<f64, 2>` (EXPR-17). In `sum_valid`
+the loop reads nothing of `quote` and needs no guard of it, and each pass
+tests and reads its own field: with `bid` published
+alone it gives 1.0, and 3.0 once `ask` has published. `sum_whole` binds
+every field's value, so it needs `all_valid(quote)`, and gives nothing in
+the first cycle. `sum_atomic` binds them too: an atomic publishes whole,
+so `valid(quote)` is its guard, and `all_valid(quote)` there rejects
+(`endpoint.argument`, TIME-9). `unguarded_field` rejects: `valid(quote.bid)` proves
+`bid` alone, so the pass that reads `ask` has no guard, and the pass that
+reads `bid` has one. `unguarded_whole` rejects: the form with two names
+reads `quote` whole, and `valid(quote)` admits no whole read (TIME-1).
+Over a `ref quote: Quote`, `for name in quote { count += 1 }` is accepted,
+as it reads nothing, and `for name, value in quote { }` rejects
+(`ref.read`, FN-16). Two further rejections: `for name in quote { }` in
+`start` (`input.lifecycle`, TIME-5), and `[for name, value in entry: value]`
+over a struct whose fields are a `str` and an `i64`, passes of two types
+(`type.mismatch`). Conformance planned.
 
 ## Generators
 

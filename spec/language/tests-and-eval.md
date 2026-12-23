@@ -14,7 +14,7 @@ or `application` line owns, left out of the surviving module and checked
 alongside it (TST-18, TST-19), for where and how often a duplicate is
 reported for such a file (TST-20), for that case's kind and identity
 (TST-21), and for the codes `assert raises` takes (TST-10), which are
-agreed.
+agreed. TST-22, the code of one rejection of TST-3, is proposed.
 
 ## Grammar
 
@@ -108,7 +108,15 @@ is written, the run's (RUN-6).
   trace is bound with `let`, compared with `==` or `!=` against a trace
   written out or another eval, and given to a `const fn` as an argument.
   It is not a temporal argument outside an eval, is stored in no field, and
-  no function returns one.
+  no function returns one. Nor is it an element or an entry of another
+  value, or the value of an `any`, of an `any?` or of the `any` that a
+  result holds: `[seen]`, `(seen, 1)`, `let k: any = seen`,
+  `let k: any? = seen` and `ok(seen)` for a `result<any, str>` reject as
+  a field does (`trace.escape`). A `var` declared with a trace rejects at
+  its name (`trace.variable`).
+- **TST-22.** Proposed: the rejection of an `assert` in a block outside a
+  test's own statements (TST-3) has the code `assert.position`, in the
+  category `phase`. Its primary location is the word `assert`.
 - **TST-4.** An assert requires an ordinary `bool`. Trace comparison
   is intrinsic. No candidate a program declares changes it, even for a
   field of a recorded value. Two traces are equal when their lengths,
@@ -392,9 +400,10 @@ The target publishes its own output; a composition identity would not exercise
 compute publication. `ticks` is given the trace as a list with a tuple for
 each of its three publications, and none for the cycle in which nothing was
 published (TST-16). In `whole_and_delta_cells` the first input cell
-publishes a quote whole and the second its ask alone; `relayed` publishes
-the whole quote each time, and each expectation cell, written whole, is
-compared with the quote the result holds after its cycle (TST-5).
+publishes a quote whole and the second its ask alone; `relayed` passes
+each on (TIME-7), so it publishes the whole quote and then the ask alone,
+and each expectation cell, written whole, is compared with the quote the
+result holds after its cycle (TST-5).
 `beats` never stops of itself, so each run of it is
 given a length: `bounded` evaluates four seconds of it in simulation, and
 `beats_live` runs it for a second of the host clock, when it is asked for
@@ -694,7 +703,8 @@ never lifted. `assert twice(2) == 4` and
 option is temporal (core's OPS-9), rejects the same way. Both reject with
 `call.role`.
 
-Deliberate rejection, complete module, an assertion in a helper (TST-3).
+Deliberate rejection, complete module, an assertion in a helper (TST-3;
+TST-22, proposed: `assert.position`).
 
 ```hgl
 module examples.prices

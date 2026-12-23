@@ -210,7 +210,8 @@ let px_b = quotes{path: "venue.b"}("ABC")
   two adaptors serving one interface on one path for the same type
   arguments, each fail admission (a specialisation beside the generic is
   no duplicate: SVC-3b selects first);
-  "called" includes calls in children built during the run (CTRL-2, CRUN-7).
+  "called" includes calls in every branch, case and child that wiring lays
+  out, selected or not (FN-3).
   Owner (review): in a test, `bind` stands inside the test and binds for that
   test only.
   The application file's statement list (UNIT-14) and a test's (TST-3) are
