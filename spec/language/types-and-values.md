@@ -556,7 +556,8 @@ and the `...` of a `value_tuple_member` stand for.
   input may be given on as the argument of another `signal` parameter,
   directly or as the value of an `if` in composition whose branches each
   give one, or whose one branch does where it has no `else` (CTRL-3,
-  CTRL-13). A function still declares no `signal` result.
+  CTRL-13). A branch may itself give the value of such an `if`, as with
+  `else if`. A function still declares no `signal` result.
   A `signal` input takes no default but `null`, and is not marked `ref`
   (FN-16): it has no payload to designate.
   `endpoint<T>` is the endpoint of a temporal value of T, for a function
