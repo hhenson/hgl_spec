@@ -1,0 +1,12 @@
+# Tests of the rule-head check, run on what the step of recipe.toml packs.
+repo = "hgl_spec"
+unit = "repository"
+
+[[step]]
+name = "rule-heads-tests"
+run = "tar -xf artifacts/rule-heads/rule-heads.tar && rule-heads/scripts/test_check_rule_heads.py"
+env = { PYTHONDONTWRITEBYTECODE = "1" }
+platforms = ["linux"]
+memcap_gb = 2
+time = "10m"
+needs = ["tool:python3", "tool:tar"]
