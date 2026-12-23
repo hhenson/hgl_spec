@@ -724,8 +724,11 @@ expression; group a constant expression that uses them as operand data.
      compile-time constant (LEX-12), the call or the
      application that takes it rejects at the name of the callee or of
      the struct (`generic.argument_constant`, GEN-8c) where its value is
-     required: where a `requires` or a type that the call is fitted
-     against reads it, and where the candidate that takes it is
+     required. A call of a function and an application of a struct
+     always require it, whatever the answer of a `requires` needs. A
+     call of an operator requires that of a candidate where the answer
+     of a `requires` needs it (GEN-15b, condition 2), where a type that
+     the call is fitted against reads it, and where the candidate is
      selected. Elsewhere it is not evaluated. An operator's candidate is
      neither passed over nor selected for it: it is ranked as if the
      default had a value.
@@ -789,6 +792,12 @@ expression; group a constant expression that uses them as operand data.
 
   impl const fn window<T, const size: i64>(value: T) -> list<T, size> => [for i in 0..<size: value]
 
+  operator portion<T>(value: T) -> i64
+
+  impl const fn portion<const parts: i64, const each_part: i64 = 100 // parts>(value: i64) -> i64
+      requires parts != 0 && each_part != 3 => each_part
+  impl const fn portion<const parts: i64>(value: i64) -> i64 requires parts == 0 => value
+
   test defaults {
       let xs: list<f64> = [1.0]
       assert keep(xs) == 3
@@ -811,6 +820,8 @@ expression; group a constant expression that uses them as operand data.
       assert five[4] == 1.0
       let wide: list<f64, 5> = window<f64>(1.0)
       assert wide[4] == 1.0
+      assert portion(7, parts: 5) == 20
+      assert portion(7, parts: 0) == 7
   }
   ```
 
@@ -832,7 +843,13 @@ expression; group a constant expression that uses them as operand data.
   writes both and takes no default. The default of `always` names no
   parameter, so it rejects once, in its declaration. The places of
   `five` and `wide` say what `size` is before a default does, of a
-  function as of an operator.
+  function as of an operator. With `parts: 0` the default of the first
+  candidate of `portion` would divide by zero. `parts != 0` does not
+  hold, so the answer of its `requires` does not need the default: the
+  candidate is not admitted, and the second takes the call. Deliberate
+  rejection, bounded fragment: with `requires each_part != 3` alone on
+  the first, `portion(7, parts: 0)` rejects
+  (`generic.argument_constant`), and the second does not take it.
 
   Deliberate rejections (`generic.argument_constant`), with the constant
   `hour` of [LEX-12](source-text.md#temporal-literals), which is no
@@ -843,7 +860,9 @@ expression; group a constant expression that uses them as operand data.
   `const fn shifted<const a: i64, const size: i64 = a + hour>() -> i64 => size`,
   `shifted<1>()` rejects at the callee's name. With `requires size != 3`
   on `shifted`, it rejects there with the same code, and not as a
-  `requires` that does not hold (LEX-12).
+  `requires` that does not hold (LEX-12). It does so with
+  `requires a == 1 || size != 3` too, whose answer does not need `size`:
+  the call of a function always requires it (condition 7).
 
   GEN-2e. **A constructor that writes no arguments.** A constructor
   that writes none infers them: from the type expected, then from its
@@ -3842,9 +3861,15 @@ expression; group a constant expression that uses them as operand data.
      with the pack's types, is one the struct takes (GEN-10): I10 judges
      the list an instance has.
   4. What names no generic parameter is judged as in a declaration that
-     has none: a loop unrolled over what names none has its passes here,
-     and a constant `if` in a pass, where its condition names none,
-     composes the branch it selects (CTRL-16).
+     has none: a loop unrolled over what is known where the program is
+     compiled and names none has its passes here, and a constant `if` in
+     a pass, where its condition names none, composes the branch it
+     selects (CTRL-16). A loop whose number of passes is known only when
+     the graph is built (EXPR-17) has no pass to judge, here or in an
+     instance: its names are ordinary values (CTRL-15, CTRL-16), and its
+     body is judged once, as that of a loop that is not unrolled. One
+     over a range with a bound that is no compile-time constant is such
+     a loop, though its other bound names a generic value parameter.
   5. Any other `if` checks both its branches, whatever its condition,
      but where I6 selects one.
 
@@ -3871,9 +3896,18 @@ expression; group a constant expression that uses them as operand data.
   # expect-error(type, "type.mismatch")
   const fn given<X>() -> i64 => X
 
+  fn between<const N: i64>(x: i64, const n: i64) -> i64 {
+      var sum = x
+      for i in n..<N { sum = sum + i }
+      return sum
+  }
+
+  fn from_one(x: i64) -> i64 => between<3>(x, 1)
+
   test declared {
       let xs: list<i64, 3> = [1, 2, 3]
       assert total(xs) == 6
+      assert eval from_one(x: [1]) == [4]
   }
   ```
 
@@ -3882,7 +3916,10 @@ expression; group a constant expression that uses them as operand data.
   both branches of its `if` are checked, whatever `flag` is
   (condition 5). `given` rejects there too: nothing says what `X` is,
   so the read of it is no `i64`, though a call might write one.
-  `const X: i64` in its place states it (condition 1).
+  `const X: i64` in its place states it (condition 1). In `between`, `n`
+  is no compile-time constant, so the passes are known only when the
+  graph is built: `i` is an ordinary value, and the body is judged once
+  (condition 4).
 
   GEN-7b. **An operator the body uses (D2).** Where a call of the
   declaration decides which candidate a use of an operator selects, the
@@ -4304,8 +4341,10 @@ expression; group a constant expression that uses them as operand data.
      - The keys of a pack among the declaration's generic parameters
        (GEN-17)
      - The fields of a struct that a type parameter stands for (GEN-10)
-     - A range or a fixed-size list whose bound or size names a generic
-       value parameter (EXPR-16)
+     - A range whose bounds are both compile-time constants (GEN-8c),
+       at least one of which names a generic value parameter (EXPR-16);
+       any other range is GEN-7a's (condition 4)
+     - A fixed-size list whose size names a generic value parameter
      - An ordinary list, set, or dictionary whose passes a generic
        argument determines (EXPR-17, CTRL-15); the loop names stay
        ordinary values (CTRL-15)
@@ -5206,7 +5245,8 @@ expression; group a constant expression that uses them as operand data.
      pack's or the view's order. The first with which every other
      conjunct of the `requires` holds binds it, unless another `any` so
      takes a different one, which leaves the generic unresolved
-     (GEN-3c, condition 3).
+     (GEN-3c, condition 3). One with which a conjunct has no answer is
+     GEN-15b's (condition 6).
   2. Where the body of such an `any` is a [membership](#terms) of a type
      in a set of types that each name the unresolved generic, each
      element for which an alternative can hold offers one, in the
@@ -6730,6 +6770,17 @@ expression; group a constant expression that uses them as operand data.
      answer of a `requires` that is left with none, a candidate's among
      them, the program rejects, at the place and with the code that the
      rule of the repeat gives (GEN-24).
+  5. A call of an operator needs the answer of the `requires` of each
+     candidate that A1 to A5 leave, since each is judged on its own
+     before any is ranked (GEN-5), and a requirement needs that of each
+     candidate it is tested against. One with no answer leaves the call
+     or the requirement with none, though a more specific candidate
+     would outrank it.
+  6. An `any` that binds a generic passes over a binding only where a
+     conjunct does not hold with it (GEN-10b). Where one has no answer
+     with a binding, and no other fails to hold, the `requires` is left
+     with none, and no later binding is taken. The answers for a binding
+     after the one that is taken are not needed.
 
   Accepted illustration and deliberate rejection, complete module:
 
@@ -6767,6 +6818,15 @@ expression; group a constant expression that uses them as operand data.
   `const fn shown<T>(value: T) -> str requires left(T) -> str => left(value)`
   beside them. The test of its requirement comes to the repeat too, and
   `left` takes an `i64` without it (condition 1).
+
+  With `impl const fn left(value: f64) -> str => "f64"` beside them,
+  `left(1.5)` still rejects: the generic candidate has no answer for an
+  `f64`, though the other is more specific (condition 5). With
+  `const fn taken<U, ...Ts>(items: ...Ts) -> i64 requires any T in types(Ts) { U == T } && left(U) -> str => 1`
+  beside them, `taken(1, 1.5)` is accepted, with `U` an `i64`. In
+  `taken(1.5, 1)` the first binding, an `f64`, leaves `left(U) -> str`
+  with no answer, and the program rejects at that requirement
+  (condition 6; GEN-24, proposed: `requires.cycle`).
 
   The same holds of a repeat with no negation. With `R`, `a` and `b` of
   `examples.requirement_counted` ([GEN-16f](#rules)), where

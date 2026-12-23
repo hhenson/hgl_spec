@@ -635,7 +635,7 @@ argument for a parameter that takes a function (SVC-3a).
   | `<=>` | `compare_`, the core full-comparison identity (EXPR-11) |
   | `x in c` | `in_` as EXPR-21 says |
   | `{a, b}`, a set written out with an entry that is a connection | `make_set_` as EXPR-33 says |
-  | `[k: v]`, a dictionary written out with a key that is a connection | `make_dict_` as EXPR-33 says |
+  | `{k: v}`, a dictionary written out with a key that is a connection | `make_dict_` as EXPR-33 says |
   | `+=`, `-=`, `*=`, `/=`, `//=`, `%=` | The compound identities of EXPR-18, each taking a `var` first |
   | `x[k]`, `x.name` | `getitem_`, `getattr_` as GEN-19 says |
   | `x[k] = v`, `x.name = v` | `setitem_`, `setattr_` as GEN-20 says |
