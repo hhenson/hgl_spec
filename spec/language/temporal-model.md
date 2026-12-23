@@ -53,11 +53,19 @@ chapter.
   or a field, one that is not admitted rejects (`payload.unguarded`).
   Elsewhere, `parts[i]`, it is checked when it runs: a child that is not
   valid fails it (`value.unset_read`), or gives an `err` where its place
-  takes a `result` and null where it takes a `T?` (ERR-14). A child is
+  takes a `result` and null where it takes a `T?` (ERR-14). An entry of
+  a dictionary and a position of an unsized list are checked when they
+  run at a constant key or index too, where `all_valid` of the parent is
+  what admits them: `all_valid(book)` admits the entries `book` holds,
+  and cannot show that `book["a"]` is among them. `valid(book["a"])`
+  shows it, and a read it guards is checked no further. A child is
   read only where a value is required of it: a `let` that writes no
   type, `let entry = parts[i]`, holds the endpoint and reads nothing,
   and a hook's `var`, `var entry = parts[i]`, requires a value and
-  reads it there (ERR-14). A place that requires a value of an input
+  reads it there (ERR-14). A whole input is held so too,
+  `let held = parts`, and a child reached through that name, `held[1]`,
+  is `parts[1]` and requires its admission as that does (ERR-14).
+  A place that requires a value of an input
   converts the temporal value to a constant, the value that an `atomic`
   of it holds. For a struct, a tuple or a fixed list that takes every
   part: a read of one whole, `label(order)` or `var held = quote`,
