@@ -7970,6 +7970,7 @@ expression; group a constant expression that uses them as operand data.
   | A compound assignment, `x[k] += v` | `operator.no_candidate` | GEN-20d |
   | A place that a program's candidate reads: assigned inside, or given to a `var` parameter | `operator.no_candidate` | GEN-20e |
   | A step that fails | | GEN-20f |
+  | A place that may be null: assigned through its `T?`, and never through a `result` | `binding.immutable` | GEN-20g |
 
   GEN-20a. **The call an assignment is.** Brackets on the left of `=`
   are `setitem_`, and a member there is `setattr_`. The first argument
@@ -8263,6 +8264,140 @@ expression; group a constant expression that uses them as operand data.
   not called. In `spread(high: next[9], low: next[0])` the read of
   `next[0]`, for `low`, is made first and the read of `next[9]` fails:
   nothing is written back, and that failure is the call's.
+
+  GEN-20g. **Through a `T?`.** A place that may be null is assigned
+  through as it is read through (GEN-19e). The assignment is the one
+  into the T, and a null fails it as the program runs.
+
+  1. An assignment into a field of a place that holds the `T?` of a
+     struct, or into an element, an entry or a position of one that
+     holds the `T?` of a list, a dictionary or a tuple, is the
+     assignment into the T: `o.x = 4` for a `var o: P?`, and
+     `n[0] = 9` for a `var n: list<i64>?`. It binds what the T's
+     assignment binds (GEN-20b), whatever candidates are declared
+     (GEN-20, condition 4), and `setattr_` or `setitem_` called by
+     name binds the same.
+  2. Where the place holds null, the assignment fails with
+     `value.null` as it runs, as the read does (ERR-12). The null is
+     found when the place is looked up, once the right side and every
+     argument of the call are evaluated (FN-15): `o.x = 8 // by` for a
+     null `o` and a `by` of 0 fails with `numeric.division_by_zero`,
+     and an assignment whose right side gives `o` a `P` assigns.
+     GEN-20f says what the steps before it leave.
+  3. Any level of a nested place may be null, a field written `P?` or
+     `list<P>?` among them: `o.inner.x = 4` and `o.rows[0].x = 7`. A
+     null at any of them fails the assignment.
+  4. A compound assignment takes such a place as it takes the T's
+     (GEN-20d, EXPR-18), `o.x += 1`, and so does a `var` parameter
+     (FN-15), `bump(o.x)`. Each fails the same way on a null.
+  5. A `result` is not assigned through. Its `.value` is never
+     assigned (GEN-20b), so `r[0] = 9` and `r.x = 9`, for a `var r`
+     that is a `result<T, E>`, reject as `r.value[0] = 9` does
+     (`binding.immutable`). Each rejects the same way where it is
+     given to a `var` parameter.
+  6. This detail is of a place that holds an ordinary value: a `var`,
+     a `state` or a `cache`, or a place inside one (EXPR-3). GEN-21
+     gives a place in a connection.
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.assignment_through
+
+  struct P {
+      x: i64
+  }
+
+  struct Holder {
+      inner: P?
+      rows: list<P>?
+  }
+
+  const fn bump(var count: i64) {
+      count = count + 1
+  }
+
+  const fn set_x(p: P?) -> P? {
+      var o: P? = p
+      o.x = 4
+      return o
+  }
+
+  const fn set_first(xs: list<i64>?) -> list<i64>? {
+      var n: list<i64>? = xs
+      n[0] = 9
+      return n
+  }
+
+  const fn deep(h: Holder?) -> Holder? {
+      var o: Holder? = h
+      o.inner.x = 4
+      o.rows[0].x += 7
+      return o
+  }
+
+  const fn bumped(p: P?) -> P? {
+      var o: P? = p
+      bump(o.x)
+      return o
+  }
+
+  const fn late(by: i64, p: P?) -> P? {
+      var o: P? = p
+      o.x = 8 // by
+      return o
+  }
+
+  const fn filled(p: P?) -> P? {
+      var o: P? = p
+      o.x = {
+          o = P(x: 1)
+          4
+      }
+      return o
+  }
+
+  test through {
+      assert set_x(P(x: 1)).x == 4
+      assert raises("value.null") { let lost = set_x(null) }
+      assert set_first([1, 2])[0] == 9
+      assert raises("value.null") { let lost = set_first(null) }
+      let whole = deep(Holder(inner: P(x: 1), rows: [P(x: 1)]))
+      assert whole.inner.x == 4
+      assert whole.rows[0].x == 8
+      assert raises("value.null") { let lost = deep(Holder(inner: P(x: 1), rows: null)) }
+      assert bumped(P(x: 1)).x == 2
+      assert raises("value.null") { let lost = bumped(null) }
+      assert late(2, P(x: 1)).x == 4
+      assert raises("numeric.division_by_zero") { let lost = late(0, null) }
+      assert raises("value.null") { let lost = late(2, null) }
+      assert filled(null).x == 4
+  }
+  ```
+
+  `o.x = 4` assigns the field of the `P` that `o` holds, and `o` is a
+  `P?` still. `set_x(null)` fails where the assignment runs, as the
+  read `o.x` would. `n[0] = 9` is the list's assignment. In `deep`
+  three levels may be null, `o`, `o.inner` and `o.rows`: with `rows`
+  null the compound assignment fails, after `o.inner.x` is assigned.
+  `bump(o.x)` gives the field as a place. In `late` the right side is
+  evaluated before the place is looked up, so with `by` 0 the division
+  fails first, whatever `p` holds. In `filled` the right side gives
+  `o` a `P`, and the place looked up after it holds one:
+  `filled(null)` assigns.
+
+  Deliberate rejection, a fragment. Conformance planned:
+
+  ```hgl
+  const fn through_result(r: result<list<i64>, error>) -> result<list<i64>, error> {
+      var n = r
+      n[0] = 9      # rejects: binding.immutable
+      return n
+  }
+  ```
+
+  The read `n[0]` reads the list of a success (GEN-19e). The
+  assignment would change the result's value, which nothing assigns.
 - **GEN-21.** A [connection](#terms) has no storage to change. In
   [composition](#terms), reading a part of one selects or computes
   another connection, and assigning into one rebinds its place. This

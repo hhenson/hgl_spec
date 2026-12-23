@@ -351,6 +351,7 @@ and the `...` of a `value_tuple_member` stand for.
   It does not make null an admitted value of unqualified T. An ordinary
   `T?` given where a T is expected is read, and a null
   fails the read; a connection of `T?` given there rejects (ERR-12).
+  A place that holds one is assigned through as it is read (GEN-20g).
   Payload use follows
   [nullable refinement](errors-and-diagnostics.md#nullable-value-refinement).
 - **TYPE-15.** The suffix applies to the complete preceding type: `list<f64?>`

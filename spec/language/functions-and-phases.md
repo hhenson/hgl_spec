@@ -839,7 +839,9 @@ Local source/native declaration matching is defined in the native chapter.
   parameter's type. An entry of a dictionary, `counts[key]`, is a place
   for a key the dictionary has; for one it has not, the call fails with
   `value.missing_key`, where the dictionary is an ordinary value: GEN-21
-  says what a place in a connection does. The parameter is always given: it has no default,
+  says what a place in a connection does. A place reached through a
+  `T?`, `o.x` for a `var o: P?`, is a place as well, and the call fails
+  with `value.null` where the `T?` holds null (GEN-20g). The parameter is always given: it has no default,
   and is not left out where its type is written `T?` (UNIT-8). What is
   read-only rejects, a `let`,
   a parameter that is not `var`, a constant, or an iteration binding
