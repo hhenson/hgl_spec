@@ -916,7 +916,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
 
   1. Its options are configuration parameters (FN-18). Each is fixed
      when the graph is built, as a `const` parameter is (FN-1), with the
-     mark written or not, and is never a connection. It is read in the
+     mark written or not, and is never a connection. Its type is an
+     ordinary value type, or `BufferPool` (TIME-13). It is read in the
      body by its name, which binds there as a function's parameter
      binds in its body (UNIT-10, UNIT-12), and is given only where the
      adaptor is bound (SVC-11).

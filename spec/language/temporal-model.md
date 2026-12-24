@@ -481,12 +481,13 @@ chapter.
   it designates, and `out` of it is as FN-16 gives it. For the rule
   against a write after `invalidate`, the designation counts as its value.
 - **TIME-8.** The injectables are `out`, `logger`, `clock`, `scheduler`,
-  `alarm`, `global_state`, and `run_config`; `inject` names no other. `out`
-  is the node's
+  `alarm`, `global_state`, `run_config`, and `buffer_pool`; `inject` names
+  no other. `out` is the node's
   result (TIME-7). `inject` binds each of the others to a local of its
   capability's type, which core declares and names as the capability with a
   capital: `Logger`, `Clock`, `Scheduler`, `Alarm`, `GlobalState`,
-  `RunConfig`. A
+  `RunConfig`, `BufferPool`. TIME-13 has what a program may do with a
+  `BufferPool` beyond this rule. A
   capability type is written only as the type of a parameter of a `const fn`
   or of a native value function, and as a member of the set of types in
   a membership of an operator's declaration (GEN-3), which names the type
@@ -1813,6 +1814,93 @@ inputs publishing these values at the start, `followed` gives true and
   way round are, and where a call on the way round gives it anew, by a
   literal or by leaving it to a default. A key handed round unchanged is
   as fixed as in a function that does not call itself.
+- **TIME-13.** `buffer_pool` is the run's own buffer pool, which blocks of
+  `bytes` (TYPE-24) take their memory from. Core's capability contract says
+  which blocks do. It is a capability (TIME-8) of core's type `BufferPool`.
+  A program may also make pools of its own, and TIME-8 holds for them but
+  for conditions 1 to 3.
+
+  1. Core's `make_buffer_pool` makes a pool, a new one at each call,
+     whatever it is given. It is the one function that gives a
+     `BufferPool`.
+  2. `BufferPool` may be the type of a constant (UNIT-13) and of an
+     adaptor's option (SVC-10), and `BufferPool?` that of an option. What
+     such a constant is given, or such an option in a `bind` or by its
+     default, is a call of `make_buffer_pool`, the name of a constant that
+     is a pool, or, for an option of the type `BufferPool?`, `null`. The
+     call stands nowhere else.
+  3. A constant that is a pool is one pool in each application (UNIT-14),
+     and every read of its name is that pool. So two adaptors that are
+     given one name share its pool.
+  4. A node uses such a constant in its hooks, as it uses an injected
+     `buffer_pool`: it reads a property, `FEEDS.used_bytes`, binds the pool
+     to a `let`, or gives it to a parameter of its type. Nothing else does.
+     So no constant's expression, no body of a graph or of an adaptor, no
+     source (SOURCE-1), and no statement of an application or a test reads
+     a property of a pool or gives a pool to a function that would. A value
+     function, an anonymous one too, uses only a pool that it is given, and
+     none by a constant's name.
+  5. A pool decides which memory is kept. Of a program's values, only its
+     properties and `is_contiguous` (TYPE-24) can depend on it. They tell
+     of the host, as `clock.now` does, and can differ between two runs of
+     one input. Core's capability contract gives the properties.
+
+  Any other use rejects (`capability.as_value`).
+
+  Accepted illustration, a module and an application:
+
+  ```hgl
+  module examples.pools
+
+  export feed pieces() -> bytes
+  channel wire() -> bytes
+
+  export adaptor reader serves pieces { pieces = wire() }
+  export native adaptor link{host: str, pool: BufferPool? = null} serves wire
+
+  export const FEEDS: BufferPool =
+      make_buffer_pool{buffer_size: 65_536, high_water_mark: 67_108_864}()
+
+  const fn above(pool: BufferPool, limit: i64) -> bool =>
+      pool.used_bytes > limit
+
+  /** Whether much of either pool is in use, asked at each piece. */
+  fn busy(piece: bytes) -> bool {
+      inject buffer_pool
+      when {
+          return above(FEEDS, 60_000_000) || above(buffer_pool, 4_000_000)
+      }
+  }
+
+  export fn watch() {
+      debug_print("a {}", busy(pieces{path: "a"}()))
+      debug_print("b {}", busy(pieces{path: "b"}()))
+  }
+  ```
+
+  ```hgl
+  application examples.pools.live
+
+  use examples.pools::{FEEDS, link, reader, watch}
+
+  bind reader at "a"
+  bind reader at "b"
+  bind link{host: "a.example", pool: FEEDS} at "a"
+  bind link{host: "b.example", pool: FEEDS} at "b"
+
+  run watch()
+  ```
+
+  Both links take their memory from the one pool `FEEDS`. With `pool` left
+  out, each takes it from the run's own. Deliberate source rejections,
+  bounded fragments (`capability.as_value`):
+  `const USED: i64 = FEEDS.used_bytes`;
+  `const fn used() -> i64 => FEEDS.used_bytes`;
+  `let pool = make_buffer_pool()` in
+  a hook; `state kept: BufferPool = FEEDS`;
+  `fn sized(const pool: BufferPool) -> i64`, a parameter of a node; and
+  `FEEDS == FEEDS`, a pool given to a generic parameter. Conformance
+  planned.
 
 Accepted illustration, complete module:
 

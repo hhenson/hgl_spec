@@ -209,6 +209,8 @@ admits one as a member name.
   no parameter, local, temporal value, or capability. The constant has
   that one value
   wherever it is read, but that each application has its own (UNIT-14). A
+  constant of core's type `BufferPool` is one pool, and no ordinary value:
+  TIME-13 says what it is given and who reads it. A
   failure in evaluating it is a required-constant failure (ERR-9). The
   provider's check of a zone written in it is made where the constant is read
   at execution, and an offset left out is found in the same place. A constant
