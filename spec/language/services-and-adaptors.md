@@ -351,20 +351,23 @@ through the channel bound at that path (SVC-12). Conformance planned.
      that gives the adaptor's own generic parameters is judged where
      the adaptor is declared, as a call in a generic function's body
      is (GEN-7c): the adaptor's `requires` states enough to make the
-     interface's known to hold, and where it does not the adaptor
-     rejects (`requires.unmet`). SVC-35 says which generic parameters
-     of an interface a `serves` writes, which interfaces an adaptor
+     interface's known to hold, what that asks of an operator aside, and
+     where it does not the adaptor rejects (`requires.unmet`). SVC-35
+     says which generic parameters of an interface a `serves` writes,
+     which interfaces an adaptor
      that declares generic parameters serves, and that such an adaptor
      declares no type pack.
   8. A `bind` that writes generic arguments applies the adaptor to
      them, as a call that writes them applies a function. It rejects
      where it is written, as that call does, where the arguments do not
      meet the adaptor's own `requires` (`requires.unmet`, GEN-3), where
-     a place the adaptor's parameter stands in does not admit one
-     (GEN-1a), and where the instance of its body rejects (GEN-7). That
-     is so whether or not anything calls an instance it binds: the
-     binding is built and started all the same (SVC-11). SVC-35 says
-     what a generic binding does with such arguments.
+     what the `requires` of an interface it serves asks of an operator
+     does not hold of them (`requires.unmet`, GEN-7r), where a place the
+     adaptor's parameter stands in does not admit one (GEN-1a), and
+     where the instance of its body rejects (GEN-7). That is so whether
+     or not anything calls an instance it binds: the binding is built
+     and started all the same (SVC-11). SVC-35 says what a generic
+     binding does with such arguments.
 
   Accepted illustration, bounded fragments, with bodies left out. A
   module declares:
@@ -531,12 +534,19 @@ through the channel bound at that path (SVC-12). Conformance planned.
      `adaptor both serves packed<i64, str>`.
 
   A generic argument that a place the adaptor's own parameter stands in
-  (GEN-1a), its `requires` (GEN-3, SVC-3b) or its body (GEN-7) does not
-  admit leaves the instance that binding's, and it passes to no other
-  adaptor: a run that calls the instance under the generic binding fails
-  admission, where the adaptor bound to each instance called is checked
-  (RUN-2, SVC-11). A `bind` that writes such arguments itself rejects
-  where it is written, called or not (SVC-3b).
+  (GEN-1a), its `requires` (GEN-3, SVC-3b), what the `requires` of an
+  interface it serves asks of an operator (GEN-7r), or its body (GEN-7)
+  does not admit leaves the instance that binding's, and it passes to no
+  other adaptor: a run that calls the instance under the generic binding
+  fails admission, where the adaptor bound to each instance called is
+  checked (RUN-2, SVC-11). A `bind` that writes such arguments itself
+  rejects where it is written, called or not (SVC-3b).
+
+  Deliberate rejection, bounded fragment: for `feed first<T>() -> T`,
+  `feed sums<T>() -> T requires add_(T, T) -> T` and
+  `adaptor both<T> serves first<T>, sums<T>`, a run under `bind both`
+  that calls `first<bool>()` alone fails admission: a `bool` has no `+`,
+  which `sums` asks for. Conformance planned.
 
   Deliberate rejections, bounded fragments, for
   `feed first<T>() -> T`, `feed second<U>() -> U`,

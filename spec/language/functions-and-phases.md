@@ -1672,8 +1672,8 @@ Local source/native declaration matching is defined in the native chapter.
   4. The call is then checked as any other (EXPR-2): an entry that
      names no parameter, a parameter given twice, and one left with
      nothing reject as they do there. In a generic body, what a
-     `requires` of the callee asks of the entries is judged where the
-     body is declared, as of any other argument (GEN-7c).
+     `requires` of the callee asks of the entries is judged as of any
+     other argument (GEN-7c).
   5. A struct's construction is such a call: `point(...fields)` gives
      each entry under a name to the field of that name, and an entry
      under a position rejects as a positional argument does there
