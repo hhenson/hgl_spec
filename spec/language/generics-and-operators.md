@@ -4103,13 +4103,14 @@ other opens what follows the `requires`: the body, in
      make known. In a branch that a test of a type selects in an
      instance, D2 judges none (GEN-7j, condition 2).
   4. A requirement states a use of the operator it names where the use
-     gives arguments of the types it gives, as GEN-16c takes them, and
-     asks for no other result than the one it writes. Where the body is
-     declared, the use then has the type of that result: under
-     `requires add_(T, T) -> T`, the `x` of `let x = a + b` is a T. A
-     requirement that writes no result says nothing of the type. In each
-     instance the use has the type that the selected candidate gives
-     (GEN-7g).
+     gives arguments of the types it gives, as GEN-16c takes them, or
+     gives the operator for a function type whose parameters have those
+     types, and asks for no other result than the one it writes. Where
+     the body is declared, the use then has the type of that result:
+     under `requires add_(T, T) -> T`, the `x` of `let x = a + b` is a
+     T. A requirement that writes no result says nothing of the type. In
+     each instance the use has the type that the selected candidate
+     gives (GEN-7g).
   5. It states the use whatever options either of them names. So a use
      may give an option that the requirement leaves out, if some
      candidate of the operator, temporal or value, declares that option
@@ -4122,6 +4123,12 @@ other opens what follows the `requires`: the body, in
      constant. One that a graph states makes it known of a candidate
      that is a node or a value function too, though that one asks for a
      value candidate (GEN-16b): each instance judges it (GEN-7e).
+  7. Several requirements may state one use. Those that name the same
+     options as the use, each with the same type or constant, then give
+     its type, and the others say nothing of it. Where none names the
+     same options, all of them give it. Where those that give it write
+     more than one result, they say nothing of the type. The order they
+     are written in decides nothing.
 
   Accepted illustration and deliberate rejections, complete module:
 
@@ -4137,6 +4144,10 @@ other opens what follows the `requires`: the body, in
 
   const fn wrap<U>(value: U) -> i64 requires kind_of(U) -> i64 => kind_of(value)
 
+  const fn combine<T>(f: const fn(T, T) -> T, a: T, b: T) -> T => f(a, b)
+
+  const fn summed<T>(a: T, b: T) -> T requires add_(T, T) -> T => combine(add_, a, b)
+
   # expect-error(operator, "operator.no_candidate")
   const fn bare_less<T>(a: T, b: T) -> bool => a < b
 
@@ -4147,17 +4158,20 @@ other opens what follows the `requires`: the body, in
       assert less(1, 2)
       assert wrap(7) == 1
       assert wrap(true) == 2
+      assert summed(1, 2) == 3
   }
   ```
 
   `<` has a candidate for two `i64` and one for two `f64`, so `less`
   compares under its membership. The requirement of `wrap` states its
-  call. `bare_less` rejects where it is declared, as no candidate of `<`
-  takes every `T`; so does `bare_wrap`, as the two candidates of
-  `kind_of` between them take every `U` and neither takes every one.
+  call, and that of `summed` the `add_` it gives to `combine`
+  (condition 4). `bare_less` rejects where it is declared, as no
+  candidate of `<` takes every `T`; so does `bare_wrap`, as the two
+  candidates of `kind_of` between them take every `U` and neither takes
+  every one.
 
-  Accepted illustration and deliberate rejections of condition 5,
-  complete module:
+  Accepted illustration and deliberate rejections of conditions 5
+  and 7, complete module:
 
   ```hgl
   module examples.generic_operator_option
@@ -4170,6 +4184,22 @@ other opens what follows the `requires`: the body, in
   const fn misspelt<T>(a: T, b: T) -> bool requires eq_(T, T) -> bool {
       # expect-error(name, "argument.unknown")
       return a =={abz: 0.1} b
+  }
+
+  enum Mode { fast, slow }
+
+  operator paced<T, R>(value: T) -> R
+
+  impl const fn paced<const mode: Mode>(value: i64) -> i64 requires mode == .fast => value + 1
+
+  impl const fn paced<const mode: Mode>(value: i64) -> str requires mode == .slow => "slow"
+
+  const fn label<T>(value: T) -> str
+      requires paced{mode: .fast}(T) -> i64 && paced{mode: .slow}(T) -> str {
+      let count = paced{mode: .fast}(value)
+      let text = paced{mode: .slow}(value)
+      if count > 1 { return text }
+      return "none"
   }
 
   const fn near_text() -> bool {
@@ -4185,6 +4215,8 @@ other opens what follows the `requires`: the body, in
   test option {
       assert near(1.0, 1.05)
       assert loose(1.0, 1.05)
+      assert label(1) == "slow"
+      assert label(0) == "none"
   }
   ```
 
@@ -4192,8 +4224,10 @@ other opens what follows the `requires`: the body, in
   leaves `abs` out: it is accepted, with a warning. A `str` has an `==`
   and none that takes `abs`. So `near("a", "b")` rejects for the
   `requires` of `near`, and `loose("a", "b")` for the `==` in the body
-  of `loose`. No candidate of `==` declares an `abz`. Conformance
-  planned.
+  of `loose`. No candidate of `==` declares an `abz`. In `label` both
+  requirements state each use of `paced`. The one that names the option
+  given decides, so `count` is an `i64` and `text` a `str`
+  (condition 7). Conformance planned.
 
   GEN-7c. **A `requires` of what the body calls (D3).** Where the body
   calls a function, or applies a struct, that has a `requires` of its
@@ -4238,10 +4272,10 @@ other opens what follows the `requires`: the body, in
   6. A conjunct is one of the terms that `&&` joins, or the whole
      `requires` where none does. D3 leaves a conjunct of the callee's to
      I13 (GEN-7r) where it holds a
-     [named operator requirement](#terms), alone, in an `each`, under a
-     `!` or beside an `||`, and names what the caller's generic
-     parameters decide. One that condition 5 leaves to the passes is
-     judged there. The operator is the callee's to use, and the
+     [named operator requirement](#terms), alone, in an `each` or an
+     `any`, under a `!` or beside an `||`, and names what the caller's
+     generic parameters decide. One that condition 5 leaves to the passes
+     is judged there. The operator is the callee's to use, and the
      callee may come to use another. Where the body is declared, such a
      conjunct chooses no binding: where it would decide between two that
      the callee's `requires` offers (GEN-3c, condition 3), the generic

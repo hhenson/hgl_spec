@@ -361,11 +361,13 @@ through the channel bound at that path (SVC-12). Conformance planned.
      them, as a call that writes them applies a function. It rejects
      where it is written, as that call does, where the arguments do not
      meet the adaptor's own `requires` (`requires.unmet`, GEN-3), where
-     a place the adaptor's parameter stands in does not admit one
-     (GEN-1a), and where the instance of its body rejects (GEN-7). That
-     is so whether or not anything calls an instance it binds: the
-     binding is built and started all the same (SVC-11). SVC-35 says
-     what a generic binding does with such arguments.
+     what the `requires` of an interface it serves asks of an operator
+     does not hold of them (`requires.unmet`, GEN-7r), where a place the
+     adaptor's parameter stands in does not admit one (GEN-1a), and
+     where the instance of its body rejects (GEN-7). That is so whether
+     or not anything calls an instance it binds: the binding is built
+     and started all the same (SVC-11). SVC-35 says what a generic
+     binding does with such arguments.
 
   Accepted illustration, bounded fragments, with bodies left out. A
   module declares:
