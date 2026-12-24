@@ -1825,13 +1825,20 @@ inputs publishing these values at the start, `followed` gives true and
      `BufferPool`.
   2. `BufferPool` may be the type of a constant (UNIT-13) and of an
      adaptor's option (SVC-10), and `BufferPool?` that of an option. What
-     such a constant is given, or such an option in a `bind` or by its
-     default, is a call of `make_buffer_pool`, the name of a constant that
-     is a pool, or, for an option of the type `BufferPool?`, `null`. The
-     call stands nowhere else.
-  3. A constant that is a pool is one pool in each application (UNIT-14),
-     and every read of its name is that pool. So two adaptors that are
-     given one name share its pool.
+     such a constant is given, or such an option by its default or in a
+     `bind`, an application's or a test's, is a call of
+     `make_buffer_pool`, the name of a constant that is a pool, or, for an
+     option of the type `BufferPool?`, `null`. The call stands nowhere
+     else.
+  3. A pool belongs to one run, as every capability does (RUN-4). A
+     constant that is a pool is one pool in each run, and every read of
+     its name there is that pool. One that is given the name of another
+     is the same pool as the other. So two adaptors that are given one
+     name share its pool. An application has one run, and a test may have
+     several. A `bind` of a test holds for each of them (SVC-11). An
+     option given `FEEDS` is then, in each run, that run's `FEEDS`, and a
+     call of `make_buffer_pool`, in the `bind` or in a default that it
+     leaves, makes a new pool for each run.
   4. A node uses such a constant in its hooks, as it uses an injected
      `buffer_pool`: it reads a property, `FEEDS.used_bytes`, binds the pool
      to a `let`, or gives it to a parameter of its type. Nothing else does.
@@ -1845,7 +1852,10 @@ inputs publishing these values at the start, `followed` gives true and
      of the host, as `clock.now` does, and can differ between two runs of
      one input. Core's capability contract gives the properties.
 
-  Any other use rejects (`capability.as_value`).
+  Any other use of a pool, of the type `BufferPool` or of
+  `make_buffer_pool` rejects. Its code is `capability.as_value`, but for
+  an injected pool in an anonymous function (`name.captured`, FN-14) and
+  a property assigned (`binding.immutable`, TIME-8).
 
   Accepted illustration, a module and an application:
 
@@ -1892,10 +1902,16 @@ inputs publishing these values at the start, `followed` gives true and
   ```
 
   Both links take their memory from the one pool `FEEDS`. With `pool` left
-  out, each takes it from the run's own. Deliberate source rejections,
-  bounded fragments (`capability.as_value`):
+  out, each takes it from the run's own. Two more are accepted, as bounded
+  fragments. `const OTHER: BufferPool = FEEDS` in the module is the pool
+  `FEEDS` under a second name. In an integration test,
+  `bind link{host: "a.example", pool: FEEDS} at "a"` gives `link` a pool,
+  and where the test has two `run`s, each has its own `FEEDS`. Deliberate
+  source rejections, bounded fragments (`capability.as_value`):
   `const USED: i64 = FEEDS.used_bytes`;
   `const fn used() -> i64 => FEEDS.used_bytes`;
+  `let n = pool.used_bytes` in the body of an
+  `adaptor direct{pool: BufferPool} serves pieces`;
   `let pool = make_buffer_pool()` in
   a hook; `state kept: BufferPool = FEEDS`;
   `fn sized(const pool: BufferPool) -> i64`, a parameter of a node; and
