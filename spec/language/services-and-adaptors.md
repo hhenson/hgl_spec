@@ -534,12 +534,19 @@ through the channel bound at that path (SVC-12). Conformance planned.
      `adaptor both serves packed<i64, str>`.
 
   A generic argument that a place the adaptor's own parameter stands in
-  (GEN-1a), its `requires` (GEN-3, SVC-3b) or its body (GEN-7) does not
-  admit leaves the instance that binding's, and it passes to no other
-  adaptor: a run that calls the instance under the generic binding fails
-  admission, where the adaptor bound to each instance called is checked
-  (RUN-2, SVC-11). A `bind` that writes such arguments itself rejects
-  where it is written, called or not (SVC-3b).
+  (GEN-1a), its `requires` (GEN-3, SVC-3b), what the `requires` of an
+  interface it serves asks of an operator (GEN-7r), or its body (GEN-7)
+  does not admit leaves the instance that binding's, and it passes to no
+  other adaptor: a run that calls the instance under the generic binding
+  fails admission, where the adaptor bound to each instance called is
+  checked (RUN-2, SVC-11). A `bind` that writes such arguments itself
+  rejects where it is written, called or not (SVC-3b).
+
+  Deliberate rejection, bounded fragment: for `feed first<T>() -> T`,
+  `feed sums<T>() -> T requires add_(T, T) -> T` and
+  `adaptor both<T> serves first<T>, sums<T>`, a run under `bind both`
+  that calls `first<bool>()` alone fails admission: a `bool` has no `+`,
+  which `sums` asks for. Conformance planned.
 
   Deliberate rejections, bounded fragments, for
   `feed first<T>() -> T`, `feed second<U>() -> U`,
