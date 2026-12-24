@@ -73,7 +73,8 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   alias, fresh expression, or mutable var supplies no retained fact. Tag facts
   grant no temporal validity or modification fact. In composition a test of
   a connection is an ordinary lifted call (FN-6): it gives a connection of
-  `bool` and no fact.
+  `bool` and no fact. A test `x is S` proves a struct's type along the
+  same paths (EXPR-34).
 - **ERR-4.** `error(message: text, code: optional_code)` owns a required string
   message and optional string code, each given by its name: `message` is a
   `str`, and `code` a `str?` that is null when omitted. A `code` written
@@ -598,7 +599,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | type | `enum.duplicate_value` | Two members of an enum share a number (TYPE-7); later member |
 | type | `enum.overflow` | Unnumbered member follows the largest `i64` (TYPE-7); member |
 | type | `enum.duplicate_member` | Two members of an enum share a name (TYPE-7); later name |
-| type | `type.mismatch` | Value's type is not the type its place expects, nor a `T?` the place reads (ERR-12) or a result whose form it takes (ERR-5, ERR-15); a connection that ERR-15's table rejects, its T not nullable, where no operator's candidates are selected among (GEN-5), a `result<T, error>` given to a `result<T, error>?` being taken whole and no such one: an annotation, a `var`, a result, an operand, an element, an argument (EXPR-5); `null` written where the type has no `?` (TYPE-14), but as the default of a `signal` input, which is admitted (TYPE-12, UNIT-8), and as the argument of an optional `signal` input, which is omission (UNIT-8); a `return` that does not fit its function (FN-7), a value among them where a `ref` result takes an endpoint (FN-16); a list of another length than the size expected (TYPE-10); in the trace given to a parameter or a pack entry of `signal`, a cell that is not `true` or `_`, and the trace itself where it is not written out (TST-5); a `for` or loop form with the wrong number of names, two names over a range included, or a value after `in` of no iterable type (CTRL-12, EXPR-16, EXPR-17); value |
+| type | `type.mismatch` | Value's type is not the type its place expects, nor a `T?` the place reads (ERR-12) or a result whose form it takes (ERR-5, ERR-15); a connection that ERR-15's table rejects, its T not nullable, where no operator's candidates are selected among (GEN-5), a `result<T, error>` given to a `result<T, error>?` being taken whole and no such one: an annotation, a `var`, a result, an operand, an element, an argument (EXPR-5); `null` written where the type has no `?` (TYPE-14), but as the default of a `signal` input, which is admitted (TYPE-12, UNIT-8), and as the argument of an optional `signal` input, which is omission (UNIT-8); a `return` that does not fit its function (FN-7), a value among them where a `ref` result takes an endpoint (FN-16); a list of another length than the size expected (TYPE-10); in the trace given to a parameter or a pack entry of `signal`, a cell that is not `true` or `_`, and the trace itself where it is not written out (TST-5); a `for` or loop form with the wrong number of names, two names over a range included, or a value after `in` of no iterable type (CTRL-12, EXPR-16, EXPR-17); a test `x is S` that can never hold (EXPR-34); value |
 | type | `null.context_type` | `null` where nothing gives it a type (TYPE-14); the literal |
 | type | `sequence.context_type` | Sequence whose entries give no type, where none is expected (EXPR-9), among them a part of an argument that decides no generic parameter (GEN-2b); the sequence |
 | type | `dict.duplicate_key` | Two keys of a dictionary written as pairs are the same constant (EXPR-9); the later key |
@@ -1519,7 +1520,8 @@ executable conformance is planned.
   same binding is a T on paths proving a non-null value, including after
   a terminating null branch and where every path that reaches the read
   has proved it (ERR-3). Its read there does not fail, and it is given
-  there as a T. A `null` written where a T is expected rejects (TYPE-14).
+  there as a T. A test `x is S` that holds proves a value too (EXPR-34).
+  A `null` written where a T is expected rejects (TYPE-14).
   A null test establishes value presence, not temporal input validity.
   In a graph `p == null` is true of a connection `p` that has lost its
   value, as of one that holds a null (FN-11).
