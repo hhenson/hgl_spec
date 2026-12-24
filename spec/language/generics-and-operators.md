@@ -1390,7 +1390,8 @@ expression; group a constant expression that uses them as operand data.
   type. In `local` the form stands outside a `requires`.
 
   GEN-3e. **A struct, or one that inherits from it.** `T is S` holds
-  where the type T is S, or is a struct that inherits from S.
+  where the type T is S, or is a struct that inherits from S. In an
+  expression it is a test (EXPR-34).
 
   1. T inherits from S through any number of parents, each with the
      arguments the struct below gives it (TYPE-3): with
@@ -3970,13 +3971,14 @@ expression; group a constant expression that uses them as operand data.
   4. What names no generic parameter is judged as in a declaration that
      has none: a loop unrolled over what is known where the program is
      compiled and names none has its passes here, and a constant `if` in
-     a pass, where its condition names none, composes the branch it
-     selects (CTRL-16). A loop whose number of passes is known only when
-     the graph is built (EXPR-17) has no pass to judge, here or in an
-     instance: its names are ordinary values (CTRL-15, CTRL-16), and its
-     body is judged once, as that of a loop that is not unrolled. One
-     over a range with a bound that is no compile-time constant is such
-     a loop, though its other bound names a generic value parameter.
+     a pass, or on a test of a type (EXPR-34), where its condition names
+     none, composes the branch it selects (CTRL-16). A loop whose number
+     of passes is known only when the graph is built (EXPR-17) has no
+     pass to judge, here or in an instance: its names are ordinary
+     values (CTRL-15, CTRL-16), and its body is judged once, as that of
+     a loop that is not unrolled. One over a range with a bound that is
+     no compile-time constant is such a loop, though its other bound
+     names a generic value parameter.
   5. Any other `if` checks both its branches, whatever its condition,
      but where I6 selects one.
 
@@ -4063,7 +4065,8 @@ expression; group a constant expression that uses them as operand data.
        field's type (GEN-10)
 
   3. An operator called in a pass of I6 is still one the requirements
-     make known.
+     make known. In a branch that a test of a type selects in an
+     instance, D2 judges none (GEN-7j, condition 2).
 
   Accepted illustration and deliberate rejections, complete module:
 
@@ -4119,6 +4122,8 @@ expression; group a constant expression that uses them as operand data.
      with no `requires` written, and for a `const N: f64` it is not.
   3. A [condition](#terms) on what names no generic parameter and no
      such function holds or does not, as in a declaration that has none.
+  4. In a branch that a test of a type selects in an instance, D3
+     judges nothing (GEN-7j, condition 2).
 
   Accepted illustration and deliberate rejections, complete module:
 
@@ -4184,6 +4189,8 @@ expression; group a constant expression that uses them as operand data.
      that S inherits from, as a struct is where its parent is (TYPE-3;
      GEN-3e), and so an `atomic<T>` where an `atomic<S>` is. A
      `list<T>` is no `list<S>`.
+  4. In a branch that a test of a type selects in an instance, D4
+     judges nothing (GEN-7j, condition 2).
 
   Deliberate rejections, complete module:
 
@@ -4446,8 +4453,8 @@ expression; group a constant expression that uses them as operand data.
   GEN-7j. **What a generic argument unrolls or selects (I6).** A loop
   over what a generic argument decides has its passes only in an
   instance, and what each composes is checked there. So is the branch of
-  a constant `if` in such a pass, or on `key in arg_keys(Ps)`, and a
-  pack given to a call.
+  a constant `if` in such a pass, on `key in arg_keys(Ps)` or on
+  `T is S`, and a pack given to a call.
 
   1. A loop unrolled, as a statement or as a loop form (EXPR-17, FN-19),
      has its passes only where what it is over is known, and what each
@@ -4466,11 +4473,17 @@ expression; group a constant expression that uses them as operand data.
 
   2. The branch a constant `if` selects where a generic argument decides
      it: in a pass, by a condition that names a generic value parameter
-     or the name of such a loop, and by `key in arg_keys(Ps)` for such a
-     pack, in a pass or outside one.
+     or the name of such a loop; and, in a pass or outside one, by
+     `key in arg_keys(Ps)` for such a pack, and by a constant condition
+     that holds a `T is S` naming a generic parameter (EXPR-34, CTRL-16).
+     Where such a test of a type selects, D1 to D4 judge neither branch.
+     The one selected is judged here alone, its operators, its
+     conversions and the `requires` of what it calls included, as the
+     same branch written with the instance's types and values.
   3. The pack given to a call (FN-19): the parameter each entry is
      bound to, and whether it fits. A `requires` of the callee is D3's
-     (GEN-7c).
+     (GEN-7c), but in a branch of condition 2 that a test of a type
+     selects.
 
   Accepted illustration and deliberate rejection, complete module:
 
@@ -4555,7 +4568,9 @@ expression; group a constant expression that uses them as operand data.
      parameter, `type(x)` of an `x: T`, is such a constant too
      (TYPE-18).
   4. The `requires` of what the body calls or applies is not among them:
-     D3 judges it, the value of a constant included.
+     D3 judges it, the value of a constant included, or, in a branch
+     that a test of a type selects in an instance, I6 (GEN-7j,
+     condition 2).
 
   Accepted illustration, complete module:
 

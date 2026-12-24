@@ -414,17 +414,21 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   in which `arg` is `key` has the type of `i` and does not read `args`.
   So does `if key in arg_keys(Ps)` (GEN-17) in any body, in a pass or
   not, where `key` is a generic value parameter or a constant that is a
-  key, `<const key: str = "key">`. In a generic body, such a loop has
+  key, `<const key: str = "key">`, and so does an `if` in any body whose
+  condition is a constant expression that holds a test of a type,
+  `if T is Round` (EXPR-34). In a generic body, such a loop has
   its passes in each instance where what it is unrolled over names a
-  generic parameter of the declaration, and such an `if`, one in a pass
-  or one on `key in arg_keys(Ps)`, has its branch selected and checked
+  generic parameter of the declaration, and such an `if`, one in a pass,
+  one on `key in arg_keys(Ps)` or one on a test of a type, has its
+  branch selected and checked
   in each instance where its loop, its pack or its condition names one
   (GEN-7, I6). Where none of them names one, the passes and the branch
   are those of the declaration, as in a body that is not generic
-  (GEN-7, D1). Elsewhere, outside a pass and on a condition other than
-  `key in arg_keys(Ps)`, an `if` checks both its branches, whatever its
-  condition, a constant one that names a generic value parameter
-  included (GEN-7, D1). A condition that is no constant expression
+  (GEN-7, D1). Elsewhere, outside a pass and on a condition that is not
+  `key in arg_keys(Ps)` and tests no type, an `if` checks both its
+  branches, whatever its condition, a constant one that names a generic
+  value parameter included (GEN-7, D1). A condition that is no constant
+  expression
   checks both branches, as any `if` does, and so does one that reads a
   `zoned_datetime` written without an offset, or a constant computed from
   one (LEX-12).

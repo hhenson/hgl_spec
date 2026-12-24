@@ -154,7 +154,9 @@ and the `...` of a `value_tuple_member` stand for.
   `Child` is taken where one of `Base` is expected, and one of
   `atomic<Child>` where one of `atomic<Base>` is, since it carries one
   whole `Child`. Each is the widening to a struct its type inherits from
-  (GEN-5d). An `atomic<list<Child>>` is no `atomic<list<Base>>`, and an
+  (GEN-5d). The value is still the `Child` it was made as, and `x is Child`
+  asks it (EXPR-34). An `atomic<list<Child>>` is no
+  `atomic<list<Base>>`, and an
   `atomic<Base>` is no `atomic<Child>`.
 - **TYPE-4.** A typed field introduction fixes its type and optionality. A
   field is optional when its type is nullable, `T?`, or an `atomic<...>` of
