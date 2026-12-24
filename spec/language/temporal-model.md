@@ -604,9 +604,10 @@ chapter.
   endpoint, a set's among them, is rejected (`endpoint.argument`). An
   input whose type names a type parameter is one only where its
   declaration makes it one: by the declared type, `list<T, 2>`, or by
-  the `requires`, `S in struct`, `S == Quote` or a membership whose
-  every type is one. For `a: T` with
-  nothing said of `T`, or with `requires T in {i64, Quote}`,
+  the `requires`, `S in struct`, `S in abstract struct`, `S == Quote` or
+  `S is Shape` (GEN-3e) where the type on the right is one, or a
+  membership whose every type is one. For `a: T` with nothing said of
+  `T`, or with `requires T in {i64, Quote}`,
   `all_valid(a)` rejects where the body is declared, whatever a call
   gives (GEN-7, D1), and each instance is judged for the whole read
   that such a body cannot guard (GEN-7q). A hook gives a fixed endpoint parameter
