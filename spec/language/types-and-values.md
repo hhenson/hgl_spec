@@ -154,7 +154,9 @@ and the `...` of a `value_tuple_member` stand for.
   `Child` is taken where one of `Base` is expected, and one of
   `atomic<Child>` where one of `atomic<Base>` is, since it carries one
   whole `Child`. Each is the widening to a struct its type inherits from
-  (GEN-5d). An `atomic<list<Child>>` is no `atomic<list<Base>>`, and an
+  (GEN-5d). The value is still the `Child` it was made as, and `x is Child`
+  asks it (EXPR-34). An `atomic<list<Child>>` is no
+  `atomic<list<Base>>`, and an
   `atomic<Base>` is no `atomic<Child>`.
 - **TYPE-4.** A typed field introduction fixes its type and optionality. A
   field is optional when its type is nullable, `T?`, or an `atomic<...>` of
@@ -806,6 +808,12 @@ and the `...` of a `value_tuple_member` stand for.
   becomes valid, the list includes its delta even if it names no
   change, as in a branch's first sample. This holds at every depth.
 
+  So it is with an abstract struct. A `delta<Shape>` has the fields of
+  `Shape`, and no place for the `radius` of a `Round` given as one. Where
+  `radius` alone changes, the `Shape` ticks with `delta<Shape>()`, and a
+  `list<Shape>` ticks and omits it from `updated`, unless it became valid
+  in that cycle (TIME-9a).
+
   | T | `delta<T>` |
   | --- | --- |
   | `V?`, V an ordinary value type | A type of its own, an optional, with the property `value`, a `delta<V>?`: null for a published null (TYPE-15) |
@@ -1309,7 +1317,8 @@ and the `...` of a `value_tuple_member` stand for.
 
   1. A struct's `removed` holds the name of each field, and a tuple's
      the position of each, that was valid before the cycle and is not
-     valid after it.
+     valid after it. A field that an abstract struct does not have, the
+     `radius` of a `Round` given as a `Shape`, is not named.
   2. It is named whatever unset it: `invalidate(out.b)` in a hook
      (TIME-7, core's END-11), a delta written with it in `removed`, or
      the connection given for the field or the position becoming not

@@ -378,7 +378,9 @@ chapter.
   nullable of it: `out.quote = q` passes a `Quote` on to a field
   `quote: Quote?`, which publishes the delta a `Quote` does (TYPE-9,
   TYPE-16g). It publishes
-  what `delta_value` of that endpoint gives in the cycle (TYPE-16), and
+  what `delta_value` of that endpoint gives in the cycle (TYPE-16), and,
+  for an abstract struct at any depth of its type, the change of each
+  field that this delta has no place for too (TIME-9a). It
   converts nothing: no value is read, so it requires the admission that
   `delta_value` requires and no `all_valid` (TIME-1, TIME-4). Where the
   endpoint has no delta in the cycle it writes nothing and nothing
@@ -444,8 +446,8 @@ chapter.
   a tuple (TYPE-16i) and leaves a child valid ticks. One that leaves no child
   valid invalidates the struct or the tuple and is no tick, as of a
   list. One that has no
-  child, `tuple<>`, a struct with no field or a `list<V, 0>`, is as an
-  empty collection is: its value given whole, or its delta, makes it valid
+  child, `tuple<>`, a concrete struct with no field or a `list<V, 0>`, is
+  as an empty collection is: its value given whole, or its delta, makes it valid
   and ticks where it is not valid, and is no tick where it is.
   `delta<tuple<>>` is `tuple<>` (TYPE-16): `()` is the value and its delta
   alike. A delta whose every
@@ -549,7 +551,8 @@ chapter.
   possible on a partly populated value. It admits no child's read, and
   `all_valid` admits the read of the whole and of every child, but for a
   child read whole as a struct, a tuple or a fixed list, which needs its
-  own `all_valid` (TIME-1).
+  own `all_valid` (TIME-1). Of an abstract struct, the fields they ask are
+  those of the struct that the endpoint was given (TIME-9a).
   A published empty list or dictionary, or one that a delta naming no
   change makes valid (TIME-7), has no element and is valid. So is a
   published struct, tuple or `list<V, N>` that has no child.
@@ -601,9 +604,10 @@ chapter.
   endpoint, a set's among them, is rejected (`endpoint.argument`). An
   input whose type names a type parameter is one only where its
   declaration makes it one: by the declared type, `list<T, 2>`, or by
-  the `requires`, `S in struct`, `S == Quote` or a membership whose
-  every type is one. For `a: T` with
-  nothing said of `T`, or with `requires T in {i64, Quote}`,
+  the `requires`, `S in struct`, `S in abstract struct`, `S == Quote` or
+  `S is Shape` (GEN-3e) where the type on the right is one, or a
+  membership whose every type is one. For `a: T` with nothing said of
+  `T`, or with `requires T in {i64, Quote}`,
   `all_valid(a)` rejects where the body is declared, whatever a call
   gives (GEN-7, D1), and each instance is judged for the whole read
   that such a body cannot guard (GEN-7q). A hook gives a fixed endpoint parameter
@@ -659,6 +663,168 @@ chapter.
   parameter, or a generic parameter (UNIT-12).
   A value function injects no
   capability and has no output or schedule of its own (FN-9).
+
+  TIME-9a. **An endpoint of an abstract struct's type.** An endpoint
+  declared `Shape`, an abstract struct, has a struct: the concrete one it
+  was given. A tick, `valid`, `all_valid` and a whole read are of that
+  struct's fields. The declared type decides only which fields a body can
+  name.
+
+  | Endpoint declared `Shape` | Its struct |
+  | --- | --- |
+  | An input or a child given a connection of `Round`, through a graph that declares it a `Shape` or not | `Round`, from the start |
+  | A node's result, a child of one, what is given either, and what is given an eval's trace | That of the value last published whole, or of the input last passed on (condition 5). None before that, and none while the endpoint is not valid |
+  | One given a `ref` result, or a connection that a branch, an index or a key selects | That of the endpoint it stands for now |
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.shape_held
+
+  abstract struct Shape { name: str }
+
+  struct Round : Shape { radius: f64 }
+
+  struct Square : Shape { side: f64 }
+
+  abstract struct Leg {}
+
+  struct Low : Leg {}
+
+  struct High : Leg {}
+
+  fn whole(shape: Shape) -> atomic<Shape> {
+      when all_valid(shape) { return shape }
+  }
+
+  fn states(shape: Shape) -> tuple<bool, bool, bool> {
+      when modified(shape) && valid([]) {
+          return (valid(shape), all_valid(shape), delta_value(shape) == delta<Shape>())
+      }
+  }
+
+  fn passed(shape: Shape) -> Shape {
+      when { return shape }
+  }
+
+  fn passed_list(shapes: list<Shape>) -> list<Shape> {
+      when { return shapes }
+  }
+
+  fn whole_list(shapes: list<Shape>) -> atomic<list<Shape>> {
+      when { return shapes }
+  }
+
+  fn latest(first: Shape, second: Shape) -> Shape {
+      when modified(first) && valid(first) { return first }
+      when modified(second) && valid(second) { return second }
+  }
+
+  fn made(n: i64) -> Shape {
+      when {
+          if n == 1 { return Round(name: "a", radius: 2.0) }
+          return Square(name: "b", side: 3.0)
+      }
+  }
+
+  fn named(name: str) -> Shape {
+      inject out
+      when { out.name = name }
+  }
+
+  fn made_leg(n: i64) -> Leg {
+      when {
+          if n == 1 { return Low() }
+          return High()
+      }
+  }
+
+  fn passed_leg(leg: Leg) -> Leg {
+      when { return leg }
+  }
+
+  fn whole_leg(leg: Leg) -> atomic<Leg> {
+      when all_valid(leg) { return leg }
+  }
+
+  fn read(round: Round) -> atomic<Shape> => whole(round)
+
+  fn read_passed(round: Round) -> atomic<Shape> => whole(passed(round))
+
+  fn round_states(round: Round) -> tuple<bool, bool, bool> => states(round)
+
+  fn read_list(round: Round, square: Square) -> atomic<list<Shape>> =>
+      whole_list(passed_list([round, square]))
+
+  fn read_latest(round: Round, square: Square) -> atomic<Shape> => whole(latest(round, square))
+
+  fn read_made(n: i64) -> atomic<Shape> => whole(made(n))
+
+  fn read_leg(n: i64) -> atomic<Leg> => whole_leg(passed_leg(made_leg(n)))
+
+  fn name_states(name: str) -> tuple<bool, bool, bool> => states(named(name))
+
+  test shape_held {
+      let round = Round(name: "a", radius: 2.0)
+      let square = Square(name: "b", side: 3.0)
+      assert eval read(round: [delta<Round>(name: "a"), delta<Round>(radius: 2.0)]) == [_, round]
+      assert eval read_passed(round: [delta<Round>(name: "a"), delta<Round>(radius: 2.0)]) == [_, round]
+      assert eval round_states(round: [delta<Round>(radius: 2.0), delta<Round>(name: "a")]) == [
+          (true, false, true), (true, true, false),
+      ]
+      assert eval read_list(round: [round, delta<Round>(radius: 5.0)], square: [square]) == [
+          [round, square], [Round(name: "a", radius: 5.0), square],
+      ]
+      assert eval read_latest(
+          round: [round], square: [_, delta<Square>(name: "b"), delta<Square>(side: 3.0)]
+      ) == [round, _, square]
+      assert eval read_made(n: [1, 2]) == [round, square]
+      assert eval read_leg(n: [1, 2, 2]) == [Low(), High(), _]
+      assert eval name_states(name: ["x"]) == [(true, false, false)]
+  }
+  ```
+
+  `read` gives nothing while `radius` has no value, and `read_passed`
+  gives the same. In `round_states`, `radius` alone publishes first:
+  `shape` ticks and is valid, and its delta names no change. `read_list`
+  sees the new `radius` of an entry through a node that passes the list
+  on. In `read_latest` the second cycle passes on a `Square` that has a
+  `name` and no `side`: the result has lost its `radius` and is not all
+  valid. In `read_leg` a `High` replaces a `Low`, which ticks though
+  neither has a field, and a second `High` does not (TIME-7).
+  `name_states` writes a `name` to a result that has no struct.
+
+  1. **A tick.** Where `radius` alone publishes, or loses its value while
+     `name` keeps its own, `shape` ticks: it is `modified`, and wakes an
+     active reader. Where `radius` alone has a value, `shape` is valid.
+     A change of the struct is a tick too, even where neither struct has a
+     field: `Low()` and then `High()`.
+  2. **`all_valid`.** It asks `radius` too, and a whole read needs it
+     (TIME-1). A read of `shape.name` needs `valid(shape.name)` and no
+     more.
+  3. **No struct.** `valid` asks the fields of the abstract struct that
+     the result declares: of a result `Flat`, where `Flat` inherits from
+     `Shape` and adds `sides`, it asks `sides` too, though the reader
+     declares `Shape`. `all_valid` is false. A `Shape?` that holds a
+     published null is valid and all valid, as any nullable is.
+  4. **The delta.** `delta_value(shape)` is a `delta<Shape>`, which has no
+     place for `radius` (TYPE-16c). `return shape` publishes the change of
+     `radius` too (TIME-7), and `return delta_value(shape)` does not.
+  5. **What a write does to a result's struct.**
+
+     | Write | The struct the result then has |
+     | --- | --- |
+     | A value published whole, `Square(...)` | The value's. After a `Round`, `radius` loses its value |
+     | An input passed on (TIME-7) that has a struct | The input's. Where the result had another, each field that `Shape` does not have loses its value first, even one that both structs have. `name` stays until it is published again |
+     | A delta, `delta<Shape>(name: "x")`, a write of one field, `out.name = "x"`, or an input passed on that has no struct, which publishes its delta and no more | The one it had. Where it had none, none: `valid(out)` is true and `all_valid(out)` is false |
+
+  6. **A recording** holds a `delta<Shape>` for each cycle (TST-16). A
+     replay of it therefore gives `name` and no struct, and is never all
+     valid. An expectation is not affected: a cell written `Round(...)`
+     is compared with the value that the result holds (TST-5). To record
+     the whole struct, publish an `atomic<Shape>`.
+
+  Conformance planned.
 - **TIME-10.** A reference is a temporal value whose payload is a
   designation: the endpoint it points at. The rules of a temporal value
   hold of a `ref` parameter and of a `ref` result (FN-16) as of any other,
@@ -977,9 +1143,9 @@ fn unset(rows: list<Quote?, 2>) -> bool {
 `cleared` publishes true while `rows[0]` holds a published null, false while
 both its fields have a value, and nothing while its `bid` alone is valid.
 `all_valid(rows)` does not ask `rows[0]`, an optional child, and does not
-admit its whole read. With `rows[i]` in place of `rows[0]`, `unset` is
-accepted, and fails when it runs while that child is not all valid
-(`value.unset_read`). Conformance planned.
+admit its whole read. With a `const i: i64` parameter and `rows[i]` in place
+of `rows[0]`, `unset` is accepted, and fails when it runs while that child is
+not all valid (`value.unset_read`). Conformance planned.
 
 Accepted illustration, complete module, a node that publishes when the graph
 starts (TIME-7):

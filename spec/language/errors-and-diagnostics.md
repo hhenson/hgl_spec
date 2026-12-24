@@ -73,7 +73,8 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   alias, fresh expression, or mutable var supplies no retained fact. Tag facts
   grant no temporal validity or modification fact. In composition a test of
   a connection is an ordinary lifted call (FN-6): it gives a connection of
-  `bool` and no fact.
+  `bool` and no fact. A test `x is S` proves a struct's type along the
+  same paths (EXPR-34).
 - **ERR-4.** `error(message: text, code: optional_code)` owns a required string
   message and optional string code, each given by its name: `message` is a
   `str`, and `code` a `str?` that is null when omitted. A `code` written
@@ -583,9 +584,9 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | type | `generic.instance_limit` | Instances of one generic declaration past the implementation's bound, as instances that never end when the program is compiled are (GEN-13); the call that makes the first of them |
 | type | `reading.limit` | Statement, or declaration in its expressions that no statement holds, past the implementation's bound on what it judges, for each candidate, of arguments that take their type from their place (EXPR-5); the statement, or the declaration's name |
 | type | `generic.argument_constant` | Call gives a generic value parameter of its callee no compile-time constant (GEN-8), or a call or an application takes for one a default that names a generic parameter and whose evaluation fails, or gives no compile-time constant, where its value is required, or a default that names none is no compile-time constant (GEN-2d, LEX-12), and a type parameter's argument is never this (GEN-14a); argument, for a default that names a generic parameter the name of the callee or of the struct, and for one that names none its expression |
-| constraint | `requirement.operand` | Argument of a named operator requirement that is a value or a set, where it is given types (GEN-16); the argument |
-| constraint | `requires.cycle` | Proposed: a test of a requirement that comes to a candidate whose `requires` it is already testing with the same types (GEN-16), with a negation on the way (GEN-24), or where a requirement tested on the way holds with that candidate left out and does not hold with it counted (GEN-10, GEN-16, GEN-24), and the answer of the `requires` needs that repeat in each (GEN-15); the call or the requirement that began the whole test |
-| constraint | `requires.unmet` | Call of a function, or application of a struct, whose `requires` does not hold with its generic arguments (GEN-3, GEN-16), or, in a generic body, whose `requires` the body's stated requirements do not make known to hold (GEN-7, D3); the call or the application. An `instantiate` request that writes every generic argument of a function or a graph whose `requires` does not hold with them (GEN-8a); the request |
+| constraint | `requirement.operand` | Argument of a named operator requirement that is a value or a set, where it is given types (GEN-16), or an option of one given a type where the option takes a constant, or a constant where it takes a type (GEN-16h); the argument, or what the option is given |
+| constraint | `requires.cycle` | Proposed: a test of a requirement that comes to a candidate whose `requires` it is already testing with the same types and options (GEN-16), with a negation on the way (GEN-24), or where a requirement tested on the way holds with that candidate left out and does not hold with it counted (GEN-10, GEN-16, GEN-24), and the answer of the `requires` needs that repeat in each (GEN-15); the call or the requirement that began the whole test |
+| constraint | `requires.unmet` | Call of a function, or application of a struct, whose `requires` does not hold with its generic arguments (GEN-3, GEN-16), or, in a generic body, whose `requires` the body's stated requirements do not make known to hold (GEN-7, D3), or does not hold in an instance for what it asks of an operator (GEN-7, I13); the call or the application. An `instantiate` request that writes every generic argument of a function or a graph whose `requires` does not hold with them (GEN-8a); the request |
 | type | `struct.parent` | Parent is not an abstract struct (TYPE-3); parent |
 | type | `struct.duplicate_parent` | Struct lists one parent twice (TYPE-3); later parent |
 | type | `struct.inheritance_cycle` | Structs inherit from one another (TYPE-6); a parent of the first struct of the cycle |
@@ -598,7 +599,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | type | `enum.duplicate_value` | Two members of an enum share a number (TYPE-7); later member |
 | type | `enum.overflow` | Unnumbered member follows the largest `i64` (TYPE-7); member |
 | type | `enum.duplicate_member` | Two members of an enum share a name (TYPE-7); later name |
-| type | `type.mismatch` | Value's type is not the type its place expects, nor a `T?` the place reads (ERR-12) or a result whose form it takes (ERR-5, ERR-15); a connection that ERR-15's table rejects, its T not nullable, where no operator's candidates are selected among (GEN-5), a `result<T, error>` given to a `result<T, error>?` being taken whole and no such one: an annotation, a `var`, a result, an operand, an element, an argument (EXPR-5); `null` written where the type has no `?` (TYPE-14), but as the default of a `signal` input, which is admitted (TYPE-12, UNIT-8), and as the argument of an optional `signal` input, which is omission (UNIT-8); a `return` that does not fit its function (FN-7), a value among them where a `ref` result takes an endpoint (FN-16); a list of another length than the size expected (TYPE-10); in the trace given to a parameter or a pack entry of `signal`, a cell that is not `true` or `_`, and the trace itself where it is not written out (TST-5); a `for` or loop form with the wrong number of names, two names over a range included, or a value after `in` of no iterable type (CTRL-12, EXPR-16, EXPR-17); value |
+| type | `type.mismatch` | Value's type is not the type its place expects, nor a `T?` the place reads (ERR-12) or a result whose form it takes (ERR-5, ERR-15); a connection that ERR-15's table rejects, its T not nullable, where no operator's candidates are selected among (GEN-5), a `result<T, error>` given to a `result<T, error>?` being taken whole and no such one: an annotation, a `var`, a result, an operand, an element, an argument (EXPR-5); `null` written where the type has no `?` (TYPE-14), but as the default of a `signal` input, which is admitted (TYPE-12, UNIT-8), and as the argument of an optional `signal` input, which is omission (UNIT-8); a `return` that does not fit its function (FN-7), a value among them where a `ref` result takes an endpoint (FN-16); a list of another length than the size expected (TYPE-10); in the trace given to a parameter or a pack entry of `signal`, a cell that is not `true` or `_`, and the trace itself where it is not written out (TST-5); a `for` or loop form with the wrong number of names, two names over a range included, or a value after `in` of no iterable type (CTRL-12, EXPR-16, EXPR-17); a test `x is S` that can never hold (EXPR-34); value |
 | type | `null.context_type` | `null` where nothing gives it a type (TYPE-14); the literal |
 | type | `sequence.context_type` | Sequence whose entries give no type, where none is expected (EXPR-9), among them a part of an argument that decides no generic parameter (GEN-2b); the sequence |
 | type | `dict.duplicate_key` | Two keys of a dictionary written as pairs are the same constant (EXPR-9); the later key |
@@ -613,8 +614,8 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | type | `binding.category` | Assignment of a connection to a `var` that holds an ordinary value, or the reverse; assignment in a branch of a temporal `if` or `switch` to a `var` declared before it that holds an ordinary value (EXPR-4, CTRL-14); the value |
 | type | `argument.order` | Argument with no name after a named one (EXPR-2); the argument |
 | type | `argument.unexpected` | Positional argument that no parameter is left to take (EXPR-2), one given to a struct's constructor (TYPE-5), or a second given to an enum's (TYPE-7); the argument |
-| name | `argument.unknown` | Named argument names no parameter or field (EXPR-2), or an option of a trace comparison is neither `abs` nor `rel` (TST-4); name |
-| name | `argument.duplicate` | Parameter or field given twice (EXPR-2); later name |
+| name | `argument.unknown` | Named argument names no parameter or field (EXPR-2), an option of a named operator requirement is one that no candidate of the operator declares (GEN-16h), or an option of a trace comparison is neither `abs` nor `rel` (TST-4); name |
+| name | `argument.duplicate` | Parameter or field given twice (EXPR-2), or an option of a named operator requirement (GEN-16h); later name |
 | type | `argument.missing` | Parameter or field that may not be left out is given nothing (EXPR-2, TYPE-5); callee name |
 | type | `argument.constant` | In a hook or a value function, a `const` parameter given what is no constant expression (FN-1); argument |
 | type | `argument.place` | `var` parameter given what is no place: a literal, what a call gives, or any other expression that nothing assigns, an index or a member read of one among them, `make_track()[0]` (FN-15). An index or a member read whose root is one EXPR-3 admits, a `var` or a `state`, and that reads nothing GEN-20's table has read-only, is a place, whichever candidate reads it: there, one of a type that declares the read and not the write is `operator.no_candidate` (GEN-20). One read through a `T?` is a place too (GEN-20g). One whose root is read-only, `row[0]` of a `let`, or that reads what the table has read-only, a delta's property, is `binding.immutable`; argument |
@@ -769,6 +770,9 @@ warning_annotation = "@", "suppress_warning", "(", STRING_LITERAL, ")" ;
 | `node.no_activation` | The dormant-handler warning: `modified([])` in a node that injects neither `scheduler` nor `alarm`, or that uses the one it injects neither in `start` nor in a handler whose header subscribes to an input and has no `scheduled()` alone or as a top-level conjunct (TIME-3); the selector |
 | `operator.candidates_tie` | Two candidates of an operator that some call would match equally, with no other candidate the more specific for it (GEN-6); each of the two candidates |
 | `operator.sequence_reading` | An operator call selects one candidate after comparing the list reading of an inline sequence with its set or dictionary reading (GEN-5, EXPR-9); each literal taken as a list where an admitted combination took a set or a dictionary |
+| `requires.excluded` | Type or value that a membership of a `requires` lists and that every call rejects: what a function called or a struct applied in the body, or in the body of a function called there, requires of an operator does not hold of it (GEN-16i); the type or the value in the list |
+| `requires.incomplete` | Use of an operator in a body whose `requires` states the use and leaves out an option it gives, or names one it does not give, or gives an option another type or constant (GEN-16i); the operator's symbol or name |
+| `requires.unused` | Named operator requirement that states no use of its operator in the body of its declaration, which is no candidate (GEN-16i); the requirement |
 | `statement.no_effect` | Expression statement that holds no call, assignment, or `return`, its value dropped; the expression |
 
 Accepted illustration, complete module:
@@ -1140,9 +1144,10 @@ test result_connections {
 ```
 
 `successes` takes each outcome whole and publishes the prices alone.
-Core's `ok_value(quote(x))` publishes the same prices, and loses its value
-where the result does; `successes` keeps the last price then. In
-`price` a success that holds null and a failure each publish null.
+Core's `ok_value(r)` publishes the prices that `successes(r)` does, and loses
+its value where `r` does; `successes` keeps the last price then. `quote` keeps
+its result when `x` loses its value, so over `quote(x)` the two are the same.
+In `price` a success that holds null and a failure each publish null.
 `implicit` and `explicit` publish the same successes, and neither holds
 one once `x` is not valid.
 
@@ -1519,7 +1524,8 @@ executable conformance is planned.
   same binding is a T on paths proving a non-null value, including after
   a terminating null branch and where every path that reaches the read
   has proved it (ERR-3). Its read there does not fail, and it is given
-  there as a T. A `null` written where a T is expected rejects (TYPE-14).
+  there as a T. A test `x is S` that holds proves a value too (EXPR-34).
+  A `null` written where a T is expected rejects (TYPE-14).
   A null test establishes value presence, not temporal input validity.
   In a graph `p == null` is true of a connection `p` that has lost its
   value, as of one that holds a null (FN-11).

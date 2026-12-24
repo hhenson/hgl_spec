@@ -4,6 +4,7 @@ Status: agreed expression/binding baseline. EXPR-16, a range, and EXPR-17,
 a list made by a loop, are agreed. EXPR-18, a compound assignment, is
 agreed. EXPR-19, a symbol as the call of its identity, and EXPR-20, the
 Boolean forms and their chains, are agreed. EXPR-21, `x in c`, is agreed.
+EXPR-34, `x is S`, is agreed.
 EXPR-33, a set and a dictionary written with connections as the calls of
 `make_set_` and `make_dict_`, is agreed.
 EXPR-22, the code of a set's duplicate member, is proposed. EXPR-23,
@@ -27,7 +28,8 @@ equality_expr = comparison_expr,
                 { ( "==" | "!=" ), [ operator_configuration ], comparison_expr } ;
 comparison_expr = additive_expr,
                   { ( "<" | "<=" | ">" | ">=" | "<=>" | "in" ),
-                    [ operator_configuration ], additive_expr } ;
+                    [ operator_configuration ], additive_expr
+                  | "is", type } ;
 additive_expr = multiplicative_expr,
                 { ( "+" | "-" ), [ operator_configuration ], multiplicative_expr } ;
 multiplicative_expr = unary_expr,
@@ -642,9 +644,9 @@ argument for a parameter that takes a function (SVC-3a).
 
   The core [numeric contract](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md)
   owns default and configured numeric behavior, including full
-  comparison. Harness comparison, null presence checks, and constraint
-  predicates have their own language rules; token shape alone does not
-  make them extensible candidate calls.
+  comparison. Harness comparison, null presence checks, `x is S`
+  (EXPR-34), and constraint predicates have their own language rules;
+  token shape alone does not make them extensible candidate calls.
 - **EXPR-20.** Boolean forms `&&`, `||`, and `!` bind `and_`, `or_`, and
   `not_` respectively (EXPR-19). A chain of three or more operands joined by `&&` alone,
   with no parentheses among them, is one call of `all_` over its operands
@@ -722,6 +724,189 @@ argument for a parameter that takes a function (SVC-3a).
   which no candidate takes (`operator.no_candidate`); and, after the
   line `let found = day`, a line `in closed`, which begins a statement
   (LEX-5) and is none. Conformance planned.
+- **EXPR-34.** `x is S` asks whether the value that `x` holds is an S: a
+  value of the type S, or of a struct that inherits from it. `T is S`
+  asks the same of a type, which is a type parameter, a struct's name
+  with its generic arguments, or a pack's member, `Ps[k]` (GEN-17). Each
+  is a `bool`.
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.is_test
+
+  abstract struct Shape { name: str }
+
+  abstract struct Flat : Shape { sides: i64 }
+
+  struct Round : Shape { radius: f64 }
+
+  struct Square : Flat { side: f64 }
+
+  const fn area(shape: Shape) -> f64 {
+      if shape is Round { return 3.0 * shape.radius * shape.radius }
+      if shape is Square { return shape.side * shape.side }
+      return 0.0
+  }
+
+  const fn large(shape: Shape?) -> bool => shape is Round && shape.radius > 1.0
+
+  const fn radius(shape: Shape) -> f64 {
+      if !(shape is Round) { return 0.0 }
+      return shape.radius
+  }
+
+  const fn sides(shape: Shape) -> i64 {
+      if !(shape is Flat) { return 0 }
+      var extra = 0
+      if shape is Square { if shape.side > 2.0 { extra = 1 } }
+      return shape.sides + extra
+  }
+
+  const fn only<S>(shape: Shape) -> S? requires S is Shape {
+      if shape is S { return shape }
+      return null
+  }
+
+  const fn size_of<T>(x: T) -> f64 {
+      if T is Round { return x.radius }
+      if T is Square { return x.side }
+      return 0.0
+  }
+
+  const fn title<T>(x: T) -> str requires T is Shape => x.name
+
+  const fn shown<T>(x: T) -> str {
+      if T is Shape { return title(x) }
+      return ""
+  }
+
+  fn rounds(shape: atomic<Shape>) -> bool => shape is Round
+
+  fn radii(shape: atomic<Shape>) -> f64 {
+      when {
+          if shape is Round { return shape.radius }
+      }
+  }
+
+  const fn counted(n: i64) -> bool {
+      # expect-error(type, "type.mismatch")
+      return n is Shape
+  }
+
+  const fn unproved(shape: Shape) -> f64 {
+      if shape is Flat { return 0.0 }
+      # expect-error(name, "member.unknown")
+      return shape.radius
+  }
+
+  fn entry_radius(shapes: list<Shape, 2>) -> f64 {
+      when all_valid(shapes[0]) {
+          let entry = shapes[0]
+          if entry is Round {
+              # expect-error(name, "member.unknown")
+              return entry.radius
+          }
+      }
+  }
+
+  test is_test {
+      let round = Round(name: "a", radius: 2.0)
+      let square = Square(name: "b", sides: 4, side: 3.0)
+      let shapes: list<Shape> = [round, square]
+      assert area(round) == 12.0
+      assert area(shapes[1]) == 9.0
+      assert large(round)
+      assert !large(null)
+      assert radius(square) == 0.0
+      assert sides(square) == 5
+      assert sides(round) == 0
+      assert only<Round>(round) != null
+      assert only<Flat>(round) == null
+      assert size_of(square) == 3.0
+      assert size_of(7) == 0.0
+      assert shown(round) == "a"
+      assert shown(7) == ""
+      assert eval rounds(shape: [round, square]) == [true, false]
+      assert eval radii(shape: [square, round]) == [_, 2.0]
+  }
+  ```
+
+  In `area` each branch reads a field that a `Shape` has not. `large`
+  is false for a null, and its right operand runs only where `shape` is
+  a `Round`. In `radius` the first `if` returns for every other shape,
+  so what follows has a `Round`. In `sides` a path through the test for
+  a `Square` meets one without it, and `shape` is a `Flat` on both.
+  `only` gives a shape back as the struct that its caller names.
+  `size_of` composes one branch in each instance, and none for an `i64`.
+  `shown` states no `requires`: whether `title` takes its `x` is judged
+  in the instance (condition 6). With `requires T is Round` on `title`,
+  `shown` is still accepted, and `shown(square)` rejects at that call
+  (`requires.unmet`). `rounds`, a graph, gives a connection of `bool`;
+  `radii`, a node, reads the radius of each round. No `i64` is a
+  `Shape`, so `counted` rejects. In `unproved` a `Shape` that is no `Flat`
+  may still be no `Round`. In `entry_radius` the `let` holds a child of
+  an input, so the test proves no `Round` (condition 5); with
+  `let entry: Shape = shapes[0]` it does.
+
+  1. **Of a value.** The test holds where `x` holds a value and the type
+     of that value is S or inherits from S, as GEN-3e has it of types. A
+     place of an abstract struct's type holds a value of a concrete one,
+     and that one decides: a `Round` given as a `Shape`, in an argument,
+     a field or an entry, is still a `Round`. A value of any other type
+     has the type of its place. A null is no S.
+  2. The test requires the value of `x` (ERR-14, TIME-1) and takes it as
+     it is: neither a nullable (ERR-12) nor a result (ERR-15) is read
+     for it.
+  3. **One that can never hold** rejects (`type.mismatch`). V is the
+     type of the value that `x` gives there, its `?` aside: `Shape`, of a
+     `Shape?` and of an `atomic<Shape>`. The test is admitted where V is S
+     or inherits from it, where S inherits from V, and where both are
+     abstract structs, as one struct may inherit from the two. So
+     `shape is Round?` rejects, and `r is Round` of a
+     `result<Round, error>`. Where V or S names a generic parameter
+     nothing rejects, and in an instance in which it can never hold the
+     test is false.
+  4. **What it proves.** An immutable binding, a parameter, a `let` or an
+     iteration binding, tested by its name, is an S where the test
+     holds. Its fields are those of S there, and it is given there as an
+     S. That is so where S is V or inherits from V; of an S that is a
+     type parameter the `requires` states that, as in `only` (GEN-3e). A
+     test for any other S leaves the binding the type it had. The proof
+     is followed along paths as ERR-3 follows a tag. Where paths meet,
+     the binding is after them the struct that one of them has proved and
+     each other has proved too, as that struct or as one that inherits
+     from it. Where there is none, as for a `Round` and a `Square`, it
+     has the type it had before they parted. Where the test does not
+     hold it proves nothing.
+
+     Whatever S is, a test that holds proves a nullable binding not
+     null, where a null test proves that (ERR-12), and that proof is
+     followed on its own.
+  5. It proves no struct of these.
+
+     - A binding whose type is a type parameter. Under
+       `requires T is Shape`, `let shape: Shape = x` gives one whose
+       test does
+     - An endpoint of a type with children (TIME-9): an input, `out`, a
+       child of either, or a `let` that holds one (ERR-14). Its children
+       are those its declared type gives it. `let held: Shape = shape`
+       reads it whole
+     - A connection in composition, where the test is an ordinary lifted
+       call (FN-6) and gives a connection of `bool`
+
+  6. **Of a type.** Where the left side names a type, the test is
+     GEN-3e's `T is S`, and a compile-time `bool`. An `if` on it
+     composes the branch it selects, and that branch alone is checked,
+     for the type the instance has (CTRL-16), what it calls included
+     (GEN-7j). What follows the `if` is checked for every type.
+  7. **The form.** It stands at the tier of a comparison (EXPR-1). S is a
+     type written with its generic arguments, `x is Base<i64>`, and may
+     name a generic parameter. The test is the language's own: it names
+     no identity, takes no option, and a program adds no candidate for
+     it. It has no negated form: `!(x is S)`.
+
+  Conformance planned.
 - **EXPR-22.** Proposed: two entries that make a set and are the same
   constant reject with the code `set.duplicate_member` (EXPR-9).
 - **EXPR-23.** Proposed: of a compound assignment whose place has `out`
