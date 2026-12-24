@@ -48,7 +48,7 @@ first uses it.
 | Admit | A candidate admits a call where it passes A1 to A6 | GEN-5 |
 | Outrank | At a rank step, R1 to R8, the candidate the step prefers outranks the other, which is discarded | GEN-5 |
 | Requested output | The result type a call asks for, where it asks for one: what the generic arguments it writes say of the result, `parsed<i64>("a")`, then what its place expects of it. For an operator given as a function, the function type's result | GEN-2, GEN-8, FN-17 |
-| Option | What a call gives by name beyond the operator's parameters: a generic value parameter, which can select among candidates, or a parameter a candidate declares of its own, in its braces or in its parentheses. The call writes it in braces after the callee or after a symbol, `opt{fast: true}(1)`, `a /{zero: .ieee} b`, or, but for one declared in braces, as a named argument, `ratio(a, b, zero: .error)` | GEN-6, GEN-8, FN-18, EXPR-10, EXPR-14 |
+| Option | What a call gives by name beyond the operator's parameters: a generic value parameter, which can select among candidates, or a parameter a candidate declares of its own, in its braces or in its parentheses. The call writes it in braces after the callee or after a symbol, `opt{fast: true}(1)`, `a /{zero: .ieee} b`, or, but for one declared in braces, as a named argument, `ratio(a, b, zero: .error)`. A named operator requirement writes one in its braces alone | GEN-6, GEN-8, GEN-16, FN-18, EXPR-10, EXPR-14 |
 | Condition | A `requires` clause, or a term of one: an operator's, a candidate's, a function's or a struct's | GEN-3 |
 | Widened | Of an argument taken as a wider type than its own: a T as `T?`, a delta as the delta of the nullable, a tuple of its positions' deltas as the tuple's delta, a struct as one it inherits from, any value as `any` | TYPE-14, TYPE-16, TYPE-3, TYPE-8 |
 | Read | Of an ordinary `T?` given where a T is expected, or an ordinary `result<T, error>` given where a T or a `T?` is: its value is taken. A null fails the read; a failure is raised or, as a `T?`, is null. R1 counts with the reads a connection of `result<T, error>` or `result<T?, error>` given as a `T?`, though no payload is read where the graph is built | ERR-12, ERR-15 |
@@ -60,7 +60,7 @@ first uses it.
 | Instance | A generic declaration with the generic arguments a call gives it: `less(1, 2)` makes the instance of `less` whose `T` is `i64` | GEN-7, GEN-13 |
 | Membership | A term of a `requires` written with `in`: what stands on its left is one of what its right lists or names. The right lists types, `T in {i64, f64}`, or values, `M in {.fast, .slow}`, or names a category, `T in struct`. The left is a parameter, the type of a value parameter, `type(N)`, or another type or constant the `requires` may write | GEN-3, GEN-10, GEN-13 |
 | Constraint predicate | A term of a `requires` written as a call that tests what is known where the program is compiled, as `associative(f)` tests a law of the function given. One may also be the default of a generic value parameter of type `bool`, `<const associative: bool = associative(f)>` | GEN-16, GEN-18 |
-| Named operator requirement | A term of a `requires` that names an operator and types, with a result, `kind_of(U) -> i64`, or without: one most-specific value candidate of the operator takes those types. The types and the result are taken as written, with no `T?` and no `result` read. An argument may state `var` or `const`, `iadd_(var T, T)`, and the candidate then marks it so | GEN-16 |
+| Named operator requirement | A term of a `requires` that names an operator and types, with a result, `kind_of(U) -> i64`, or without: one most-specific candidate of the operator takes those types, of the candidates that the declaration could call. It may name options in braces, `add_{invalid: .identity}(T, T) -> T`. The types and the result are taken as written, with no `T?` and no `result` read. An argument may state `var` or `const`, `iadd_(var T, T)`, and the candidate then marks it so | GEN-16 |
 | Pass | One turn of a loop that is unrolled, a statement or a loop form: its body, or its expression, is taken once for each key, field, element or number the loop is over | CTRL-7, CTRL-12, CTRL-15, CTRL-16, EXPR-17, FN-19 |
 | Expansion | `...Ts` written among type arguments, `Pair<...Ts>`: it stands for as many arguments as the pack holds | GEN-10 |
 | Configuration parameter | A parameter a declaration writes in braces between its name and its parameters, `rounded{places: i64 = 2}(value: f64)`. A call gives it only by name and only in braces, after the callee, `rounded{places: 3}(x)`, or after a symbol; it may leave out one that has a default | FN-18, EXPR-10 |
@@ -88,9 +88,11 @@ constraint_relation = constraint_operand, ( "==" | "!=" | "in" | "is" ), constra
 constraint_operand = type | additive_expr | constraint_set | type_category ;
 type_category = "struct" | "abstract", "struct" | "enum" ;
 constraint_set = "{", constraint_operand, { ",", constraint_operand }, [ "," ], "}" ;
-constraint_call = ( IDENTIFIER | qualified_name ), "(",
+constraint_call = ( IDENTIFIER | qualified_name ), [ constraint_options ], "(",
                   [ constraint_argument, { ",", constraint_argument } ], ")",
                   [ "->", type ] ;
+constraint_options = "{", constraint_option, { ",", constraint_option }, [ "," ], "}" ;
+constraint_option = member_name, ":", ( type | additive_expr ) ;
 constraint_argument = [ "var" | "const" ], constraint_operand ;
 operator_decl = [ "export" ], "operator", callable_name, [ generic_parameters ],
                 [ configuration_parameters ], function_signature,
@@ -108,6 +110,10 @@ Constraint semantic forms disambiguate type equality, constant equality, and
 operator signatures. This is a restricted compile-time language.
 Unparenthesized relations and Boolean connectives belong to the constraint
 expression; group a constant expression that uses them as operand data.
+A `{` after a name in a `requires` opens `constraint_options` only where a
+`(` directly follows its `}` (LEX-27), as in `eq_{abs: f64}(T, T)`. Any
+other opens what follows the `requires`: the body, in
+`requires stable { return 1 }`.
 
 ## Rules
 
@@ -3932,7 +3938,7 @@ expression; group a constant expression that uses them as operand data.
      is given: the entries D1 to D4.
   2. Each instance, the declaration with the generic arguments a call
      gives (GEN-13), is judged for what those arguments decide, and for
-     that alone: the entries I1 to I12.
+     that alone: the entries I1 to I13.
   3. Both lists are closed for a body: each thing judged of it is judged
      in one of the two places.
   4. What is no body is judged by its own rule and is no entry here: a
@@ -3955,7 +3961,7 @@ expression; group a constant expression that uses them as operand data.
   | --- | --- | --- | --- |
   | D1 | The body under every rule of the language, each [generic parameter](#terms) standing for what the `requires` says of it | The code the rule gives | GEN-7a |
   | D2 | A use of an operator whose candidate a call of the declaration decides (GEN-5) | `operator.no_candidate` | GEN-7b |
-  | D3 | A call of a function, or an application of a struct, that has a `requires` of its own | `requires.unmet` | GEN-7c |
+  | D3 | A call of a function, or an application of a struct, that has a `requires` of its own, but for what that `requires` asks of an operator | `requires.unmet` | GEN-7c |
   | D4 | A conversion or a function-type match under a [membership](#terms): every listed type admits it (GEN-3). A conversion of a T to S under `T is S` (GEN-3e) | `type.mismatch` | GEN-7d |
 
   In each instance:
@@ -3974,6 +3980,7 @@ expression; group a constant expression that uses them as operand data.
   | I10 | An application of a generic struct in which an argument is an [expansion](#terms) of a type pack (GEN-10) | `generic.argument_count` | GEN-7n |
   | I11 | A type parameter that the instance binds to `signal`, with `?` or without (TYPE-12, TYPE-14) | `signal.position` | GEN-7o |
   | I12 | The admission of a value required of an input that the declaration cannot ask `all_valid` of (TIME-1, TIME-9, ERR-14) | `payload.unguarded` | GEN-7q |
+  | I13 | What the `requires` of a function the body calls, or of a struct it applies, asks of an operator (GEN-16) | `requires.unmet` | GEN-7r |
 
   GEN-7a. **The body where it is declared (D1).** Where it is declared a
   body is checked as any body is, with each generic parameter an
@@ -4095,6 +4102,26 @@ expression; group a constant expression that uses them as operand data.
   3. An operator called in a pass of I6 is still one the requirements
      make known. In a branch that a test of a type selects in an
      instance, D2 judges none (GEN-7j, condition 2).
+  4. A requirement states a use of the operator it names where the use
+     gives arguments of the types it gives, as GEN-16c takes them, and
+     asks for no other result than the one it writes. Where the body is
+     declared, the use then has the type of that result: under
+     `requires add_(T, T) -> T`, the `x` of `let x = a + b` is a T. A
+     requirement that writes no result says nothing of the type. In each
+     instance the use has the type that the selected candidate gives
+     (GEN-7g).
+  5. It states the use whatever options either of them names. So a use
+     may give an option that the requirement leaves out, if some
+     candidate of the operator, temporal or value, declares that option
+     (`argument.unknown` where none does). The compiler warns of such a
+     use (GEN-16i), and each instance selects its candidate with the
+     options given (GEN-7e): a type that has none rejects.
+  6. Condition 5 is of a use in the body. What a candidate's own
+     `requires` asks of an operator is known to hold only from a
+     requirement that names the same options, each with the same type or
+     constant. One that a graph states makes it known of a candidate
+     that is a node or a value function too, though that one asks for a
+     value candidate (GEN-16b): each instance judges it (GEN-7e).
 
   Accepted illustration and deliberate rejections, complete module:
 
@@ -4129,13 +4156,54 @@ expression; group a constant expression that uses them as operand data.
   takes every `T`; so does `bare_wrap`, as the two candidates of
   `kind_of` between them take every `U` and neither takes every one.
 
+  Accepted illustration and deliberate rejections of condition 5,
+  complete module:
+
+  ```hgl
+  module examples.generic_operator_option
+
+  const fn near<T>(a: T, b: T) -> bool requires eq_{abs: f64}(T, T) -> bool => a =={abs: 0.1} b
+
+  # accepted, with the warning `requires.incomplete` at the `==`
+  const fn loose<T>(a: T, b: T) -> bool requires eq_(T, T) -> bool => a =={abs: 0.1} b
+
+  const fn misspelt<T>(a: T, b: T) -> bool requires eq_(T, T) -> bool {
+      # expect-error(name, "argument.unknown")
+      return a =={abz: 0.1} b
+  }
+
+  const fn near_text() -> bool {
+      # expect-error(constraint, "requires.unmet")
+      return near("a", "b")
+  }
+
+  const fn loose_text() -> bool {
+      # expect-error(operator, "operator.no_candidate")
+      return loose("a", "b")
+  }
+
+  test option {
+      assert near(1.0, 1.05)
+      assert loose(1.0, 1.05)
+  }
+  ```
+
+  `near` states the `==` that its body uses, `abs` included. `loose`
+  leaves `abs` out: it is accepted, with a warning. A `str` has an `==`
+  and none that takes `abs`. So `near("a", "b")` rejects for the
+  `requires` of `near`, and `loose("a", "b")` for the `==` in the body
+  of `loose`. No candidate of `==` declares an `abz`. Conformance
+  planned.
+
   GEN-7c. **A `requires` of what the body calls (D3).** Where the body
   calls a function, or applies a struct, that has a `requires` of its
-  own, the caller states enough to satisfy the callee.
+  own, the caller states enough to satisfy the callee, but for the
+  operators that the callee asks for.
 
   1. D3 judges a call of a function, or an application of a struct, that
      has a `requires` of its own: the body's stated requirements make
-     that `requires` known to hold for what the call gives, a type, the
+     that `requires` known to hold, but for the conjuncts of
+     condition 6, for what the call gives, a type, the
      type of a value parameter (GEN-13), the value of one or a constant
      worked out from it, a law of a function the body's own parameter
      holds (GEN-18), and the entries of a pack that the call gives on
@@ -4156,7 +4224,7 @@ expression; group a constant expression that uses them as operand data.
      condition 1), D3 leaves some conditions of that `requires` to the
      passes, where GEN-7j, condition 4, judges them: each that names a
      generic parameter whose argument the loop's name decides. D3 judges
-     every other one.
+     every other one, but for those of condition 6.
 
      - The name is one that is a constant in each pass (CTRL-16). It
        decides an argument that is the name itself, a constant worked
@@ -4167,6 +4235,19 @@ expression; group a constant expression that uses them as operand data.
        states what is asked of those (GEN-10h, GEN-17b)
      - The conditions are those that `&&` joins at the top of the
        `requires`, each taken whole: `K == "a" || T == i64` is one
+  6. A conjunct is one of the terms that `&&` joins, or the whole
+     `requires` where none does. D3 leaves a conjunct of the callee's to
+     I13 (GEN-7r) where it holds a
+     [named operator requirement](#terms), alone, in an `each`, under a
+     `!` or beside an `||`, and names what the caller's generic
+     parameters decide. One that condition 5 leaves to the passes is
+     judged there. The operator is the callee's to use, and the
+     callee may come to use another. Where the body is declared, such a
+     conjunct chooses no binding: where it would decide between two that
+     the callee's `requires` offers (GEN-3c, condition 3), the generic
+     is left unresolved (`generic.unresolved`), and the call writes it.
+  7. A call of an operator is none of D3's. It is a use of the body's
+     own, and D2 judges it (GEN-7b).
 
   Accepted illustration and deliberate rejections, complete module:
 
@@ -4189,6 +4270,10 @@ expression; group a constant expression that uses them as operand data.
   # expect-error(constraint, "requires.unmet")
   const fn bare_outer<const Y: f64>(v: f64) -> f64 => one_only<Y>(v)
 
+  const fn total<T>(a: T, b: T) -> T requires add_(T, T) -> T => a + b
+
+  const fn twice<T>(a: T) -> T => total(a, a)
+
   const fn add(a: i64, b: i64) -> i64 => a + b
 
   const fn need<R, ...Ps, ...As>(f: const fn(...{Ps}) -> R, args: ...{As for f}) -> R
@@ -4204,6 +4289,7 @@ expression; group a constant expression that uses them as operand data.
       assert relay(1) == 1
       assert narrow(2) == 2
       assert outer<1.0>(2.5) == 2.5
+      assert twice(2) == 4
       assert given_on(add, 2, 3) == 5
   }
   ```
@@ -4211,6 +4297,8 @@ expression; group a constant expression that uses them as operand data.
   `relay` and `narrow` state enough for `bounded`, and `outer` for
   `one_only`. `bare_relay` rejects where it is declared, though each
   call may give an `i64`, and `bare_outer` though each may give 1.0.
+  `twice` states nothing of the `+` that `total` asks for, and is
+  accepted (condition 6).
   `given_on` gives `f` and its whole pack on, so the packs of `need`
   are its own, and it states the `each` that `need` requires.
   `bare_given_on` states nothing and rejects where it is declared,
@@ -4542,8 +4630,8 @@ expression; group a constant expression that uses them as operand data.
      same branch written with the instance's types and values.
   3. The pack given to a call (FN-19): the parameter each entry is
      bound to, and whether it fits. A `requires` of the callee is D3's
-     (GEN-7c), but for what condition 4 judges and in a branch of
-     condition 2 that a test of a type selects.
+     and I13's (GEN-7c, GEN-7r), but for what condition 4 judges and in
+     a branch of condition 2 that a test of a type selects.
   4. Each condition of a `requires` that D3 leaves to the passes
      (GEN-7c, condition 5). It is judged in each pass, as in the same
      call or application written with the value the name has there and
@@ -4727,8 +4815,8 @@ expression; group a constant expression that uses them as operand data.
      parameter, `type(x)` of an `x: T`, is such a constant too
      (TYPE-18).
   4. The `requires` of what the body calls or applies is not among them:
-     D3 judges it, the value of a constant included, or I6 does, in a
-     branch that a test of a type selects in an instance (GEN-7j,
+     D3 and I13 judge it, the value of a constant included, or I6 does,
+     in a branch that a test of a type selects in an instance (GEN-7j,
      condition 2) and for what it asks of a loop's name (GEN-7j,
      condition 4).
 
@@ -4924,7 +5012,7 @@ expression; group a constant expression that uses them as operand data.
   is reported at the call, written outside every generic body, that led
   to that instance, since the declaration itself is sound.
 
-  1. An instance in which an entry of I1 to I6 or I8 to I12 does not
+  1. An instance in which an entry of I1 to I6 or I8 to I13 does not
      hold rejects at the call that makes the instance, with the code its
      entry gives.
   2. The report names the instance and what in the body does not hold:
@@ -5070,6 +5158,72 @@ expression; group a constant expression that uses them as operand data.
 
   With `when valid(a)` it rejects where it is declared
   (`payload.unguarded`), with no call.
+
+  GEN-7r. **The operators a called function asks for (I13).** What a
+  function's `requires` asks of an operator lies between that function
+  and the types it is given. A caller states none of it (GEN-7c), so it
+  is judged where the types are known.
+
+  1. I13 judges each conjunct that D3 leaves to it (GEN-7c,
+     condition 6): the instance rejects where the conjunct does not hold
+     of what the call gives, as the same call written with the
+     instance's types and values does (`requires.unmet`). A call in a
+     pass or a branch of GEN-7j is judged where the instance composes
+     it, and not otherwise (CTRL-16).
+  2. The report names the function called and the requirement that does
+     not hold, beside the instances that led there (GEN-7p).
+  3. A struct applied in the signature of a declaration, `-> Box<T>`, or
+     in a generic struct, as the type of a field or as a parent, is
+     judged so too: what the applied struct's `requires` asks of an
+     operator is stated by no declaration that applies it, and rejects
+     at the call, or at the application, that gives the types.
+  4. A law of a function that the body's own parameter holds is, in such
+     a conjunct too, what the body's `requires` states of it (GEN-18b).
+  5. So what a call must meet is built from the `requires` of the
+     functions called, at any depth, and is written nowhere. It takes no
+     part in selection: a candidate whose body calls `total`, and that
+     states nothing, is selected for a `bool` too, and that call
+     rejects. One that leaves such a type to another candidate states
+     `add_(T, T) -> T` itself (GEN-5, A6).
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.generic_callee_operator
+
+  const fn total<T>(a: T, b: T) -> T requires add_(T, T) -> T => a + b
+
+  const fn twice<T>(a: T) -> T => total(a, a)
+
+  const fn four_times<T>(a: T) -> T => twice(twice(a))
+
+  operator doubled<T>(a: T) -> T
+
+  impl const fn doubled<T>(a: T) -> T requires add_(T, T) -> T => a + a
+
+  const fn stated<T>(a: T) -> T requires doubled(T) -> T => doubled(a)
+
+  # expect-error(operator, "operator.no_candidate")
+  const fn unstated<T>(a: T) -> T => doubled(a)
+
+  test operator_of_the_callee {
+      assert twice(2) == 4
+      assert four_times(1.5) == 6.0
+      assert stated(2) == 4
+  }
+
+  test no_such_operator {
+      # expect-error(constraint, "requires.unmet")
+      assert four_times(true)
+  }
+  ```
+
+  `twice` and `four_times` call functions alone, and state nothing.
+  `four_times(true)` rejects: a `bool` has no `+`, which `total` asks
+  for, and the report names `four_times`, `twice`, `total` and
+  `add_(T, T) -> T`. `doubled` is an operator, so a body that calls it
+  uses it and states it, as `stated` does. `unstated` rejects where it
+  is declared (GEN-7b). Conformance planned.
 - **GEN-8.** A call may write [generic arguments](#terms) of its callee
   itself, where GEN-2 would otherwise resolve them: types and values
   after the name, `count<i64>(3)` and `window<f64, 5>(x)`, or a generic
@@ -7206,25 +7360,30 @@ expression; group a constant expression that uses them as operand data.
 
   1. A term written as a call is a constraint predicate or a named
      operator requirement (GEN-16a).
-  2. A named operator requirement holds where one most-specific value
-     candidate of the operator takes the types it gives, and gives the
-     result where one is written (GEN-16b, GEN-16c).
+  2. A named operator requirement holds where one most-specific
+     candidate of the operator, of those that the declaration could
+     call, takes the types and the [options](#terms) it gives, and gives
+     the result where one is written (GEN-16b, GEN-16c, GEN-16h).
   3. A term that does not hold may make its `requires` not hold. A call
      of a function, or an application of a struct, whose `requires` does
      not hold rejects (`requires.unmet`, GEN-3). A candidate whose
      `requires` does not hold is not [admitted](#terms) (GEN-5, A6), and
      a call of its operator left with no candidate rejects
      (`operator.no_candidate`).
+  4. A `requires` states what the body of its own declaration uses. The
+     compiler warns where the two differ (GEN-16i).
 
   | Of a constraint call | Rejects | Detail |
   | --- | --- | --- |
   | Its form, and what it is given: types | `requirement.operand`, where it is written | GEN-16a |
-  | What it is tested against: [value candidates](#terms) | | GEN-16b |
+  | What it is tested against: the candidates that its declaration could call | | GEN-16b |
   | Its types and its result: taken as written, [widened](#terms), never [read](#terms) | | GEN-16c |
   | A test that comes back to a candidate it is testing | `operator.no_candidate`, for a call left with no candidate | GEN-16d |
   | The same with a negation on the way | Proposed code, GEN-24, where the answer needs the repeat | GEN-16e |
   | The same where a requirement on the way holds only with the candidate left out | Proposed code, GEN-24, where the answer needs that requirement | GEN-16f |
   | A modifier, `var` or `const`, before a type | | GEN-16g |
+  | The options it names, in braces | `argument.unknown`, `argument.duplicate`, `requirement.operand` | GEN-16h |
+  | What the body uses beside it | Warnings: `requires.incomplete`, `requires.unused`, `requires.excluded` | GEN-16i |
 
   GEN-16a. **A predicate or a requirement.** A term of a `requires`
   written as a call is one of two things, and what it names says which:
@@ -7235,12 +7394,14 @@ expression; group a constant expression that uses them as operand data.
      from the referenced declaration or intrinsic: a constraint
      predicate tests compile-time data; a named operator requirement
      tests callability with the supplied types.
-  2. A result arrow constrains that operator's result type and is not
-     admitted on a predicate call.
+  2. A result arrow constrains that operator's result type, and options
+     in braces name what the operator is given beside the types
+     (GEN-16h). Neither is admitted on a predicate call.
   3. This grants no arbitrary function calls.
   4. What a named operator requirement is given are types: an argument
      that is a value, `leaf(7)`, or a set, `leaf({i64, str})`, rejects
-     where the requirement is written (`requirement.operand`).
+     where the requirement is written (`requirement.operand`). What its
+     options are given, GEN-16h says.
 
   Accepted illustration and deliberate rejection, complete module:
 
@@ -7277,26 +7438,46 @@ expression; group a constant expression that uses them as operand data.
   argument is a value, rejects where it is written
   (`requirement.operand`).
 
-  GEN-16b. **Tested against value candidates.** A requirement asks for
-  an operation on values, so only the operator's value candidates can
-  answer it, whatever declares the requirement.
+  GEN-16b. **Tested against what the declaration could call.** A
+  requirement asks for an operation that the body may use, so the
+  candidates that answer it are those a call in that body selects among
+  (GEN-5a).
 
-  1. A requirement names a value operation, whatever declares it: it is
-     tested against the operator's value candidates, and holds where one
-     most-specific value candidate takes the types supplied (GEN-5).
-  2. So what a graph requires is what a node or a value function it
-     calls may require.
-  3. A requirement of `setitem_` or `setattr_` so says nothing of a
-     [temporal candidate](#terms): an assignment into a
-     [connection](#terms) in a generic graph is admitted under it where
-     it is declared (GEN-7, D2), and each [instance](#terms) rejects
-     where its type has no temporal candidate (GEN-7, I1; GEN-21,
-     `operator.no_candidate`).
+  1. A requirement in the `requires` of a graph is tested against the
+     operator's [temporal candidates](#terms) and its value candidates.
+     A candidate that is a graph, and an adaptor written with a body,
+     are graphs here.
+  2. One in the `requires` of a node, of a value function or of a value
+     candidate is tested against the value candidates alone, and so is
+     one in the `requires` of a declaration that has no HGL body: an
+     operator, a struct, a service or a native declaration.
+  3. It holds where one most-specific candidate of those takes the types
+     supplied (GEN-5). In a graph a temporal candidate outranks a value
+     candidate for the same types, as for a call with a temporal
+     argument (GEN-5o). A requirement gives no connection, so a `var`
+     mark drops no value candidate (GEN-5b).
+  4. So a graph may state what a node or a value function that it calls
+     may not: core's candidates of `+{invalid: .identity}` are temporal,
+     and `add_{invalid: .identity}(T, T) -> T` holds in a value function
+     only for a type whose program declares a value candidate with that
+     option.
+  5. In a graph a requirement does not say which kind of candidate
+     answers it. A use that takes one kind alone is admitted under it
+     where the graph is declared (GEN-7, D2), and each
+     [instance](#terms) rejects where its type has none of that kind
+     (GEN-7, I1; `operator.no_candidate`):
 
-  Accepted illustration and deliberate rejection, complete module:
+     - An assignment into a [connection](#terms), by `setitem_` or
+       `setattr_`, takes a temporal candidate (GEN-21).
+     - A call in an anonymous value function takes a value candidate.
+     - A call of an operator whose candidate is a node or a value
+       function, and requires the same operator, needs a value candidate
+       of it (condition 2).
+
+  Accepted illustration and deliberate rejections, complete module:
 
   ```hgl
-  module examples.requirement_value_candidates
+  module examples.requirement_callable
 
   operator tick<V>(value: V) -> V
 
@@ -7310,23 +7491,57 @@ expression; group a constant expression that uses them as operand data.
 
   impl fn pass<T>(a: T) -> T requires tick(T) -> T => tick(a)
 
-  fn reals(x: f64) -> f64 => pass(x)
+  operator hold<T>(a: T) -> T
 
-  fn wholes(n: i64) -> i64 {
-      # expect-error(operator, "operator.no_candidate")
-      return pass(n)
+  impl fn hold<T>(a: T) -> T requires tick(T) -> T {
+      when { return tick(a) }
   }
 
-  test value_candidate {
+  const fn computed<T>(a: T) -> T requires tick(T) -> T => tick(a)
+
+  fn reals(x: f64) -> f64 => pass(x)
+
+  fn wholes(n: i64) -> i64 => pass(n)
+
+  fn held(x: f64) -> f64 => hold(x)
+
+  fn passed_on<T>(a: T) -> T requires tick(T) -> T => hold(a)
+
+  fn passed_real(x: f64) -> f64 => passed_on(x)
+
+  fn passed_whole(n: i64) -> i64 {
+      # expect-error(operator, "operator.no_candidate")
+      return passed_on(n)
+  }
+
+  fn held_whole(n: i64) -> i64 {
+      # expect-error(operator, "operator.no_candidate")
+      return hold(n)
+  }
+
+  fn computed_whole(n: i64) -> i64 {
+      # expect-error(constraint, "requires.unmet")
+      return computed(n)
+  }
+
+  test callable {
       assert eval reals(x: [1.5]) == [1.5]
+      assert eval wholes(n: [1]) == [1]
+      assert eval held(x: [1.5]) == [1.5]
+      assert eval passed_real(x: [1.5]) == [1.5]
   }
   ```
 
-  For an `f64`, `tick` has a value candidate: the requirement of `pass`
-  holds, and `pass(x)` is accepted. For an `i64` it has a temporal
-  candidate alone, which a call in [composition](#terms) may select and a
-  requirement is not tested against: the requirement does not hold, no
-  candidate of `pass` admits `pass(n)`, and it rejects.
+  `tick` has a value candidate for an `f64` and a temporal one for an
+  `i64`. `pass` is a graph, and may call either: its requirement holds
+  of both. The candidate of `hold` is a node and `computed` a value
+  function, and each may call the value candidate alone: of an `i64`
+  their requirements do not hold, so `hold(n)` has no candidate, and
+  `computed(n)` rejects. `passed_on` is a graph that gives its `a` to
+  `hold`. It is accepted where it is declared, with the warning
+  `requires.unused`, since it states `tick` and uses `hold` (GEN-16i).
+  Its instance for an `i64` rejects, as `hold(n)` does (condition 5).
+  Conformance planned.
 
   GEN-16c. **Types and result as written.** A call can
   read a `T?` or a `result`, and its place can give a result
@@ -7417,7 +7632,7 @@ expression; group a constant expression that uses them as operand data.
   1. Testing a requirement tests the `requires` of the candidates it is
      tested against, and so may come to a repeat: a candidate whose
      `requires` it is already testing, for a call or for a requirement,
-     with the same types.
+     with the same types and the same options.
   2. A candidate left out before its [conditions](#terms) are checked is
      no repeat, as one is that does not give the result asked for
      (GEN-5).
@@ -7610,6 +7825,197 @@ expression; group a constant expression that uses them as operand data.
   rejection, bounded fragment: `impl const fn bump(value: f64, by: f64)`,
   which leaves out the `var` its operator states (GEN-6; GEN-23,
   proposed: `impl.parameter`).
+
+  GEN-16h. **Options.** A requirement may name [options](#terms) of its
+  operator, in braces before its types. It then asks for a candidate
+  that takes the types with those options.
+
+  1. An option is written as in a call's braces (EXPR-10),
+     `add_{invalid: .identity}(T, T) -> T`, and never among the types.
+     One named twice rejects (`argument.duplicate`).
+  2. An option that the operator's candidates declare as a generic value
+     parameter (GEN-6e) is given a constant, which may name a generic
+     value parameter of the declaration: `paced{mode: M}(T) -> T`. Any
+     other is given a type, as the arguments are, and that type is taken
+     as theirs are (GEN-16c): `eq_{abs: f64}(T, T) -> bool`. A type
+     where a constant stands, or a constant where a type stands, rejects
+     at it (`requirement.operand`).
+  3. A candidate answers the requirement as it admits a call that gives
+     those options (GEN-6f): one that does not declare an option named
+     is no candidate, and an option not named takes the candidate's
+     default.
+  4. An option that no candidate of the operator declares, whichever
+     kind the candidate is, rejects where it is written
+     (`argument.unknown`).
+  5. A type may have an operation with an option and lack it without, or
+     the reverse. So `add_(T, T) -> T` and
+     `add_{invalid: .identity}(T, T) -> T` are two requirements, and
+     neither says that the other holds.
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.requirement_option
+
+  enum Mode { fast, slow }
+
+  operator paced<T>(value: T) -> T
+
+  impl const fn paced<const mode: Mode>(value: i64) -> i64 requires mode == .fast => value + 1
+
+  impl const fn paced<const mode: Mode>(value: i64) -> i64 requires mode == .slow => value + 2
+
+  const fn quick<T>(value: T) -> T
+      requires paced{mode: .fast}(T) -> T => paced{mode: .fast}(value)
+
+  const fn chosen<T, const M: Mode>(value: T) -> T
+      requires paced{mode: M}(T) -> T => paced{mode: M}(value)
+
+  fn total<T>(a: T, b: T) -> T
+      requires add_{invalid: .identity}(T, T) -> T => a +{invalid: .identity} b
+
+  fn whole_total(a: i64, b: i64) -> i64 => total(a, b)
+
+  const fn computed_total<T>(a: T, b: T) -> T
+      requires add_{invalid: .identity}(T, T) -> T => a +{invalid: .identity} b
+
+  # expect-error(name, "argument.unknown")
+  const fn misspelt<T>(value: T) -> T requires paced{mood: .fast}(T) -> T => value
+
+  # expect-error(constraint, "requirement.operand")
+  const fn kind_given<T>(value: T) -> T requires paced{mode: Mode}(T) -> T => value
+
+  test options {
+      assert quick(1) == 2
+      assert chosen(1, M: .slow) == 3
+      assert eval whole_total(a: [1, _], b: [_, 2]) == [1, 3]
+  }
+
+  test option_not_met {
+      # expect-error(constraint, "requires.unmet")
+      assert quick("a") == "a"
+  }
+
+  test nodes_alone {
+      # expect-error(constraint, "requires.unmet")
+      assert computed_total(1, 2) == 3
+  }
+  ```
+
+  `mode` is a generic value parameter, so it is given a constant, `.fast`
+  or `M`. Core's candidates of the `+` that `total` asks for are
+  temporal. `total` is a graph, and its requirement holds of an `i64`.
+  `computed_total` is a value function: it is accepted where it is
+  declared, and its requirement does not hold of an `i64` (GEN-16b,
+  condition 4). Conformance planned.
+
+  GEN-16i. **A `requires` that does not match its body.** A `requires`
+  states what the body itself uses, and all of it. One that leaves out
+  an option, that asks for an operator the body does not use, or that
+  lists a type which a function called there does not take for what it
+  requires of an operator, is accepted, and the compiler warns of it.
+
+  1. The body is the text of the declaration, the anonymous functions
+     written in it included. What a function that it calls uses, or the
+     candidate of an operator that it uses, is no use of the body's:
+     that function or candidate states it, and may come to use something
+     else (GEN-7c).
+  2. A use that a requirement states (GEN-7b), where none that states it
+     names the same options, each with the same type or constant, is a
+     warning
+     (`requires.incomplete`), at the use. The report gives the
+     requirement to write. There is no warning where something else in
+     the `requires` makes the use known with its options, as a
+     membership may, and none in a branch that a test of a type selects,
+     where a use needs no requirement (GEN-7j, condition 2).
+  3. A requirement that states no use in the body is a warning
+     (`requires.unused`), at the requirement. One under a `!`, beside an
+     `||` or in an `any` has none, and one in an `each` states a use for
+     each type that the `each` ranges over. Where the body needs the
+     requirement for a candidate of another operator that it calls
+     (GEN-7b, condition 6), the report gives the requirement to write in
+     its place, the one that states that call.
+  4. A requirement whose only fault is its options is reported once, at
+     the use. Where the body has the use both with the option and
+     without, and the `requires` states both, neither is reported.
+  5. A candidate has no `requires.unused`: its `requires` says which
+     calls select it (GEN-5, A6), whether its body uses the operator or
+     not. It has `requires.incomplete` and `requires.excluded` as a
+     function has. A declaration with no HGL body (GEN-16b, condition 2)
+     has none of the three.
+  6. A type or a value that a membership lists, and that every call
+     rejects for what a called function, or an applied struct, requires
+     of an operator, is a warning (`requires.excluded`), at that type or
+     value. The caller states nothing of what those ask, so the compiler
+     builds it from their `requires` (GEN-7r): it takes each conjunct
+     that I13 judges in the body, and in the body of each function
+     called there, at any depth within the bound of GEN-13. The report
+     names the function or the struct that states the conjunct, and the
+     requirement. The warning is given where all of these hold.
+
+     - The membership is of a parameter, `T in {i64, bool}` or
+       `M in {.fast, .slow}`, and is one that `&&` joins or the whole
+       `requires`
+     - What is listed names no generic parameter, as `list<U>` does, and
+       the rest of the `requires` does not rule it out (GEN-3b,
+       condition 5)
+     - The conjunct, with what the calls give, names no generic
+       parameter but the one listed, and no type that only an instance
+       gives (GEN-7g), and it does not hold of what is listed
+     - No call on the way is in a pass or a branch of GEN-7j, which an
+       instance may not compose
+  7. `@suppress_warning("requires.unused")` before a function
+     acknowledges the warning (ERR-10), as for one that only tests a
+     type.
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.requirement_matches_body
+
+  const fn total<T>(a: T, b: T) -> T requires add_(T, T) -> T => a + b
+
+  const fn twice<T>(a: T, b: T) -> T => total(a, b)
+
+  # the warning `requires.unused`, at `add_(T, T) -> T`
+  const fn repeated<T>(a: T, b: T) -> T requires add_(T, T) -> T => total(a, b)
+
+  # the warning `requires.incomplete`, at the `==`: write `requires eq_{abs: f64}(T, T) -> bool`
+  const fn near<T>(a: T, b: T) -> bool requires eq_(T, T) -> bool => a =={abs: 0.1} b
+
+  const fn listed<T>(a: T, b: T) -> bool requires T in {i64, f64} => a =={abs: 0.1} b
+
+  # the warning `requires.excluded`, at the `bool`
+  const fn either<T>(a: T) -> T requires T in {i64, bool} => twice(a, a)
+
+  @suppress_warning("requires.unused")
+  const fn has_sum<T>(value: T) -> bool requires add_(T, T) -> T => true
+
+  operator summed<T>(a: T, b: T) -> T
+
+  impl const fn summed<T>(a: T, b: T) -> T requires add_(T, T) -> T => total(a, b)
+
+  test matched {
+      assert twice(1, 2) == 3
+      assert repeated(1, 2) == 3
+      assert near(1.0, 1.05)
+      assert listed(1.0, 1.05)
+      assert either(2) == 4
+      assert has_sum(1)
+      assert summed(1, 2) == 3
+  }
+  ```
+
+  `total` states its `+`, and `twice`, which uses no operator, states
+  none. `repeated` states what `total` uses, and is warned of. So is
+  `near`, whose `requires` leaves out `abs`. In `listed` the membership
+  makes the `==` known with its option, and `summed` is a candidate:
+  neither is warned of. `either` lists a `bool` and calls `twice`, which
+  calls `total`, and a `bool` has no `+`. So `either(2)` gives 4, and the
+  compiler warns of the `bool`, the report naming `total` and
+  `add_(T, T) -> T`. Deliberate rejection, bounded fragment of that
+  module: `either(true)` rejects at that call (`requires.unmet`,
+  GEN-7r). Conformance planned.
 - **GEN-17.** A declaration that takes a function can read that
   function's parameters as a named pack, so that one declaration serves
   functions of any parameters. It reads their names and types where the
@@ -9985,6 +10391,7 @@ declarations of one row stand together.
 | I10 | `struct Pair<A, B> { fields: tuple<A, B> }`, and `check` and `flagged`, below | `check` is accepted where declared: a pack of two fits `Pair`. `check((1, 2))` is accepted. `check((1,))` rejects at that call (`generic.argument_count`), the report naming the instance and `Pair<...Ts>`. With `...Ts{3:*}`, `check` rejects where it is declared (`generic.argument_count`): no length it admits fits. `flagged` counts its `bool` with the pack: `flagged((1,))` is accepted, and `flagged((1, 2))`, whose list is three, rejects at that call (`generic.argument_count`), the report naming `Pair<bool, ...Ts>` |
 | I11 | `second_of`, below, with `bid` a connection of `f64` and `tick` a `signal` | `second_of` is accepted where declared, and so is `second_of(bid, bid)`. `second_of(tick, bid)` rejects at that call (`signal.position`), the report naming the instance and the entry `x`: `tuple<signal, f64>` is no type (EXPR-8) |
 | I12 | `twice` and `entire`, below, with `const fn double<V>(x: V) -> V => x`, `count` a connection of `i64` and `q` one of a struct `Quote` | `twice` is accepted where declared, and so is `twice(count)`. `twice(q)` rejects at that call (`payload.unguarded`), the report naming the instance and the read `double(a)`. With `when all_valid(a)`, `twice` rejects where it is declared (`endpoint.argument`). `entire` is judged where it is declared (D1), since its `requires` makes `S` a struct: it is accepted as written, and with `when valid(a)` it rejects there (`payload.unguarded`), with no call |
+| I13 | `const fn total<T>(a: T, b: T) -> T requires add_(T, T) -> T => a + b` and `const fn twice<T>(a: T) -> T => total(a, a)` | `twice` is accepted where declared, and so is `twice(2)`. `twice(true)` rejects at that call (`requires.unmet`), the report naming the instance, `total` and the requirement `add_(T, T) -> T` |
 
 ```hgl
 const fn pick<const K: i64>(v: i64) -> str {
@@ -11013,16 +11420,20 @@ operator pass<T>(a: T) -> T
 impl fn pass<T>(a: T) -> T requires tick(T) -> T => tick(a)
 
 fn reals(x: f64) -> f64 => pass(x)
+
+fn wholes(n: i64) -> i64 => pass(n)
 ```
 
 `pass` requires `tick` of its `T`, and its body calls it under that
 requirement. `reals` gives `pass` an `f64`, for which `tick` has a value
-candidate: the requirement holds and the call selects `pass`. Deliberate
-source rejection: `fn wholes(n: i64) -> i64 => pass(n)`. For an `i64`,
-`tick` has a temporal candidate alone, which a call in composition may
-select and a requirement is not tested against: the requirement does not
-hold, no candidate of `pass` admits the call, and it rejects
-(`operator.no_candidate`). Conformance planned.
+candidate, and `wholes` an `i64`, for which it has a temporal one. The
+candidate of `pass` is a graph, which may call either: the requirement
+holds of both, and each call selects `pass`. Deliberate source
+rejection: `fn kept(n: i64) -> i64 => computed(n)`, with
+`const fn computed<T>(a: T) -> T requires tick(T) -> T => tick(a)`. A
+value function calls value candidates alone, and `tick` has none for an
+`i64`: the requirement does not hold (`requires.unmet`, GEN-16b).
+Conformance planned.
 
 Accepted declaration fragments and deliberate source rejections, a named
 operator requirement given a nullable type (GEN-16):

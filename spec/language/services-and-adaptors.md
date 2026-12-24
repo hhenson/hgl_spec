@@ -351,9 +351,10 @@ through the channel bound at that path (SVC-12). Conformance planned.
      that gives the adaptor's own generic parameters is judged where
      the adaptor is declared, as a call in a generic function's body
      is (GEN-7c): the adaptor's `requires` states enough to make the
-     interface's known to hold, and where it does not the adaptor
-     rejects (`requires.unmet`). SVC-35 says which generic parameters
-     of an interface a `serves` writes, which interfaces an adaptor
+     interface's known to hold, what that asks of an operator aside, and
+     where it does not the adaptor rejects (`requires.unmet`). SVC-35
+     says which generic parameters of an interface a `serves` writes,
+     which interfaces an adaptor
      that declares generic parameters serves, and that such an adaptor
      declares no type pack.
   8. A `bind` that writes generic arguments applies the adaptor to
