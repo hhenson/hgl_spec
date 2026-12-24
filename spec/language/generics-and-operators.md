@@ -2049,6 +2049,11 @@ expression; group a constant expression that uses them as operand data.
   connection it is given, and so is invoked only while that list is all
   valid (FN-12).
 
+  A connection of a `Round` given for a `Shape` differs, since no value is
+  only a `Shape`: the node reads it as the `Round` it is. `all_valid` and a
+  read of it whole ask `radius` too, a field that the body cannot name
+  (TIME-9a).
+
   For a conversion to `str`, a candidate whose operand parameter resolves
   to `delta<V?>` or `delta<atomic<W?>>` is eligible only if the operand
   already has that delta type after TYPE-16 resolution. Determine the
