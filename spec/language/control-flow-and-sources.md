@@ -431,9 +431,10 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   generic value parameter, the inner loop has its passes in the instance
   too. So an index `xs[i]` outside a list of fixed size, and a `case k:`
   that repeats another label, reject in the instance (GEN-7i, GEN-7l).
-  What a called function requires of such a name is GEN-7c's
-  (condition 5). A name that is a connection or an ordinary value does
-  not count. Elsewhere, outside a pass and on a condition that is not
+  What the `requires` of a called function or an applied struct asks of
+  such a name is GEN-7c's (condition 5). A name that is a connection or
+  an ordinary value does not count. Elsewhere, outside a pass and on a
+  condition that is not
   `key in arg_keys(Ps)` and tests no type, an `if` checks both its
   branches, whatever its condition, a constant one that names a generic
   value parameter included (GEN-7, D1). A condition that is no constant

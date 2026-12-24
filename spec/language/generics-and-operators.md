@@ -1421,9 +1421,12 @@ expression; group a constant expression that uses them as operand data.
      where it is a positive conjunct of it, it states in the body that a
      T is an S. A field of S is read of a T (GEN-7a), a T is given where
      an S is expected (GEN-7d), and it states as much of each struct that
-     S inherits from (GEN-7c). Within an `each` it states nothing where
-     the view may be empty, as the `each` then holds without it
-     (GEN-10a).
+     S inherits from (GEN-7c). Within an `each` whose view may be empty
+     it states nothing of a type parameter of the declaration, as the
+     `each` then holds without it (GEN-10a). Of what the `each` ranges
+     over, the U of `each U in field_types(S) { U is Shape }` or the
+     `Ps[k]` of one over the keys of a pack, it states as much in a loop
+     over the same fields or keys (GEN-10h, GEN-17b).
 
   Accepted illustration and deliberate rejections, complete module:
 
@@ -4158,7 +4161,8 @@ expression; group a constant expression that uses them as operand data.
      - The name is one that is a constant in each pass (CTRL-16). It
        decides an argument that is the name itself, a constant worked
        out from it, `k + 1` or `i + N`, or a type that has such a
-       constant as a size or a generic argument, `list<f64, i>`
+       constant, at any depth, as a size or a generic argument,
+       `list<f64, i>` or `Row<i>`
      - It does not decide `Ps[k]` or the type of a field: an `each`
        states what is asked of those (GEN-10h, GEN-17b)
      - The conditions are those that `&&` joins at the top of the
@@ -4546,8 +4550,8 @@ expression; group a constant expression that uses them as operand data.
      with the instance's types and values. Where it does not hold it
      rejects with `requires.unmet`, at the call that GEN-7p names. A
      branch that a pass does not compose is not judged, so
-     `if k == "a" { label<k>() }` guards that call. Where there is no
-     pass there is nothing to judge.
+     `if k == "bid" { weight<k>() }` guards its call.
+     Where there is no pass there is nothing to judge.
 
   Accepted illustration and deliberate rejection, complete module:
 
