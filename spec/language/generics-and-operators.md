@@ -726,13 +726,14 @@ expression; group a constant expression that uses them as operand data.
      the struct (`generic.argument_constant`, GEN-8c) where its value is
      required. A call of a function and an application of a struct
      always require it, whatever the answer of a `requires` needs.
-     Where it fails, that is the one report, though the `requires`
-     would not hold either. A call of an operator requires that of a
-     candidate where the answer of a `requires` needs it (GEN-15b,
-     condition 2), where a type that the call is fitted against reads
-     it, and where the candidate is selected. Elsewhere it is not
-     evaluated. An operator's candidate is neither passed over nor
-     selected for it: it is ranked as if the default had a value.
+     Where the default fails or gives no such constant, that is the one
+     report, though the `requires` would not hold either. A call of an
+     operator requires that of a candidate where the answer of a
+     `requires` needs it (GEN-15b, condition 2), where a type that the
+     call is fitted against reads it, and where the candidate is
+     selected. Elsewhere it is not evaluated. An operator's candidate is
+     neither passed over nor selected for it: it is ranked as if the
+     default had a value.
   8. A default that names no generic parameter has one value, whatever
      a call or an application gives. Where its evaluation fails it
      rejects at its expression, where it is declared, as a parameter's

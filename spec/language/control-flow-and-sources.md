@@ -424,10 +424,12 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   in each instance where its loop, its pack or its condition names one
   (GEN-7, I6). Where none of them names one, the passes and the branch
   are those of the declaration, as in a body that is not generic
-  (GEN-7, D1). The name of a loop that has its passes in an instance
-  counts here, in EXPR-17 and in GEN-7a as the name of a generic
-  parameter: in `for i in 0..<N { for j in 0..<i { ... } }`, with `N`
-  one, the inner loop has its passes in the instance too. Elsewhere,
+  (GEN-7, D1). Where a loop has its passes in an instance, a name of it
+  that is a constant in each pass counts here, in EXPR-17, in GEN-7a and
+  in GEN-7j as the name of a generic value parameter: in
+  `for i in 0..<N { for j in 0..<i { ... } }`, with `N` a generic value
+  parameter, the inner loop has its passes in the instance too. A name
+  that is a connection or an ordinary value does not count. Elsewhere,
   outside a pass and on a condition that is not
   `key in arg_keys(Ps)` and tests no type, an `if` checks both its
   branches, whatever its condition, a constant one that names a generic
