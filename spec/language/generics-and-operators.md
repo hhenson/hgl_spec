@@ -1015,7 +1015,8 @@ expression; group a constant expression that uses them as operand data.
   `pair(1, "a")` has none.
 
   1. `requires` may use type/category [membership](#terms), equalities
-     and inequalities, the membership of a constant in a set of
+     and inequalities, the relation `T is S` between two types
+     (GEN-3e), the membership of a constant in a set of
      constants, field/pack reflection (GEN-10), and
      [named operator requirements](#terms) (GEN-16).
   2. It cannot inspect temporal values or call arbitrary language
@@ -1036,6 +1037,7 @@ expression; group a constant expression that uses them as operand data.
   | What a membership authorizes in the body | `operator.no_candidate`, `type.mismatch` | GEN-3b |
   | What a `requires` binds, and an equality of constants | `generic.unresolved`, `requires.unmet`; of an operator, `operator.no_candidate` | GEN-3c |
   | `strip_null`, a type without its `?` | `type.not_a_type` | GEN-3d |
+  | `T is S`: a struct, or one that inherits from it | `requires.unmet`; of an operator, `operator.no_candidate` | GEN-3e |
   | A membership that gives alternatives for a parameter's type | | Proposed: GEN-34, GEN-35 |
   | What `!=` is | | Proposed: GEN-36 |
 
@@ -1386,6 +1388,111 @@ expression; group a constant expression that uses them as operand data.
   `numeric(held)` holds: `strip_null(i64?)` is `i64`. `numeric(1.5)`
   holds, an `f64` having no `?` to lose. A `str` is neither listed
   type. In `local` the form stands outside a `requires`.
+
+  GEN-3e. **A struct, or one that inherits from it.** `T is S` holds
+  where the type T is S, or is a struct that inherits from S.
+
+  1. T inherits from S through any number of parents, each with the
+     arguments the struct below gives it (TYPE-3): with
+     `struct Whole : Base<i64>`, `Whole is Base<i64>` holds and
+     `Whole is Base<str>` does not. `Shape is Shape` holds, S being
+     abstract or not.
+  2. Each side is a type, taken as written: a `Round?`, a
+     `result<Round, error>`, a `list<Round>` and an `atomic<Round>` are
+     no structs, and none of them is a `Shape`.
+     `strip_null(T) is Shape` holds for the `Round?` (GEN-3d). A node
+     or a graph that takes a connection of `atomic<Round>` as its
+     `x: T` has `atomic<Round>` as T; one that asks `T is Shape` of it
+     writes `x: atomic<T>`. A value function lifted over that
+     connection has `Round` as T, the type of the value it is passed
+     (GEN-5d).
+  3. S may be any type. Where it is no abstract struct the relation
+     holds for that type alone, as only an abstract struct is a parent.
+  4. It tests types that are resolved, and binds nothing (GEN-3c):
+     `T is Base<A>` finds no A, which the call, an argument or another
+     conjunct gives.
+  5. Written under no `!` and no `||`, it states in the body that a T
+     is an S. A field of S is read of a T
+     (GEN-7a), a T is given where an S is expected (GEN-7d), and it
+     states as much of each struct that S inherits from (GEN-7c).
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.requires_parent
+
+  abstract struct Shape { name: str }
+
+  abstract struct Flat : Shape { sides: i64 }
+
+  struct Round : Shape { radius: f64 }
+
+  struct Square : Flat { side: f64 }
+
+  struct Other { size: i64 }
+
+  const fn name_of(shape: Shape) -> str => shape.name
+
+  const fn kept<T>(x: T) -> T requires T is Shape => x
+
+  const fn named<T>(x: T) -> str requires T is Shape => name_of(x)
+
+  const fn label<T>(x: T) -> str requires T is Shape => x.name
+
+  const fn title<T>(x: T) -> str requires T is Flat => named(x)
+
+  const fn itself(shape: Shape) -> str => named(shape)
+
+  operator kind<T>(value: T) -> str
+
+  impl const fn kind<T>(value: T) -> str requires T is Shape => "shape"
+
+  impl const fn kind<T>(value: T) -> str requires !(T is Shape) => "other"
+
+  operator open_kind<T>(value: T) -> str
+
+  impl const fn open_kind<T>(value: T) -> str requires T in abstract struct => "abstract"
+
+  const fn unrelated() -> i64 {
+      # expect-error(constraint, "requires.unmet")
+      return kept(Other(size: 2)).size
+  }
+
+  const fn nullable(round: Round?) -> str {
+      # expect-error(constraint, "requires.unmet")
+      return named(round)
+  }
+
+  # expect-error(type, "type.mismatch")
+  const fn bare<T>(x: T) -> str => name_of(x)
+
+  # expect-error(operator, "operator.no_candidate")
+  const fn parent_only<T>(x: T) -> str requires T is Shape => open_kind(x)
+
+  test parent {
+      let round = Round(name: "a", radius: 1.5)
+      let square = Square(name: "b", sides: 4, side: 2.0)
+      assert kept(round).radius == 1.5
+      assert kept(square).side == 2.0
+      assert named(round) == "a"
+      assert label(square) == "b"
+      assert title(square) == "b"
+      assert itself(round) == "a"
+      assert kind(round) == "shape"
+      assert kind(1) == "other"
+  }
+  ```
+
+  `kept` takes a `Round`, and a `Square`, whose parent `Flat` inherits
+  from `Shape`, and gives back the type it is given: with `x: Shape` and
+  the result `Shape` in its place, `radius` could not be read. In
+  `named` the T is given to a parameter of `Shape`, and in `label` its
+  `name` is read (condition 5). `title` states that a T is a `Flat`,
+  which is a `Shape`, and so enough for `named`. In `itself` the type is
+  `Shape`. An `Other` is no `Shape`, nor is a `Round?` (condition 2).
+  `bare` states nothing, and rejects where it is declared. So does
+  `parent_only`: the candidate of `open_kind` takes a `Shape` and no
+  `Round`, and a T may be either (GEN-7b). Conformance planned.
 - **GEN-4.** An [operator](#terms) is a name with a signature and no
   body. Its [candidates](#terms), each declared with `impl`, are the
   implementations a call of it selects among. This rule says what an
@@ -3821,7 +3928,7 @@ expression; group a constant expression that uses them as operand data.
   | D1 | The body under every rule of the language, each [generic parameter](#terms) standing for what the `requires` says of it | The code the rule gives | GEN-7a |
   | D2 | A use of an operator whose candidate a call of the declaration decides (GEN-5) | `operator.no_candidate` | GEN-7b |
   | D3 | A call of a function, or an application of a struct, that has a `requires` of its own | `requires.unmet` | GEN-7c |
-  | D4 | A conversion or a function-type match under a [membership](#terms): every listed type admits it (GEN-3) | `type.mismatch` | GEN-7d |
+  | D4 | A conversion or a function-type match under a [membership](#terms): every listed type admits it (GEN-3). A conversion of a T to S under `T is S` (GEN-3e) | `type.mismatch` | GEN-7d |
 
   In each instance:
 
@@ -3939,7 +4046,7 @@ expression; group a constant expression that uses them as operand data.
        candidate requires a law of it (GEN-18)
 
   2. The use is admitted where the requirements make a candidate known
-     to take it, in one of four ways.
+     to take it, in one of five ways.
 
      - A candidate takes every generic argument, and every function,
        they admit
@@ -3949,6 +4056,9 @@ expression; group a constant expression that uses them as operand data.
        of a value parameter given as an option each listed value has
        one that [admits](#terms) it (GEN-3, GEN-6), a listed type or value being one that the rest of the
        `requires` does not rule out (GEN-3b)
+     - Under `T is S` a candidate takes an S and every struct that
+       may inherit from it, as one does whose parameter is an S, the T
+       being [widened](#terms) to it (GEN-3e)
      - In a loop over the fields of a struct, an `each` holds of the
        field's type (GEN-10)
 
@@ -4001,7 +4111,8 @@ expression; group a constant expression that uses them as operand data.
      (FN-19b) alike.
   2. They make it known where it holds for everything they admit: under
      a membership, for each listed type or value that the rest of the
-     `requires` does not rule out (GEN-3b). The type that a
+     `requires` does not rule out (GEN-3b), and under `T is S`, for S
+     and for every struct that may inherit from it (GEN-3e). The type that a
      signature declares for a value parameter, `const N: i64` (GEN-13a),
      is stated as a `requires` states one: a callee's
      `requires type(N) in {i64, str}` is known to hold for that `N`
@@ -4069,6 +4180,10 @@ expression; group a constant expression that uses them as operand data.
   2. It is judged at any place that expects a type (an annotation, a
      `var`, a result, an operand, an element, an argument; EXPR-5) and
      at a parameter of function type (FN-17).
+  3. Under `T is S` a T is given where an S is expected, or a struct
+     that S inherits from, as a struct is where its parent is (TYPE-3;
+     GEN-3e), and so an `atomic<T>` where an `atomic<S>` is. A
+     `list<T>` is no `list<S>`.
 
   Deliberate rejections, complete module:
 
