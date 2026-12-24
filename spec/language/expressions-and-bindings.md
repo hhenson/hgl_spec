@@ -774,6 +774,13 @@ argument for a parameter that takes a function (SVC-3a).
       return 0.0
   }
 
+  const fn title<T>(x: T) -> str requires T is Shape => x.name
+
+  const fn shown<T>(x: T) -> str {
+      if T is Shape { return title(x) }
+      return ""
+  }
+
   fn rounds(shape: atomic<Shape>) -> bool => shape is Round
 
   fn radii(shape: atomic<Shape>) -> f64 {
@@ -793,6 +800,16 @@ argument for a parameter that takes a function (SVC-3a).
       return shape.radius
   }
 
+  fn entry_radius(shapes: list<Shape, 2>) -> f64 {
+      when all_valid(shapes[0]) {
+          let entry = shapes[0]
+          if entry is Round {
+              # expect-error(name, "member.unknown")
+              return entry.radius
+          }
+      }
+  }
+
   test is_test {
       let round = Round(name: "a", radius: 2.0)
       let square = Square(name: "b", sides: 4, side: 3.0)
@@ -808,6 +825,8 @@ argument for a parameter that takes a function (SVC-3a).
       assert only<Flat>(round) == null
       assert size_of(square) == 3.0
       assert size_of(7) == 0.0
+      assert shown(round) == "a"
+      assert shown(7) == ""
       assert eval rounds(shape: [round, square]) == [true, false]
       assert eval radii(shape: [square, round]) == [_, 2.0]
   }
@@ -819,10 +838,16 @@ argument for a parameter that takes a function (SVC-3a).
   so what follows has a `Round`. In `sides` a path through the test for
   a `Square` meets one without it, and `shape` is a `Flat` on both.
   `only` gives a shape back as the struct that its caller names.
-  `size_of` composes one branch in each instance, and none for an `i64`. `rounds`, a graph, gives a connection of `bool`;
+  `size_of` composes one branch in each instance, and none for an `i64`.
+  `shown` states no `requires`: whether `title` takes its `x` is judged
+  in the instance (condition 6). With `requires T is Round` on `title`,
+  `shown` is still accepted, and `shown(square)` rejects at that call
+  (`requires.unmet`). `rounds`, a graph, gives a connection of `bool`;
   `radii`, a node, reads the radius of each round. No `i64` is a
   `Shape`, so `counted` rejects. In `unproved` a `Shape` that is no `Flat`
-  may still be no `Round`.
+  may still be no `Round`. In `entry_radius` the `let` holds a child of
+  an input, so the test proves no `Round` (condition 5); with
+  `let entry: Shape = shapes[0]` it does.
 
   1. **Of a value.** The test holds where `x` holds a value and the type
      of that value is S or inherits from S, as GEN-3e has it of types. A
@@ -839,9 +864,9 @@ argument for a parameter that takes a function (SVC-3a).
      or inherits from it, where S inherits from V, and where both are
      abstract structs, as one struct may inherit from the two. So
      `shape is Round?` rejects, and `r is Round` of a
-     `result<Round, error>`. Where V or S names a type parameter nothing
-     rejects, and in an instance in which it can never hold the test is
-     false.
+     `result<Round, error>`. Where V or S names a generic parameter
+     nothing rejects, and in an instance in which it can never hold the
+     test is false.
   4. **What it proves.** An immutable binding, a parameter, a `let` or an
      iteration binding, tested by its name, is an S where the test
      holds. Its fields are those of S there, and it is given there as an
@@ -863,22 +888,23 @@ argument for a parameter that takes a function (SVC-3a).
      - A binding whose type is a type parameter. Under
        `requires T is Shape`, `let shape: Shape = x` gives one whose
        test does
-     - An input of a type with children (TIME-9), whose children are
-       those its declared type gives it. `let held: Shape = shape`
-       reads it whole (ERR-14)
+     - An endpoint of a type with children (TIME-9): an input, `out`, a
+       child of either, or a `let` that holds one (ERR-14). Its children
+       are those its declared type gives it. `let held: Shape = shape`
+       reads it whole
      - A connection in composition, where the test is an ordinary lifted
        call (FN-6) and gives a connection of `bool`
 
   6. **Of a type.** Where the left side names a type, the test is
      GEN-3e's `T is S`, and a compile-time `bool`. An `if` on it
      composes the branch it selects, and that branch alone is checked,
-     for the type the instance has (CTRL-16). What follows the `if` is
-     checked for every type.
+     for the type the instance has (CTRL-16), what it calls included
+     (GEN-7j). What follows the `if` is checked for every type.
   7. **The form.** It stands at the tier of a comparison (EXPR-1). S is a
      type written with its generic arguments, `x is Base<i64>`, and may
-     name a type parameter. The test is the language's own: it names no
-     identity, takes no option, and a program adds no candidate for it.
-     It has no negated form: `!(x is S)`.
+     name a generic parameter. The test is the language's own: it names
+     no identity, takes no option, and a program adds no candidate for
+     it. It has no negated form: `!(x is S)`.
 
   Conformance planned.
 - **EXPR-22.** Proposed: two entries that make a set and are the same

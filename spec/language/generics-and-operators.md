@@ -3976,12 +3976,13 @@ expression; group a constant expression that uses them as operand data.
      has none: a loop unrolled over what is known where the program is
      compiled and names none has its passes here, and a constant `if` in
      a pass, or on a test of a type (EXPR-34), where its condition names
-     none, composes the branch it selects (CTRL-16). A loop whose number of passes is known only when
-     the graph is built (EXPR-17) has no pass to judge, here or in an
-     instance: its names are ordinary values (CTRL-15, CTRL-16), and its
-     body is judged once, as that of a loop that is not unrolled. One
-     over a range with a bound that is no compile-time constant is such
-     a loop, though its other bound names a generic value parameter.
+     none, composes the branch it selects (CTRL-16). A loop whose number
+     of passes is known only when the graph is built (EXPR-17) has no
+     pass to judge, here or in an instance: its names are ordinary
+     values (CTRL-15, CTRL-16), and its body is judged once, as that of
+     a loop that is not unrolled. One over a range with a bound that is
+     no compile-time constant is such a loop, though its other bound
+     names a generic value parameter.
   5. Any other `if` checks both its branches, whatever its condition,
      but where I6 selects one.
 
@@ -4068,7 +4069,8 @@ expression; group a constant expression that uses them as operand data.
        field's type (GEN-10)
 
   3. An operator called in a pass of I6 is still one the requirements
-     make known.
+     make known. In a branch that a test of a type selects in an
+     instance, D2 judges none (GEN-7j, condition 2).
 
   Accepted illustration and deliberate rejections, complete module:
 
@@ -4124,6 +4126,8 @@ expression; group a constant expression that uses them as operand data.
      with no `requires` written, and for a `const N: f64` it is not.
   3. A [condition](#terms) on what names no generic parameter and no
      such function holds or does not, as in a declaration that has none.
+  4. In a branch that a test of a type selects in an instance, D3
+     judges nothing (GEN-7j, condition 2).
 
   Accepted illustration and deliberate rejections, complete module:
 
@@ -4189,6 +4193,8 @@ expression; group a constant expression that uses them as operand data.
      that S inherits from, as a struct is where its parent is (TYPE-3;
      GEN-3e), and so an `atomic<T>` where an `atomic<S>` is. A
      `list<T>` is no `list<S>`.
+  4. In a branch that a test of a type selects in an instance, D4
+     judges nothing (GEN-7j, condition 2).
 
   Deliberate rejections, complete module:
 
@@ -4474,10 +4480,15 @@ expression; group a constant expression that uses them as operand data.
      it: in a pass, by a condition that names a generic value parameter
      or the name of such a loop; and, in a pass or outside one, by
      `key in arg_keys(Ps)` for such a pack, and by a constant condition
-     that holds a `T is S` naming a type parameter (EXPR-34, CTRL-16).
+     that holds a `T is S` naming a generic parameter (EXPR-34, CTRL-16).
+     Where such a test of a type selects, D1 to D4 judge neither branch.
+     The one selected is judged here alone, its operators, its
+     conversions and the `requires` of what it calls included, as the
+     same branch written with the instance's types and values.
   3. The pack given to a call (FN-19): the parameter each entry is
      bound to, and whether it fits. A `requires` of the callee is D3's
-     (GEN-7c).
+     (GEN-7c), but in a branch of condition 2 that a test of a type
+     selects.
 
   Accepted illustration and deliberate rejection, complete module:
 
@@ -4575,7 +4586,9 @@ expression; group a constant expression that uses them as operand data.
      parameter, `type(x)` of an `x: T`, is such a constant too
      (TYPE-18).
   4. The `requires` of what the body calls or applies is not among them:
-     D3 judges it, the value of a constant included.
+     D3 judges it, the value of a constant included, or, in a branch
+     that a test of a type selects in an instance, I6 (GEN-7j,
+     condition 2).
 
   Accepted illustration, complete module:
 
