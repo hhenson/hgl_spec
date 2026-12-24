@@ -101,8 +101,9 @@ nowhere else (TST-17).
   A field neither gives is left out. `run_config` reads the configuration
   as supplied, what starts the application over those defaults, and not
   as the run resolves it: a start left out is null there. It is read in the
-  statements that follow its `inject`, where no other capability is
-  (UNIT-14, TST-17). An application
+  statements that follow its `inject`, where no other capability is, but
+  for the name of a pool that a `bind` gives to an option (UNIT-14,
+  TST-17, TIME-13). An application
   injects `run_config`, and so does an integration test (TST-17), whose
   runs' configuration what runs the test supplies. A test that is no
   integration test does not, and neither does a function: one that needs a

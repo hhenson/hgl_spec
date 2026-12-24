@@ -22,8 +22,9 @@ proposed. GEN-21, the same identities in composition, is agreed.
 GEN-33, the code of the rejection of a constant index outside a
 fixed-size list, read or assigned, is proposed. GEN-37, the code of the
 rejection of a candidate of `getattr_` or `setattr_` declared outside
-core's mandatory module for a struct, an `error`, a native type or a
-type with date or clock properties (TYPE-2), is proposed.
+core's mandatory module for a struct, an `error`, a native type, a
+type with date or clock properties (TYPE-2) or `bytes` (TYPE-24), is
+proposed.
 GEN-38, the code of the rejection of a candidate of `getitem_` or
 `setitem_` declared outside core's mandatory module for a list, a
 dictionary or a tuple, is proposed. Each is the code for the `T?` or
@@ -8602,8 +8603,8 @@ other opens what follows the `requires`: the body, in
   3. `x.name` is `getattr_(x, "name")`, the member's name given as a
      `str` constant.
   4. Core declares both identities and owns the candidates of the
-     language's own types. TYPE-2, EXPR-7 and ERR-6 give the contract
-     for those reads.
+     language's own types. TYPE-2, TYPE-24, EXPR-7 and ERR-6 give the
+     contract for those reads.
   5. A candidate declared for another type gives that type the syntax,
      selected as any candidate is (GEN-5): a read that none
      [admits](#terms) rejects (`operator.no_candidate`). The language's
@@ -8615,7 +8616,8 @@ other opens what follows the `requires`: the body, in
      call with a constant name does the same (GEN-19b).
   6. A struct and an `error` have only their fields. Each of the six
      types with date or clock properties has only the members TYPE-2
-     lists for it. No candidate a program declares, even a generic
+     lists for it, and a `bytes` has only `is_contiguous` (TYPE-24). No
+     candidate a program declares, even a generic
      one, takes a member read of these types. The read binds Core's
      candidate (GEN-19a), including a written call (GEN-19b) and an
      atomic projection. A hook's child calls none (GEN-19c).
@@ -8930,11 +8932,12 @@ other opens what follows the `requires`: the body, in
      `.value` and `.error` stay the result's own (GEN-19c).
   3. A [read](#terms) of the operand follows ERR-12 and ERR-15. TIME-9
      covers a child selected through a nullable. None of the six types
-     with date or clock properties (TYPE-2) has a child.
+     with date or clock properties (TYPE-2) has a child, and nor has
+     `bytes`.
      Where `trade` is an ordinary `date?`, `trade.month` reads the date
-     and fails with `value.null` on null. In composition, a read of a
-     date or clock property from a connection of the `T?` or the
-     `result<T, error>` of one of the six types rejects
+     and fails with `value.null` on null. In composition, a read of such a
+     property, or of `is_contiguous` (TYPE-24), from a connection of the
+     `T?` or the `result<T, error>` of one of these types rejects
      (`type.mismatch`, ERR-15), but where a null test has proved the
      binding a T (ERR-12). ERR-5 says where a failure of an E is raised
      and where the read rejects (`result.propagation_type`).
@@ -9075,8 +9078,9 @@ other opens what follows the `requires`: the body, in
      asks the program's candidates of `setattr_`, and rejects with
      `member.unknown` where none admits it. A struct's field is assigned
      by core's candidate alone,
-     as it is read (GEN-19, condition 6). An `error`'s fields and
-     TYPE-2's properties are read-only (GEN-20b). No candidate of
+     as it is read (GEN-19, condition 6). An `error`'s fields, TYPE-2's
+     properties and a `bytes`'s `is_contiguous` (TYPE-24) are read-only
+     (GEN-20b). No candidate of
      `setattr_` declared outside core's mandatory module (UNIT-11),
      even a generic one, takes an assignment into a type in GEN-19
      condition 6. One that writes such a type as its first parameter's
@@ -9170,7 +9174,7 @@ other opens what follows the `requires`: the body, in
   | Of an ordinary value: in a value function, a hook, a source's statements (SOURCE-1), a test, or [composition](#terms) where the place holds one | The [value candidate](#terms), the place its `var` |
   | Of a connection, in composition (EXPR-15) | The [temporal candidate](#terms), the place its `var`, rebound to the connection the candidate leaves it (GEN-21); no storage is created |
   | In `out`, in a `when` (TIME-7), of a shape EXPR-18 admits | The candidate whose first parameter is a `var` `endpoint<T>` (FN-15): the publication TIME-7 gives |
-  | A date or clock property (TYPE-2), a property of a capability, of a native type or of a `delta<T>`; a field of an `error`; `.value` and `.error` of a result or a capture; a part of `out` of a `ref` result; in a `when`, a value that a window in `out` holds, at any depth, with any assignment operator | Rejects, as EXPR-3, FN-16 and TYPE-11 have it (`binding.immutable`). A window takes the value that arrives and nothing else. A place that is itself a window, as `out[0] = x` for a list of windows, takes that arrival, and a copy, `var held = out`, is assigned as any value is |
+  | A date or clock property (TYPE-2), `is_contiguous` of a `bytes` (TYPE-24), a property of a capability, of a native type or of a `delta<T>`; a field of an `error`; `.value` and `.error` of a result or a capture; a part of `out` of a `ref` result; in a `when`, a value that a window in `out` holds, at any depth, with any assignment operator | Rejects, as EXPR-3, FN-16 and TYPE-11 have it (`binding.immutable`). A window takes the value that arrives and nothing else. A place that is itself a window, as `out[0] = x` for a list of windows, takes that arrival, and a copy, `var held = out`, is assigned as any value is |
 
   Accepted illustration, complete module:
 
@@ -9584,7 +9588,8 @@ other opens what follows the `requires`: the body, in
   3. Where a program's candidate gives a type the syntax (GEN-19,
      GEN-20), the type has it in a graph by a temporal candidate of its
      own, or, for a read, by its value candidate lifted (FN-6). A
-     struct's field and a date or clock property are core's in a graph
+     struct's field, a date or clock property and a `bytes`'s
+     `is_contiguous` are core's in a graph
      too (GEN-19, condition 6), as are the brackets of a list, a
      dictionary and a tuple (GEN-19d).
 

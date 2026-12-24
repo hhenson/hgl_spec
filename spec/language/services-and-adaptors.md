@@ -916,8 +916,9 @@ through the channel bound at that path (SVC-12). Conformance planned.
 
   1. Its options are configuration parameters (FN-18). Each is fixed
      when the graph is built, as a `const` parameter is (FN-1), with the
-     mark written or not, and is never a connection. It is read in the
-     body by its name, which binds there as a function's parameter
+     mark written or not, and is never a connection. Its type is an
+     ordinary value type, `BufferPool` or `BufferPool?` (TIME-13). It is
+     read in the body by its name, which binds there as a function's parameter
      binds in its body (UNIT-10, UNIT-12), and is given only where the
      adaptor is bound (SVC-11).
   2. Its body is composition, as a graph's is (FN-2, FN-9): a node-only
@@ -983,7 +984,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
      FN-18): one that names no option rejects (`argument.unknown`), and
      an option with no default left out rejects (`argument.missing`).
      Each value is value code, evaluated once before the run's graph is
-     built, and read as a constant's is (UNIT-13, UNIT-14).
+     built, and read as a constant's is (UNIT-13, UNIT-14). A pool
+     that one gives is each run's own (TIME-13, condition 3).
   5. A call gives only the interface's own options, `path` and a
      `request`'s `timeout`, and never an adaptor's.
   6. What starts an application replaces an argument of its entry

@@ -206,9 +206,13 @@ admits one as a member name.
   value of the type T. Its expression is a const expression (EXPR-5) checked
   against T: of literals, enum members, constructors, other constants, and
   calls of value functions and operators, and an `if`, on those. It reads
-  no parameter, local, temporal value, or capability. The constant has
+  no parameter, local, temporal value, or capability, but that a pool may
+  be given the name of another, `const OTHER: BufferPool = FEEDS`
+  (TIME-13). No constant reads a property of a pool. The constant has
   that one value
   wherever it is read, but that each application has its own (UNIT-14). A
+  constant of core's type `BufferPool` is one pool in each run, and no
+  ordinary value: TIME-13 says what it is given and who reads it. A
   failure in evaluating it is a required-constant failure (ERR-9). The
   provider's check of a zone written in it is made where the constant is read
   at execution, and an offset left out is found in the same place. A constant
