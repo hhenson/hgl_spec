@@ -1141,9 +1141,10 @@ test result_connections {
 ```
 
 `successes` takes each outcome whole and publishes the prices alone.
-Core's `ok_value(quote(x))` publishes the same prices, and loses its value
-where the result does; `successes` keeps the last price then. In
-`price` a success that holds null and a failure each publish null.
+Core's `ok_value(r)` publishes the prices that `successes(r)` does, and loses
+its value where `r` does; `successes` keeps the last price then. `quote` keeps
+its result when `x` loses its value, so over `quote(x)` the two are the same.
+In `price` a success that holds null and a failure each publish null.
 `implicit` and `explicit` publish the same successes, and neither holds
 one once `x` is not valid.
 

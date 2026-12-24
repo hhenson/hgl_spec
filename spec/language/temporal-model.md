@@ -977,9 +977,9 @@ fn unset(rows: list<Quote?, 2>) -> bool {
 `cleared` publishes true while `rows[0]` holds a published null, false while
 both its fields have a value, and nothing while its `bid` alone is valid.
 `all_valid(rows)` does not ask `rows[0]`, an optional child, and does not
-admit its whole read. With `rows[i]` in place of `rows[0]`, `unset` is
-accepted, and fails when it runs while that child is not all valid
-(`value.unset_read`). Conformance planned.
+admit its whole read. With a `const i: i64` parameter and `rows[i]` in place
+of `rows[0]`, `unset` is accepted, and fails when it runs while that child is
+not all valid (`value.unset_read`). Conformance planned.
 
 Accepted illustration, complete module, a node that publishes when the graph
 starts (TIME-7):

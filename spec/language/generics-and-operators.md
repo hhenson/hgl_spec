@@ -725,10 +725,12 @@ expression; group a constant expression that uses them as operand data.
      application that takes it rejects at the name of the callee or of
      the struct (`generic.argument_constant`, GEN-8c) where its value is
      required. A call of a function and an application of a struct
-     always require it, whatever the answer of a `requires` needs. A
-     call of an operator requires that of a candidate where the answer
-     of a `requires` needs it (GEN-15b, condition 2), where a type that
-     the call is fitted against reads it, and where the candidate is
+     always require it, whatever the answer of a `requires` needs.
+     Where the default fails or gives no such constant, that is the one
+     report, though the `requires` would not hold either. A call of an
+     operator requires that of a candidate where the answer of a
+     `requires` needs it (GEN-15b, condition 2), where a type that the
+     call is fitted against reads it, and where the candidate is
      selected. Elsewhere it is not evaluated. An operator's candidate is
      neither passed over nor selected for it: it is ranked as if the
      default had a value.
@@ -862,7 +864,10 @@ expression; group a constant expression that uses them as operand data.
   on `shifted`, it rejects there with the same code, and not as a
   `requires` that does not hold (LEX-12). It does so with
   `requires a == 1 || size != 3` too, whose answer does not need `size`:
-  the call of a function always requires it (condition 7).
+  the call of a function always requires it (condition 7). With
+  `const fn cut<const parts: i64, const each_part: i64 = 100 // parts>() -> i64 requires parts != 0 && each_part != 3 => each_part`,
+  `cut<0>()` rejects at the callee's name with that code alone, though
+  `parts != 0` does not hold.
 
   GEN-2e. **A constructor that writes no arguments.** A constructor
   that writes none infers them: from the type expected, then from its
@@ -4464,8 +4469,9 @@ expression; group a constant expression that uses them as operand data.
        (GEN-17)
      - The fields of a struct that a type parameter stands for (GEN-10)
      - A range whose bounds are both compile-time constants (GEN-8c),
-       at least one of which names a generic value parameter (EXPR-16);
-       any other range is GEN-7a's (condition 4)
+       at least one of which names a generic value parameter, or the
+       name of a loop of this list (EXPR-16); any other range is
+       GEN-7a's (condition 4)
      - A fixed-size list whose size names a generic value parameter
      - An ordinary list, set, or dictionary whose passes a generic
        argument determines (EXPR-17, CTRL-15); the loop names stay
@@ -4510,8 +4516,17 @@ expression; group a constant expression that uses them as operand data.
       return tagged(numbered, price)
   }
 
+  fn stairs<const N: i64>(x: i64) -> i64 {
+      var sum = x
+      for i in 0..<N {
+          for j in 0..<i { sum = sum + j }
+      }
+      return sum
+  }
+
   test passes {
       assert eval two(price: [1.5]) == ["fixed"]
+      assert eval stairs<4>(x: [1]) == [5]
   }
   ```
 
@@ -4520,7 +4535,11 @@ expression; group a constant expression that uses them as operand data.
   the pass for `key` gives `"fixed"` and the pass for `price` the
   argument. In the instance for `numbered` the pass for `key` gives a
   `str`, and `f(...given)` gives it to a parameter that is an `i64`:
-  that instance rejects (condition 3).
+  that instance rejects (condition 3). In the instance `stairs<4>`, `i`
+  is a constant in each pass of the outer loop, so the inner loop has
+  its passes there too, and `j` is a constant in each (condition 1,
+  CTRL-16). It is 0, then 0 and 1, then 0, 1 and 2, which with the 1 of
+  `x` add up to 5.
 
   GEN-7k. **The instances a call makes (I7).** One instance may call
   for another. A call that would make instances without end rejects.
@@ -5042,10 +5061,11 @@ expression; group a constant expression that uses them as operand data.
   3. The value a call gives a generic value parameter is a compile-time
      constant: a literal, an enum member however it is written (TYPE-7),
      `Zero.nan` or `.nan`, a constant (UNIT-13), a generic value
-     parameter in scope, or a const expression of those as UNIT-13 has
-     it: an operator, a call of a value function, a constructor or an
-     `if` on them. Such an expression is the constant its value is
-     (UNIT-13): `sized<f64, double(width)>(1.0)` and
+     parameter in scope, the name of a loop where CTRL-16 makes it a
+     constant, or a const expression of those as UNIT-13 has it: an
+     operator, a call of a value function, a constructor or an `if` on
+     them. Such an expression is the constant its value is (UNIT-13):
+     `sized<f64, double(width)>(1.0)` and
      `sized<f64, 8>(1.0)` are one instance (GEN-13). A failure in
      evaluating it rejects as a constant's does (`constant.failure`,
      ERR-9). One that is, holds or is computed from a `zoned_datetime`
@@ -6900,12 +6920,12 @@ expression; group a constant expression that uses them as operand data.
      answer of a `requires` that is left with none, a candidate's among
      them, the program rejects, at the place and with the code that the
      rule of the repeat gives (GEN-24).
-  5. A call of an operator needs the answer of the `requires` of each
-     candidate that A1 to A5 leave, since each is judged on its own
-     before any is ranked (GEN-5), and a requirement needs that of each
-     candidate it is tested against. One with no answer leaves the call
-     or the requirement with none, though a more specific candidate
-     would outrank it.
+  5. A call of an operator, and a requirement, needs the answer of A6
+     for each candidate that A1 to A5 leave, since each is judged on its
+     own before any is ranked (GEN-5). A6 is in this an `&&` of the
+     operator's `requires` and the candidate's own (condition 2). One
+     with no answer leaves the call or the requirement with none, though
+     a more specific candidate would outrank it.
   6. An `any` that binds a generic passes over a binding only where a
      conjunct does not hold with it (GEN-10b). Where one has no answer
      with a binding, and no other fails to hold, the `requires` is left
@@ -6952,6 +6972,11 @@ expression; group a constant expression that uses them as operand data.
   With `impl const fn left(value: f64) -> str => "f64"` beside them,
   `left(1.5)` still rejects: the generic candidate has no answer for an
   `f64`, though the other is more specific (condition 5). With
+  `operator kept<T>(value: T) -> str requires T == i64` and
+  `impl const fn kept<T>(value: T) -> str requires !kept(T) => "kept"`
+  beside them, `kept(1.5)` rejects with `operator.no_candidate`: the
+  operator's `requires` does not hold, so the candidate's own answer is
+  not needed. `kept(1)` needs it, and rejects as `both(1)` does. With
   `const fn taken<U, ...Ts>(items: ...Ts) -> i64 requires any T in types(Ts) { U == T } && left(U) -> str => 1`
   beside them, `taken(1, 1.5)` is accepted, with `U` an `i64`. In
   `taken(1.5, 1)` the first binding, an `f64`, leaves `left(U) -> str`
