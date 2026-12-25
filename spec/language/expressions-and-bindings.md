@@ -116,6 +116,13 @@ argument for a parameter that takes a function (SVC-3a).
   constructor takes named arguments only (TYPE-5). An enum's takes one
   argument, by position (TYPE-7). An argument of a `var` parameter is a
   place, which the call assigns (FN-15).
+  The parts of any other expression are evaluated so too, each once, in
+  written order, and before the operation that takes them: the entries of a
+  tuple, a list, a set or a dictionary, a key before its value; what an index
+  is read from before the index; and the bounds of a range. A form whose rule
+  gives another order keeps it, as `&&` and `||` (EXPR-6), an assignment
+  (GEN-20) and a compound one (EXPR-18) do. Of two operations that would
+  fail, the first in this order is the one that fails (ERR-17).
 - **EXPR-3.** Initialization fixes a binding's value/connection category and
   type; an annotation checks that category rather than changing it. `let` is
   immutable, and so is a parameter that is not `var` (FN-15); `var` may be

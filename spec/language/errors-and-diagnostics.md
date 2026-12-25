@@ -1,8 +1,8 @@
 # Errors and diagnostics
 
 Status: agreed result, lookup, child-read (ERR-14), fallible-call (ERR-15),
-nullable-read (ERR-12), capture, structured-error, and error-code registry
-(ERR-16) contracts. A catalog
+nullable-read (ERR-12), capture, structured-error, error-code registry
+(ERR-16), and failure-report (ERR-17) contracts. A catalog
 row whose condition begins "Proposed:" is a proposed code for an agreed
 rejection, and a sentence that begins so is proposed. Codes for proposed features apply only within those proposed
 profiles.
@@ -83,8 +83,10 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   `.node: str`, `.phase: str`, one of `"evaluate"`, `"start"`, and `"stop"`,
   and `.evaluation_time: datetime`; a constructed error has none.
   Equality excludes provenance. On first
-  graph failure, attach original node identity, phase, and evaluation time;
-  propagation/capture preserve them. A node's display name is not a stable
+  graph failure, attach original node identity, phase, evaluation time, and
+  the place of the operation that failed (ERR-17);
+  propagation/capture preserve them. `.context` gives the first three.
+  A node's display name is not a stable
   code. A nullable code or context read where a value is expected is read
   as ERR-12 says.
 - **ERR-5.** An ordinary result given where its T is expected gives a
@@ -111,7 +113,8 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   a `result<U,E>`. No success output is written; completed effects stand.
   A node that returns Err as result data does not fail: the Err is an
   ordinary tick (ERR-2). An evaluation failure that escapes every capture
-  ends the run (ERR-7, ERR-8). Evaluation stops at once: a node of the same
+  ends the run (ERR-7, ERR-8), and is the failure the run reports (ERR-17).
+  Evaluation stops at once: a node of the same
   rank may have run already, their order being unspecified (TIME-2), no node
   of a higher rank runs in that cycle, and no later cycle runs. Normal
   teardown still runs the `stop` hooks of the nodes that started (RUN-4),
@@ -392,6 +395,127 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   Child errors follow child membership/lifetime. Earlier writes remain visible.
   A consumer that raises a retained error again (ERR-5) makes a new failure
   event, whose error keeps its first provenance.
+- **ERR-17.** A run that fails, and value code that fails outside one (TST-3,
+  UNIT-14), reports one failure: the first, in the order of evaluation,
+  that no capture takes. The report gives its error, its node and phase
+  where it has them (ERR-4, core's CRUN-6), and its place, the file and the
+  line of the operation that failed. Every target reports the same failure
+  at the same place (RUN-5), but for what condition 2 leaves open.
+
+  1. *Which is first.* Evaluation stops at the operation that fails
+     (ERR-5, EXPR-13): what would come after it is not evaluated, and is
+     never reported in its stead. Within a body the order is EXPR-2's,
+     between nodes that of their ranks (TIME-2), and in wiring the order
+     written (FN-3).
+  2. *Where no rule gives an order,* as between two nodes of one rank,
+     either may fail first, and a report of either is right. The operands
+     of an expression in a graph can be two such nodes (EXPR-6, FN-6).
+     In a value function or a `when` the same expression has one order.
+  3. *The line.* An operator is at its symbol, a call at the name it
+     calls, and an index at the index. A value read as a T that it does
+     not give, a failure raised (ERR-5) or a null (ERR-12), is at the line
+     where the expression read begins. An `err` that is data has failed
+     nothing yet: the place is where it is raised, not where the error was
+     made. An `expect` that is false (FN-20) fails at the call it is
+     checked of, and the report names the line of the `expect` as well.
+     Anything else that fails, a `switch` that no label matches or a write
+     among them, is at the line where its expression or statement begins.
+  4. *Core is one operation.* What fails inside a function, a candidate
+     or a node of core is at the call outside core that led to it. The
+     body of a function that a program gives to core is the program's:
+     what fails there is at its own line.
+  5. *What has no operation of its own.* A native node, a native source
+     among them, and a node that a lifted call of a native or of core
+     makes, `a * b` in a graph, are at their call. Where equal calls share
+     the node (FN-3), that is the first of them in wiring. A native adaptor
+     is at the `bind` that chose it (SVC-11), and a run's bounds
+     (core's CRUN-2, CRUN-3) are at its run statement.
+  6. *What fails later.* Teardown follows the failure and stops every node
+     that started (ERR-5, core's CRUN-6). A `stop` that fails then does not
+     take the place of the failure that ended the run. Where nothing failed
+     before, the first `stop` to fail is the failure reported. A report may
+     name later failures after the first. Under `assert raises` a `stop`
+     that fails still fails the test (TST-10).
+  7. *A capture* hands on the first failure of the pass it ended, in the
+     same order (ERR-7, ERR-8). The place stays with the error, as its node
+     and phase do: raised again, the error is reported at the place where
+     it first failed. `.context` has no field for the place (ERR-4).
+
+  Accepted illustration, complete module. Conformance planned:
+
+  ```hgl
+  module examples.first_failure
+
+  const big: i64 = 9223372036854775807
+
+  const fn total(a: i64, x: i64, b: i64) -> i64 {
+      return a * a
+          + x // b
+  }
+
+  const fn flipped(a: i64, x: i64, b: i64) -> i64 => x // b + a * a
+
+  const fn scaled(n: i64, d: duration) -> duration => n * d
+
+  const fn raised(problem: error) -> i64 {
+      let outcome: result<i64, error> = err(problem)
+      return outcome
+  }
+
+  fn total_node(a: i64, x: i64, b: i64) -> i64 {
+      when { return total(a, x, b) }
+  }
+
+  fn total_graph(a: i64, x: i64, b: i64) -> i64 => a * a + x // b
+
+  fn total_again(a: i64, x: i64, b: i64) -> i64 {
+      let tried = capture(total_node, a, x, b)
+      return raised(tried.error)
+  }
+
+  fn closing(x: i64) -> i64 {
+      state last: i64 = 1
+      when {
+          last = x
+          return 6 // x
+      }
+      stop { let share = 100 // last }
+  }
+
+  fn steps(const d: i64) -> i64 {
+      yield 1s: 6 // d
+  }
+
+  test first_failure {
+      assert total(3, 4, 2) == 11
+      assert raises("numeric.out_of_range") { let t = total(big, 1, 0) }
+      assert raises("numeric.division_by_zero") { let t = flipped(big, 1, 0) }
+      assert raises("numeric.out_of_range") { let t = scaled(big, 5s) }
+      assert raises("numeric.out_of_range") {
+          let t = eval total_node(a: [big], x: [1], b: [0])
+      }
+      assert raises("numeric.out_of_range") {
+          let t = eval total_again(a: [big], x: [1], b: [0])
+      }
+      assert raises("numeric.division_by_zero") {
+          let t = eval{length: 5s} steps(0)
+      }
+  }
+  ```
+
+  `a`, `x` and `b` are `big`, 1 and 0, so that `a * a` is outside an `i64`
+  and `x // b` divides by zero:
+
+  | Evaluated | Failure reported | Its line |
+  | --- | --- | --- |
+  | `total` | `numeric.out_of_range` | The one with `a * a`. `x // b`, on the next line, is not evaluated |
+  | `flipped` | `numeric.division_by_zero` | The one of `flipped` |
+  | `scaled(big, 5s)` | `numeric.out_of_range` | The one with `n * d`, whatever core's candidate does within it |
+  | `total_node` | `numeric.out_of_range`, of `total_node`, in `evaluate` | The one with `a * a`, in `total` |
+  | `total_graph` | Either of the two: `a * a` and `x // b` are two nodes of one rank | The one of `total_graph` |
+  | `total_again` | `numeric.out_of_range`, of `total_node`, in `evaluate` | The one with `a * a`, in `total`, and not the one with `return outcome` |
+  | `closing`, `x` 0 | `numeric.division_by_zero`, in `evaluate` | The one with `6 // x`. The `stop` hook runs and fails too, and is not the failure reported |
+  | `steps(0)` | `numeric.division_by_zero`, of `steps`, in `evaluate` | The one with the `yield` |
 - **ERR-9.** Required constant failures reject where specified. The
   provider's check of a zone, and its finding of an offset left out, are no
   part of evaluating a constant or a default: they fail at execution
