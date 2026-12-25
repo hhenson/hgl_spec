@@ -6,8 +6,9 @@ hgl-compiler's `crates/hgl_cli/tests/common/rules.rs`) parses Markdown and
 rejects any strong span whose visible text starts with a rule-ID candidate,
 including bold links (`**[LEX-8](x.md)**`) and bold code spans
 (``**`LEX-7`**``). This script scans raw lines without a Markdown parser: it
-catches those forms too so nothing that fails the compiler's reader slips past,
-and is stricter on fences and inline code.
+catches bold links and bold code spans, and is stricter on fences and inline
+code, while bold images, other inline HTML, and character references inside a
+bold span are left to the compiler's reader.
 
 Four line-by-line checks on the raw text:
 
@@ -36,18 +37,115 @@ Markdown file, or contains an empty directory or uninitialized submodule.
 
 import re
 import sys
+import unicodedata
 from pathlib import Path
 
 ID_SHAPE = r"[A-Z][A-Z0-9]*-\d+"
 STRONG_BEFORE_ID = re.compile(
-    rf"(?:[*_]{{2,}}(?:[\[`][*_\[`\s]*)?|<(?:b|strong)>[\s\[`*_]*){ID_SHAPE}"
+    rf"(?P<delim>\*{{2,}}|_{{2,}})(?P<inline>(?:[*_]+|[*_]*[\[`][*_\[`\s]*))?{ID_SHAPE}"
+    rf"|<(?:b|strong)>[\s\[`*_]*{ID_SHAPE}"
 )
 ITEM_FIRST_WORD_ID = re.compile(
-    rf"\s*(?:[-+*]|[0-9]+[.)])\s+[*_`]*{ID_SHAPE}(?![A-Za-z0-9-])"
+    rf"\s*(?:[-+*]|[0-9]+[.)])\s+[*_`\s]*{ID_SHAPE}(?![A-Za-z0-9-])"
 )
 HEAD = re.compile(r"- \*\*([A-Z]+)-([0-9]+)\.\*\* \S")
 U32_MAX = "4294967295"
 SPEC = Path(__file__).resolve().parent.parent / "spec"
+
+
+def _is_punct(ch):
+    """Whether `ch` is a Unicode punctuation or symbol character (CommonMark)."""
+    return bool(ch) and unicodedata.category(ch)[0] in ("P", "S")
+
+
+def _flanking(line, start, end):
+    """Return (left_flanking, right_flanking) for `line[start:end]`."""
+    before = line[start - 1] if start > 0 else ""
+    after = line[end] if end < len(line) else ""
+    before_ws = not before or before.isspace()
+    after_ws = not after or after.isspace()
+    before_punct = _is_punct(before)
+    after_punct = _is_punct(after)
+    left = not after_ws and (not after_punct or before_ws or before_punct)
+    right = not before_ws and (not before_punct or after_ws or after_punct)
+    return left, right
+
+
+def _is_opening_delim(line, start, end):
+    """Whether `line[start:end]` opens a strong span rather than closing one."""
+    ch = line[start]
+    left, right = _flanking(line, start, end)
+    before_punct = _is_punct(line[start - 1]) if start > 0 else False
+    after_punct = _is_punct(line[end]) if end < len(line) else False
+    can_open = left if ch == "*" else left and (not right or before_punct)
+    if not can_open:
+        return False
+    can_close = right if ch == "*" else right and (not left or after_punct)
+    if not can_close:
+        return True
+    open_count = 0
+    i = 0
+    while i < start:
+        if line[i] == "\\" and i + 1 < start:
+            i += 2
+            continue
+        if line[i] == "`":
+            ticks = 1
+            while i + ticks < start and line[i + ticks] == "`":
+                ticks += 1
+            close = i + ticks
+            found_close = None
+            while close < start:
+                if line[close] == "`":
+                    c_len = 1
+                    while close + c_len < start and line[close + c_len] == "`":
+                        c_len += 1
+                    if c_len == ticks:
+                        found_close = close + c_len
+                        break
+                    close += c_len
+                else:
+                    close += 1
+            i = found_close if found_close is not None else i + ticks
+            continue
+        if line[i] == ch:
+            j = i + 1
+            while j < start and line[j] == ch:
+                j += 1
+            run = j - i
+            r_left, r_right = _flanking(line, i, j)
+            r_bp = _is_punct(line[i - 1]) if i > 0 else False
+            r_ap = _is_punct(line[j]) if j < len(line) else False
+            r_open = r_left if ch == "*" else r_left and (not r_right or r_bp)
+            r_close = r_right if ch == "*" else r_right and (not r_left or r_ap)
+            if r_close and open_count > 0:
+                used = min(open_count, run)
+                open_count -= used
+                run -= used
+            if r_open and run > 0:
+                open_count += run
+            i = j
+            continue
+        i += 1
+    remaining = (end - start) - min(open_count, end - start)
+    return remaining >= 2
+
+
+def _strong_before_id_count(line):
+    """Count strong delimiters before a rule-ID-shaped token on `line`."""
+    count = 0
+    pos = 0
+    while True:
+        match = STRONG_BEFORE_ID.search(line, pos)
+        if not match:
+            return count
+        if match.group("inline") and not _is_opening_delim(
+            line, match.start("delim"), match.end("delim")
+        ):
+            pos = match.end("delim")
+            continue
+        count += 1
+        pos = match.end()
 
 
 def fits_u32(digits):
@@ -63,11 +161,11 @@ def scan(text):
     bad = []
     heads = []
     for number, line in enumerate(text.split("\n"), 1):
-        strong = STRONG_BEFORE_ID.findall(line)
+        strong = _strong_before_id_count(line)
         if not strong and not ITEM_FIRST_WORD_ID.match(line):
             continue
         head = HEAD.match(line)
-        if head and len(strong) == 1 and fits_u32(head.group(2)):
+        if head and strong == 1 and fits_u32(head.group(2)):
             heads.append((f"{head.group(1)}-{head.group(2)}", number))
         else:
             bad.append(number)
@@ -99,6 +197,46 @@ def collect(documents):
     return findings, duplicates
 
 
+def _strip_git_comment(line):
+    """Strip a Git config `#` or `;` comment outside double quotes."""
+    out = []
+    in_quotes = False
+    escaped = False
+    for ch in line:
+        if escaped:
+            out.append(ch)
+            escaped = False
+        elif ch == "\\" and in_quotes:
+            out.append(ch)
+            escaped = True
+        elif ch == '"':
+            in_quotes = not in_quotes
+            out.append(ch)
+        elif ch in ("#", ";") and not in_quotes:
+            break
+        else:
+            out.append(ch)
+    return "".join(out).strip()
+
+
+def _parse_git_value(raw):
+    """Parse a Git config value, unquoting double-quoted segments."""
+    out = []
+    in_quotes = False
+    escaped = False
+    for ch in raw.strip():
+        if escaped:
+            out.append(ch)
+            escaped = False
+        elif ch == "\\":
+            escaped = True
+        elif ch == '"':
+            in_quotes = not in_quotes
+        else:
+            out.append(ch)
+    return "".join(out)
+
+
 def _gitmodules_paths(repo_root):
     """Return resolved submodule paths declared in `repo_root/.gitmodules`."""
     gitmodules = repo_root / ".gitmodules"
@@ -107,16 +245,34 @@ def _gitmodules_paths(repo_root):
     paths = []
     in_submodule = False
     for raw in gitmodules.read_text(encoding="utf-8").splitlines():
-        line = raw.strip()
-        if not line or line.startswith(("#", ";")):
+        line = _strip_git_comment(raw)
+        if not line:
             continue
-        if line.startswith("[") and line.endswith("]"):
-            in_submodule = line[1:-1].strip().lower().startswith("submodule")
-            continue
+        if line.startswith("["):
+            in_quotes = False
+            escaped = False
+            close = -1
+            for idx, ch in enumerate(line):
+                if escaped:
+                    escaped = False
+                elif ch == "\\" and in_quotes:
+                    escaped = True
+                elif ch == '"':
+                    in_quotes = not in_quotes
+                elif ch == "]" and not in_quotes:
+                    close = idx
+                    break
+            if close == -1:
+                continue
+            header = line[1:close].strip()
+            in_submodule = bool(re.match(r"submodule(?:\s|$)", header, re.IGNORECASE))
+            line = line[close + 1 :].strip()
+            if not line:
+                continue
         if in_submodule:
             match = re.match(r"path\s*=\s*(.+)$", line, re.IGNORECASE)
             if match:
-                sub_path = match.group(1).strip().strip('"')
+                sub_path = _parse_git_value(match.group(1))
                 if sub_path:
                     paths.append((repo_root / sub_path).resolve())
     return paths

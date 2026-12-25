@@ -29,6 +29,18 @@ CASES = [
     ("canonical followed by code citation", "- **GEN-1.** `LEX-8` defines this.\n", []),
     ("canonical followed by plain citation", "- **GEN-1.** LEX-8 defines this.\n", []),
     ("bold prose followed by link citation", "**Note:** [LEX-8](x.md) defines this.\n", []),
+    ("bold prose followed by code citation", "**Note:** `LEX-8` defines this.\n", []),
+    ("bold prose followed by plain citation", "**Note:** LEX-8 says.\n", []),
+    ("list item bold prose followed by plain citation", "- **Note:** LEX-8 says.\n", []),
+    ("adjacent link after closing bold", "**Note**[LEX-8](x.md)\n", []),
+    ("adjacent code span after closing bold", "**Note**`LEX-8`\n", []),
+    ("adjacent link after closing punctuated bold", "**Note:**[LEX-8](x.md)\n", []),
+    ("adjacent code span after closing punctuated bold", "**Note:**`LEX-8`\n", []),
+    ("adjacent link after closing underscore bold", "__Note__[LEX-8](x.md)\n", []),
+    ("adjacent code span after closing underscore bold", "__Note__`LEX-8`\n", []),
+    ("adjacent link after closing bold code", "**`code`**[LEX-8](x.md)\n", []),
+    ("canonical head with adjacent link after bold prose", "- **GEN-1.** **Note**[LEX-8](x.md)\n", []),
+    ("canonical head with adjacent code after bold prose", "- **GEN-1.** **Note:**`LEX-8`\n", []),
     ("plain link citation", "See [LEX-8](x.md) here.\n", []),
     ("plain code citation", "See `LEX-7` here.\n", []),
     ("list item starting with link citation", "- [LEX-8](x.md) defines this.\n", []),
@@ -49,12 +61,17 @@ CASES = [
     ("wrapped title", "- **IDX-1. Read\n  identities.** Scope.\n", [1]),
     ("no space before text", "- **GEN-1.**Text.\n", [1]),
     ("no text", "- **GEN-1.**\n", [1]),
+    ("space-padded head", "- ** GEN-1.** A rule.\n", [1]),
+    ("tab-padded head", "- **\tGEN-1.** A rule.\n", [1]),
     ("indented head", "  - **GEN-1.** A rule.\n", [1]),
     ("bare list item", "- GEN-1. A rule.\n", [1]),
     ("emphasis only", "- *GEN-1.* A rule.\n", [1]),
     ("code-marked first word", "- `GEN-1.` A rule.\n", [1]),
     ("bold citation", "As **GEN-5** says.\n", [1]),
     ("bold link", "See **[LEX-8](x.md)** here.\n", [1]),
+    ("parenthesized bold link", "(**[LEX-8](x.md)**)\n", [1]),
+    ("bold link after closing bold", "**Note:**(**[LEX-8](x.md)**)\n", [1]),
+    ("bold inside link after closing bold", "**Note**[**LEX-8**](x.md)\n", [1]),
     ("bold code span", "**`LEX-7`** bold\n", [1]),
     ("bold link with code span", "See **[`LEX-8`](x.md)** here.\n", [1]),
     ("bold double-backtick code span", "**``LEX-7``** bold\n", [1]),
@@ -163,6 +180,66 @@ class CheckRuleHeadsTest(unittest.TestCase):
             self.assertEqual(code, 2)
             self.assertEqual(stdout, "")
             self.assertIn("uninitialized submodule", stderr)
+
+    def test_main_gitmodules_inline_comment_on_path_passes_when_initialized(self):
+        for comment in ("# language", "; language"):
+            with self.subTest(comment=comment):
+                with tempfile.TemporaryDirectory() as tmp:
+                    root = Path(tmp)
+                    spec_dir = root / "spec"
+                    sub_dir = spec_dir / "hgl_spec"
+                    (sub_dir / "spec").mkdir(parents=True)
+                    (sub_dir / ".git").write_text("gitdir: ../../.git/modules/spec/hgl_spec\n", encoding="utf-8")
+                    (spec_dir / "core.md").write_text("- **CORE-1.** A rule.\n", encoding="utf-8")
+                    (sub_dir / "spec" / "lang.md").write_text("- **LANG-1.** A rule.\n", encoding="utf-8")
+                    (root / ".gitmodules").write_text(
+                        f'[submodule "spec/hgl_spec"]\n'
+                        f"\tpath = spec/hgl_spec {comment}\n"
+                        f"\turl = https://example.invalid/hgl_spec.git\n",
+                        encoding="utf-8",
+                    )
+                    code, stdout, stderr = self._run_main(spec_dir)
+                    self.assertEqual(code, 0, stdout + stderr)
+                    self.assertEqual(stderr, "")
+                    self.assertIn("check_rule_heads: checked 2 files, 2 rule heads", stdout)
+
+    def test_main_gitmodules_inline_comment_on_section_header_catches_missing_submodule(self):
+        for comment in ("# note", "; note"):
+            with self.subTest(comment=comment):
+                with tempfile.TemporaryDirectory() as tmp:
+                    root = Path(tmp)
+                    spec_dir = root / "spec"
+                    spec_dir.mkdir()
+                    (spec_dir / "core.md").write_text("- **CORE-1.** A rule.\n", encoding="utf-8")
+                    (root / ".gitmodules").write_text(
+                        f'[submodule "spec/hgl_spec"] {comment}\n'
+                        f"\tpath = spec/hgl_spec\n"
+                        f"\turl = https://example.invalid/hgl_spec.git\n",
+                        encoding="utf-8",
+                    )
+                    code, stdout, stderr = self._run_main(spec_dir)
+                    self.assertEqual(code, 2)
+                    self.assertEqual(stdout, "")
+                    self.assertIn("uninitialized submodule", stderr)
+
+    def test_main_gitmodules_preserves_hash_inside_quoted_path(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec_dir = root / "spec"
+            sub_dir = spec_dir / "hgl#spec"
+            (sub_dir / "spec").mkdir(parents=True)
+            (sub_dir / ".git").mkdir()
+            (spec_dir / "core.md").write_text("- **CORE-1.** A rule.\n", encoding="utf-8")
+            (sub_dir / "spec" / "lang.md").write_text("- **LANG-1.** A rule.\n", encoding="utf-8")
+            (root / ".gitmodules").write_text(
+                '[submodule "spec/hgl#spec"] # note\n'
+                '\tpath = "spec/hgl#spec" # comment\n'
+                "\turl = https://example.invalid/hgl_spec.git\n",
+                encoding="utf-8",
+            )
+            code, stdout, stderr = self._run_main(spec_dir)
+            self.assertEqual(code, 0, stdout + stderr)
+            self.assertIn("check_rule_heads: checked 2 files, 2 rule heads", stdout)
 
     def test_main_ignores_uninitialized_submodule_outside_spec(self):
         with tempfile.TemporaryDirectory() as tmp:
