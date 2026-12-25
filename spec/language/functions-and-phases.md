@@ -1598,11 +1598,15 @@ Local source/native declaration matching is defined in the native chapter.
 
   1. `args[arg]`, with `arg` a constant [key](#terms), a name or a
      position (GEN-17), is the entry under that key, of the type
-     `As[arg]`; a key the pack has not rejects (`pack.name`).
+     `As[arg]`; a key the pack has not rejects (`pack.name`). In a pack
+     declared by position, a position below zero counts from the end
+     (GEN-17a, condition 5), and one outside the pack rejects with the
+     same code: `latest` of EXPR-7's module `examples.elements`.
   2. A pack is bound with `let` and given to a call; nothing else holds
      one, and none is a connection's value.
   3. A pack is made as FN-19a says and given to a call as FN-19b says.
-     FN-19c says what giving one on is in a node hook.
+     FN-19c says what giving one on is in a node hook, and FN-19d what a
+     slice of one is.
 
   FN-19a. **A pack made by a loop.** A loop over keys makes a pack,
   with an entry for each key or, by an `if`, for some of them.
@@ -1776,6 +1780,29 @@ Local source/native declaration matching is defined in the native chapter.
   gives `...args` and `...kwargs` to the endpoint packs of
   `count_ready`, which so borrows `size` before it has published, and
   counts it as not valid.
+
+  FN-19d. **A slice of a pack.** A pack declared by position has slices
+  (EXPR-35), so that a declaration takes its first entries itself and
+  passes on the rest.
+
+  1. `xs[a:b:c]` of a pack declared by position, `xs: ...T` or
+     `xs: ...Ts`, or of a slice of one, is the pack of the entries that
+     EXPR-35 takes, with their types, in the order of the walk. Their
+     keys count from 0 again.
+  2. It is a form of the language and no call of `slice` (GEN-19f), since
+     a pack is no value of a type. `a`, `b` and `c` are compile-time
+     constants, as a key is.
+  3. It is bound with `let` or given to a call,
+     `let rest = xs[1:]` and `f(...xs[1:])`, as any pack is (FN-19,
+     condition 2).
+  4. In a node hook it lends the inputs as the pack does, and reads none
+     of them (FN-19c).
+  5. Any other pack has no slice, whatever it holds: one declared with
+     braces, `...{As for f}` among them, or one a loop makes. There
+     `args[1:]` rejects (`type.mismatch`).
+
+  Accepted illustration: `after_first` of EXPR-35's module. Given 1, 2
+  and 3 it calls `total(2, 3)`, and given nothing `total()`.
 
   Conformance, for this rule and its sub-rules: core's
   [generic instances](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/generic_instances.hgl)
