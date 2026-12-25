@@ -1682,12 +1682,12 @@ through the channel bound at that path (SVC-12). Conformance planned.
      its branch's (CTRL-2, CTRL-13).
   6. What the call sends, the child sends, wherever the argument is
      made. So an output made from what the call takes depends on every
-     input that the child takes (SVC-23), whether the argument comes
-     from it or the condition. Where the argument alone is selected,
-     `let sent = if open { x }` and then `wire(sent)`, the call stands in
-     the adaptor's own graph, and there is no such dependence. That is
-     another program: the call is live while `open` is false, and takes
-     what arrives then.
+     input that the child takes (SVC-23), whether the input reaches the
+     child through the argument or through the condition. Where the
+     argument alone is selected, `let sent = if open { x }` and then
+     `wire(sent)`, the call stands in the adaptor's own graph, and there
+     is no such dependence. That is another program: the call is live
+     while `open` is false, and takes what arrives then.
 
   Accepted illustration, bounded fragment: in `listener` of
   [`examples.services.wire`](#simulation-and-tests), with

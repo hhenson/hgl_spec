@@ -48,8 +48,8 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   ordinary local control flow. Conditional syntax does not classify a
   function as a node.
 - **CTRL-2.** Only the selected temporal child runs. The node of the `if` or
-  `switch` evaluates it at its own rank, its start and its stop included
-  (TIME-2). A changed selector stops
+  `switch` evaluates the child at its own rank, the child's start and stop
+  included (TIME-2). A changed selector stops
   the old child and starts the selected child fresh. While the selector
   stays valid, silence or a repeat of its value keeps the same child.
   If the condition of a temporal `if` or the selector of a temporal
@@ -1348,8 +1348,8 @@ proposed, but for the sentences of SOURCE-2 and SOURCE-3 that begin
   `yield`.
   Agreed: a source in a captured part that fails ends with the part, and
   a publication it had still to make, in that cycle or later, is not made
-  (ERR-8). In a new part its body begins again. A source that is captured itself takes no
-  connection, so its failure is its end.
+  (ERR-8); in a new part its body begins again; a source that is captured
+  itself takes no connection, so its failure is its end.
 - **SOURCE-4.** A bare return or body completion finishes the source. Locals
   survive suspension but are reconstructible, not recorded state. After restore
   the body restarts. A valued return and yield inside a value expression reject.
