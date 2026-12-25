@@ -151,7 +151,11 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   writes nothing and fails nothing. A graph's `var` denotes a connection and
   reads nothing (EXPR-4). A `let` that writes no type,
   `let entry = parts[i]`, requires none and holds the
-  endpoint: nothing is read there and nothing fails there, `valid(entry)`
+  endpoint: the index or key is evaluated at the `let`, once, and each
+  one on a longer path (`rows[i][j]`), so a later assignment to `i` does
+  not change what `entry` holds; the child itself is not read there and
+  nothing of it fails there, whereas an index or key expression that
+  fails itself, `parts[1 // z]`, fails at the `let`. `valid(entry)`
   and the other operations of an endpoint take it, and a later use of
   `entry` that requires a value reads it then. It holds a whole input as
   it holds a child: after `let held = book`, `held` is the endpoint
@@ -417,11 +421,14 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
      does a connection (FN-3, `connection.as_constant`). `capture{restart: true}` is the
      `capture` with no option.
   5. *`.value` and `.error`* are connections of the `capture` and outlast
-     the part. `.error` keeps the last error. `.value` keeps what it held,
-     a reference its designation, and a value still leaves a window of a
-     duration by its age (TYPE-11). Once the result of a new part holds a
-     value, `.value` gives that result, as an `if` does at a change of
-     branch (CTRL-13).
+     the part. `.error` keeps the last error. `.value` keeps what it held.
+     Where it observed an endpoint outside the part through a reference, it
+     goes on observing that one. Where it observed one of the part's own,
+     it keeps the value held there, with no tick; the endpoint itself is
+     gone, and a reference saved of it designates nothing (TIME-10). A
+     value still leaves a window of a duration by its age (TYPE-11). Once
+     the result of a new part holds a value, `.value` gives that result, as
+     an `if` does at a change of branch (CTRL-13).
   6. *A `capture` lasts as long as the graph it stands in.* One in a
      branch, in a member of a `map` or in another captured part is a new
      one each time that starts, with `restart: false` too. In a member it
@@ -956,7 +963,11 @@ warning_annotation = "@", "suppress_warning", "(", STRING_LITERAL, ")" ;
   An expression statement that holds no call, assignment, or `return` at
   any depth has no effect, and its dropped value is a warning,
   `statement.no_effect`: `a + 1` on a line of its own. A call is not
-  reported, nor is a block or an `if` that assigns.
+  reported, nor is a block or an `if` that assigns. The expression that
+  ends the block of an `assert raises` is not reported either: it is
+  evaluated for the error it raises (TST-10), as in
+  `assert raises("numeric.division_by_zero") { 7 // 0 }`. The rule
+  holds as written for the statements before it.
 
 | Warning code | Condition |
 | --- | --- |
@@ -1098,6 +1109,41 @@ of the name it tested (`result.required_variant`). `var held = book`, and a `let
 that writes the type, `let held: dict<str, f64> = book`, read `book` whole,
 and `held["a"]` is then no endpoint. Conformance planned.
 
+Accepted illustration, complete module, index evaluated at a `let` that
+holds a child endpoint (ERR-14):
+
+```hgl
+module examples.held_index
+
+fn held(parts: list<i64>, i: i64) -> i64 {
+    when valid(parts) && valid(i) {
+        var at = i
+        let entry = parts[at]
+        at = 0
+        if valid(entry) { return entry }
+    }
+}
+
+fn bad_index(parts: list<i64>, z: i64) -> i64 {
+    when valid(parts) && valid(z) {
+        let entry = parts[1 // z]
+        return 0
+    }
+}
+
+test held_index {
+    assert eval held(parts: [[10, 20]], i: [1]) == [20]
+    assert raises("numeric.division_by_zero") {
+        eval bad_index(parts: [[10, 20]], z: [0])
+    }
+}
+```
+
+In `held`, `at` is evaluated once at `let entry = parts[at]`, so the later
+assignment `at = 0` does not change which element `entry` holds. In
+`bad_index`, `entry` is never used, and `1 // z` still fails at the `let`
+when `z` is 0. Conformance planned.
+
 ## Result forms
 
 The rows for `delta_value` and `removed_value` assume the endpoint
@@ -1118,7 +1164,7 @@ permits the read (TIME-1, TIME-9, FN-16).
 | `delta_value(x)` where `result<delta<T>, error>` is expected | An endpoint (ERR-14) | `ok` of the delta; `err` coded `value.unset_read` where the endpoint has no delta in the cycle | None |
 | `removed_value(x)` | A window, where `result<V, error>` or `result<V, error>?` is expected (ERR-14) | `err` coded `value.unset_read` at a sample or where no value left, otherwise `ok` of the value that left | `payload.unguarded` elsewhere |
 | `error(message: text, code: code)` | A `str`, and a `str?` | An `error` | `type.mismatch`; `error_code.unknown` for a `code` written as a string literal that is no accepted code of its module (ERR-4, ERR-16) |
-| `capture(callable, args...)`, `capture{restart: false}(callable, args...)` | A temporal call | `.value` and `.error` connections | `capture.phase`, `capture.output_field`; `type.mismatch` where the capture is given whole (ERR-7) |
+| `capture(callable, args...)`, `capture{restart: false}(callable, args...)` | A temporal call | `.value` and `.error` connections | `capture.phase`, `capture.output_field`; `type.mismatch` where the capture is given whole (ERR-7) or `restart` is not a `bool`; `connection.as_constant` where `restart` is a connection (ERR-8) |
 
 Accepted illustration, complete module:
 
@@ -1508,8 +1554,8 @@ capture given whole (`type.mismatch`): `let again = seen`,
 `let price = seen.value` is accepted, and `price` is that connection.
 Conformance planned.
 
-Accepted illustration, complete module (ERR-7, ERR-8, CTRL-2, MAP-10 of
-core): what a failure ends, and what starts again.
+Accepted illustration, complete module (ERR-7, ERR-8, CTRL-2, TIME-10,
+MAP-10 of core): what a failure ends, and what starts again.
 
 ```hgl
 module examples.captured_lifetimes
@@ -1548,19 +1594,38 @@ fn share_once(x: i64) -> i64 {
 }
 
 fn by_key(xs: dict<str, i64>) -> dict<str, i64> => map(share_once, xs)
+
+fn table(x: i64) -> dict<str, i64> { when { return {"a": 12 // x} } }
+
+fn picked(x: i64) -> i64 {
+    let t = table(x)
+    return t["a"]
+}
+
+fn picked_value(x: i64) -> i64 {
+    let seen = capture(picked, x)
+    return seen.value
+}
 ```
 
-| Cycle | `x` | `n` | `whole` | `once` | `share_alone` |
-| --- | --- | --- | --- | --- | --- |
-| 0 | 2 | 1 | 1061 | 1061 | 1061 |
-| 1 | 0 | 2 | Error. Prints "closed after 1" | Error. Prints "closed after 1" | 2062, and an error. `tally` is outside, and runs with the 6 that `seen.value` keeps |
-| 2 | _ | _ | _ | _ | _ |
-| 3 | _ | 3 | Error. A new `bill` samples the 0 of `x`. Prints "closed after 0" | _ | 3063. No input of `share` ticks |
-| 4 | 3 | _ | 1043. A new `bill` counts from 1 and samples the 3 of `n` | _ | 4043 |
+| Cycle | `x` | `n` | `whole` | `once` | `share_alone` | `picked_value` |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0 | 2 | 1 | 1061 | 1061 | 1061 | 6 |
+| 1 | 0 | 2 | Error. Prints "closed after 1" | Error. Prints "closed after 1" | 2062, and an error. `tally` is outside, and runs with the 6 that `seen.value` keeps | Error; silent, with 6 held |
+| 2 | _ | _ | _ | _ | _ | _ |
+| 3 | _ | 3 | Error. A new `bill` samples the 0 of `x`. Prints "closed after 0" | _ | 3063. No input of `share` ticks | _ |
+| 4 | 3 | _ | 1043. A new `bill` counts from 1 and samples the 3 of `n` | _ | 4043 | 4 |
 
 "Error" is a tick of `seen.error` and none of the result. At the end of
 the run `whole` prints "closed after 1", `share_alone` "closed after 4",
 and `once` nothing.
+
+`picked` returns `t["a"]`, a selection that designates an entry of the
+part's own `t`. At `x = 2`, `picked_value` publishes 6; at `x = 0`,
+`table` fails and the part ends with `t`, so `seen.error` ticks and
+`seen.value` is silent with 6 held (the entry's endpoint itself is gone,
+and a reference saved of it designates nothing, TIME-10); at `x = 3`, a
+new part starts and `picked_value` publishes 4.
 
 `by_key` given `{"a": 2, "b": 3}` publishes `{"a": 6, "b": 4}`. When "a"
 becomes 0 its part ends, and the entry keeps 6. When "a" becomes 4 and "b"
