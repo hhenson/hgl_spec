@@ -49,7 +49,8 @@ admits one as a member name.
 - **UNIT-2.** Imports precede every declaration of their file, tests and test
   contexts included, and bind in their own file. A selective import binds
   public declarations; an alias qualifies a public interface with
-  `alias::name` and names nothing alone. A dotted module path creates no
+  `alias::name` and names nothing alone; in the brackets of a slice a
+  `::` may follow a value (EXPR-35). A dotted module path creates no
   privileged access to another module.
 - **UNIT-3.** Functions, types, constants, and operators are private unless
   exported, a native function and a native type among them (NATIVE-1). A

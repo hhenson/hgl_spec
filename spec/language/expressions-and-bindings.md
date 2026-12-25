@@ -4,7 +4,7 @@ Status: agreed expression/binding baseline. EXPR-16, a range, and EXPR-17,
 a list made by a loop, are agreed. EXPR-18, a compound assignment, is
 agreed. EXPR-19, a symbol as the call of its identity, and EXPR-20, the
 Boolean forms and their chains, are agreed. EXPR-21, `x in c`, is agreed.
-EXPR-34, `x is S`, is agreed.
+EXPR-34, `x is S`, is agreed. EXPR-35, a slice, `x[a:b:c]`, is agreed.
 EXPR-33, a set and a dictionary written with connections as the calls of
 `make_set_` and `make_dict_`, is agreed.
 EXPR-22, the code of a set's duplicate member, is proposed. EXPR-23,
@@ -41,7 +41,9 @@ operator_configuration = "{", configuration_argument,
 configuration_argument = member_name, ":", expression ;
 postfix_expr = primary_expr, { call_suffix | index_suffix | member_suffix } ;
 call_suffix = [ operator_configuration ], "(", [ arguments ], ")" ;
-index_suffix = "[", expression, "]" ;
+index_suffix = "[", ( expression | slice ), "]" ;
+slice = [ expression ], ":", [ expression ], [ ":", [ expression ] ]
+      | [ expression ], "::", [ expression ] ;
 member_suffix = ".", member_name ;
 primary_expr = literal | IDENTIFIER | qualified_name | implied_member
              | "(", expression, ")" | tuple_literal | sequence_literal
@@ -76,7 +78,7 @@ local_decl = ( "let" | "var" ), IDENTIFIER, [ ":", type ], "=", expression
            | "var", IDENTIFIER, ":", type ;
 assignment = place, ( "=" | compound_operator, [ operator_configuration ] ),
              expression ;
-place = IDENTIFIER, { index_suffix | member_suffix } ;
+place = IDENTIFIER, { "[", expression, "]" | member_suffix } ;
 compound_operator = "+=" | "-=" | "*=" | "/=" | "//=" | "%=" ;
 const_expression = expression ;
 ```
@@ -87,6 +89,7 @@ and `error_constructor` is the [errors chapter's](errors-and-diagnostics.md).
 The sequence grammar admits contextual forms; semantic rules restrict their use.
 `const(name)` uses ordinary call syntax and lookup, as specified by FN-5.
 GEN-14 resolves generic construction versus comparison using declaration lookup.
+EXPR-35 says whether `a::b` in brackets is a `qualified_name` or a slice.
 `typed_constructor` is also the form of a call that supplies generic arguments
 (GEN-8). `interface_reference` is the
 [services chapter's](services-and-adaptors.md), and is written only as an
@@ -113,6 +116,13 @@ argument for a parameter that takes a function (SVC-3a).
   constructor takes named arguments only (TYPE-5). An enum's takes one
   argument, by position (TYPE-7). An argument of a `var` parameter is a
   place, which the call assigns (FN-15).
+  The parts of any other expression are evaluated so too, each once, in
+  written order, and before the operation that takes them: the entries of a
+  tuple, a list, a set or a dictionary, a key before its value; what an index
+  is read from before the index; and the bounds of a range. A form whose rule
+  gives another order keeps it, as `&&` and `||` (EXPR-6), an assignment
+  (GEN-20) and a compound one (EXPR-18) do. Of two operations that would
+  fail, the first in this order is the one that fails (ERR-17).
 - **EXPR-3.** Initialization fixes a binding's value/connection category and
   type; an annotation checks that category rather than changing it. `let` is
   immutable, and so is a parameter that is not `var` (FN-15); `var` may be
@@ -132,12 +142,14 @@ argument for a parameter that takes a function (SVC-3a).
   type, under a key of its key type; or of a tuple's position, under a
   constant index. A key the dictionary has not is added; given to a `var`
   parameter in value code, the entry of such a key fails the call
-  instead (FN-15). A
-  list's index is EXPR-7's: an assignment grows no ordinary list, and
+  instead (FN-15). An
+  index is EXPR-7's, and one below zero counts from the end: an
+  assignment grows no ordinary list, and
   GEN-21 says what one into a connection does. An option of `setitem_`, which its call by name gives, makes
   the assignment write nothing when the write would otherwise fail
   (GEN-20).
-  A set has no place to assign. A compound assignment reads the place,
+  A set has no place to assign, and an element of a `str` or of a
+  `bytes` is read and never assigned (GEN-20b). A compound assignment reads the place,
   `total.count += 1`, after its right operand is evaluated, and binds as
   EXPR-18 says. `+=` on a `var` of type `str` or `bytes` appends to it
   in place (TYPE-1).
@@ -193,8 +205,9 @@ argument for a parameter that takes a function (SVC-3a).
   not read current payloads or inherit scalar execution order as topology.
 - **EXPR-7.** Structural projection selects a child connection. Atomic
   projection computes from a whole payload. A date or clock property
-  (TYPE-2) is such a projection, and so is `is_contiguous` of a `bytes`
-  (TYPE-24). A read of `trade.month` on a `date`
+  (TYPE-2) is such a projection, and so are `is_contiguous` of a `bytes`
+  (TYPE-24) and an element of a `str`, a `bytes` or a window, none of
+  which has a child. A read of `trade.month` on a `date`
   connection lifts the value candidate (GEN-19a, FN-6). It selects no
   child. It ticks each time the date ticks, even twice with the same
   month. Temporal dictionary key selection,
@@ -205,11 +218,18 @@ argument for a parameter that takes a function (SVC-3a).
   `ref` parameter selects its child and reads no payload, whatever the
   member's name; an atomic projection of one, `quote.bid` of
   `ref quote: atomic<Quote>`, reads its payload and rejects (FN-16).
-  Brackets read an element of a
-  list or a tuple by an `i64` index, and the value a dictionary has for a
-  key. A list's index, read or assigned (EXPR-3), below zero counts from
-  the end: for a list of size n > 0, `row[-1]` is its last position and
-  `row[-n]` its first. An index outside an ordinary list, at or past n or
+  Brackets read, by an `i64` index, an element of each type whose
+  elements stand in an order: a list, a tuple, a `str`, a `bytes` and a
+  window. Of a dictionary they read the value it has for a key. With a
+  `:` in them they take a slice (EXPR-35). An
+  element of a `str` is a `str` of one character, a Unicode scalar
+  value, and one of a `bytes` is its octet, an `i64` from 0 to 255. A
+  window's elements are those of its list, oldest first (TYPE-11).
+  An index, read or assigned (EXPR-3), counts from 0, and one below zero
+  counts from the end: of n > 0 elements, `row[-1]` is the last and
+  `row[-n]` the first. A dictionary has no end to count from: `d[-1]`
+  reads the key -1. An index outside an ordinary list, a `str` or a
+  `bytes`, at or past n or
   below -n, fails as the program runs, at the read or the write of the
   element, with code
   `value.index_out_of_range`; in an assignment, `setitem_`'s option under
@@ -221,12 +241,15 @@ argument for a parameter that takes a function (SVC-3a).
   it is compiled (GEN-33, proposed: `list.index`), whatever option the
   call gives and whether or not it is reached as the program runs; a
   branch that a constant `if` does not compose is not checked (CTRL-16).
+  One outside a `str` or a `bytes`, whose type says no length, fails as
+  any other index does.
   A constant index computed from a `zoned_datetime` written without an
   offset is not known when compiling: outside the list, it fails as the
   program runs (LEX-12).
   Where the index is a connection, GEN-21b says where the read fails. A tuple's
-  index is a constant from zero within its length, and none counts from
-  the end: it selects the element's type.
+  index is a compile-time constant, since each position has a type of its
+  own: `pair[-1]` has the last one's. One outside the tuple, as every
+  index of `()` is, rejects (`tuple.index`).
 - **EXPR-8.** Ordinary tuples may contain runtime payload expressions.
   `()` is the empty tuple of type `tuple<>`, `(a,)` is a singleton tuple,
   and `(a)` groups an expression. A call `f(())` supplies one empty tuple;
@@ -908,6 +931,135 @@ argument for a parameter that takes a function (SVC-3a).
      it. It has no negated form: `!(x is S)`.
 
   Conformance planned.
+- **EXPR-35.** `x[a:b:c]` is a slice of `x`: the elements from position
+  `a` up to and not including position `b`, every `c`-th of them. `x` is
+  of a type whose elements an index reads (EXPR-7), and its slice is of
+  the same kind: of a `str` a `str`, of a list a list.
+
+  Accepted illustration and deliberate rejections, complete module.
+  Conformance planned:
+
+  ```hgl
+  module examples.slices
+
+  const fn head(text: str, n: i64) -> str => text[:n]
+
+  const fn every(xs: list<i64>, first: i64, by: i64) -> list<i64> => xs[first::by]
+
+  const fn rest(row: tuple<i64, str, f64>) -> tuple<str, f64> => row[1:]
+
+  const fn turned(row: tuple<i64, str>) -> tuple<str, i64> => row[::-1]
+
+  const fn two(xs: list<i64, 3>) -> list<i64, 2> => xs[:2]
+
+  const fn total(values: ...i64) -> i64 {
+      var sum = 0
+      for value in values { sum += value }
+      return sum
+  }
+
+  const fn after_first(values: ...i64) -> i64 => total(...values[1:])
+
+  const fn still(row: tuple<i64, str>) -> tuple<> {
+      # expect-error(type, "slice.step")
+      return row[::0]
+  }
+
+  const fn upto(row: tuple<i64, str>, n: i64) -> tuple<i64> {
+      # expect-error(type, "tuple.index")
+      return row[:n]
+  }
+
+  test slices {
+      let row = [0, 1, 2, 3, 4, 5]
+      assert row[1:3] == [1, 2]
+      assert row[-2:] == [4, 5]
+      assert row[4:99] == [4, 5]
+      assert row[3:1] == []
+      assert row[::-1] == [5, 4, 3, 2, 1, 0]
+      assert row[10::-2] == [5, 3, 1]
+      assert every(row, 1, 2) == [1, 3, 5]
+      assert head("née", 2) == "né"
+      assert convert<bytes>("PING")[1:3] == convert<bytes>("IN")
+      assert rest((1, "a", 2.0)) == ("a", 2.0)
+      assert turned((1, "a")) == ("a", 1)
+      assert two([1, 2, 3]) == [1, 2]
+      assert after_first(1, 2, 3) == 5
+      assert raises("numeric.out_of_range") { let lost = every(row, 0, 0) }
+  }
+  ```
+
+  Each slice takes the elements that Python's does. `row[4:99]` ends
+  with the row, and nothing lies between 3 and 1 on the way up. In
+  `row[10::-2]` the walk begins at the nearest position, 5. In `every`,
+  `first` is a parameter, so `first::by` is no name (condition 9).
+
+  Conditions 2 to 4 hold of a pack and of each type whose slice is
+  core's (GEN-19f, condition 1). For any other type, its candidate of
+  `slice` decides.
+
+  1. **What is written.** Each of `a`, `b` and `c` may be left out, and
+     the second `:` with `c`. `a` and `b` are of `i64` or of `i64?`, and
+     a null is as one left out. `c` is an `i64`. They are evaluated once
+     each, in the order written, after `x`.
+  2. **The walk.** It begins at `a`, and goes on by `c` positions at a
+     time until it reaches or passes `b`, or leaves the row. With a `c`
+     below zero it goes back. `a` and `b` count from the end where they
+     are below zero, as an index does. Left out, `c` is 1, `a` is the
+     first position, or the last for a `c` below zero, and `b` is beyond
+     the row's other end.
+  3. **Outside the row.** An end never fails. What lies outside adds
+     nothing, and a walk that would begin before the first element on
+     its way begins at that one. So a slice of an empty row is empty,
+     and any `i64` is an end, and any but 0 a step.
+  4. **A step of 0.** A compile-time constant 0 (GEN-8c) rejects
+     (`slice.step`). Any other step of 0 fails with
+     `numeric.out_of_range`, for an empty row too.
+  5. **The type** is the table's. A type that turns on a generic
+     parameter, that of `xs[1:]` for a `tuple<...Ts>` or a `list<T, N>`,
+     is judged in the instance (GEN-7j, condition 5).
+
+  | `x` | `x[a:b:c]` |
+  | --- | --- |
+  | `str`, `bytes` | A `str`, a `bytes` |
+  | `list<T>` | A `list<T>` |
+  | `list<T, N>` | A `list<T>`. Where its place expects a `list<T, M>`, and `a`, `b`, `c` and, in a call by name, `closed` are compile-time constants that take M elements, it is that |
+  | A tuple | The tuple of the types at the positions taken, in the order of the walk. `a`, `b`, `c` and, in a call by name, `closed` (GEN-19f, condition 4) are compile-time constants, and one that is not rejects as such an index does (`tuple.index`; EXPR-7) |
+  | A window's value | As of the list it is read as (TYPE-11) |
+  | A pack declared by position | A pack (FN-19d) |
+  | A type of a program's own | What its candidate of `slice` gives (GEN-19f) |
+  | A connection | GEN-21h |
+
+  6. A constant end outside a tuple or a fixed-size list cuts the slice
+     short and rejects nothing, where an index would. A slice may so be
+     `()`, or a `list<T, 0>`.
+  7. **A slice is no place.** `xs[1:3] = ys` and `xs[1:3] += ys` are no
+     syntax (`syntax.expected_token`). The grammar of `place` admits
+     `a::b` as a name, so where `a` is a value (condition 9),
+     `xs[a::b] = ys` rejects with that code too, at the `::`. A slice
+     given to a `var` parameter rejects (`argument.place`, FN-15).
+  8. **In a hook** a slice of an input is a value and no endpoint, so
+     `valid(xs[1:3])` and `modified(xs[1:3])` reject
+     (`endpoint.argument`). It reads the input whole (TIME-1): of a
+     tuple or a fixed-size list it needs `all_valid(xs)`, and of a `ref`
+     parameter it rejects (`ref.read`, FN-16).
+     `[for i in 1..<3: xs[i]]` needs only the children it reads.
+  9. **`xs[a::b]`.** `a::b` is also how `b` of the module `a` is named
+     (UNIT-2). In brackets, outside any parentheses, brackets or braces
+     within them, what `a` names decides:
+
+  | `a` is | `xs[a::b]` is |
+  | --- | --- |
+  | A value: a parameter, a generic value parameter, a local, an iteration binding or a constant, one that hides an alias included (UNIT-12) | The slice from `a` on, every `b`-th |
+  | An import alias | The element at `b` of that module |
+  | Any other name, or none | Rejected, as anywhere (`alias.unknown`) |
+
+  An alias is no value and a value qualifies no name, so no program
+  means both. Where a name does not stand on each side of the `::`, as
+  in `xs[::b]`, `xs[2::b]` and `xs[a::-1]`, or the one before it is a
+  member's, `xs[p.a::b]`, it is a slice.
+  `xs[a: :b]` and `xs[(a)::b]` are always the slice, and `xs[(a::b)]`
+  always the name.
 - **EXPR-22.** Proposed: two entries that make a set and are the same
   constant reject with the code `set.duplicate_member` (EXPR-9).
 - **EXPR-23.** Proposed: of a compound assignment whose place has `out`
@@ -1063,6 +1215,70 @@ field (`type.mismatch`). With `var row = [1, 2]`, `row[2] = 0` and a read
 of `row[2]` each fail as they run, with `value.index_out_of_range`: the
 list's positions are 0 and 1. `row[-1] = 0` assigns position 1, and
 `row[-3] = 0` fails so too. Conformance is planned.
+
+Accepted illustration and deliberate rejections of an element read and
+assigned (EXPR-3, EXPR-7), complete module. Conformance planned:
+
+```hgl
+module examples.elements
+
+const fn first(text: str) -> str => text[0]
+
+const fn last(text: str) -> str => text[-1]
+
+const fn last_octet(data: bytes) -> i64 => data[-1]
+
+const fn label(pair: tuple<i64, str>) -> str => pair[-1]
+
+const fn relabelled(pair: tuple<i64, str>) -> tuple<i64, str> {
+    var next = pair
+    next[-2] += 1
+    next[-1] = "b"
+    return next
+}
+
+const fn latest(values: ...i64) -> i64 => values[-1]
+
+const fn before(pair: tuple<i64, str>) -> i64 {
+    # expect-error(type, "tuple.index")
+    return pair[-3]
+}
+
+const fn none() -> i64 {
+    # expect-error(type, "tuple.index")
+    return ()[-1]
+}
+
+const fn no_latest() -> i64 {
+    # expect-error(type, "pack.name")
+    return latest()
+}
+
+const fn capital(text: str) -> str {
+    var next = text
+    # expect-error(name, "binding.immutable")
+    next[0] = "A"
+    return next
+}
+
+test elements {
+    assert first("né") == "n"
+    assert last("né") == "é"
+    assert last_octet(convert<bytes>("PING")) == 71
+    assert label((1, "a")) == "a"
+    assert relabelled((1, "a")) == (2, "b")
+    assert raises("value.index_out_of_range") { let lost = last("") }
+    assert raises("value.index_out_of_range") { let lost = "abc"[3] }
+    assert latest(4, 5) == 5
+}
+```
+
+`é` is one character and two octets, so `last("né")` is `"é"`. In a
+tuple of two, -1 is position 1 and -2 position 0, read and assigned, and
+-3 is outside. `latest` reads the last entry of its pack (GEN-17a), and a
+call that gives it none has no such entry. An empty text has no last
+character, and `"abc"[3]` fails though both are written out: the length
+of a `str` is no part of its type.
 
 Accepted syntax fragments, with suitable ordinary expressions `a`, `b`, `c`,
 and `d`; use-site admission is checked separately:

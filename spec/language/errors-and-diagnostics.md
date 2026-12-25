@@ -1,8 +1,8 @@
 # Errors and diagnostics
 
 Status: agreed result, lookup, child-read (ERR-14), fallible-call (ERR-15),
-nullable-read (ERR-12), capture, structured-error, and error-code registry
-(ERR-16) contracts. A catalog
+nullable-read (ERR-12), capture, structured-error, error-code registry
+(ERR-16), and failure-report (ERR-17) contracts. A catalog
 row whose condition begins "Proposed:" is a proposed code for an agreed
 rejection, and a sentence that begins so is proposed. Codes for proposed features apply only within those proposed
 profiles.
@@ -83,8 +83,10 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   `.node: str`, `.phase: str`, one of `"evaluate"`, `"start"`, and `"stop"`,
   and `.evaluation_time: datetime`; a constructed error has none.
   Equality excludes provenance. On first
-  graph failure, attach original node identity, phase, and evaluation time;
-  propagation/capture preserve them. A node's display name is not a stable
+  graph failure, attach original node identity, phase, evaluation time, and
+  the place of the operation that failed (ERR-17);
+  propagation/capture preserve them. `.context` gives the first three.
+  A node's display name is not a stable
   code. A nullable code or context read where a value is expected is read
   as ERR-12 says.
 - **ERR-5.** An ordinary result given where its T is expected gives a
@@ -111,7 +113,8 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   a `result<U,E>`. No success output is written; completed effects stand.
   A node that returns Err as result data does not fail: the Err is an
   ordinary tick (ERR-2). An evaluation failure that escapes every capture
-  ends the run (ERR-7, ERR-8). Evaluation stops at once: a node of the same
+  ends the run (ERR-7, ERR-8), and is the failure the run reports (ERR-17).
+  Evaluation stops at once: a node of the same
   rank may have run already, their order being unspecified (TIME-2), no node
   of a higher rank runs in that cycle, and no later cycle runs. Normal
   teardown still runs the `stop` hooks of the nodes that started (RUN-4),
@@ -392,6 +395,127 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   Child errors follow child membership/lifetime. Earlier writes remain visible.
   A consumer that raises a retained error again (ERR-5) makes a new failure
   event, whose error keeps its first provenance.
+- **ERR-17.** A run that fails, and value code that fails outside one (TST-3,
+  UNIT-14), reports one failure: the first, in the order of evaluation,
+  that no capture takes. The report gives its error, its node and phase
+  where it has them (ERR-4, core's CRUN-6), and its place, the file and the
+  line of the operation that failed. Every target reports the same failure
+  at the same place (RUN-5), but for what condition 2 leaves open.
+
+  1. *Which is first.* Evaluation stops at the operation that fails
+     (ERR-5, EXPR-13): what would come after it is not evaluated, and is
+     never reported in its stead. Within a body the order is EXPR-2's,
+     between nodes that of their ranks (TIME-2), and in wiring the order
+     written (FN-3).
+  2. *Where no rule gives an order,* as between two nodes of one rank,
+     either may fail first, and a report of either is right. The operands
+     of an expression in a graph can be two such nodes (EXPR-6, FN-6).
+     In a value function or a `when` the same expression has one order.
+  3. *The line.* An operator is at its symbol, a call at the name it
+     calls, and an index at the index. A value read as a T that it does
+     not give, a failure raised (ERR-5) or a null (ERR-12), is at the line
+     where the expression read begins. An `err` that is data has failed
+     nothing yet: the place is where it is raised, not where the error was
+     made. An `expect` that is false (FN-20) fails at the call it is
+     checked of, and the report names the line of the `expect` as well.
+     Anything else that fails, a `switch` that no label matches or a write
+     among them, is at the line where its expression or statement begins.
+  4. *Core is one operation.* What fails inside a function, a candidate
+     or a node of core is at the call outside core that led to it. The
+     body of a function that a program gives to core is the program's:
+     what fails there is at its own line.
+  5. *What has no operation of its own.* A native node, a native source
+     among them, and a node that a lifted call of a native or of core
+     makes, `a * b` in a graph, are at their call. Where equal calls share
+     the node (FN-3), that is the first of them in wiring. A native adaptor
+     is at the `bind` that chose it (SVC-11), and a run's bounds
+     (core's CRUN-2, CRUN-3) are at its run statement.
+  6. *What fails later.* Teardown follows the failure and stops every node
+     that started (ERR-5, core's CRUN-6). A `stop` that fails then does not
+     take the place of the failure that ended the run. Where nothing failed
+     before, the first `stop` to fail is the failure reported. A report may
+     name later failures after the first. Under `assert raises` a `stop`
+     that fails still fails the test (TST-10).
+  7. *A capture* hands on the first failure of the pass it ended, in the
+     same order (ERR-7, ERR-8). The place stays with the error, as its node
+     and phase do: raised again, the error is reported at the place where
+     it first failed. `.context` has no field for the place (ERR-4).
+
+  Accepted illustration, complete module. Conformance planned:
+
+  ```hgl
+  module examples.first_failure
+
+  const big: i64 = 9223372036854775807
+
+  const fn total(a: i64, x: i64, b: i64) -> i64 {
+      return a * a
+          + x // b
+  }
+
+  const fn flipped(a: i64, x: i64, b: i64) -> i64 => x // b + a * a
+
+  const fn scaled(n: i64, d: duration) -> duration => n * d
+
+  const fn raised(problem: error) -> i64 {
+      let outcome: result<i64, error> = err(problem)
+      return outcome
+  }
+
+  fn total_node(a: i64, x: i64, b: i64) -> i64 {
+      when { return total(a, x, b) }
+  }
+
+  fn total_graph(a: i64, x: i64, b: i64) -> i64 => a * a + x // b
+
+  fn total_again(a: i64, x: i64, b: i64) -> i64 {
+      let tried = capture(total_node, a, x, b)
+      return raised(tried.error)
+  }
+
+  fn closing(x: i64) -> i64 {
+      state last: i64 = 1
+      when {
+          last = x
+          return 6 // x
+      }
+      stop { let share = 100 // last }
+  }
+
+  fn steps(const d: i64) -> i64 {
+      yield 1s: 6 // d
+  }
+
+  test first_failure {
+      assert total(3, 4, 2) == 11
+      assert raises("numeric.out_of_range") { let t = total(big, 1, 0) }
+      assert raises("numeric.division_by_zero") { let t = flipped(big, 1, 0) }
+      assert raises("numeric.out_of_range") { let t = scaled(big, 5s) }
+      assert raises("numeric.out_of_range") {
+          let t = eval total_node(a: [big], x: [1], b: [0])
+      }
+      assert raises("numeric.out_of_range") {
+          let t = eval total_again(a: [big], x: [1], b: [0])
+      }
+      assert raises("numeric.division_by_zero") {
+          let t = eval{length: 5s} steps(0)
+      }
+  }
+  ```
+
+  `a`, `x` and `b` are `big`, 1 and 0, so that `a * a` is outside an `i64`
+  and `x // b` divides by zero:
+
+  | Evaluated | Failure reported | Its line |
+  | --- | --- | --- |
+  | `total` | `numeric.out_of_range` | The one with `a * a`. `x // b`, on the next line, is not evaluated |
+  | `flipped` | `numeric.division_by_zero` | The one of `flipped` |
+  | `scaled(big, 5s)` | `numeric.out_of_range` | The one with `n * d`, whatever core's candidate does within it |
+  | `total_node` | `numeric.out_of_range`, of `total_node`, in `evaluate` | The one with `a * a`, in `total` |
+  | `total_graph` | Either of the two: `a * a` and `x // b` are two nodes of one rank | The one of `total_graph` |
+  | `total_again` | `numeric.out_of_range`, of `total_node`, in `evaluate` | The one with `a * a`, in `total`, and not the one with `return outcome` |
+  | `closing`, `x` 0 | `numeric.division_by_zero`, in `evaluate` | The one with `6 // x`. The `stop` hook runs and fails too, and is not the failure reported |
+  | `steps(0)` | `numeric.division_by_zero`, of `steps`, in `evaluate` | The one with the `yield` |
 - **ERR-9.** Required constant failures reject where specified. The
   provider's check of a zone, and its finding of an offset left out, are no
   part of evaluating a constant or a default: they fail at execution
@@ -485,7 +609,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | phase | `cache.input_read` | Proposed: a cache's initializer reads a temporal input (TIME-5, TIME-6); the read |
 | phase | `run.position` | Run statement written outside the own statements of a test or of an application (RUN-3): in a module, in an application before a declaration of it (UNIT-14), in a declaration expression such as a const initializer or a parameter or field default, or in a function body, a helper a test declares included; or `run` in a test that is no integration test; the word |
 | phase | `assert.position` | Proposed: `assert` in a block outside a test's own statements (TST-3, TST-22); the word `assert` |
-| type | `constant.failure` | A module's constant, the default of a parameter or of a field, the default of a generic value parameter that names no generic parameter, an enum number, a tuple index, a list or window size, a `switch` label, or a const expression written as the argument of a `const` parameter in a hook or a value function, or given to a generic value parameter, whose evaluation fails, an `i64` out of range or a division by zero among them (UNIT-13, UNIT-8, FN-1, GEN-2d, GEN-8c, TYPE-7, EXPR-7, TYPE-10, TYPE-11, CTRL-6, ERR-9). A failed evaluation is this code alone: `enum.value`, `tuple.index`, `list.size`, `rolling_window.size_bounds` and `switch.duplicate_label` are of an expression that gives a value, and `switch.label_constant` is of a label that is no constant expression. A constant, the default of a parameter or of a field, or the argument of a `const` parameter, computed from a `zoned_datetime` written without an offset fails at execution instead, and where a compile-time constant is required one so computed has that place's code and not this (LEX-12). A list's index is no required constant, and fails where it is evaluated (EXPR-7); the expression |
+| type | `constant.failure` | A module's constant, the default of a parameter or of a field, the default of a generic value parameter that names no generic parameter, an enum number, a tuple index, an end, the step or the `closed` of a tuple's slice, an end or the step of a pack's, a list or window size, a `switch` label, or a const expression written as the argument of a `const` parameter in a hook or a value function, or given to a generic value parameter, whose evaluation fails, an `i64` out of range or a division by zero among them (UNIT-13, UNIT-8, FN-1, GEN-2d, GEN-8c, TYPE-7, EXPR-7, EXPR-35, GEN-19f, FN-19d, TYPE-10, TYPE-11, CTRL-6, ERR-9). A failed evaluation is this code alone: `enum.value`, `tuple.index`, `slice.step`, `list.size`, `rolling_window.size_bounds` and `switch.duplicate_label` are of an expression that gives a value, and `switch.label_constant` is of a label that is no constant expression. A constant, the default of a parameter or of a field, or the argument of a `const` parameter, computed from a `zoned_datetime` written without an offset fails at execution instead, and where a compile-time constant is required one so computed has that place's code and not this (LEX-12). A list's index is no required constant, and fails where it is evaluated (EXPR-7); the expression |
 | type | `run.entry` | A run statement's call is of no entry (RUN-1); the call |
 | phase | `run.configuration` | A configuration on an application's run statement (RUN-6); the brace |
 | name | `name.duplicate` | Binding takes a name that is not free to it (UNIT-5, UNIT-12, TST-2, NATIVE-2); later name |
@@ -497,7 +621,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | name | `name.captured` | Anonymous function uses an enclosing `var`, `state`, `cache`, or injected capability (FN-14); use |
 | name | `default.formal_argument` | Default names a parameter of its declaration or a field of its struct (UNIT-7); use |
 | name | `alias.unqualified` | Import alias used without `::name` (UNIT-2); alias |
-| name | `alias.unknown` | Name before `::` is no import alias of its file (UNIT-2); name |
+| name | `alias.unknown` | Name before `::` is no import alias of its file (UNIT-2), nor, in a slice's brackets, a value (EXPR-35); name |
 | name | `name.unknown` | Name that nothing in scope binds: no local, parameter, generic parameter, declaration, import, or prelude declaration (UNIT-10); name |
 | name | `warning.unknown` | String of `@suppress_warning` that is no code of the warning catalog (ERR-10); the string |
 | name | `test.duplicate_name` | Two tests of a module share a name (TST-2); later name |
@@ -509,7 +633,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | operator | `impl.pack` | Proposed: a candidate declares a fixed parameter where its operator declares a pack (GEN-6, GEN-22); the parameter's name |
 | operator | `impl.parameter` | Proposed: a candidate writes for a parameter a type that is not the one its operator declares, or leaves out a `const` or a `var` its operator states (GEN-6, GEN-23); the parameter's name |
 | operator | `impl.member` | Proposed: a candidate of `getattr_` or of `setattr_` declared outside core's mandatory module writes a type in GEN-19 condition 6 or a native type, or the `T?` or the `result` of one, as its first parameter's type (GEN-19, GEN-20, GEN-37); that parameter's type |
-| operator | `impl.index` | Proposed: a candidate of `getitem_` or of `setitem_` declared outside core's mandatory module writes a list, a dictionary or a tuple, or the `T?` or the `result` of one, as its first parameter's type (GEN-19, GEN-20, GEN-38); that parameter's type |
+| operator | `impl.index` | Proposed: a candidate of `getitem_` or of `setitem_` declared outside core's mandatory module writes a list, a dictionary, a tuple, a `str`, a `bytes` or a window, or the `T?` or the `result` of one, as its first parameter's type, or one of `slice` does, a dictionary aside (GEN-19, GEN-20, GEN-38); that parameter's type |
 | operator | `impl.result` | Candidate's result is not the type its operator's declaration gives for the candidate's parameters, or is a result where it gives none (GEN-6); the result type |
 | operator | `impl.requires` | Candidate for types its operator's `requires` does not admit (GEN-6); the candidate's name |
 | operator | `impl.option_kind` | Candidate declares as a parameter an option that another candidate of its operator declares as a generic value parameter (GEN-6); the parameter's name |
@@ -563,7 +687,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | type | `function.argument` | An argument for a parameter that takes a function names no function known where the call is compiled (FN-17); the argument |
 | type | `function.value` | An anonymous function, a parameter that takes a function, or the name of a declared function or operator (with or without generic arguments, FN-17d) used as an ordinary value, neither called nor given to a parameter that takes a function (FN-17); the name or the anonymous function, at that use |
 | type | `pack.function_type` | Positional pack in a function type (FN-17, GEN-17); the pack |
-| type | `pack.name` | `Ps[name]` for a name the pack has not (GEN-17); the name |
+| type | `pack.name` | `Ps[arg]` or `args[arg]` for a key the pack has not, or, in a pack declared by position, for a position outside it, counted from either end (GEN-17, FN-19); the key, or, where the call's entries decide it, the call that GEN-7p names |
 | type | `pack.duplicate` | A second positional pack, or a second named pack, in one declaration, or a positional pack beside a pack declared for a function, which takes the positional arguments too (FN-8, FN-18); the second pack's parameter |
 | type | `pack.cardinality` | Cardinality's upper bound is below its lower (GEN-10); upper bound. A call that gives a pack a number of arguments its cardinality does not admit; the first argument beyond the upper bound, or the call's closing parenthesis where too few are given. Proposed: in a generic body, a call whose generic arguments write an expansion and which writes out for its callee's pack a number of arguments that is not the number that pack holds for every pack the caller's `requires` and cardinality together admit (GEN-29); the first argument beyond the least number the callee's pack may so hold, or the closing parenthesis |
 | type | `field_types.form` | `field_types` given no argument, several, a named one, or one that is not written as a name (GEN-10); the view |
@@ -610,7 +734,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | type | `format.specifier` | Proposed: a specifier in a place of a format string of core's that its argument's type does not admit (core's FMT-3, FMT-4), or a mark on a place that takes none (core's FMT-9); the specifier or the mark |
 | type | `enum.context_type` | `.member` where no enum type is expected (TYPE-7); the member |
 | name | `binding.unassigned` | `var` read on a path that gives it no value (EXPR-3); the read |
-| name | `binding.immutable` | Assignment to an immutable binding: a `let`, a parameter that is not `var`, an iteration binding, or a field or element of one (EXPR-3), or to a date or clock property (TYPE-2), `is_contiguous` of a `bytes` (TYPE-24), a property of a capability (TIME-8), of a native type (NATIVE-6) or of a delta (TYPE-16), to a field of an `error` (ERR-4), or to `.value` or `.error` of a result or a capture, or to a member or an index read through a result (GEN-20, GEN-20g); or one given to a `var` parameter, a temporal input given to a `var` endpoint parameter among them (FN-15). Also an assignment to a part of `out` of a `ref` result, `out.bid = x` (FN-16), and one in a `when` into a value that a window in `out` holds, at any depth and with any assignment operator (TYPE-11, GEN-20b); target |
+| name | `binding.immutable` | Assignment to an immutable binding: a `let`, a parameter that is not `var`, an iteration binding, or a field or element of one (EXPR-3), or to a date or clock property (TYPE-2), `is_contiguous` of a `bytes` (TYPE-24), an element of a `str` or of a `bytes` or, in composition, of a window (GEN-20b), a property of a capability (TIME-8), of a native type (NATIVE-6) or of a delta (TYPE-16), to a field of an `error` (ERR-4), or to `.value` or `.error` of a result or a capture, or to a member or an index read through a result (GEN-20, GEN-20g); or one given to a `var` parameter, a temporal input given to a `var` endpoint parameter among them (FN-15). Also an assignment to a part of `out` of a `ref` result, `out.bid = x` (FN-16), and one in a `when` into a value that a window in `out` holds, at any depth and with any assignment operator (TYPE-11, GEN-20b); target |
 | type | `binding.category` | Assignment of a connection to a `var` that holds an ordinary value, or the reverse; assignment in a branch of a temporal `if` or `switch` to a `var` declared before it that holds an ordinary value (EXPR-4, CTRL-14); the value |
 | type | `argument.order` | Argument with no name after a named one (EXPR-2); the argument |
 | type | `argument.unexpected` | Positional argument that no parameter is left to take (EXPR-2), one given to a struct's constructor (TYPE-5), or a second given to an enum's (TYPE-7); the argument |
@@ -618,7 +742,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | name | `argument.duplicate` | Parameter or field given twice (EXPR-2), or an option of a named operator requirement (GEN-16h); later name |
 | type | `argument.missing` | Parameter or field that may not be left out is given nothing (EXPR-2, TYPE-5); callee name |
 | type | `argument.constant` | In a hook or a value function, a `const` parameter given what is no constant expression (FN-1); argument |
-| type | `argument.place` | `var` parameter given what is no place: a literal, what a call gives, or any other expression that nothing assigns, an index or a member read of one among them, `make_track()[0]` (FN-15). An index or a member read whose root is one EXPR-3 admits, a `var` or a `state`, and that reads nothing GEN-20's table has read-only, is a place, whichever candidate reads it: there, one of a type that declares the read and not the write is `operator.no_candidate` (GEN-20). One read through a `T?` is a place too (GEN-20g). One whose root is read-only, `row[0]` of a `let`, or that reads what the table has read-only, a delta's property, is `binding.immutable`; argument |
+| type | `argument.place` | `var` parameter given what is no place: a literal, what a call gives, a slice (EXPR-35), or any other expression that nothing assigns, an index or a member read of one among them, `make_track()[0]` (FN-15). An index or a member read whose root is one EXPR-3 admits, a `var` or a `state`, and that reads nothing GEN-20's table has read-only, is a place, whichever candidate reads it: there, one of a type that declares the read and not the write is `operator.no_candidate` (GEN-20). One read through a `T?` is a place too (GEN-20g). One whose root is read-only, `row[0]` of a `let`, or that reads what the table has read-only, a delta's property, is `binding.immutable`; argument |
 | function-kind | `parameter.var` | `var` parameter that is no configuration parameter (FN-18): one of a temporal function, or of a temporal candidate, other than the one parameter its operator marks in a graph that is a candidate of `setitem_` or `setattr_`, and is no native one a program declares (GEN-21), or one whose type is a capability's (FN-15); `var` |
 | function-kind | `parameter.configuration` | Configuration parameter that is `ref`, `var`, a pack, or one that takes a function, in whatever declaration (FN-18); the mark, the pack, or the function type |
 | function-kind | `ref.position` | `ref` on what is no configuration parameter (FN-18): on a parameter or the result of what is no node, a value function, a graph or an operator, or on a `signal` parameter (FN-16, TYPE-12), or on a parameter or a result whose type is a `rolling_window` (FN-16); `ref` |
@@ -634,7 +758,8 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | operator | `operator.ambiguous` | Call of an operator that two most-specific candidates admit equally (GEN-5), or that one candidate admits by more than one choice of which results to take the value of, none taking fewer than the others (ERR-15); operator |
 | type | `default.order` | Parameter that may not be omitted follows one that may (UNIT-8); the later parameter |
 | type | `list.index` | Proposed: a constant index outside a `list<V, N>`, or outside the payload of an `atomic<list<V, N>>`, read or assigned, whatever option the call gives (EXPR-7, GEN-33); index |
-| type | `tuple.index` | Tuple's index is no compile-time constant (LEX-12), a connection aside, which is `connection.as_constant` (FN-3), or is outside the tuple (EXPR-7); index |
+| type | `tuple.index` | Tuple's index is no compile-time constant (LEX-12), a connection aside, which is `connection.as_constant` (FN-3), or is outside the tuple, counted from either end (EXPR-7). An end, the step or the `closed` of a tuple's slice that is no such constant, a connection aside as for an index (EXPR-35, GEN-19f); the index, the end, the step or the value given for `closed` |
+| type | `slice.step` | A slice's step is a compile-time constant 0, in brackets or in a written call of `slice`, for a pack or a type whose slice is core's (EXPR-35, GEN-19f); step |
 | type | `rolling_window.size_kind` | A size is neither a tick count nor a duration, or is no compile-time constant, a call written there among them (UNIT-13, LEX-12), or the two differ in kind; offending size, the minimum when the two differ in kind |
 | type | `rolling_window.size_bounds` | Invalid bounds; offending size/minimum |
 | type | `yield.time_type` | Wrong time type; yield time operand |
@@ -668,7 +793,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | `value.missing_key` | Strict ordinary dictionary lookup has no member; also the code of the failure that `get` of an absent key gives, of a dictionary (ERR-6) or of the global store (TIME-12, core's CAP-6) |
 | `key.unstable` | An `any` that holds an `f64`, or a value of a type that holds one, is given to a set or as a dictionary's key (TYPE-1) |
 | `value.null` | An ordinary `T?` that holds null is read where a T is expected (ERR-12) or is assigned through (GEN-20g), and the nullable of a type with children by a read of a child of it (TIME-9) |
-| `value.index_out_of_range` | An index outside a list, at or past its size or, counted from the end, before its first position, where a read or an assignment evaluates it (EXPR-7). In a graph, of a structural list that grows, only a write before its first position: a write past its end extends it and a read outside it is not valid; a write into an atomic list is of its ordinary payload, and fails outside it (GEN-21). No write under the option of `setitem_` that makes such a write nothing has this code (GEN-20). Each write that TYPE-16 fails for a position of a list's delta or of a tuple's `removed`, where the delta is published: a position made as the program runs that is below zero or outside a fixed list or a tuple, and, where the compiler rejects none (`delta.index_bounds`), an `updated` position, constant or not, at or past the size a `size_modified` of the same delta gives |
+| `value.index_out_of_range` | An index outside a list, a `str`, a `bytes` or the values of a window, at or past its size or, counted from the end, before its first position, where a read or an assignment evaluates it (EXPR-7). In a graph, of a structural list that grows, only a write before its first position: a write past its end extends it and a read outside it is not valid; a write into an atomic list is of its ordinary payload, and fails outside it (GEN-21). No write under the option of `setitem_` that makes such a write nothing has this code (GEN-20). Each write that TYPE-16 fails for a position of a list's delta or of a tuple's `removed`, where the delta is published: a position made as the program runs that is below zero or outside a fixed list or a tuple, and, where the compiler rejects none (`delta.index_bounds`), an `updated` position, constant or not, at or past the size a `size_modified` of the same delta gives |
 | `value.unset_read` | Executed operation requires an unset ordinary payload, a child of a type with children that is not valid, one that TIME-9 reads as null aside, or a struct, a tuple or a fixed list read whole that is not all valid, read where that is checked when it runs among them (TIME-1, ERR-14), an unsized list read whole with a position that holds no value, where its element type has no value for that (TIME-1), a window's value read before it is `all_valid` (TYPE-11), or a `delta_value` read whose place is no `result` where its endpoint has no delta in the cycle (ERR-14) |
 | `value.write_after_invalidate` | A write that gives a value to `out`, or to a place in it, that the same evaluation has invalidated, or to a part of that place, where the compiler rejects none (`out.write_after_invalidate`). This includes a write after an `invalidate` on only some paths or in an earlier handler, a write whose overlap depends on a run-time key, index or delta, and one by a call that takes the place as a `var` endpoint. Any designation given to `out` of a `ref` result counts as a value (TIME-7, core's END-4) |
 | `value.no_field` | A struct's delta made as the program runs names in `removed` what is no field of the struct, where the delta is published (TYPE-16) |
@@ -677,7 +802,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | `store.key_type` | A `put` or a `get` of a key of the global store of another type than an earlier use of the key, where the two uses are not in one program (TIME-12, core's CAP-6) |
 | `store.reserved_key` | Proposed: a key of the global store that is the run's own, `"run.output"`, where the program's text does not fix the key and it takes that value as the graph is built, or in a call the run decides (TIME-12, core's CAP-6) |
 | `numeric.division_by_zero` | A division's divisor is zero under the `fail` policy of its `zero` option, or a checked division's Err is raised, given where its value is expected (ERR-5, ERR-15); see the [core numeric contract](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md) (NUM-3) |
-| `numeric.out_of_range` | A result is outside its type's range: an `i64`, a `duration`, an instant, a `civil_datetime`, the wall clock of a `zoned_datetime` (TYPE-2) or a count of a `tenor`; or a `str` is repeated a count below zero; or a `sample` of core's `format` or `debug_print` is below 1 (core's FMT-8); see the core [numeric](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md), [scalar operator](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md) and [formatting](https://github.com/hhenson/hgl_core/blob/main/spec/formatting.md) contracts |
+| `numeric.out_of_range` | A result is outside its type's range: an `i64`, a `duration`, an instant, a `civil_datetime`, the wall clock of a `zoned_datetime` (TYPE-2) or a count of a `tenor`; or a `str` is repeated a count below zero; or a `sample` of core's `format` or `debug_print` is below 1 (core's FMT-8); or the step of a slice is 0 as the program runs, for a type whose slice is core's (EXPR-35, GEN-19f); see the core [numeric](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md), [scalar operator](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md) and [formatting](https://github.com/hhenson/hgl_core/blob/main/spec/formatting.md) contracts |
 | `numeric.invalid_tolerance` | A tolerance of `==` or `!=`, `abs` or `rel`, is negative or not finite; see the [core numeric contract](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md) |
 | `date_time.zone_resolution` | A literal's zone is absent from the selected provider's catalog; its written offset disagrees with the zone at the written instant; or, with no offset written, its instant is outside the years 1 to 9999 (LEX-12) |
 | `tenor.mixed_units` | A sum or a difference of a `tenor` of business days and one of months and days; see the core [scalar operator contract](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md) |

@@ -95,7 +95,8 @@ and the `...` of a `value_tuple_member` stand for.
 - **TYPE-24.** A `bytes` is stored in one block of memory or in several,
   and is one type either way. Its value is its octets alone.
 
-  1. Equality, order, the sameness of a key or a member, a conversion, a
+  1. Equality, order, the sameness of a key or a member, an index
+     (EXPR-7), a conversion, a
      recording and a checkpoint go by the octets, wherever a block ends.
   2. `data.is_contiguous` says whether the octets are in one block. It is
      a read-only `bool`, and the one member that a `bytes` has (GEN-19).
@@ -1193,9 +1194,9 @@ and the `...` of a `value_tuple_member` stand for.
      runs failing the write.
   5. It is a position no list can hold, so in `removed` it is not
      ignored as one that holds no value is (TYPE-16h).
-  6. Counting from the end is a list's index alone, `xs[-1]` read or
+  6. Counting from the end is an index's alone, `xs[-1]` read or
      assigned and the call of `getitem_` or `setitem_` each binds
-     (EXPR-3, EXPR-7).
+     (EXPR-3, EXPR-7), and a slice's ends (EXPR-35).
   7. An `updated` entry at or past the size that a `size_modified`
      written in the same delta gives contradicts it: where the compiler
      sees both, a constant delta whose size is no reduction, it rejects
