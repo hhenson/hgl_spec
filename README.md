@@ -23,7 +23,10 @@ proposed extensions. Executable conformance remains planned in core.
 ## Validation
 
 Run `python3 -B scripts/check_rule_heads.py` to require the `- **ID.**` rule-head
-form of WRITE-3 in `spec/`. The check reads raw lines, as the compiler's rule
-table does, and fails a rule ID that stands in a bold span anywhere but its
-head. An example of a head writes the placeholder `ID`. Run
-`python3 -B scripts/test_check_rule_heads.py` for the rejected forms.
+form of WRITE-3 in `spec/`. The check scans raw lines and fails a rule ID that
+stands in a bold span anywhere but its head, including bold links and bold code
+spans (matching the compiler's Markdown-based reader). An example of a head
+writes the placeholder `ID`. Run `python3 -B scripts/test_check_rule_heads.py`
+for the in-process unit suite and
+`python3 -B scripts/test_check_rule_heads_integration.py` for the CLI
+integration suite.
