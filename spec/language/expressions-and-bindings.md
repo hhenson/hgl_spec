@@ -987,6 +987,10 @@ argument for a parameter that takes a function (SVC-3a).
   `row[10::-2]` the walk begins at the nearest position, 5. In `every`,
   `first` is a parameter, so `first::by` is no name (condition 9).
 
+  Conditions 2 to 4 hold of a pack and of each type whose slice is
+  core's (GEN-19f, condition 1). For any other type, its candidate of
+  `slice` decides.
+
   1. **What is written.** Each of `a`, `b` and `c` may be left out, and
      the second `:` with `c`. `a` and `b` are of `i64` or of `i64?`, and
      a null is as one left out. `c` is an `i64`. They are evaluated once
@@ -1006,14 +1010,14 @@ argument for a parameter that takes a function (SVC-3a).
      `numeric.out_of_range`, for an empty row too.
   5. **The type** is the table's. A type that turns on a generic
      parameter, that of `xs[1:]` for a `tuple<...Ts>` or a `list<T, N>`,
-     is judged in the instance (GEN-7, I6).
+     is judged in the instance (GEN-7j, condition 5).
 
   | `x` | `x[a:b:c]` |
   | --- | --- |
   | `str`, `bytes` | A `str`, a `bytes` |
   | `list<T>` | A `list<T>` |
-  | `list<T, N>` | A `list<T>`. Where its place expects a `list<T, M>`, and `a`, `b` and `c` are compile-time constants that take M elements, it is that |
-  | A tuple | The tuple of the types at the positions taken, in the order of the walk. `a`, `b` and `c` are compile-time constants, and one that is not rejects as such an index does (`tuple.index`; EXPR-7) |
+  | `list<T, N>` | A `list<T>`. Where its place expects a `list<T, M>`, and `a`, `b`, `c` and, in a call by name, `closed` are compile-time constants that take M elements, it is that |
+  | A tuple | The tuple of the types at the positions taken, in the order of the walk. `a`, `b`, `c` and, in a call by name, `closed` (GEN-19f, condition 4) are compile-time constants, and one that is not rejects as such an index does (`tuple.index`; EXPR-7) |
   | A window's value | As of the list it is read as (TYPE-11) |
   | A pack declared by position | A pack (FN-19d) |
   | A type of a program's own | What its candidate of `slice` gives (GEN-19f) |
@@ -1023,8 +1027,10 @@ argument for a parameter that takes a function (SVC-3a).
      short and rejects nothing, where an index would. A slice may so be
      `()`, or a `list<T, 0>`.
   7. **A slice is no place.** `xs[1:3] = ys` and `xs[1:3] += ys` are no
-     syntax (`syntax.expected_token`), and one given to a `var`
-     parameter rejects (`argument.place`, FN-15).
+     syntax (`syntax.expected_token`). The grammar of `place` admits
+     `a::b` as a name, so where `a` is a value (condition 9),
+     `xs[a::b] = ys` rejects with that code too, at the `::`. A slice
+     given to a `var` parameter rejects (`argument.place`, FN-15).
   8. **In a hook** a slice of an input is a value and no endpoint, so
      `valid(xs[1:3])` and `modified(xs[1:3])` reject
      (`endpoint.argument`). It reads the input whole (TIME-1): of a

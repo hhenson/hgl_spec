@@ -3975,7 +3975,7 @@ other opens what follows the `requires`: the body, in
   | I3 | The type the selected candidate gives, and each use the body makes of it | The code the body written out would have | GEN-7g |
   | I4 | A body that gives no result, a type parameter being bound to none (GEN-1) | `type.mismatch` | GEN-7h |
   | I5 | A constant index of a fixed-size list, where a generic value parameter decides the size or the index (EXPR-7) | The code GEN-33 proposes: `list.index` | GEN-7i |
-  | I6 | What a generic argument unrolls or selects (CTRL-15, CTRL-16) | The code the [pass](#terms), the branch or the call written out would have | GEN-7j |
+  | I6 | What a generic argument unrolls or selects, the elements of a slice among them (CTRL-15, CTRL-16, EXPR-35) | The code the [pass](#terms), the branch, the call or the slice written out would have | GEN-7j |
   | I7 | The instances a call makes, within the implementation's bound (GEN-13) | `generic.instance_limit` | GEN-7k |
   | I8 | Every other rule that rejects for the value of a constant, where a generic argument decides it (UNIT-13) | The code the rule gives | GEN-7l |
   | I9 | The delta of a type that names a type parameter (TYPE-16), and each use the body makes of it | `delta.unsupported_shape`; for the window's read, `payload.unguarded`; for a use, the code the body written out would have | GEN-7m |
@@ -4636,8 +4636,8 @@ other opens what follows the `requires`: the body, in
   over what a generic argument decides has its passes only in an
   instance, and what each composes is checked there. So is the branch of
   a constant `if` in such a pass, on `key in arg_keys(Ps)` or on
-  `T is S`, a pack given to a call, and what the `requires` of a callee
-  asks of the loop's name.
+  `T is S`, a pack given to a call, what the `requires` of a callee
+  asks of the loop's name, and what a slice takes.
 
   1. A loop unrolled, as a statement or as a loop form (EXPR-17, FN-19),
      has its passes only where what it is over is known, and what each
@@ -4676,6 +4676,11 @@ other opens what follows the `requires`: the body, in
      branch that a pass does not compose is not judged, so
      `if k == "bid" { weight<k>() }` guards its call.
      Where there is no pass there is nothing to judge.
+  5. A slice of a tuple, a fixed-size list or a pack (EXPR-35, FN-19d),
+     where a generic argument decides which elements it takes: those
+     elements, the type of the slice, and each use the body makes of it.
+     A constant step of 0 that a generic argument decides is I8's
+     (GEN-7l).
 
   Accepted illustration and deliberate rejection, complete module:
 
@@ -4843,9 +4848,9 @@ other opens what follows the `requires`: the body, in
   2. Such as: a `switch` label that duplicates another (CTRL-6), a size
      that is no size (TYPE-10, TYPE-11), a number or a name that is no
      member of its enum (TYPE-7), a key or a member written twice in a
-     dictionary or a set (EXPR-9), a duration or a key that TIME-8
-     bounds, and a constant expression that fails where a constant is
-     required (ERR-9).
+     dictionary or a set (EXPR-9), a slice's step of 0 (EXPR-35), a
+     duration or a key that TIME-8 bounds, and a constant expression
+     that fails where a constant is required (ERR-9).
   3. The rejection of a call by an `expect` of the function it calls is
      among them (FN-20), and for it a `Type` that names a type
      parameter, `type(x)` of an `x: T`, is such a constant too
@@ -9058,21 +9063,31 @@ other opens what follows the `requires`: the body, in
   4. The operator's option `closed`, which of the two ends are taken, is
      given by the written call alone: `slice{closed: .both}(xs, 2, 4)`.
      In brackets it has its default. A program's candidate declares it
-     as any option of its operator (GEN-6).
+     as any option of its operator (GEN-6). In a call for a tuple it is a
+     compile-time constant, as the ends and the step are, since it
+     decides the type too: a connection rejects
+     (`connection.as_constant`, EXPR-14), and another value that is none
+     (`tuple.index`).
   5. A pack's slice calls nothing (FN-19d). GEN-21h says what a slice of
      a connection is.
 
   Accepted illustration, a fragment. Conformance planned:
 
   ```hgl
-  struct Track { points: list<f64> }
-
   impl const fn slice{closed: ClosedEnds = .begin}(
       sequence: Track, begin: i64? = null, end: i64? = null, step: i64 = 1,
   ) -> Track => Track(points: slice{closed: closed}(sequence.points, begin, end, step))
 
+  struct Track { points: list<f64> }
+
   const fn tail(track: Track) -> Track => track[1:]                # the candidate above
   ```
+
+  Accepted illustration and deliberate rejection, bounded fragment, with
+  `p` a `tuple<i64, str>` and `ends` a parameter of type `ClosedEnds`:
+  `slice{closed: .both}(p, 0, 1)` is a `tuple<i64, str>`, where `p[0:1]`
+  is a `tuple<i64>`, and `slice{closed: ends}(p, 0, 1)` rejects
+  (`tuple.index`).
 - **GEN-20.** An assignment into a place, `x[k] = v` or `x.name = v`,
   is a call of `setitem_` or `setattr_`, as a read is a call of
   `getitem_` or `getattr_` (GEN-19). The place may hold an ordinary
@@ -9698,7 +9713,8 @@ other opens what follows the `requires`: the body, in
      each fixes the type of the read (EXPR-7).
   7. A `str`, a `bytes` and a window have no child to select: `line[i]`
      is an atomic projection (GEN-21, condition 2), and its index may be
-     a connection too. It ticks each time the value or the index does.
+     a connection too. The call is made each time the value or the index
+     ticks, and what it publishes is as FN-6 and TIME-7 have it.
      A window is given as its list, so nothing is read of it while it is
      not all valid (FN-11, TYPE-11).
 
@@ -10165,37 +10181,50 @@ other opens what follows the `requires`: the body, in
   remaining observations.
 
   GEN-21h. **A slice.** Where the elements a slice takes are known when
-  the graph is built, a slice of a tuple or a fixed-size list is those
-  children put together, and makes no node. Any other is the lifted call
-  of `slice` (GEN-19f, FN-6).
+  the graph is built, a slice of a connection of a tuple or a fixed-size
+  list is those children put together, and makes no node. Any other
+  slice that is given a connection, as `x`, an end or the step, is the
+  lifted call of `slice` (GEN-19f, FN-6).
 
-  1. The table says which it is, and when it ticks.
+  1. The table says which it is, and when it ticks or is called. It
+     holds of a call by name too, where `closed` counts with `a`, `b` and
+     `c` in the first two rows.
 
-  | `x` is a connection of | `a`, `b` and `c` | The slice | It ticks |
+  | `x` | `a`, `b` and `c` | The slice | When |
   | --- | --- | --- | --- |
-  | A tuple or a `list<V, N>` | Compile-time constants (GEN-8c) | The children taken, as `(x[1], x[2])` or `[x[1], x[2]]` written out (EXPR-8, EXPR-9): a tuple, or a `list<V, M>` | When one of those children does |
-  | A `list<V, N>` | Ordinary values fixed when the graph is built, not all of them such constants | The children taken, a `list<V>` with no size, as of a loop (EXPR-17) | When one of those children does |
-  | A `list<V, N>` | One is a connection | The lifted call, of the list whole: a `list<V>` | When `x`, an end or the step does |
-  | A `list<V>`, an `atomic`, a `str`, a `bytes` or a window | Any | The lifted call | When `x`, an end or the step does |
+  | A connection of a tuple or a `list<V, N>` | Compile-time constants (GEN-8c) | The children taken, as `(x[1], x[2])` or `[x[1], x[2]]` written out (EXPR-8, EXPR-9): a tuple, or a `list<V, M>` | It ticks when one of those children does |
+  | A connection of a `list<V, N>` | Ordinary values fixed when the graph is built, not all of them such constants | The children taken, a `list<V>` with no size, as of a loop (EXPR-17) | It ticks when one of those children does |
+  | A connection of a `list<V, N>` | One is a connection | The lifted call, of the list whole: a `list<V>` | The call is made when `x`, an end or the step ticks |
+  | A connection of a `list<V>`, an `atomic`, a `str`, a `bytes` or a window | Any | The lifted call | The call is made when `x`, an end or the step ticks |
+  | An ordinary value of any type but a tuple | One is a connection | The lifted call | The call is made when an end or the step ticks |
 
-  2. A tuple's are compile-time constants there too: a connection
-     rejects (`connection.as_constant`), and another value that is none
-     (`tuple.index`).
+  2. A tuple's are compile-time constants there too, an ordinary tuple's
+     among them: a connection rejects (`connection.as_constant`), and
+     another value that is none (`tuple.index`).
   3. The first two rows select through a `T?` as an index does (TIME-9).
      The lifted call takes no connection of a `T?` or a `result`
      (`type.mismatch`, ERR-12, ERR-15).
-  4. **What the call waits for.** `x` is supplied as FN-11 says. A begin,
-     an end or a step that is written as a connection of a type with no
-     `?` must be valid before the call is made: neither the parameter's
-     default nor its null stands in for it. So `xs[:n]` waits for an
-     `n: i64`. An end of `i64?` that is not valid is a null, the row's
-     own end, as FN-11 has it, and `xs[:not_null(n)]` is the form that
-     waits. A step of `i64?` rejects (`type.mismatch`, ERR-12).
-  5. `slice` called by name follows FN-11 alone. A temporal candidate of
-     a program's own type says itself what it waits for.
-  6. A step of 0 fails the graph as it is built in the second row, and
-     the node in that cycle where the call is lifted
-     (`numeric.out_of_range`, EXPR-35).
+  4. **What the call waits for.** `x` is supplied as FN-11 says. In
+     brackets, a begin, an end or a step that is written as a connection
+     of a type with no `?` must be valid before the call is made,
+     whatever `x` is: neither the parameter's default nor its null stands
+     in for it. So `xs[:n]` waits for an `n: i64`, and `"abc"[m:n]` for
+     both of its ends. An end of `i64?` that is not valid is a null, the
+     row's own end, as FN-11 has it, and `xs[:not_null(n)]` is the form
+     that waits. A step of `i64?` rejects (`type.mismatch`, ERR-12).
+  5. `slice` called by name and lifted follows FN-11 alone, so it and the
+     brackets can be two nodes (FN-3). A temporal candidate of a
+     program's own type says itself what it waits for.
+  6. A step of 0, where the slice is core's (GEN-19f, condition 1), fails
+     the graph as it is built in the second row, and the node in that
+     cycle where the call is lifted (`numeric.out_of_range`, EXPR-35).
+     For any other type its candidate decides.
+  7. **No child taken.** Where a slice of the first two rows takes no
+     child, it is what is written out with no entry, `()` or an empty
+     list of `x`'s element type, wired as a constant (FN-3). It is valid,
+     and publishes once, when the graph starts, whatever `x` holds.
+  8. **What the call publishes** is as FN-6 and TIME-7 have it: an equal
+     `str` is a tick, and an empty list after an empty list is none.
 
   Accepted illustration, complete module. Conformance planned:
 
@@ -10212,6 +10241,12 @@ other opens what follows the `requires`: the body, in
 
   fn before_any(xs: list<i64>, n: i64? = null) -> list<i64> => xs[:n]
 
+  fn between(m: i64, n: i64) -> str => "abc"[m:n]
+
+  fn none_left(row: tuple<i64>) -> tuple<> => row[1:]
+
+  fn nothing(xs: list<i64>) -> list<i64> => xs[:0]
+
   test slices {
       assert eval last_two(xs: [[1, 2, 3], delta<list<i64, 3>>(updated: [0: 9])]) == [[2, 3], _]
       assert eval turned(price: [1.0], name: ["a"]) == [("a", 1.0)]
@@ -10219,14 +10254,20 @@ other opens what follows the `requires`: the body, in
       assert eval every(xs: [[1, 2, 3], _], by: [_, 2]) == [_, [1, 3]]
       assert eval before_any(xs: [[1, 2, 3], _, _], n: [_, _, 2]) == [[1, 2, 3], _, [1, 2]]
       assert eval before_any(xs: [[1, 2, 3]]) == [[1, 2, 3]]
+      assert eval between(m: [1, _], n: [_, 2]) == [_, "b"]
+      assert eval none_left(row: [_, (1,)]) == [(), _]
+      assert eval nothing(xs: [[1], [2]]) == [[], _]
   }
   ```
 
   `last_two` puts two children together, and does not tick with the
-  first. `before` and `every` wait for the end and the step, and
-  `before_any`, whose end may be null, does not. Bounded fragment, with
-  `xs` a connection of `list<i64>`: `[xs[1], xs[2]]` ticks with those two
-  children alone, where `xs[1:3]` ticks each time the list does.
+  first. `before` and `every` wait for the end and the step, `between`
+  for both of its ends, and `before_any`, whose end may be null, does
+  not. `none_left` takes no child, and is `()` from the start. `nothing`
+  is called twice, and its second empty list is no tick. Bounded
+  fragment, with `xs` a connection of `list<i64>`: `[xs[1], xs[2]]` ticks
+  with those two children alone, where the call that is `xs[1:3]` is made
+  each time the list ticks.
   Deliberate rejection, bounded:
   `fn f(xs: list<i64, 3>) -> list<i64> => xs[:2]`, whose slice is a
   `list<i64, 2>` (`type.mismatch`), as the loop
