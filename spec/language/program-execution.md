@@ -73,9 +73,10 @@ nowhere else (TST-17).
   construction of the nodes, and there is no wiring while the run is
   under way. A failure in wiring ends the application at startup: the run
   has no cycle and no output, and no capture sees it (ERR-8). Construction
-  makes the nodes that wiring laid out. Each time a child starts, for a branch
-  or for a member, it is made from that wiring and evaluates nothing of
-  its graph function again (CTRL-2, CTRL-7). Start and stop follow the
+  makes the nodes that wiring laid out. Each time a child starts, for a branch,
+  for a member or after a captured failure (ERR-8), it is made from that
+  wiring and evaluates nothing of its graph function again (CTRL-2,
+  CTRL-7). Start and stop follow the
   required graph order. A failure keeps its phase, construction, start,
   evaluation or stop, and one in wiring is reported as construction
   (CRUN-6). Normal teardown is required after failure. End-of-run is not

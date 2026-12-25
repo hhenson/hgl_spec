@@ -60,9 +60,9 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   outputs is a different operation from controlling child execution.
   A branch started while the program runs is the child a temporal `if`
   or `switch` selects. So is one core's mapping operators make for a
-  member (CTRL-7). An input
-  of a node in such a branch, bound to an endpoint that is already valid,
-  counts as modified in the
+  member (CTRL-7), and a captured part that starts after a failure
+  (ERR-8). An input of a node in such a branch, bound to an endpoint that
+  is already valid, counts as modified in the
   cycle the branch starts, published in that cycle or not (TIME-3), and
   its `last_modified` (core's END-6) is that cycle's evaluation time: the
   branch's nodes run once with the values held. A `signal` holds nothing
@@ -1424,14 +1424,10 @@ proposed, but for the sentences of SOURCE-2 and SOURCE-3 that begin
   start on; a current target publishes now; a future target retains its
   payload and suspends, and on wake it publishes and resumes after the
   `yield`.
-  Agreed: if a captured failure ends the pass before a suspended
-  source can run at its absolute target (ERR-8), the live source
-  skips that publication and requests a turn one smallest step
-  later (core's CRUN-3), even if nothing else requests a cycle.
-  Agreed: the source resumes after that `yield` on its next turn.
-  Agreed: if another captured failure skips the turn, the live source
-  requests the next smallest step.
-  Agreed: stopping the source cancels the turn (CTRL-2, SOURCE-1).
+  Agreed: a source in a captured part that fails ends with the part, and
+  a publication it had still to make, in that cycle or later, is not made
+  (ERR-8). In a new part its body begins again. A source that is captured itself takes no
+  connection, so its failure is its end.
 - **SOURCE-4.** A bare return or body completion finishes the source. Locals
   survive suspension but are reconstructible, not recorded state. After restore
   the body restarts. A valued return and yield inside a value expression reject.
@@ -1535,17 +1531,20 @@ fn stamped(const t: datetime) -> i64 {
 Start `day` at `t` with `x` equal to 2. Give it 0 at 3us and 2 at
 4us, both times measured from `t`. At 3us the division fails before
 the source runs. The capture reports the error and `status` gives 0.
-The source skips 7. At 4us the same branch stays selected. At 5us
-`status` gives 8. With the zero at 4us instead and no other change
-after the first input, `status` gives 7, 0 and 8 at 3, 4 and 5us.
-Calling `session` without the capture lets the failure end the run
-(ERR-7, RUN-4).
+`session` ends, its source with it, and 7 is not published. At 4us the
+tick of `x` makes a new `session`, whose source begins its body: it
+skips the target at 3us, which is past, and at 5us `status` gives 8.
+With the zero at 4us instead and no other change after the first input,
+`status` gives 7 and 0 at 3 and 4us and nothing at 5us, since no input
+makes a new `session`. Calling `session` without the capture lets the
+failure end the run (ERR-7, RUN-4).
 
 Now call `stamped(t)` in place of `close_at(t)` in `session`. Give
 `x` the values 2 at the start, 0 at 3us and 2 at 5us. The error
-still gives 0 at 3us. The source resumes at 4us, reads its clock
-and publishes 4 at 5us. The result is the same if there is other
-work at 4us or if the input at 5us is absent. Conformance planned.
+still gives 0 at 3us. The source of the new `session` begins at 5us,
+skips the past target, reads its clock and publishes 5 at once. With
+the 2 at 4us instead it begins there and publishes 4 at 5us. With no
+input after the 0 it publishes nothing. Conformance planned.
 
 ## Core boundary
 
