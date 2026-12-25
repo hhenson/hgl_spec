@@ -13,6 +13,7 @@ rm -rf "$pack"
 mkdir -p "$pack/rule-heads"
 cp -R scripts spec "$pack/rule-heads/"
 chmod +x "$pack/rule-heads/scripts/test_check_rule_heads.py"
+chmod +x "$pack/rule-heads/scripts/test_check_rule_heads_integration.py"
 tar -cf "$HGL_AI_BUILD_DIR/rule-heads.tar" -C "$pack" rule-heads
 '''
 platforms = ["linux"]
