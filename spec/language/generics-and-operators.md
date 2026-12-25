@@ -9035,6 +9035,7 @@ other opens what follows the `requires`: the body, in
   rejects by UNIT-8 as well (`default.order`): its `key`, which may not
   be omitted, follows a parameter that may. The second line above
   passes UNIT-8.
+
   GEN-19f. **A slice.** `x[a:b:c]` is the call `slice(x, a, b, c)`. What
   is left out in the brackets is left out in the call, by name where it
   must be: `x[::2]` is `slice(x, step: 2)` and `x[:n]` is
@@ -9061,10 +9062,11 @@ other opens what follows the `requires`: the body, in
   5. A pack's slice calls nothing (FN-19d). GEN-21h says what a slice of
      a connection is.
 
-  Accepted illustration, a fragment, with `Track` above. Conformance
-  planned:
+  Accepted illustration, a fragment. Conformance planned:
 
   ```hgl
+  struct Track { points: list<f64> }
+
   impl const fn slice{closed: ClosedEnds = .begin}(
       sequence: Track, begin: i64? = null, end: i64? = null, step: i64 = 1,
   ) -> Track => Track(points: slice{closed: closed}(sequence.points, begin, end, step))
@@ -10161,6 +10163,7 @@ other opens what follows the `requires`: the body, in
   So a null that `quote` publishes while `price` holds 5.0 leaves `bid`
   alone valid. Core's chapter carries the full contract and the
   remaining observations.
+
   GEN-21h. **A slice.** Where the elements a slice takes are known when
   the graph is built, a slice of a tuple or a fixed-size list is those
   children put together, and makes no node. Any other is the lifted call

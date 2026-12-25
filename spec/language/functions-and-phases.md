@@ -1601,7 +1601,8 @@ Local source/native declaration matching is defined in the native chapter.
      `As[arg]`; a key the pack has not rejects (`pack.name`). In a pack
      declared by position, a position below zero counts from the end
      (GEN-17a, condition 5), and one outside the pack rejects with the
-     same code: `latest` of EXPR-7's module `examples.elements`.
+     same code: `latest` of the module `examples.elements`,
+     [EXPR-7](expressions-and-bindings.md#rules).
   2. A pack is bound with `let` and given to a call; nothing else holds
      one, and none is a connection's value.
   3. A pack is made as FN-19a says and given to a call as FN-19b says.
@@ -1801,8 +1802,9 @@ Local source/native declaration matching is defined in the native chapter.
      braces, `...{As for f}` among them, or one a loop makes. There
      `args[1:]` rejects (`type.mismatch`).
 
-  Accepted illustration: `after_first` of EXPR-35's module. Given 1, 2
-  and 3 it calls `total(2, 3)`, and given nothing `total()`.
+  Accepted illustration: `after_first` of the module `examples.slices`,
+  [EXPR-35](expressions-and-bindings.md#rules). Given 1, 2 and 3 it
+  calls `total(2, 3)`, and given nothing `total()`.
 
   Conformance, for this rule and its sub-rules: core's
   [generic instances](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/generic_instances.hgl)
