@@ -56,8 +56,8 @@ A lone `_` is classified as a placeholder token, not an identifier.
   can end. Ignore it inside parentheses, brackets, and angle-bracketed lists,
   and inside braces that hold a list rather than statements or members:
   import sets, constraint sets and `each` constraints, operator property
-  lists, pack types, operator configuration (EXPR-10), and the option of an
-  `if` (CTRL-13). Elsewhere, ignore
+  lists, pack types, operator configuration (EXPR-10), and the option of a
+  `capture` (ERR-8). Elsewhere, ignore
   the one line break between two tokens where the declaration or statement
   before it is incomplete, or where the token after it cannot begin a
   declaration or statement and continues the one before. A `properties`
@@ -130,7 +130,6 @@ endpoint delta error
   `case`, `default`, `in`, `each`, `without`, `unbounded`, `properties`,
   `associative`, `commutative`, `identity`, `suppress_warning`, and
   `timeout`;
-  `tick_on_change`, as the name in the option of an `if` (CTRL-13), and
   `restart`, as the name in the option of a `capture` (ERR-8);
   `feed`, `subscribe`, `request`, `publish`, `channel`, and `adaptor`,
   each where a top-level item of a file begins, after `export` and,

@@ -872,7 +872,9 @@ chapter.
   comes to designate another endpoint, the reader observes that one from
   that cycle: it ticks there
   with the value that endpoint holds, whether or not the endpoint
-  publishes in that cycle; where the endpoint holds none, the reader is
+  publishes in that cycle, and with the delta that CTRL-13 gives a sample:
+  the one from what the reader held before the cycle to what it holds now,
+  with what it lost as removed; where the endpoint holds none, the reader is
   not valid, and is silent, until the endpoint publishes, as the endpoint
   itself is not valid until then; and a publication of the endpoint
   left behind no longer reaches it. Where the result is given the empty
@@ -903,7 +905,8 @@ chapter.
   to another position, as with `xs[-1]` when `xs` grows.
   When a selection or a `ref` result first designates an endpoint or
   changes to it from another endpoint or the empty designation, the
-  reader ticks with its held state if the endpoint is valid. The
+  reader ticks with its held state if the endpoint is valid, with that
+  same delta. The
   reader samples every valid window at any depth in that state,
   whether it observes the endpoint itself or projects a child
   (TYPE-11, FN-16).

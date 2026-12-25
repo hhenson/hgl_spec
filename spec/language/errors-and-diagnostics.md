@@ -412,9 +412,9 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
      that fails ends in the same way.
   4. *`capture{restart: false}(callable, args...)`* starts no new part: the
      first failure is the last, and `.error` ticks once. The option is a
-     `bool` fixed when the graph is built, as that of an `if` is (CTRL-13),
-     and rejects what that one does: another type (`type.mismatch`) and a
-     connection (`connection.as_constant`). `capture{restart: true}` is the
+     `bool` fixed when the graph is built, as the argument of a `const`
+     parameter is (FN-1). Another type rejects (`type.mismatch`), and so
+     does a connection (FN-3, `connection.as_constant`). `capture{restart: true}` is the
      `capture` with no option.
   5. *`.value` and `.error`* are connections of the `capture` and outlast
      the part. `.error` keeps the last error. `.value` keeps what it held,
