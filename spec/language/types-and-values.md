@@ -90,6 +90,71 @@ and the `...` of a `value_tuple_member` stand for.
   A `str` is built by appending to a `var`: `text += piece` appends `piece`
   to `text` in place (EXPR-3), at the cost of the piece and not of the text
   so far, so a text of many pieces is built in time linear in its length.
+  A `bytes` is built the same way, `data += piece`, and TYPE-24 says how
+  one is stored.
+- **TYPE-24.** A `bytes` is stored in one block of memory or in several,
+  and is one type either way. Its value is its octets alone.
+
+  1. Equality, order, the sameness of a key or a member, a conversion, a
+     recording and a checkpoint go by the octets, wherever a block ends.
+  2. `data.is_contiguous` says whether the octets are in one block. It is
+     a read-only `bool`, and the one member that a `bytes` has (GEN-19).
+  3. It is true of a `bytes` with no octets, of one that the value of a
+     constant (UNIT-13) is or holds, and of what core's `contiguous(data)`
+     gives, which has the octets of `data`. No program may rely on it for
+     any other `bytes`.
+  4. It tells of the storage and not of the value, as `clock.now` tells of
+     the host. So it can differ between two equal values, and between two
+     runs of one input, and a `const fn` that reads it can give two
+     results for equal arguments.
+  5. While the expression of a constant is evaluated (UNIT-13), by the
+     compiler or as the program runs, every `bytes` is in one block, those
+     made on the way among them, in the functions it calls too. So a
+     constant has one value here too.
+  6. How many blocks there are, and where each ends, is no part of the
+     language. Native code alone sees it.
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.bytes_in_blocks
+
+  const PING: bytes = convert<bytes>("PI") + convert<bytes>("NG")
+  const IN_ONE: bool = (PING + PING).is_contiguous
+
+  const fn collected(parts: list<bytes>) -> bytes {
+      var data = convert<bytes>("")
+      for piece in parts { data += piece }
+      return data
+  }
+
+  fn collect(piece: bytes) -> bytes {
+      state waiting: bytes = convert<bytes>("")
+      when {
+          waiting += piece
+          return waiting
+      }
+  }
+
+  test bytes_in_blocks {
+      let first = convert<bytes>("PI")
+      let last = convert<bytes>("NG")
+      assert collected([first, last]) == PING
+      assert contiguous(collected([first, last])) == PING
+      assert contiguous(collected([first, last])).is_contiguous
+      assert PING.is_contiguous && IN_ONE
+      assert eval collect(piece: [first, last]) == [first, PING]
+  }
+  ```
+
+  `collected` gives a value in one block or in two, and it equals `PING`
+  in both cases. A test that asserts `collected([first, last]).is_contiguous`
+  relies on what condition 3 does not promise. Deliberate source
+  rejections, bounded fragments: `data.is_contiguous = true`
+  (`binding.immutable`), `data.length` (`member.unknown`), and
+  `impl const fn getattr_(value: bytes, const name: str) -> i64 => 0` in
+  a program, which rejects where it is declared (GEN-19, condition 6).
+  Conformance planned.
 - **TYPE-2.** Temporal scalar domains are: Gregorian `date` (years 1–9999),
   microsecond `time`, UTC-instant `datetime`, elapsed `duration`, local
   `civil_datetime`, named `timezone`, resolved `zoned_datetime`, and
@@ -354,6 +419,7 @@ and the `...` of a `value_tuple_member` stand for.
   with `?` or without (TYPE-12). It is no result type, local's annotation,
   or part of another type. Nullability is
   independent of a callable's temporal/value role and of fixed configuration.
+  `BufferPool?` is admitted where TIME-13 has it, and nowhere else.
   A T is a value where a `T?` is expected. `null` has the nullable type its
   place expects, and rejects where nothing gives it one: `let x = null`.
   It does not make null an admitted value of unqualified T. An ordinary

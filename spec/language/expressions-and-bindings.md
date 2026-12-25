@@ -139,7 +139,7 @@ argument for a parameter that takes a function (SVC-3a).
   (GEN-20).
   A set has no place to assign. A compound assignment reads the place,
   `total.count += 1`, after its right operand is evaluated, and binds as
-  EXPR-18 says. `+=` on a `var` of type `str` appends to it
+  EXPR-18 says. `+=` on a `var` of type `str` or `bytes` appends to it
   in place (TYPE-1).
   The assignment of a served interface's output in an adaptor's body,
   `ticks = x`, is none of this rule's: its name is no binding and no
@@ -193,7 +193,8 @@ argument for a parameter that takes a function (SVC-3a).
   not read current payloads or inherit scalar execution order as topology.
 - **EXPR-7.** Structural projection selects a child connection. Atomic
   projection computes from a whole payload. A date or clock property
-  (TYPE-2) is such a projection. A read of `trade.month` on a `date`
+  (TYPE-2) is such a projection, and so is `is_contiguous` of a `bytes`
+  (TYPE-24). A read of `trade.month` on a `date`
   connection lifts the value candidate (GEN-19a, FN-6). It selects no
   child. It ticks each time the date ticks, even twice with the same
   month. Temporal dictionary key selection,

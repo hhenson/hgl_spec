@@ -654,7 +654,7 @@ struct MyFixLink : FixLinkConnector {
 ## Rules this touches
 
 - SOURCE-1 stays as it is: a `yield` source is not a channel.
-- TIME-8's list of injectables does not grow. The earlier idea of a `sender`
+- The services add nothing to TIME-8's list of injectables. The earlier idea of a `sender`
   injectable was dropped in favour of `channel`.
 - TIME-6 and NATIVE-6 hold: the channel contract passes no handle to HGL.
 - RUN-3 holds: the mode still comes from `run` or `eval`, and an

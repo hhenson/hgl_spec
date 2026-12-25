@@ -89,7 +89,8 @@ is written, the run's (RUN-6).
   capability (TST-17). A test may bind adaptors, each with a `bind`
   (SVC-11): its `bind` statements stand after its declarations and before
   its other statements, an integration test's `inject run_config` among
-  those, and bind for the runs of that test alone. The helper functions
+  those, and bind for the runs of that test alone. An option may be given
+  a pool there, and each run has its own (TIME-13). The helper functions
   it begins with (TST-1) are
   declared as any function is, and a node among them has what a node
   has. An `eval` of the test, and in an integration test a `run` beside it
@@ -297,7 +298,8 @@ declares a candidate of `==` with an option `scale`.
   its other statements and after its `bind` statements (TST-3): what runs
   the test supplies the configuration of
   its runs, and the braces give defaults, as an application's do (RUN-6).
-  Its value code may read `run_config` then, and no other capability.
+  Its value code may read `run_config` then, and no other capability, but
+  for the name of a pool that a `bind` gives to an option (TIME-13).
   An integration test is run only when it is
   asked for; a run of a module's tests leaves it out. A rejection case
   that an integration test owns (TST-12) is checked only when the test is
