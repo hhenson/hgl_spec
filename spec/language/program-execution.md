@@ -85,6 +85,10 @@ nowhere else (TST-17).
 - **RUN-5.** Interpretation and native compilation must preserve the same
   observable traces, effects, failures, and cleanup. Optimizations cannot invent
   publications, erase required equal ticks, or change capability lifetimes.
+  Where a rule leaves an order open, as between two nodes of one rank
+  (TIME-2) or two members of one `map` (core's MAP-12), each order is
+  right: two targets may differ in what depends on it, and so may two runs
+  of one program.
   No particular generated code, cache, file format, or tool invocation is required.
 - **RUN-6.** A run has one configuration, a value of core's `RunConfig`.
   The program does not make it. `RunConfig` is the type of the capability

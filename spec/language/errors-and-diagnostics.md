@@ -118,7 +118,10 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   ends the run (ERR-7, ERR-8), and is the failure the run reports (ERR-17).
   Evaluation stops at once: a node of the same
   rank may have run already, their order being unspecified (TIME-2), no node
-  of a higher rank runs in that cycle, and no later cycle runs. Normal
+  of a higher rank runs in that cycle, and no later cycle runs. From a child
+  graph the failure is its host's too: no node of a higher rank than the
+  host runs in the graph around it. Another member of the same `map` may
+  have run already, and may still finish (core's MAP-12). Normal
   teardown still runs the `stop` hooks of the nodes that started (RUN-4),
   which see the writes completed before the failure, each read guarded as
   TIME-5 says.
@@ -445,9 +448,12 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
      (ERR-5, EXPR-13): what would come after it is not evaluated, and is
      never reported in its stead. Within a body the order is EXPR-2's,
      between nodes that of their ranks (TIME-2), and in wiring the order
-     written (FN-3).
-  2. *Where no rule gives an order,* as between two nodes of one rank,
-     either may fail first, and a report of either is right. The operands
+     written (FN-3). Towards a node outside it, a child graph has the rank
+     of its host.
+  2. *Where no rule gives an order,* as between two nodes of one rank or
+     two members of one `map` (core's MAP-12), either may fail first, as
+     it starts, evaluates or stops, and a report of either is right. The
+     operands
      of an expression in a graph can be two such nodes (EXPR-6, FN-6).
      In a value function or a `when` the same expression has one order.
   3. *The line.* An operator is at its symbol, a call at the name it
@@ -525,6 +531,26 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
       yield 1s: 6 // d
   }
 
+  fn pass(x: i64) -> i64 { when { return x } }
+
+  fn gate(x: i64) -> i64 { when { return 10 // (8 - x) } }
+
+  fn grow(x: i64) -> i64 {
+      when {
+          if x == 8 { return big * x }
+          return x
+      }
+  }
+
+  fn late(x: i64) -> i64 => grow(pass(pass(x)))
+
+  fn flat(x: i64) -> i64 => late(x) + gate(pass(x))
+
+  fn chosen(open: bool, x: i64) -> i64 {
+      let grown = if open { late(x) } else { x }
+      return grown + gate(pass(x))
+  }
+
   test first_failure {
       assert total(3, 4, 2) == 11
       assert raises("numeric.out_of_range") { let t = total(big, 1, 0) }
@@ -538,6 +564,10 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
       }
       assert raises("numeric.division_by_zero") {
           let t = eval{length: 5s} steps(0)
+      }
+      assert raises("numeric.division_by_zero") { let t = eval flat([7, 8]) }
+      assert raises("numeric.out_of_range") {
+          let t = eval chosen(open: [true, _], x: [7, 8])
       }
   }
   ```
@@ -555,6 +585,8 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   | `total_again` | `numeric.out_of_range`, of `total_node`, in `evaluate` | The one with `a * a`, in `total`, and not the one with `return outcome` |
   | `closing`, `x` 0 | `numeric.division_by_zero`, in `evaluate` | The one with `6 // x`. The `stop` hook runs and fails too, and is not the failure reported |
   | `steps(0)` | `numeric.division_by_zero`, of `steps`, in `evaluate` | The one with the `yield` |
+  | `flat`, `x` 8 | `numeric.division_by_zero`, of `gate`, in `evaluate`: `gate` is of rank 2 and `grow` of rank 3 | The one of `gate` |
+  | `chosen`, `x` 8 | `numeric.out_of_range`, of `grow`, in `evaluate`: `grow` runs in the host of the `if`, of rank 1 | The one with `big * x` |
 - **ERR-9.** Required constant failures reject where specified. The
   provider's check of a zone, and its finding of an offset left out, are no
   part of evaluating a constant or a default: they fail at execution

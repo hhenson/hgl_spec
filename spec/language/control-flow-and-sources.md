@@ -48,7 +48,9 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   selects a child graph at runtime. A value or node-hook condition executes
   ordinary local control flow. Conditional syntax does not classify a
   function as a node.
-- **CTRL-2.** Only the selected temporal child runs. A changed selector stops
+- **CTRL-2.** Only the selected temporal child runs. The node of the `if` or
+  `switch` evaluates it at its own rank, its start and its stop included
+  (TIME-2). A changed selector stops
   the old child and starts the selected child fresh. While the selector
   stays valid, silence or a repeat of its value keeps the same child.
   If the condition of a temporal `if` or the selector of a temporal
