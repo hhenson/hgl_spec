@@ -113,6 +113,9 @@ def _is_opening_delim(line, start, end):
             while j < start and line[j] == ch:
                 j += 1
             run = j - i
+            if run < 2:
+                i = j
+                continue
             r_left, r_right = _flanking(line, i, j)
             r_bp = _is_punct(line[i - 1]) if i > 0 else False
             r_ap = _is_punct(line[j]) if j < len(line) else False
