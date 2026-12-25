@@ -15,8 +15,10 @@ tag_test = ( "is_ok" | "is_err" ), "(", expression, ")" ;
 error_constructor = "error", "(", error_argument, [ ",", error_argument ],
                     [ "," ], ")" ;
 error_argument = ( "message" | "code" ), ":", expression ;
-capture_call = "capture", "(", ( IDENTIFIER | qualified_name ),
+capture_call = "capture", [ capture_option ],
+               "(", ( IDENTIFIER | qualified_name ),
                { ",", argument }, [ "," ], ")" ;
+capture_option = "{", "restart", ":", expression, [ "," ], "}" ;
 error_codes_decl = "errors", "{", [ NL ], STRING_LITERAL,
                    { ",", [ NL ], STRING_LITERAL }, [ "," ], [ NL ], "}" ;
 ```
@@ -385,14 +387,51 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   invalid, and later success leaves its retained error valid but unmodified.
   A result the callable returns as data, an Err included, is its `.value` and
   no failure.
-- **ERR-8.** Capture ends the failed pass without rollback or immediate retry.
-  The child remains live for future ordinary work; unrelated outer/sibling
-  work continues. The nearest boundary consumes the event once.
+- **ERR-8.** A failure that `capture` takes ends what it holds, the captured
+  part: the graph that the callable is, or, where it is a node, a graph of
+  that node alone. A node is captured as a graph that only calls it is.
+
+  1. *The part ends* in the cycle of the failure, with no rollback and no
+     retry: earlier writes remain visible. Its evaluation ends as a run's
+     does (ERR-5), and then every node of it that started stops, those of
+     its child graphs among them, as when a branch is left (CTRL-2). Its
+     state, its sources, its clients and its pending wakes go with it, a
+     wake due in that cycle among them.
+  2. *Everything outside goes on,* in that cycle too. The nearest boundary
+     consumes the event once, and `.error` ticks.
+  3. *A new part starts* in the next cycle in which an input of the part
+     ticks: an argument of the `capture`, or any other connection the part
+     takes from around it, a `feed` that it reads among them (SVC-4). It
+     is made from the same wiring (RUN-4) and starts as a branch selected
+     in that cycle does, with fresh state and its inputs sampled (CTRL-2).
+     Nothing else starts one, neither time nor an input that loses its
+     value, so a part that takes no connection stays ended. A new part
+     that fails ends in the same way.
+  4. *`capture{restart: false}(callable, args...)`* starts no new part: the
+     first failure is the last, and `.error` ticks once. The option is a
+     `bool` fixed when the graph is built, as that of an `if` is (CTRL-13),
+     and rejects what that one does: another type (`type.mismatch`) and a
+     connection (`connection.as_constant`). `capture{restart: true}` is the
+     `capture` with no option.
+  5. *`.value` and `.error`* are connections of the `capture` and outlast
+     the part. `.error` keeps the last error. `.value` keeps what it held,
+     a reference its designation, and a value still leaves a window of a
+     duration by its age (TYPE-11). Once the result of a new part holds a
+     value, `.value` gives that result, as an `if` does at a change of
+     branch (CTRL-13).
+  6. *A `capture` lasts as long as the graph it stands in.* One in a
+     branch, in a member of a `map` or in another captured part is a new
+     one each time that starts, with `restart: false` too. In a member it
+     ends the part of that key alone. The failure of one member under
+     `capture(map, price, xs)` ends the part, and so every member.
+
   Construction, start and stop failures escape every capture, those of a
-  child started or stopped during evaluation among them, and tick no error.
+  child started or stopped during evaluation among them, and of a part that
+  ends or starts by this rule, and tick no error. Where a `stop` fails as
+  a part ends, its other nodes still stop, and the run fails with that
+  failure (ERR-17).
   The operation that fails says which phase it is, whatever context its error
   already has (ERR-4, RUN-4).
-  Child errors follow child membership/lifetime. Earlier writes remain visible.
   A consumer that raises a retained error again (ERR-5) makes a new failure
   event, whose error keeps its first provenance.
 - **ERR-17.** A run that fails, and value code that fails outside one (TST-3,
@@ -1047,7 +1086,7 @@ permits the read (TIME-1, TIME-9, FN-16).
 | `delta_value(x)` where `result<delta<T>, error>` is expected | An endpoint (ERR-14) | `ok` of the delta; `err` coded `value.unset_read` where the endpoint has no delta in the cycle | None |
 | `removed_value(x)` | A window, where `result<V, error>` or `result<V, error>?` is expected (ERR-14) | `err` coded `value.unset_read` at a sample or where no value left, otherwise `ok` of the value that left | `payload.unguarded` elsewhere |
 | `error(message: text, code: code)` | A `str`, and a `str?` | An `error` | `type.mismatch`; `error_code.unknown` for a `code` written as a string literal that is no accepted code of its module (ERR-4, ERR-16) |
-| `capture(callable, args...)` | A temporal call | `.value` and `.error` connections | `capture.phase`, `capture.output_field`; `type.mismatch` where the capture is given whole (ERR-7) |
+| `capture(callable, args...)`, `capture{restart: false}(callable, args...)` | A temporal call | `.value` and `.error` connections | `capture.phase`, `capture.output_field`; `type.mismatch` where the capture is given whole (ERR-7) |
 
 Accepted illustration, complete module:
 
@@ -1436,6 +1475,71 @@ capture given whole (`type.mismatch`): `let again = seen`,
 `return capture(required, value)` and `var whole = capture(required, value)`.
 `let price = seen.value` is accepted, and `price` is that connection.
 Conformance planned.
+
+Accepted illustration, complete module (ERR-7, ERR-8, CTRL-2, MAP-10 of
+core): what a failure ends, and what starts again.
+
+```hgl
+module examples.captured_lifetimes
+
+fn share(x: i64) -> i64 { when { return 12 // x } }
+
+fn tally(q: i64, n: i64) -> i64 {
+    state runs: i64 = 0
+    when {
+        runs += 1
+        return 1000 * runs + 10 * q + n
+    }
+    stop { debug_print("closed after {}", runs) }
+}
+
+fn bill(x: i64, n: i64) -> i64 => tally(share(x), n)
+
+fn whole(x: i64, n: i64) -> i64 {
+    let seen = capture(bill, x, n)
+    return seen.value
+}
+
+fn once(x: i64, n: i64) -> i64 {
+    let seen = capture{restart: false}(bill, x, n)
+    return seen.value
+}
+
+fn share_alone(x: i64, n: i64) -> i64 {
+    let seen = capture(share, x)
+    return tally(seen.value, n)
+}
+
+fn share_once(x: i64) -> i64 {
+    let seen = capture{restart: false}(share, x)
+    return seen.value
+}
+
+fn by_key(xs: dict<str, i64>) -> dict<str, i64> => map(share_once, xs)
+```
+
+| Cycle | `x` | `n` | `whole` | `once` | `share_alone` |
+| --- | --- | --- | --- | --- | --- |
+| 0 | 2 | 1 | 1061 | 1061 | 1061 |
+| 1 | 0 | 2 | Error. Prints "closed after 1" | Error. Prints "closed after 1" | 2062, and an error. `tally` is outside, and runs with the 6 that `seen.value` keeps |
+| 2 | _ | _ | _ | _ | _ |
+| 3 | _ | 3 | Error. A new `bill` samples the 0 of `x`. Prints "closed after 0" | _ | 3063. No input of `share` ticks |
+| 4 | 3 | _ | 1043. A new `bill` counts from 1 and samples the 3 of `n` | _ | 4043 |
+
+"Error" is a tick of `seen.error` and none of the result. At the end of
+the run `whole` prints "closed after 1", `share_alone` "closed after 4",
+and `once` nothing.
+
+`by_key` given `{"a": 2, "b": 3}` publishes `{"a": 6, "b": 4}`. When "a"
+becomes 0 its part ends, and the entry keeps 6. When "a" becomes 4 and "b"
+6, only "b" publishes, 2. When "a" is removed and later added with 4, it is
+a new member with a new `capture`, and publishes 3.
+
+Deliberate rejections: `capture{restart: 1}(share, x)` (`type.mismatch`),
+and `capture{restart: open}(share, x)` with a parameter `open: bool`
+(`connection.as_constant`). In parsing: `capture{}(share, x)`, which has no
+entry, and `capture{retry: true}(share, x)`, an unknown name. Conformance
+planned.
 
 Accepted illustration, complete module (ERR-7, ERR-8, FN-3, FN-9,
 CTRL-17, RUN-4).

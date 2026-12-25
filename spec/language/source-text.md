@@ -130,7 +130,8 @@ endpoint delta error
   `case`, `default`, `in`, `each`, `without`, `unbounded`, `properties`,
   `associative`, `commutative`, `identity`, `suppress_warning`, and
   `timeout`;
-  `tick_on_change`, as the name in the option of an `if` (CTRL-13);
+  `tick_on_change`, as the name in the option of an `if` (CTRL-13), and
+  `restart`, as the name in the option of a `capture` (ERR-8);
   `feed`, `subscribe`, `request`, `publish`, `channel`, and `adaptor`,
   each where a top-level item of a file begins, after `export` and,
   for `adaptor`,
