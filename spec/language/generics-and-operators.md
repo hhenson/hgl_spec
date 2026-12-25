@@ -27,8 +27,9 @@ type with date or clock properties (TYPE-2) or `bytes` (TYPE-24), is
 proposed.
 GEN-38, the code of the rejection of a candidate of `getitem_` or
 `setitem_` declared outside core's mandatory module for a list, a
-dictionary or a tuple, is proposed. Each is the code for the `T?` or
-the `result` of its own types too (GEN-19e).
+dictionary, a tuple, a `str`, a `bytes` or a window, or of `slice` for
+one of these but a dictionary, is proposed. Each
+is the code for the `T?` or the `result` of its own types too (GEN-19e).
 
 ## Terms
 
@@ -3974,7 +3975,7 @@ other opens what follows the `requires`: the body, in
   | I3 | The type the selected candidate gives, and each use the body makes of it | The code the body written out would have | GEN-7g |
   | I4 | A body that gives no result, a type parameter being bound to none (GEN-1) | `type.mismatch` | GEN-7h |
   | I5 | A constant index of a fixed-size list, where a generic value parameter decides the size or the index (EXPR-7) | The code GEN-33 proposes: `list.index` | GEN-7i |
-  | I6 | What a generic argument unrolls or selects (CTRL-15, CTRL-16) | The code the [pass](#terms), the branch or the call written out would have | GEN-7j |
+  | I6 | What a generic argument unrolls or selects, the elements of a slice among them (CTRL-15, CTRL-16, EXPR-35) | The code the [pass](#terms), the branch, the call or the slice written out would have | GEN-7j |
   | I7 | The instances a call makes, within the implementation's bound (GEN-13) | `generic.instance_limit` | GEN-7k |
   | I8 | Every other rule that rejects for the value of a constant, where a generic argument decides it (UNIT-13) | The code the rule gives | GEN-7l |
   | I9 | The delta of a type that names a type parameter (TYPE-16), and each use the body makes of it | `delta.unsupported_shape`; for the window's read, `payload.unguarded`; for a use, the code the body written out would have | GEN-7m |
@@ -4635,8 +4636,8 @@ other opens what follows the `requires`: the body, in
   over what a generic argument decides has its passes only in an
   instance, and what each composes is checked there. So is the branch of
   a constant `if` in such a pass, on `key in arg_keys(Ps)` or on
-  `T is S`, a pack given to a call, and what the `requires` of a callee
-  asks of the loop's name.
+  `T is S`, a pack given to a call, what the `requires` of a callee
+  asks of the loop's name, and what a slice takes.
 
   1. A loop unrolled, as a statement or as a loop form (EXPR-17, FN-19),
      has its passes only where what it is over is known, and what each
@@ -4675,6 +4676,11 @@ other opens what follows the `requires`: the body, in
      branch that a pass does not compose is not judged, so
      `if k == "bid" { weight<k>() }` guards its call.
      Where there is no pass there is nothing to judge.
+  5. A slice of a tuple, a fixed-size list or a pack (EXPR-35, FN-19d),
+     where a generic argument decides which elements it takes: those
+     elements, the type of the slice, and each use the body makes of it.
+     A constant step of 0 that a generic argument decides is I8's
+     (GEN-7l).
 
   Accepted illustration and deliberate rejection, complete module:
 
@@ -4842,9 +4848,9 @@ other opens what follows the `requires`: the body, in
   2. Such as: a `switch` label that duplicates another (CTRL-6), a size
      that is no size (TYPE-10, TYPE-11), a number or a name that is no
      member of its enum (TYPE-7), a key or a member written twice in a
-     dictionary or a set (EXPR-9), a duration or a key that TIME-8
-     bounds, and a constant expression that fails where a constant is
-     required (ERR-9).
+     dictionary or a set (EXPR-9), a slice's step of 0 (EXPR-35), a
+     duration or a key that TIME-8 bounds, and a constant expression
+     that fails where a constant is required (ERR-9).
   3. The rejection of a call by an `expect` of the function it calls is
      among them (FN-20), and for it a `Type` that names a type
      parameter, `type(x)` of an `x: T`, is such a constant too
@@ -8118,6 +8124,14 @@ other opens what follows the `requires`: the body, in
      them (FN-8).
   4. A key is compared with a constant `str` or `i64` by `==` and `!=`,
      and one of the other kind is not equal to it.
+  5. In a pack declared by position, `xs: ...T` or `xs: ...Ts`, or a
+     slice of one (FN-19d), a
+     position in brackets that is below zero counts from the end: of two
+     entries, `xs[-1]` is the one whose key is 1. The number is no key:
+     no entry has it, and `arg_keys` gives none below zero. In any
+     other pack, one declared with braces, `args: ...{As for f}`, or one
+     that a loop makes (FN-19a), a key is taken as written, whatever the
+     pack holds, and `args[-1]` rejects (`pack.name`).
 
   Accepted illustration, complete module:
 
@@ -8628,23 +8642,27 @@ other opens what follows the `requires`: the body, in
      declared; GEN-37 proposes the code. Core's own candidates, which
      these reads bind (condition 4), are core's to declare and do not
      reject: the same declaration made in any other module does.
-  7. A list's index, a dictionary's key and a tuple's position are all
-     that brackets read of one. No candidate a program declares takes
-     an index read of a list, a dictionary or a tuple, whatever its
-     key's type (GEN-19d).
+  7. A list, a tuple, a `str`, a `bytes`, a window and a dictionary
+     have brackets of the language's own: an index, and of a dictionary
+     a key, is all that they read of one (EXPR-7). No candidate a
+     program declares takes an index read of one of these six types,
+     whatever its key's type (GEN-19d).
   8. A dot on the `T?` or the `result` of a type in condition 6 or a
      native type, and brackets or a call of `getitem_` on that of a
-     list, a dictionary or a tuple, read the T (GEN-19e).
+     type in condition 7, read the T (GEN-19e).
   9. The tables say which candidate each read calls (GEN-19a), and
      which reads are none (GEN-19c).
+  10. A slice, `x[a:b:c]` (EXPR-35), is a call of core's operator
+      `slice` (GEN-19f).
 
   | Of a read | Detail |
   | --- | --- |
   | The candidate it calls, by what is read and where | GEN-19a |
   | `getattr_` written with a name that is a constant | GEN-19b |
   | What calls neither: a write, a place given to a `var` parameter, a hook's child, and the language's own forms | GEN-19c |
-  | Brackets of a list, a dictionary and a tuple, and a candidate declared for one | GEN-19d |
+  | Brackets of a type in condition 7, and a candidate declared for one | GEN-19d |
   | A member or an index read through a `T?` or a `result` | GEN-19e |
+  | A slice, `x[a:b:c]`, and a candidate of `slice` | GEN-19f |
 
   Accepted illustration of condition 5, a fragment; the parameter names
   are those core's declarations give. Conformance planned:
@@ -8690,7 +8708,7 @@ other opens what follows the `requires`: the body, in
   | --- | --- |
   | Of an ordinary value, wherever value code runs: a value function, a hook, a test, a constant expression, or a value fixed where a graph is built (FN-3) | The [value candidate](#terms) |
   | An ordinary tuple's position; a field of an `error` | The value candidate, its index or name a constant |
-  | Atomic projection of a connection (EXPR-7) | The [lifted](#terms) call of the value candidate (FN-6) |
+  | Atomic projection of a connection, an element of a `str`, a `bytes` or a window among them (EXPR-7) | The [lifted](#terms) call of the value candidate (FN-6); of a window it is a list's (TYPE-11) |
   | A child of a structural connection by a key or an index that is itself a connection (GEN-21, TIME-10) | The [temporal candidate](#terms), the key its input, or the value candidate lifted (FN-6) where the type declares no temporal one |
   | Structural projection of a connection, in [composition](#terms) (EXPR-7) | The temporal candidate, or the value candidate lifted (FN-6) where the type declares no temporal one; core's selects the child connection and creates no node, but for an index of a list that grows which GEN-21 has followed as a connection is |
 
@@ -8850,22 +8868,23 @@ other opens what follows the `requires`: the body, in
   rejects where it is declared, whether or not any read follows
   (condition 5; GEN-37 proposes the code).
 
-  GEN-19d. **Brackets of a list, a dictionary and a tuple.** Core's
-  candidates read a list by an `i64` index, a dictionary by a key of
+  GEN-19d. **Brackets of the language's own types.** Core's
+  candidates read a list, a `str` and a `bytes` by an `i64` index, a
+  window as its list, a dictionary by a key of
   its key type and a tuple by a constant position (EXPR-7). These
   brackets are the language's, as a struct's fields are (GEN-19,
   condition 6): the container's type decides what a read binds, and no
   declaration of a program's changes it.
 
-  1. An index read of a list, a dictionary or a tuple binds core's
+  1. An index read of a type in GEN-19 condition 7 binds core's
      candidate as GEN-19a has it, whatever candidates are declared, a
      generic one among them. That holds of an ordinary value and of a
      connection, structural or atomic, and by brackets or by the
      written call, `getitem_(rows, 0)`. Of a hook's child the read
      calls none (GEN-19c).
   2. A key of a type core's candidate does not take rejects as EXPR-7
-     has it (`type.mismatch`): no candidate gives a list, a dictionary
-     or a tuple a key of another type. An index or a key of the right
+     has it (`type.mismatch`): no candidate gives one of these types
+     a key of another type. An index or a key of the right
      type rejects or fails as its own rules have it, and this detail
      changes none of them: a tuple's index that is a connection
      (`connection.as_constant`, FN-3), one that is otherwise no
@@ -8873,7 +8892,7 @@ other opens what follows the `requires`: the body, in
      constant index outside a fixed-size list (GEN-33), and what
      fails as the program runs (EXPR-7, ERR-6, GEN-21b).
   3. A candidate of `getitem_` declared outside core's mandatory
-     module (UNIT-11) that writes a list, a dictionary or a tuple as
+     module (UNIT-11) that writes a type in GEN-19 condition 7 as
      its first parameter's type would never be selected, and rejects
      where it is declared, whatever its key's type; so does one
      generic in the element, the key or the size. GEN-38 proposes the
@@ -8881,16 +8900,16 @@ other opens what follows the `requires`: the body, in
      condition 4), are core's to declare and do not reject: the same
      declaration made in any other module does.
   4. A candidate whose first parameter's type is a type parameter alone
-     is accepted, and is none for a list, a dictionary or a tuple.
+     is accepted, and is none for a type in GEN-19 condition 7.
   5. The table has these declarations, each made outside core's
      mandatory module, beside one for a type a program declares.
 
   | First parameter of a candidate declared outside core's mandatory module | Declaration | What it is |
   | --- | --- | --- |
-  | A list, a dictionary or a tuple, with a key core's candidate takes | `impl const fn getitem_(container: list<Row>, key: i64) -> Row` | Rejects where declared |
+  | A type in GEN-19 condition 7, with a key core's candidate takes | `impl const fn getitem_(container: list<Row>, key: i64) -> Row`, `impl const fn getitem_(container: str, key: i64) -> str` | Rejects where declared |
   | The same, with a key core's does not take | `impl const fn getitem_(container: list<Row>, key: str) -> Row` | Rejects where declared |
   | The same, generic in its element, key or size | `impl const fn getitem_<T>(container: list<T>, key: i64) -> T` | Rejects where declared |
-  | A type parameter alone | `impl const fn getitem_<C>(container: C, key: i64) -> i64` | Accepted; none for a list, a dictionary or a tuple |
+  | A type parameter alone | `impl const fn getitem_<C>(container: C, key: i64) -> i64` | Accepted; none for a type in GEN-19 condition 7 |
   | A type a program declares | `impl const fn getitem_(container: Track, key: i64) -> f64` | Gives `Track` the brackets (GEN-19, condition 5) |
 
   Accepted illustration and deliberate rejections, a fragment, with
@@ -8924,19 +8943,20 @@ other opens what follows the `requires`: the body, in
   1. A member read of the `T?` or the `result<T, E>` of a type in
      GEN-19 condition 6 or a native type, by the dot or by `getattr_`
      with a constant name (GEN-19b), is the member read of the T. An index
-     read of the `T?` or the `result<T, E>` of a list, a dictionary or
-     a tuple, by brackets or by `getitem_` called by name, is the index
+     read of the `T?` or the `result<T, E>` of a type in GEN-19
+     condition 7, by brackets or by `getitem_` called by name, is the index
      read of the T. Each binds, or calls none, as condition 6, GEN-19c
      and GEN-19d have it for the T, whatever candidates are declared.
   2. E is any type, and the two nest: a `result<list<i64>?, str>`.
      `.value` and `.error` stay the result's own (GEN-19c).
   3. A [read](#terms) of the operand follows ERR-12 and ERR-15. TIME-9
      covers a child selected through a nullable. None of the six types
-     with date or clock properties (TYPE-2) has a child, and nor has
-     `bytes`.
+     with date or clock properties (TYPE-2) has a child, and nor has a
+     `str`, a `bytes` or a window.
      Where `trade` is an ordinary `date?`, `trade.month` reads the date
      and fails with `value.null` on null. In composition, a read of such a
-     property, or of `is_contiguous` (TYPE-24), from a connection of the
+     property, of `is_contiguous` (TYPE-24), or of an element of a `str`,
+     a `bytes` or a window, from a connection of the
      `T?` or the `result<T, error>` of one of these types rejects
      (`type.mismatch`, ERR-15), but where a null test has proved the
      binding a T (ERR-12). ERR-5 says where a failure of an E is raised
@@ -8951,7 +8971,7 @@ other opens what follows the `requires`: the body, in
      condition 6 or a native type as its first parameter's type rejects
      where declared, as one that writes the T does (GEN-37 proposes the
      code). So does a candidate of `getitem_` that writes that of a
-     list, a dictionary or a tuple (GEN-38 proposes the code). This
+     type in GEN-19 condition 7 (GEN-38 proposes the code). This
      detail rejects neither for the other's types.
 
   Accepted illustration, complete module:
@@ -9020,6 +9040,54 @@ other opens what follows the `requires`: the body, in
   rejects by UNIT-8 as well (`default.order`): its `key`, which may not
   be omitted, follows a parameter that may. The second line above
   passes UNIT-8.
+
+  GEN-19f. **A slice.** `x[a:b:c]` is the call `slice(x, a, b, c)`. What
+  is left out in the brackets is left out in the call, by name where it
+  must be: `x[::2]` is `slice(x, step: 2)` and `x[:n]` is
+  `slice(x, end: n)`.
+
+  1. Core declares `slice` and owns its candidates for a list, a tuple, a
+     `str`, a `bytes` and, as its list, a window. A slice of one of
+     these binds core's, by brackets or by the written call, whatever
+     candidates are declared, and so does one of its `T?` or its
+     `result`, read as GEN-19e reads an index.
+  2. A candidate of `slice` declared outside core's mandatory module
+     that writes one of these types, or the `T?` or the `result` of one,
+     as its first parameter's type rejects where it is declared
+     (GEN-38 proposes the code). One whose first parameter's type is a
+     type parameter alone is accepted, and is none for these types.
+  3. A slice of any other type selects among the program's candidates as
+     any call does (GEN-5), and rejects where none admits it
+     (`operator.no_candidate`). So a program gives its own type slices as
+     it gives it an index, and says itself what a step of 0 is.
+  4. The operator's option `closed`, which of the two ends are taken, is
+     given by the written call alone: `slice{closed: .both}(xs, 2, 4)`.
+     In brackets it has its default. A program's candidate declares it
+     as any option of its operator (GEN-6). In a call for a tuple it is a
+     compile-time constant, as the ends and the step are, since it
+     decides the type too: a connection rejects
+     (`connection.as_constant`, EXPR-14), and another value that is none
+     (`tuple.index`).
+  5. A pack's slice calls nothing (FN-19d). GEN-21h says what a slice of
+     a connection is.
+
+  Accepted illustration, a fragment. Conformance planned:
+
+  ```hgl
+  impl const fn slice{closed: ClosedEnds = .begin}(
+      sequence: Track, begin: i64? = null, end: i64? = null, step: i64 = 1,
+  ) -> Track => Track(points: slice{closed: closed}(sequence.points, begin, end, step))
+
+  struct Track { points: list<f64> }
+
+  const fn tail(track: Track) -> Track => track[1:]                # the candidate above
+  ```
+
+  Accepted illustration and deliberate rejection, bounded fragment, with
+  `p` a `tuple<i64, str>` and `ends` a parameter of type `ClosedEnds`:
+  `slice{closed: .both}(p, 0, 1)` is a `tuple<i64, str>`, where `p[0:1]`
+  is a `tuple<i64>`, and `slice{closed: ends}(p, 0, 1)` rejects
+  (`tuple.index`).
 - **GEN-20.** An assignment into a place, `x[k] = v` or `x.name = v`,
   is a call of `setitem_` or `setattr_`, as a read is a call of
   `getitem_` or `getattr_` (GEN-19). The place may hold an ordinary
@@ -9086,15 +9154,17 @@ other opens what follows the `requires`: the body, in
      condition 6. One that writes such a type as its first parameter's
      type rejects where it is declared (GEN-37 proposes the code). A
      list's element, a dictionary's entry and a tuple's position are
-     assigned by core's candidate alone, as they are read (GEN-19d): a
+     assigned by core's candidate alone, as they are read (GEN-19d), and
+     an element of a `str`, a `bytes` or a window is read-only
+     (GEN-20b): a
      candidate of `setitem_` declared outside core's mandatory module is
-     none for them, whatever its key's type, and one that writes a list, a
-     dictionary or a tuple as its first parameter's type rejects where
+     none for them, whatever its key's type, and one that writes a type
+     in GEN-19 condition 7 as its first parameter's type rejects where
      it is declared (GEN-38 proposes the code). So does a candidate of
      `setattr_` that writes there a native type (GEN-19c), or the `T?`
      or the `result` of a type in GEN-19 condition 6 or a native type, and one
-     of `setitem_` that writes the `T?` or the `result` of a list, a
-     dictionary or a tuple, as GEN-19e has it of the read identities.
+     of `setitem_` that writes the `T?` or the `result` of a type in
+     GEN-19 condition 7, as GEN-19e has it of the read identities.
      Core's own candidates of either identity do not reject.
   5. A place whose root is read-only, a `let`, a parameter that is not
      `var` or an iteration binding, rejects as EXPR-3 has it
@@ -9174,7 +9244,7 @@ other opens what follows the `requires`: the body, in
   | Of an ordinary value: in a value function, a hook, a source's statements (SOURCE-1), a test, or [composition](#terms) where the place holds one | The [value candidate](#terms), the place its `var` |
   | Of a connection, in composition (EXPR-15) | The [temporal candidate](#terms), the place its `var`, rebound to the connection the candidate leaves it (GEN-21); no storage is created |
   | In `out`, in a `when` (TIME-7), of a shape EXPR-18 admits | The candidate whose first parameter is a `var` `endpoint<T>` (FN-15): the publication TIME-7 gives |
-  | A date or clock property (TYPE-2), `is_contiguous` of a `bytes` (TYPE-24), a property of a capability, of a native type or of a `delta<T>`; a field of an `error`; `.value` and `.error` of a result or a capture; a part of `out` of a `ref` result; in a `when`, a value that a window in `out` holds, at any depth, with any assignment operator | Rejects, as EXPR-3, FN-16 and TYPE-11 have it (`binding.immutable`). A window takes the value that arrives and nothing else. A place that is itself a window, as `out[0] = x` for a list of windows, takes that arrival, and a copy, `var held = out`, is assigned as any value is |
+  | A date or clock property (TYPE-2), `is_contiguous` of a `bytes` (TYPE-24), a property of a capability, of a native type or of a `delta<T>`; an element of a `str` or of a `bytes`, and in composition one of a window; a field of an `error`; `.value` and `.error` of a result or a capture; a part of `out` of a `ref` result; in a `when`, a value that a window in `out` holds, at any depth, with any assignment operator | Rejects, as EXPR-3, FN-16 and TYPE-11 have it (`binding.immutable`). A window takes the value that arrives and nothing else. A place that is itself a window, as `out[0] = x` for a list of windows, takes that arrival, and a copy, `var held = out`, is assigned as any value is |
 
   Accepted illustration, complete module:
 
@@ -9220,7 +9290,10 @@ other opens what follows the `requires`: the body, in
   and binds no identity. In `replaced` the place is a connection, and
   binds the temporal candidate (GEN-21). Bounded fragments: with `var e`
   an `error`, `e.message = "other"` rejects (`binding.immutable`);
-  `next[-1] = 9`, for a list of three, assigns its last element.
+  `next[-1] = 9`, for a list of three, assigns its last element, and
+  `next[-1] = "b"` that of a tuple of an `i64` and a `str`. With
+  `var text` a `str`, `text[0] = "A"` rejects (`binding.immutable`):
+  `text = "A" + text` assigns the whole binding.
 
   GEN-20c. **A list write that would fail.** Into an ordinary list, a
   write at an index outside the list fails (EXPR-7). GEN-21 says which
@@ -9590,8 +9663,8 @@ other opens what follows the `requires`: the body, in
      own, or, for a read, by its value candidate lifted (FN-6). A
      struct's field, a date or clock property and a `bytes`'s
      `is_contiguous` are core's in a graph
-     too (GEN-19, condition 6), as are the brackets of a list, a
-     dictionary and a tuple (GEN-19d).
+     too (GEN-19, condition 6), as are the brackets of a type in
+     GEN-19 condition 7 (GEN-19d).
 
   | In composition | Rejects or fails | Detail |
   | --- | --- | --- |
@@ -9602,6 +9675,7 @@ other opens what follows the `requires`: the body, in
   | A place inside a place | | GEN-21e |
   | The candidates an assignment selects among | `operator.no_candidate` | GEN-21f |
   | What core's write candidates leave in the place | As core's IDX-7 has it | GEN-21g |
+  | A slice of a connection, `xs[a:b:c]` | `tuple.index`, `connection.as_constant` | GEN-21h |
 
   GEN-21a. **A read.** A member or an index read of a connection is a
   call of `getattr_` or `getitem_`. For the language's own structural
@@ -9629,13 +9703,20 @@ other opens what follows the `requires`: the body, in
      parameter holds the empty designation (TIME-10).
   4. A list's index below zero counts from the end of the list as it
      then is (EXPR-7): a constant one, of a list that grows, is followed
-     as a connection is.
+     as a connection is. A tuple's selects the child at the position it
+     counts to, and creates no node.
   5. A read at a constant index a list that grows has not is not valid
      until the list has that position, as a read by a key the dictionary
      has not is until it has the key, and is then the child's.
   6. A dictionary and a list admit a key or an index that is a
      connection. A tuple's position and a member's name stay constants:
      each fixes the type of the read (EXPR-7).
+  7. A `str`, a `bytes` and a window have no child to select: `line[i]`
+     is an atomic projection (GEN-21, condition 2), and its index may be
+     a connection too. The call is made each time the value or the index
+     ticks, and what it publishes is as FN-6 and TIME-7 have it.
+     A window is given as its list, so nothing is read of it while it is
+     not all valid (FN-11, TYPE-11).
 
   Core's IDX-6 is the contract of these candidates. Accepted
   illustration, complete module:
@@ -9682,6 +9763,34 @@ other opens what follows the `requires`: the body, in
   (condition 4). A tuple's position is a constant (condition 6).
   Conformance planned for the repeated position in `at` and for `last`.
 
+  Accepted illustration of conditions 4 and 7, complete module.
+  Conformance planned:
+
+  ```hgl
+  module examples.composition_elements
+
+  fn label(price: f64, name: str) -> str => (price, name)[-1]
+
+  fn letter(word: str, i: i64) -> str => word[i]
+
+  fn kept(price: f64) -> rolling_window<f64, 3, 2> {
+      when { return price }
+  }
+
+  fn newest(price: f64) -> f64 => kept(price)[-1]
+
+  test elements {
+      assert eval label(price: [1.0, 2.0], name: ["a", _]) == ["a", _]
+      assert eval letter(word: ["ab", "cb", _], i: [-1, _, 0]) == ["b", "b", "c"]
+      assert eval newest(price: [1.0, 2.0, 2.0]) == [_, 2.0, 2.0]
+  }
+  ```
+
+  `label` is the connection `name`, and does not tick with `price`.
+  `letter` ticks each time `word` or `i` does, with an equal element
+  too. `newest` waits for the two values that the window's minimum asks
+  for, and then ticks at each arrival.
+
   Accepted declaration fragment, bounded (condition 2):
 
   ```hgl
@@ -9712,7 +9821,8 @@ other opens what follows the `requires`: the body, in
   2. A value candidate lifted, for an atomic connection or for a type
      that declares no temporal candidate, is its value read in each
      cycle, and fails its node where that fails: an index outside the
-     list, or a key the dictionary has not (EXPR-7, ERR-6).
+     list, the `str`, the `bytes` or the window's values, or a key the
+     dictionary has not (EXPR-7, ERR-6).
 
   Accepted illustration, bounded fragment, with `xs` a connection of
   `list<f64, 3>` and `i` one of `i64`: `xs[1]` and `xs[i]` are accepted.
@@ -10069,6 +10179,99 @@ other opens what follows the `requires`: the body, in
   So a null that `quote` publishes while `price` holds 5.0 leaves `bid`
   alone valid. Core's chapter carries the full contract and the
   remaining observations.
+
+  GEN-21h. **A slice.** Where the elements a slice takes are known when
+  the graph is built, a slice of a connection of a tuple or a fixed-size
+  list is those children put together, and makes no node. Any other
+  slice that is given a connection, as `x`, an end or the step, is the
+  lifted call of `slice` (GEN-19f, FN-6).
+
+  1. The table says which it is, and when it ticks or is called. It
+     holds of a call by name too, where `closed` counts with `a`, `b` and
+     `c` in the first two rows.
+
+  | `x` | `a`, `b` and `c` | The slice | When |
+  | --- | --- | --- | --- |
+  | A connection of a tuple or a `list<V, N>` | Compile-time constants (GEN-8c) | The children taken, as `(x[1], x[2])` or `[x[1], x[2]]` written out (EXPR-8, EXPR-9): a tuple, or a `list<V, M>` | It ticks when one of those children does |
+  | A connection of a `list<V, N>` | Ordinary values fixed when the graph is built, not all of them such constants | The children taken, a `list<V>` with no size, as of a loop (EXPR-17) | It ticks when one of those children does |
+  | A connection of a `list<V, N>` | One is a connection | The lifted call, of the list whole: a `list<V>` | The call is made when `x`, an end or the step ticks |
+  | A connection of a `list<V>`, an `atomic`, a `str`, a `bytes` or a window | Any | The lifted call | The call is made when `x`, an end or the step ticks |
+  | An ordinary value of any type but a tuple | One is a connection | The lifted call | The call is made when an end or the step ticks |
+
+  2. A tuple's are compile-time constants there too, an ordinary tuple's
+     among them: a connection rejects (`connection.as_constant`), and
+     another value that is none (`tuple.index`).
+  3. The first two rows select through a `T?` as an index does (TIME-9).
+     The lifted call takes no connection of a `T?` or a `result`
+     (`type.mismatch`, ERR-12, ERR-15).
+  4. **What the call waits for.** `x` is supplied as FN-11 says. In
+     brackets, a begin, an end or a step that is written as a connection
+     of a type with no `?` must be valid before the call is made,
+     whatever `x` is: neither the parameter's default nor its null stands
+     in for it. So `xs[:n]` waits for an `n: i64`, and `"abc"[m:n]` for
+     both of its ends. An end of `i64?` that is not valid is a null, the
+     row's own end, as FN-11 has it, and `xs[:not_null(n)]` is the form
+     that waits. A step of `i64?` rejects (`type.mismatch`, ERR-12).
+  5. `slice` called by name and lifted follows FN-11 alone, so it and the
+     brackets can be two nodes (FN-3). A temporal candidate of a
+     program's own type says itself what it waits for.
+  6. A step of 0, where the slice is core's (GEN-19f, condition 1), fails
+     the graph as it is built in the second row, and the node in that
+     cycle where the call is lifted (`numeric.out_of_range`, EXPR-35).
+     For any other type its candidate decides.
+  7. **No child taken.** Where a slice of the first two rows takes no
+     child, it is what is written out with no entry, `()` or an empty
+     list of `x`'s element type, wired as a constant (FN-3). It is valid,
+     and publishes once, when the graph starts, whatever `x` holds.
+  8. **What the call publishes** is as FN-6 and TIME-7 have it: an equal
+     `str` is a tick, and an empty list after an empty list is none.
+
+  Accepted illustration, complete module. Conformance planned:
+
+  ```hgl
+  module examples.composition_slices
+
+  fn last_two(xs: list<i64, 3>) -> list<i64, 2> => xs[-2:]
+
+  fn turned(price: f64, name: str) -> tuple<str, f64> => (price, name)[::-1]
+
+  fn before(xs: list<i64>, n: i64) -> list<i64> => xs[:n]
+
+  fn every(xs: list<i64>, by: i64) -> list<i64> => xs[::by]
+
+  fn before_any(xs: list<i64>, n: i64? = null) -> list<i64> => xs[:n]
+
+  fn between(m: i64, n: i64) -> str => "abc"[m:n]
+
+  fn none_left(row: tuple<i64>) -> tuple<> => row[1:]
+
+  fn nothing(xs: list<i64>) -> list<i64> => xs[:0]
+
+  test slices {
+      assert eval last_two(xs: [[1, 2, 3], delta<list<i64, 3>>(updated: [0: 9])]) == [[2, 3], _]
+      assert eval turned(price: [1.0], name: ["a"]) == [("a", 1.0)]
+      assert eval before(xs: [[1, 2, 3], _, _], n: [_, _, 2]) == [_, _, [1, 2]]
+      assert eval every(xs: [[1, 2, 3], _], by: [_, 2]) == [_, [1, 3]]
+      assert eval before_any(xs: [[1, 2, 3], _, _], n: [_, _, 2]) == [[1, 2, 3], _, [1, 2]]
+      assert eval before_any(xs: [[1, 2, 3]]) == [[1, 2, 3]]
+      assert eval between(m: [1, _], n: [_, 2]) == [_, "b"]
+      assert eval none_left(row: [_, (1,)]) == [(), _]
+      assert eval nothing(xs: [[1], [2]]) == [[], _]
+  }
+  ```
+
+  `last_two` puts two children together, and does not tick with the
+  first. `before` and `every` wait for the end and the step, `between`
+  for both of its ends, and `before_any`, whose end may be null, does
+  not. `none_left` takes no child, and is `()` from the start. `nothing`
+  is called twice, and its second empty list is no tick. Bounded
+  fragment, with `xs` a connection of `list<i64>`: `[xs[1], xs[2]]` ticks
+  with those two children alone, where the call that is `xs[1:3]` is made
+  each time the list ticks.
+  Deliberate rejection, bounded:
+  `fn f(xs: list<i64, 3>) -> list<i64> => xs[:2]`, whose slice is a
+  `list<i64, 2>` (`type.mismatch`), as the loop
+  `[for i in 0..<2: xs[i]]` is there.
 - **GEN-22.** Proposed: the rejection of a candidate that declares a
   fixed parameter where its operator declares a pack (GEN-6a,
   condition 1) has the code `impl.pack`, in the category `operator`.
@@ -10326,8 +10529,9 @@ other opens what follows the `requires`: the body, in
   have it.
 - **GEN-38.** Proposed: the rejection of a candidate of `getitem_` or of
   `setitem_`, declared outside core's mandatory module, that writes a
-  list, a dictionary or a tuple, or the `T?` or the `result` of one, as
-  its first parameter's type (GEN-19d; GEN-19e; GEN-20, condition 4)
+  type in GEN-19 condition 7, or of `slice` that writes one of those but
+  a dictionary, or the `T?` or the `result` of one, as
+  its first parameter's type (GEN-19d; GEN-19e; GEN-19f; GEN-20, condition 4)
   has the code `impl.index`, in the category `operator`. Its primary
   location is that parameter's type. Core's own candidates for these
   types never have it.

@@ -221,7 +221,10 @@ chapter.
   A name that holds an endpoint, `entry` after `let entry = parts[1]`
   (ERR-14), stands for that endpoint in a guard and in a read alike:
   `valid(entry)` guards a read of `parts[1]`, and `valid(parts[1])` one
-  of `entry`. The
+  of `entry`. A position counted from the end is the position it counts
+  to where the type gives the size: of a tuple or a fixed list of two,
+  `valid(parts[1])` guards a read of `parts[-1]`. Of an unsized list it
+  does not. The
   guard of a whole read of a struct, a tuple or a fixed list, a child
   among them, is a test of `all_valid` of what it reads, `all_valid(quote)`
   for `quote` and `all_valid(rows[0])` for `rows[0]`; of a
