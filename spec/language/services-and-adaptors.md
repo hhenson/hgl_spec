@@ -629,7 +629,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
      in that cycle. This includes a missing key appearing with a
      valid entry. The sample gives one tick, even without a
      publication. For ordinary data the delta gives what the stream
-     holds (CTRL-2). A window at any depth in the sample has no
+     holds, and names as removed what the client held under another key
+     and holds no more (CTRL-13). A window at any depth in the sample has no
      delta, even on its first arrival (TYPE-11).
      A key can be present with an invalid endpoint. The client
      already follows that endpoint. While the selection stays the

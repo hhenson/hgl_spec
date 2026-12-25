@@ -18,9 +18,8 @@ statement = local_decl | assignment | return_statement | expression
           | switch_statement | assert_statement | output_assignment
           | status_assignment ;
 return_statement = "return", [ expression ] ;
-if_expression = "if", [ if_option ], expression, block,
+if_expression = "if", expression, block,
                 [ "else", ( block | if_expression ) ] ;
-if_option = "{", "tick_on_change", ":", expression, [ "," ], "}" ;
 for_statement = "for", iteration_pattern, "in", iterable, block ;
 iteration_pattern = IDENTIFIER, [ ",", IDENTIFIER ] ;
 while_statement = "while", [ expression ], block ;
@@ -36,7 +35,7 @@ Case labels delimit case bodies; a case has no scope of its own (UNIT-12).
 Function/phase rules reject misplaced hooks
 or statements even where this common block grammar can recognize them.
 CTRL-9 places the opening brace of an `if`, `for`, `switch`, `when`, or
-`while` body, and the option of an `if`.
+`while` body.
 `output_assignment` and `status_assignment` are in
 [services and adaptors](services-and-adaptors.md), and each is a
 statement of an adaptor's body alone (SVC-10, SVC-49).
@@ -140,12 +139,10 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   changes no pass. Conditions inside a loop retain their own
   phase rules.
 - **CTRL-9.** After `if`, `for`, `switch`, `when`, or `while`, the first `{`
-  outside parentheses, brackets, a symbol operator's configuration
-  (EXPR-10), and the option of an `if` opens the body. A brace that is the
-  next token after `if` and holds a named entry is that option (CTRL-13);
-  spaces may stand between. Any other brace there opens the body, and the
-  `if` has no condition. The `if` of an `else if` carries an option of its
-  own. The expression before it is the condition of an
+  outside parentheses, brackets, and a symbol operator's configuration
+  (EXPR-10) opens the body. A brace that is the next token after `if` opens
+  it too, and the `if` then has no condition.
+  The expression before it is the condition of an
   `if`, `when`, or `while`, the sequence of a `for`, or the selector of a
   `switch`; `when` and `while` may have none. An expression there that
   contains any other brace is parenthesized. A configured call of a named
@@ -225,88 +222,69 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   publishes. While the condition has no value, the connection is not
   valid (CTRL-2). If the connection loses its value this way, its
   active readers wake once without a tick (TIME-3) and its
-  `last_modified` becomes null (core's END-6), with either setting of
-  `tick_on_change`. A connection that was not valid already gives no
-  such wake.
+  `last_modified` becomes null (core's END-6). A connection that was not
+  valid already gives no such wake.
   Its readers read the selected result from the cycle of selection.
   The first selection and each selection after a loss of the condition
   count as a change of branch. In that cycle the connection samples a
   result that holds a value. It ticks once with the value held and
   wakes its active readers, whether or not the
   result publishes then, and also where both branches give the same
-  connection. The sample's delta is the whole one CTRL-2 gives an input of
-  a branch that starts, with CTRL-2's exceptions for an endpoint with no
-  value to read whole and for a window, and `last_modified` of the
-  connection is that cycle's evaluation time, as CTRL-2 has it for such an
-  input. A publication of the result in that cycle and the sample are one
+  connection. `last_modified` of the connection is that cycle's evaluation
+  time, as CTRL-2 has it for an input of a branch that starts. A
+  publication of the result in that cycle and the sample are one
   tick. Repeating the condition while it stays valid adds no sample.
-  `if{tick_on_change: false}` leaves out that sample and nothing else. The
-  selected result is read at once, but its selection gives no tick and no
-  wake, and `last_modified` of the connection is the `last_modified` of
-  the selected result (core's END-6). A publication of the result passes
-  once, in the cycle of the selection as in any later one, with an equal
-  value too, and with its own delta unchanged: where a list publishes one
-  position, that position.
-  What the branch's child graph publishes as it starts is such a
-  publication, each time it starts: what a node of it gives (CTRL-2), and
-  an ordinary value that is the branch's result, a constant wired in that
-  graph (FN-3). A connection wired outside the `if` that only holds its
-  value publishes nothing by being selected, a constant's among them.
-  A selection written in the branch, as `prices["ask"]`, starts with it
-  and gives its first designation then. A node in the branch gives a `ref`
-  result its designation when it writes it (FN-16). A tick either gives an
-  ordinary reader passes (TIME-10). One wired outside the `if` that only
-  holds its designation gives no tick by being selected here.
-  A window that the result is, or holds at any depth, is no exception:
-  what TYPE-11 says of the sample that a branch's result carries to a
-  reader outside, or that a selection of the `if` gives one, is of the
-  default. With `false` the `if` adds no sample of its own: that reader
-  reads the values held at once. A window wired outside and returned
-  directly passes an arrival as its delta, even in that cycle. A selection
-  in the branch, or a `ref` result a node in it writes, still gives the
-  reader TIME-10's sample of every valid window in what it designates,
-  where it first designates that endpoint or changes to it. The sample
-  passes once, with no window delta even at an arrival. A node in the
-  branch that takes a window samples it as it starts (CTRL-2), and a
-  window made in the branch ticks as it publishes. A recording of the
-  window keeps a coincident arrival where it passes with its own delta,
-  and omits it at a sample (TST-16).
-  An `if` that gives nothing outside its branches takes the option with no
-  effect: there is no result to sample, and its branches start as they do
-  with no option. `if{tick_on_change: true}` is the `if` with no option.
-  Each `if` controls its own sample alone. Where a branch's result is the
-  value of another `if`, as with `else if`, a tick of that value, its
-  sample included, passes through the outer `if` once, whatever the outer
-  option.
-  With either setting, a change from a result that holds a value to one
-  that holds none wakes the active readers with no tick (TIME-3), even
-  where the value lost never ticked, and `last_modified` of the connection
-  is then null (core's END-6). A change between two results that
-  hold none wakes nobody. Where the branches give a value, as
+  The sample's delta takes the connection from the value it held before
+  the cycle to the value it holds now. So a copy that a node keeps from
+  the deltas it receives holds, windows aside, what the selected result
+  holds, and nothing of the one left behind:
+
+  1. A value that publishes whole, a scalar or an `atomic` among them, is
+     given whole, an equal one too. In any other, each key, position and
+     field that holds a value now has an update, made by these same
+     conditions from what the connection held there. As ever, a child that
+     held a value before and whose own delta names no change has none
+     (TYPE-16c).
+  2. A key, a position or a field that held a value before the cycle and
+     holds none now is in `removed`, at every depth: a field of an entry
+     that stays is named in the `removed` of that entry's delta.
+  3. A set's `added` names the members that the connection did not hold
+     before, and its `removed` those it held and holds no more.
+  4. A list's `size_modified` is the new size where that differs from the
+     size held before, and null elsewhere.
+  5. A window that is sampled has no delta, nor has its parent an update
+     for it (CTRL-2). One that the selected branch makes itself gives what
+     it publishes as an arrival (TYPE-11). A window that held a value, in
+     place of which the selected result has none that is valid, is in its
+     parent's `removed` as any other child is.
+  6. What the connection did not hold is not named as removed, though the
+     selected result loses it in that same cycle. At a first selection, and
+     at one after a loss of the condition or from a result that held no
+     value, the connection held nothing. The delta is then the one that
+     CTRL-2 gives an input of a branch that starts.
+
+  The connection ticks also where such a delta names no change, as between
+  two sets with the same members.
+  Where a branch's result is the value of another `if`, as with
+  `else if`, a tick of that value, its sample included, and the sample of
+  the outer `if` are one tick.
+  A change from a result that holds a value to one that holds none wakes
+  the active readers with no tick (TIME-3), and `last_modified` of the
+  connection is then null (core's END-6). A change between two results
+  that hold none wakes nobody. Where the branches give a value, as
   a price, a `signal` parameter given the `if`'s connection ticks where
-  that connection does (TYPE-12): at a sample, and not at a quiet
-  selection.
+  that connection does (TYPE-12), at a sample too.
   The branches may each give a `signal` input instead, where the `if` is
   the argument of a `signal` parameter (TYPE-12). So may the one branch of
   an `if` with no `else`: the missing branch never ticks and holds no value
   (CTRL-3). A branch may be another such `if`, as with `else if`. That
   parameter then ticks as it does for two prices. At a selection it ticks
   once if the selected input is valid, though the input is quiet in that
-  cycle.
-  With `tick_on_change: false` it ticks only where the selected input
-  does. In a chain each `if` follows its own option, as with prices. An
-  input that is not valid, one that has never ticked among them, gives no
-  tick by being selected.
+  cycle. An input that is not valid, one that has never ticked among them,
+  gives no tick by being selected.
   The `if` reads nothing and adds no payload or delta. This
   listener is outside the branches. A node inside a branch starts with it
   and counts its inputs as CTRL-2 says.
-  The option is for an `if` in composition whose condition is a
-  connection. With a condition that is an ordinary value, and in a value
-  function or a hook, it rejects, `true` included. Its value is a `bool`
-  fixed when the graph is built, as the argument of a `const` parameter is
-  (FN-1): a literal or a `const` parameter of the graph, for example.
-  Another type there rejects, and so does a connection (FN-3). The
-  condition is checked as it is with no option.
   With no `else`, under a temporal condition it is a connection
   of `T` that never ticks, and is not valid, while the condition is false
   (CTRL-3): `T`, not `T?`. Under an ordinary condition a branch that is an
@@ -345,17 +323,17 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   selected the place is what that path leaves it, another branch or the
   statements that follow (GEN-21). Such a `var` and such a result each
   follow the binding selected as the `if`'s value follows its branch's
-  result, with the same sample and under the same option (CTRL-13).
+  result, with the same sample (CTRL-13).
   With no branch selected, neither is valid.
 - **CTRL-15.** In composition a `switch` over an ordinary value composes the
   one case selected, and over a connection each case is a child graph
   selected at runtime. The selector is a `bool`, `i64`, `str`, or enum value
   and each label a constant (CTRL-12); a case's assignments and returns
   follow CTRL-14, and over a connection what they give follows the case
-  selected as the value of a temporal `if` with no option follows its
+  selected as the value of a temporal `if` follows its
   branch (CTRL-13). While the selector has no value, no case runs,
   `default` included (CTRL-2). Only a value can fail to match a label
-  (CTRL-6). A `switch` takes no option.
+  (CTRL-6).
   A `for` is unrolled (CTRL-7). Over an ordinary list or set
   (`for item in items`), or an ordinary dictionary
   (`for key, value in entries`), a `for` composes its body once for each
@@ -474,7 +452,6 @@ list, `step` a function in scope, and `scaled` a value function with signature
 | `when ({ ready }) { step() }` | The block `{ ready }` is the condition |
 | `if ready { step() }` | Condition `ready` |
 | `if ({ ready }) { step() }` | The block `{ ready }` is the condition |
-| `if{tick_on_change: false} ready { step() }` | The option, then the condition `ready`, here a connection in a graph (CTRL-13) |
 | `for item in items { step() }` | Sequence `items` |
 | `if (scaled{by: 1}(1)) == 1 { step() }` | The named configured call is parenthesized (EXPR-10) |
 
@@ -482,11 +459,7 @@ Deliberate rejections, in parsing: `when { ready } { step() }`, where the
 first block is the body, so a second statement follows on its line (LEX-6);
 `if { ready } { step() }`, which has no condition before its first `{`;
 and `if scaled{by: 1}(1) == 1 { step() }`, whose named configured call
-is not parenthesized (EXPR-10). In parsing too, for the option of an `if`:
-`if{} ready { step() }`, which has no entry;
-`if{sample: false} ready { step() }`, an unknown name; and
-`if{tick_on_change: false, tick_on_change: false} ready { step() }`, a
-second entry.
+is not parenthesized (EXPR-10).
 
 Accepted illustration, complete module:
 
@@ -614,46 +587,12 @@ fn quote(side: bool, bid: i64, ask: i64) -> i64 {
     if side { bid } else { ask }
 }
 
-fn quiet_quote(side: bool, bid: i64, ask: i64) -> i64 {
-    if{tick_on_change: false} side { bid } else { ask }
-}
-
 fn one_bid(side: bool, bid: i64) -> i64 {
     if side { bid } else { bid }
 }
 
-fn quiet_or_none(side: bool, bid: i64) -> i64 {
-    if{tick_on_change: false} side { bid } else { -1 }
-}
-
-fn changes(values: list<i64>) -> list<i64> {
-    when modified(values) { return delta_value(values) }
-}
-
-fn book(side: bool, bids: list<i64>, asks: list<i64>) -> list<i64> {
-    return changes(if side { bids } else { asks })
-}
-
-fn quiet_book(side: bool, bids: list<i64>, asks: list<i64>) -> list<i64> {
-    return changes(if{tick_on_change: false} side { bids } else { asks })
-}
-
-fn picked_inside(side: bool, prices: dict<str, i64>) -> i64 {
-    if{tick_on_change: false} side { prices["bid"] } else { prices["ask"] }
-}
-
-fn picked_outside(side: bool, prices: dict<str, i64>) -> i64 {
-    let bid = prices["bid"]
-    let ask = prices["ask"]
-    return if{tick_on_change: false} side { bid } else { ask }
-}
-
-fn outer_quiet(a: bool, b: bool, x: i64, y: i64, z: i64) -> i64 {
-    if{tick_on_change: false} a { x } else if b { y } else { z }
-}
-
-fn both_quiet(a: bool, b: bool, x: i64, y: i64, z: i64) -> i64 {
-    if{tick_on_change: false} a { x } else if{tick_on_change: false} b { y } else { z }
+fn chained(a: bool, b: bool, x: i64, y: i64, z: i64) -> i64 {
+    if a { x } else if b { y } else { z }
 }
 
 fn screen(step: i64, price: i64) -> i64 {
@@ -670,48 +609,43 @@ fn visit(price: i64) -> bool {
 
 `screen` reads a price at each tick of `step` and gives -1 where it is not
 valid. `visit` runs at each wake its price gives it: `true` for a tick,
-`false` for a loss. In each table `step` ticks in every cycle. The columns
-under a function are what `screen` reads of its result, and what `visit`
-gives for it, `_` where it does not run.
+`false` for a loss. In each table `step` ticks in every cycle. The last two
+columns are what `screen` reads of `quote`, and what `visit` gives for it,
+`_` where it does not run.
 
-A quiet change of branch. `side` publishes true, false, nothing, false,
+A change of branch. `side` publishes true, false, nothing, false,
 nothing, nothing; `bid` 7 in the first cycle and 8 in the last; `ask` 9 in
 the first cycle and 10 in the third and the fifth.
 
-| Cycle | Event | `quote` read | `quote` visit | `quiet_quote` read | `quiet_quote` visit |
-| --- | --- | ---: | --- | ---: | --- |
-| 1 | `bid` selected, both publish | 7 | `true` | 7 | `true` |
-| 2 | `ask` selected, both quiet | 9 | `true` | 9 | `_` |
-| 3 | `ask` publishes 10 | 10 | `true` | 10 | `true` |
-| 4 | `side` false again | 10 | `_` | 10 | `_` |
-| 5 | `ask` publishes 10 again | 10 | `true` | 10 | `true` |
-| 6 | only `bid` publishes | 10 | `_` | 10 | `_` |
+| Cycle | Event | `screen` | `visit` |
+| --- | --- | ---: | --- |
+| 1 | `bid` selected, both publish | 7 | `true` |
+| 2 | `ask` selected, both quiet | 9 | `true` |
+| 3 | `ask` publishes 10 | 10 | `true` |
+| 4 | `side` false again | 10 | `_` |
+| 5 | `ask` publishes 10 again | 10 | `true` |
+| 6 | only `bid` publishes | 10 | `_` |
 
 So `eval quote(side: [true, false, _, false, _, _], bid: [7, _, _, _, _, 8], ask: [9, _, 10, _, 10, _])`
-is `[7, 9, 10, _, 10, _]`, and `quiet_quote` gives `[7, _, 10, _, 10, _]`.
-A `signal` parameter given either price connection ticks where the price
-does: in the second cycle for `quote`, and not for `quiet_quote`.
+is `[7, 9, 10, _, 10, _]`. A `signal` parameter given the price connection
+ticks where the price does, in the second cycle too.
 
 The first selection. With `side: [_, true]`, `bid: [7, _]` and
 `ask: [9, _]`, `bid` is selected in the second cycle over the 7 it holds.
-`quote` gives `[_, 7]`. `quiet_quote` gives `[_, _]`, and a `screen` of it
-reads -1 and then 7. `last_modified` read there is the second cycle's time
-for `quote` and the first's, in which `bid` published, for `quiet_quote`.
+`quote` gives `[_, 7]`, and a `screen` of it reads -1 and then 7.
+`last_modified` read there is the second cycle's time.
 
 Loss of the condition. Let `side` give true in the first cycle,
 lose its value in the second and give true again in the fourth.
 With `bid: [7, _, 8, _]` and `ask: [9, _, _, _]`, `screen` reads
-`[7, -1, -1, 8]` for both `quote` and `quiet_quote`. The loss wakes
-`visit` once. The 8 arrives while neither branch runs. On the new
-selection `quote` samples it and `quiet_quote` makes it readable in
-silence. So `visit` gives `[true, false, _, true]` and
-`[true, false, _, _]` respectively. If `side` gives false instead
-in the fourth cycle, `screen` reads 9 for both then.
+`[7, -1, -1, 8]`. The loss wakes `visit` once. The 8 arrives while neither
+branch runs, and the new selection samples it: `visit` gives
+`[true, false, _, true]`.
 
 A publication in the cycle of the change. With `side: [true, false, false]`,
 `bid: [7, _, _]` and `ask: [9, 9, _]`, `ask` publishes an equal 9 as it is
-selected. Both functions give `[7, 9, _]`, one tick and one visit in the
-second cycle. With `ask: [9, 10, _]` both give `[7, 10, _]`, and no reader
+selected. `quote` gives `[7, 9, _]`, one tick and one visit in the
+second cycle. With `ask: [9, 10, _]` it gives `[7, 10, _]`, and no reader
 gets the 9.
 
 One connection in both branches.
@@ -720,67 +654,119 @@ the change of branch samples the 7, and the repeated false adds nothing.
 With `bid: [7, 7, _]` it is `[7, 7, _]` too, the publication and the sample
 being one tick.
 
-A constant.
-`eval quiet_or_none(side: [true, false, true, false], bid: [7, _, _, _])`
-is `[7, -1, _, -1]`: the -1 is wired in its branch and publishes each time
-that branch starts, and the 7 is only held in the third cycle. With the -1
-wired outside, `quiet_quote` with that `side` and `bid` and with
-`ask: [-1, _, _, _]` gives `[7, _, _, _]`, and a `screen` of it reads 7,
--1, 7 and -1.
-
-A selection. With `side: [true, false, false]` and
-`prices: [["bid": 7, "ask": 9], _, _]`, `picked_inside` gives `[7, 9, _]`:
-`prices["ask"]` starts with its branch in the second cycle and first
-designates the `ask` then. `picked_outside` gives `[7, _, _]`, its two
-selections having designated their children in the first cycle. A `screen`
-of either reads 7, 9 and 9.
-
-The delta of a list. `changes` publishes the delta it reads. With
-`side: [true, false]`, `bids: [[1, 2], _]` and
-`asks: [[10, 20], delta<list<i64>>(updated: [1: 21])]`, one position is
-published as `asks` is selected. `book` gives `[[1, 2], [10, 21]]`, the
-sample's delta being the whole list. `quiet_book` gives
-`[[1, 2], [1, 21]]`: its `changes` gets that one position, and keeps the 1
-it published before. The value it could read then is `[10, 21]`.
-
 A later loss. `side` publishes true, false, false, true, true, false; `bid`
 only a 7, in the last cycle; `ask` only a 9, in the first.
 
-| Cycle | Event | `quote` read | `quote` visit | `quiet_quote` read | `quiet_quote` visit |
-| --- | --- | ---: | --- | ---: | --- |
-| 1 | `bid` selected, holding nothing | -1 | `_` | -1 | `_` |
-| 2 | `ask` selected, quiet | 9 | `true` | 9 | `_` |
-| 3 | `side` false again | 9 | `_` | 9 | `_` |
-| 4 | `bid` selected, holding nothing | -1 | `false` | -1 | `false` |
-| 5 | `side` true again | -1 | `_` | -1 | `_` |
-| 6 | `ask` selected, only `bid` publishes | 9 | `true` | 9 | `_` |
+| Cycle | Event | `screen` | `visit` |
+| --- | --- | ---: | --- |
+| 1 | `bid` selected, holding nothing | -1 | `_` |
+| 2 | `ask` selected, quiet | 9 | `true` |
+| 3 | `side` false again | 9 | `_` |
+| 4 | `bid` selected, holding nothing | -1 | `false` |
+| 5 | `side` true again | -1 | `_` |
+| 6 | `ask` selected, only `bid` publishes | 9 | `true` |
 
-In the fourth cycle the reader of `quiet_quote` is woken for the loss of a
-9 that never gave it a tick (TIME-3).
+Nested. With `a: [true, false, _]`, `b: [true, _, false]`, `x: [7, _, _]`,
+`y: [9, _, _]` and `z: [11, _, _]`, only `a` changes in the second cycle and
+only `b` in the third. `chained` gives `[7, 9, 11]`, and `visit` runs once
+in each cycle. In the second the inner `if` starts and samples 9, and that
+and the outer one's sample are one tick.
 
-Nested. With `a: [true, false, _]`, `b: [true, _, false]` and
-`x: [7, _, _]`, only `a` changes in the second cycle and only `b` in the
-third. A `screen` of either function reads 7, 9 and 11 in each row, and a
-`visit` runs, giving `true`, in the cycles where the result ticks and in no
-other:
+Conformance planned.
 
-| Function | `y` | `z` | Result | Why |
-| --- | --- | --- | --- | --- |
-| `outer_quiet` | `[9, _, _]` | `[11, _, _]` | `[7, 9, 11]` | The inner `if` samples 9 as it starts, then 11; the outer adds no sample and passes each tick once |
-| `both_quiet` | `[9, _, _]` | `[11, _, _]` | `[7, _, _]` | Neither `if` samples |
-| `both_quiet` | `[9, 9, _]` | `[11, _, 11]` | `[7, 9, 11]` | Each price publishes again as it is selected, and passes once |
+Accepted illustration, complete module, the delta of a reader that moves
+from one value to another, by an `if`, a reference or a key (CTRL-13,
+TIME-10, TYPE-16):
 
-Deliberate rejections, when the program is compiled (CTRL-13), each in
-place of the option or the condition of `quiet_quote`:
-`if{tick_on_change: 1} side`, no `bool` (`type.mismatch`);
-`if{tick_on_change: side} side`, a connection (FN-3,
-`connection.as_constant`); `if{tick_on_change: false} bid`, a condition
-that is no `bool`, which rejects with no option too; and
-`if{tick_on_change: true} wide` with a parameter `const wide: bool`, a
-condition that is an ordinary value. The option rejects then on any `if`
-of a value function or a hook, `if{tick_on_change: false} valid(price)` in
-`screen` among them. `if{tick_on_change: ticks} side` with a parameter
-`const ticks: bool` is accepted. Conformance planned.
+```hgl
+module examples.changed_endpoint
+
+struct Quote {
+    bid: i64
+    ask: i64
+}
+
+fn copied(quote: Quote) -> Quote {
+    when modified(quote) { return delta_value(quote) }
+}
+
+fn copied_book(book: dict<str, Quote>) -> dict<str, Quote> {
+    when modified(book) { return delta_value(book) }
+}
+
+fn copied_sizes(sizes: list<i64>) -> list<i64> {
+    when modified(sizes) { return delta_value(sizes) }
+}
+
+fn copied_ids(ids: set<i64>) -> set<i64> {
+    when modified(ids) { return delta_value(ids) }
+}
+
+fn by_branch(side: bool, a: Quote, b: Quote) -> Quote => copied(if side { a } else { b })
+
+fn pick(side: bool, ref a: Quote, ref b: Quote) -> ref Quote {
+    when {
+        if side { return a }
+        return b
+    }
+}
+
+fn by_reference(side: bool, a: Quote, b: Quote) -> Quote => copied(pick(side, a, b))
+
+fn by_key(key: str, book: dict<str, Quote>) -> Quote => copied(book[key])
+
+fn book(side: bool, a: dict<str, Quote>, b: dict<str, Quote>) -> dict<str, Quote> =>
+    copied_book(if side { a } else { b })
+
+fn sizes(side: bool, a: list<i64>, b: list<i64>) -> list<i64> =>
+    copied_sizes(if side { a } else { b })
+
+fn ids(side: bool, a: set<i64>, b: set<i64>) -> set<i64> =>
+    copied_ids(if side { a } else { b })
+
+test a_lost_field_is_removed {
+    let both = Quote(bid: 1, ask: 9)
+    let bid_alone = delta<Quote>(bid: 2)
+    let moved = delta<Quote>(bid: 2, removed: ["ask"])
+    assert eval by_branch(side: [true, false], a: [both], b: [bid_alone]) == [both, moved]
+    assert eval by_reference(side: [true, false], a: [both], b: [bid_alone]) == [both, moved]
+    assert eval by_key(
+        key: ["a", "b"], book: [delta<dict<str, Quote>>(updated: ["a": delta<Quote>(bid: 1, ask: 9), "b": bid_alone])],
+    ) == [both, moved]
+    assert eval book(
+        side: [true, false], a: [["x": both, "y": both]],
+        b: [delta<dict<str, Quote>>(updated: ["x": bid_alone])],
+    ) == [["x": both, "y": both], delta<dict<str, Quote>>(updated: ["x": moved], removed: ["y"])]
+}
+
+test a_lost_position_or_member_is_removed {
+    assert eval sizes(side: [true, false], a: [[1, 9, 8]], b: [[2]]) == [
+        [1, 9, 8], delta<list<i64>>(updated: [0: 2], removed: [1, 2], size_modified: 1),
+    ]
+    assert eval ids(side: [true, false], a: [[1, 2]], b: [[2, 3]]) == [
+        [1, 2], delta<set<i64>>(added: [3], removed: [1]),
+    ]
+}
+
+test what_was_never_held_is_not_removed {
+    assert eval by_branch(
+        side: [true, false], a: [delta<Quote>(bid: 1)],
+        b: [Quote(bid: 2, ask: 9), delta<Quote>(removed: ["ask"])],
+    ) == [delta<Quote>(bid: 1), delta<Quote>(bid: 2)]
+}
+```
+
+Each `copied` node publishes the deltas it receives and reads nothing else.
+In the second cycle the reader moves, though neither input publishes in the
+first two tests, and the copy ends with what the new input holds. In the
+last test `b` loses its `ask` in the very cycle it is selected. The reader
+never held it, so nothing is removed.
+
+With `a: [[1, 9]]` and `b: [[2, 9]]` in `sizes`, the delta is
+`delta<list<i64>>(updated: [0: 2, 1: 9])`: the equal 9 is an update, and the
+size did not change. With the same members in both inputs of `ids`, the
+reader ticks with `delta<set<i64>>()`, which names no change, and so
+`copied_ids` publishes nothing (TIME-7). Conformance planned.
 
 Accepted illustration, complete module, an `if` that chooses between two
 `signal` inputs, an `if` with no `else` over one, and an `else if` chain
@@ -796,66 +782,38 @@ fn heard(tick: signal) -> bool {
 fn choose(side: bool, a: signal, b: signal) -> bool =>
     heard(if side { a } else { b })
 
-fn quiet_choose(side: bool, a: signal, b: signal) -> bool =>
-    heard(if{tick_on_change: false} side { a } else { b })
-
 fn observed(side: bool, a: i64, b: i64) -> bool => choose(side, a, b)
-
-fn quiet_observed(side: bool, a: i64, b: i64) -> bool =>
-    quiet_choose(side, a, b)
 
 fn while_open(open: bool, a: signal) -> bool => heard(if open { a })
 
-fn quiet_while_open(open: bool, a: signal) -> bool =>
-    heard(if{tick_on_change: false} open { a })
-
 fn observed_open(open: bool, a: i64) -> bool => while_open(open, a)
-
-fn quiet_observed_open(open: bool, a: i64) -> bool => quiet_while_open(open, a)
 
 fn either(x: bool, y: bool, a: signal, b: signal) -> bool =>
     heard(if x { a } else if y { b })
 
 fn observed_either(x: bool, y: bool, a: i64, b: i64) -> bool =>
     either(x, y, a, b)
-
-fn outer_quiet(x: bool, y: bool, a: signal, b: signal) -> bool =>
-    heard(if{tick_on_change: false} x { a } else if y { b })
-
-fn observed_outer_quiet(x: bool, y: bool, a: i64, b: i64) -> bool =>
-    outer_quiet(x, y, a, b)
-
-fn inner_quiet(x: bool, y: bool, a: signal, b: signal) -> bool =>
-    heard(if x { a } else if{tick_on_change: false} y { b })
-
-fn observed_inner_quiet(x: bool, y: bool, a: i64, b: i64) -> bool =>
-    inner_quiet(x, y, a, b)
 ```
 
-`heard` gives `true` at each tick of its signal. `observed` and
-`quiet_observed` each take
+`heard` gives `true` at each tick of its signal. `observed` takes
 `side: [true, false, _]` and `a: [7, _, _]`, so `b` is selected in the
 second cycle.
 
-| `b` | `observed` | `quiet_observed` | In the second cycle |
-| --- | --- | --- | --- |
-| `[9, _, 10]` | `[true, true, true]` | `[true, _, true]` | `b` is valid and quiet. Only the default ticks |
-| `[_, _, 10]` | `[true, _, true]` | `[true, _, true]` | `b` has never ticked. Neither ticks |
-| `[9, 9, _]` | `[true, true, _]` | `[true, true, _]` | `b` ticks as it is selected. Both tick once |
+| `b` | `observed` | In the second cycle |
+| --- | --- | --- |
+| `[9, _, 10]` | `[true, true, true]` | `b` is valid and quiet, and ticks once |
+| `[_, _, 10]` | `[true, _, true]` | `b` has never ticked, and gives none |
+| `[9, 9, _]` | `[true, true, _]` | `b` ticks as it is selected, once |
 
 Let `b` tick in the first cycle and lose its value in the second. With
 `side: [true, true, false]` and `a: [7, _, _]`, `b` is selected in the
-third, where it is not valid, and both functions give `[true, _, _]`.
+third, where it is not valid, and `observed` gives `[true, _, _]`.
 
-With no `else`, `a` is heard only while `open` is true. `observed_open` and
-`quiet_observed_open` each take `open: [false, _, true, _, false, _]` and
-`a: [1, 2, _, 3, _, 4]`, so `a` is selected in the third cycle, where it is
-valid and quiet, and the missing branch in the fifth:
-
-| Function | Result | Why |
-| --- | --- | --- |
-| `observed_open` | `[_, _, true, true, _, _]` | One tick as `a` is selected, and one as it ticks |
-| `quiet_observed_open` | `[_, _, _, true, _, _]` | Only the tick of `a` while it is selected |
+With no `else`, `a` is heard only while `open` is true. With
+`open: [false, _, true, _, false, _]` and `a: [1, 2, _, 3, _, 4]`, `a` is
+selected in the third cycle, where it is valid and quiet, and the missing
+branch in the fifth. `observed_open` gives `[_, _, true, true, _, _]`: one
+tick as `a` is selected, and one as it ticks.
 
 In the chain, `a` is heard while `x` is true, and `b` while `x` is false
 and `y` is true. `observed_either` takes `x: [true, false, _, _, _]`,
@@ -865,16 +823,10 @@ cycle neither is selected, so the tick of `b` is not heard. In the third
 `b` is selected, where it is valid and quiet, and gives one tick. In the
 fifth `a` ticks while `b` is selected, and is not heard.
 
-With an option in the chain, let `a` and `b` tick in the first cycle alone:
-`a: [1, _]` and `b: [2, _]`. In the second cycle `b` is selected, where it
-is valid and quiet. In the first row below `x` turns false, so the outer
-`if` changes its branch and the inner one starts. In the second `y` turns
-true, so the inner `if` alone changes its branch.
-
-| `x` and `y` | `observed_either` | `observed_outer_quiet` | `observed_inner_quiet` |
-| --- | --- | --- | --- |
-| `[true, false]` and `[true, _]` | `[true, true]` | `[true, true]`: the inner `if` samples `b` as it starts, and the outer passes that tick | `[true, true]`: the outer `if` samples what it selects |
-| `[false, _]` and `[false, true]` | `[_, true]` | `[_, true]`: the inner `if` samples `b` | `[_, _]`: the inner `if` adds no sample, and the outer selects nothing new |
+Let `a` and `b` tick in the first cycle alone, `a: [1, _]` and
+`b: [2, _]`, with `x: [true, false]` and `y: [true, _]`. In the second cycle
+the inner `if` starts and samples `b`, and the outer one selects the inner.
+`observed_either` gives `[true, true]`, one tick.
 
 Conformance planned.
 
@@ -897,10 +849,6 @@ fn quote(side: bool, a: Quote, b: Quote) -> Quote {
     if side { a } else { b }
 }
 
-fn quiet_quote(side: bool, a: Quote, b: Quote) -> Quote {
-    if{tick_on_change: false} side { a } else { b }
-}
-
 fn read_quote(step: i64, quote: Quote) -> tuple<i64, list<i64>> {
     when modified(step) && valid(quote.bid) && all_valid(quote.prices) {
         return (quote.bid, quote.prices)
@@ -913,10 +861,10 @@ fn change(quote: Quote) -> tuple<i64?, i64?> {
     }
 }
 
-fn quiet_changes(side: bool, bid_a: i64, price_a: i64, bid_b: i64, price_b: i64) -> tuple<i64?, i64?> {
+fn quote_changes(side: bool, bid_a: i64, price_a: i64, bid_b: i64, price_b: i64) -> tuple<i64?, i64?> {
     let a = Quote(bid: bid_a, prices: keep(price_a))
     let b = Quote(bid: bid_b, prices: keep(price_b))
-    return change(quiet_quote(side, a, b))
+    return change(quote(side, a, b))
 }
 
 fn arrival(prices: rolling_window<i64, 3, 1>) -> i64? {
@@ -929,61 +877,33 @@ fn sampled(side: bool, x: i64, y: i64) -> i64? {
     return arrival(if side { a } else { b })
 }
 
-fn quiet(side: bool, x: i64, y: i64) -> i64? {
-    let a = keep(x)
-    let b = keep(y)
-    return arrival(if{tick_on_change: false} side { a } else { b })
-}
-
-fn read_inside(side: bool, x: i64, y: i64) -> i64? {
-    let a = keep(x)
-    let b = keep(y)
-    if{tick_on_change: false} side { arrival(a) } else { arrival(b) }
-}
-
 fn made_inside(side: bool, x: i64, y: i64) -> i64? {
-    return arrival(if{tick_on_change: false} side { keep(x) } else { keep(y) })
-}
-
-fn picked_inside(side: bool, windows: dict<str, rolling_window<i64, 3, 1>>) -> i64? {
-    return arrival(if{tick_on_change: false} side { windows["a"] } else { windows["b"] })
+    return arrival(if side { keep(x) } else { keep(y) })
 }
 ```
 
 `a` and `b` are made outside the `if`. In the first cycle `a` publishes a
 `bid` of 7 and a price of 1, and `b` a `bid` of 9 and a price of 5. In the
 third a price of 6 arrives at `b`. `side` publishes true and then false,
-and `step` ticks in every cycle. `read_quote` gives the same for both
-functions. `change` gives the `bid` and the `prices` of the delta, `_`
-where it does not run:
+and `step` ticks in every cycle. `read_quote` is given `quote`, and
+`change` gives the `bid` and the `prices` of its delta:
 
-| Cycle | Event | Read of either | `change` of `quote` | `change` of `quiet_quote` |
-| --- | --- | --- | --- | --- |
-| 1 | `a` selected, both publish | `(7, [1])` | `(7, null)` | `(7, 1)` |
-| 2 | `b` selected, both quiet | `(9, [5])` | `(9, null)` | `_` |
-| 3 | 6 arrives at `b` | `(9, [5, 6])` | `(null, 6)` | `(null, 6)` |
+| Cycle | Event | `read_quote` | `change` |
+| --- | --- | --- | --- |
+| 1 | `a` selected, both publish | `(7, [1])` | `(7, null)` |
+| 2 | `b` selected, both quiet | `(9, [5])` | `(9, null)` |
+| 3 | 6 arrives at `b` | `(9, [5, 6])` | `(null, 6)` |
 
-The sample of `quote` has the 9 held and no arrival for the window. The
-reader of `quiet_quote` sleeps in the second cycle. Where the 6 arrives in
-the second cycle instead, both read `(9, [5, 6])` there; `change` of
-`quote` gives `(9, null)`, the arrival being part of the sample, and
-`change` of `quiet_quote` gives `(null, 6)`, the arrival alone.
+The sample has the 9 held and no arrival for the window. Where the 6
+arrives in the second cycle instead, `read_quote` gives `(9, [5, 6])` there
+and `change` gives `(9, null)`, the arrival being part of the sample.
 
 A window alone is the same. With `side: [true, false, _]`, `x: [1, _, _]`
-and `y: [5, _, 6]`, and with `windows` taking the arrivals of `x` at `"a"`
-and those of `y` at `"b"`:
-
-| Function | Result | Why |
-| --- | --- | --- |
-| `sampled` | `[null, null, 6]` | Each selection samples the window |
-| `quiet` | `[1, _, 6]` | The selection of `b` is quiet, and each arrival passes once |
-| `read_inside` | `[null, null, 6]` | A node in the branch samples its window as it starts (CTRL-2), and what it publishes passes |
-| `made_inside` | `[1, 5, 6]` | The window made in the branch publishes as it starts: an arrival (TYPE-11) |
-| `picked_inside` | `[null, null, 6]` | Each selection written in a branch first designates as the branch starts, and samples the window (TIME-10) |
-
-With the 6 in the second cycle instead, `y: [5, 6, _]`, `sampled` and
-`picked_inside` give `[null, null, _]`, the 6 being part of the sample, and
-`quiet` gives `[1, 6, _]`.
+and `y: [5, _, 6]`, `sampled` gives `[null, null, 6]`: each selection
+samples the window. With the 6 in the second cycle instead,
+`y: [5, 6, _]`, it gives `[null, null, _]`. `made_inside` gives
+`[1, 5, 6]` for the first `y`: each branch makes its window as it starts,
+and what that publishes is an arrival (TYPE-11).
 
 Conformance planned.
 
