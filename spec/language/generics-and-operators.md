@@ -8009,15 +8009,19 @@ other opens what follows the `requires`: the body, in
      membership may, and none in a branch that a test of a type selects,
      where a use needs no requirement (GEN-7j, condition 2).
   3. A requirement that states no use in the body is a warning
-     (`requires.unused`), at the requirement. One under a `!`, beside an
-     `||` or in an `any` has none, and one in an `each` states a use for
-     each type that the `each` ranges over. Where the body needs the
-     requirement for a candidate of another operator that it calls
-     (GEN-7b, condition 6), the report gives the requirement to write in
-     its place, the one that states that call.
-  4. A requirement whose only fault is its options is reported once, at
-     the use. Where the body has the use both with the option and
-     without, and the `requires` states both, neither is reported.
+     (`requires.unused`), at the requirement. So is one that names the
+     options of no use that it states, where another requirement names
+     those of each. One under a `!`, beside an `||` or in an `any` has
+     none, and one in an `each` states a use for each type that the
+     `each` ranges over. Where the body needs the requirement for a
+     candidate of another operator that it calls (GEN-7b, condition 6),
+     the report gives the requirement to write in its place, the one
+     that states that call.
+  4. A requirement whose only fault is its options is reported once: at
+     the use, or, where another requirement names the options of each
+     use it states, at the requirement. Where the body has the use both
+     with the option and without, and the `requires` states both,
+     neither is reported.
   5. A candidate has no `requires.unused`: its `requires` says which
      calls select it (GEN-5, A6), whether its body uses the operator or
      not. It has `requires.incomplete` and `requires.excluded` as a
@@ -8063,6 +8067,13 @@ other opens what follows the `requires`: the body, in
   # the warning `requires.incomplete`, at the `==`: write `requires eq_{abs: f64}(T, T) -> bool`
   const fn near<T>(a: T, b: T) -> bool requires eq_(T, T) -> bool => a =={abs: 0.1} b
 
+  # the warning `requires.unused`, at `eq_(T, T) -> bool`
+  const fn near_plain<T>(a: T, b: T) -> bool
+      requires eq_(T, T) -> bool && eq_{abs: f64}(T, T) -> bool => a =={abs: 0.1} b
+
+  const fn near_or_exact<T>(a: T, b: T) -> bool
+      requires eq_(T, T) -> bool && eq_{abs: f64}(T, T) -> bool => a == b || a =={abs: 0.1} b
+
   const fn listed<T>(a: T, b: T) -> bool requires T in {i64, f64} => a =={abs: 0.1} b
 
   # the warning `requires.excluded`, at the `bool`
@@ -8079,6 +8090,8 @@ other opens what follows the `requires`: the body, in
       assert twice(1, 2) == 3
       assert repeated(1, 2) == 3
       assert near(1.0, 1.05)
+      assert near_plain(1.0, 1.05)
+      assert near_or_exact(1.0, 1.05)
       assert listed(1.0, 1.05)
       assert either(2) == 4
       assert has_sum(1)
@@ -8088,11 +8101,14 @@ other opens what follows the `requires`: the body, in
 
   `total` states its `+`, and `twice`, which uses no operator, states
   none. `repeated` states what `total` uses, and is warned of. So is
-  `near`, whose `requires` leaves out `abs`. In `listed` the membership
-  makes the `==` known with its option, and `summed` is a candidate:
-  neither is warned of. `either` lists a `bool` and calls `twice`, which
-  calls `total`, and a `bool` has no `+`. So `either(2)` gives 4, and the
-  compiler warns of the `bool`, the report naming `total` and
+  `near`, whose `requires` leaves out `abs`, and `near_plain`, whose
+  plain `eq_(T, T) -> bool` names the options of no use it states while
+  `eq_{abs: f64}(T, T) -> bool` names those of the `==`. In
+  `near_or_exact` the body uses both, in `listed` the membership makes
+  the `==` known with its option, and `summed` is a candidate: none of
+  the three is warned of. `either` lists a `bool` and calls `twice`,
+  which calls `total`, and a `bool` has no `+`. So `either(2)` gives 4,
+  and the compiler warns of the `bool`, the report naming `total` and
   `add_(T, T) -> T`. Deliberate rejection, bounded fragment of that
   module: `either(true)` rejects at that call (`requires.unmet`,
   GEN-7r). Conformance planned.
