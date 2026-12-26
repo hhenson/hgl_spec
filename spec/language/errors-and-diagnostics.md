@@ -15,8 +15,10 @@ tag_test = ( "is_ok" | "is_err" ), "(", expression, ")" ;
 error_constructor = "error", "(", error_argument, [ ",", error_argument ],
                     [ "," ], ")" ;
 error_argument = ( "message" | "code" ), ":", expression ;
-capture_call = "capture", "(", ( IDENTIFIER | qualified_name ),
+capture_call = "capture", [ capture_option ],
+               "(", ( IDENTIFIER | qualified_name ),
                { ",", argument }, [ "," ], ")" ;
+capture_option = "{", "restart", ":", expression, [ "," ], "}" ;
 error_codes_decl = "errors", "{", [ NL ], STRING_LITERAL,
                    { ",", [ NL ], STRING_LITERAL }, [ "," ], [ NL ], "}" ;
 ```
@@ -116,7 +118,10 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   ends the run (ERR-7, ERR-8), and is the failure the run reports (ERR-17).
   Evaluation stops at once: a node of the same
   rank may have run already, their order being unspecified (TIME-2), no node
-  of a higher rank runs in that cycle, and no later cycle runs. Normal
+  of a higher rank runs in that cycle, and no later cycle runs. From a child
+  graph the failure is its host's too: no node of a higher rank than the
+  host runs in the graph around it. Another member of the same `map` may
+  have run already, and may still finish (core's MAP-12). Normal
   teardown still runs the `stop` hooks of the nodes that started (RUN-4),
   which see the writes completed before the failure, each read guarded as
   TIME-5 says.
@@ -146,7 +151,11 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   writes nothing and fails nothing. A graph's `var` denotes a connection and
   reads nothing (EXPR-4). A `let` that writes no type,
   `let entry = parts[i]`, requires none and holds the
-  endpoint: nothing is read there and nothing fails there, `valid(entry)`
+  endpoint: the index or key is evaluated at the `let`, once, and each
+  one on a longer path (`rows[i][j]`), so a later assignment to `i` does
+  not change what `entry` holds; the child itself is not read there and
+  nothing of it fails there, whereas an index or key expression that
+  fails itself, `parts[1 // z]`, fails at the `let`. `valid(entry)`
   and the other operations of an endpoint take it, and a later use of
   `entry` that requires a value reads it then. It holds a whole input as
   it holds a child: after `let held = book`, `held` is the endpoint
@@ -385,14 +394,54 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   invalid, and later success leaves its retained error valid but unmodified.
   A result the callable returns as data, an Err included, is its `.value` and
   no failure.
-- **ERR-8.** Capture ends the failed pass without rollback or immediate retry.
-  The child remains live for future ordinary work; unrelated outer/sibling
-  work continues. The nearest boundary consumes the event once.
+- **ERR-8.** A failure that `capture` takes ends what it holds, the captured
+  part: the graph that the callable is, or, where it is a node, a graph of
+  that node alone. A node is captured as a graph that only calls it is.
+
+  1. *The part ends* in the cycle of the failure, with no rollback and no
+     retry: earlier writes remain visible. Its evaluation ends as a run's
+     does (ERR-5), and then every node of it that started stops, those of
+     its child graphs among them, as when a branch is left (CTRL-2). Its
+     state, its sources, its clients and its pending wakes go with it, a
+     wake due in that cycle among them.
+  2. *Everything outside goes on,* in that cycle too. The nearest boundary
+     consumes the event once, and `.error` ticks.
+  3. *A new part starts* in the next cycle in which an input of the part
+     ticks: an argument of the `capture`, or any other connection the part
+     takes from around it, a `feed` that it reads among them (SVC-4). It
+     is made from the same wiring (RUN-4) and starts as a branch selected
+     in that cycle does, with fresh state and its inputs sampled (CTRL-2).
+     Nothing else starts one, neither time nor an input that loses its
+     value, so a part that takes no connection stays ended. A new part
+     that fails ends in the same way.
+  4. *`capture{restart: false}(callable, args...)`* starts no new part: the
+     first failure is the last, and `.error` ticks once. The option is a
+     `bool` fixed when the graph is built, as the argument of a `const`
+     parameter is (FN-1). Another type rejects (`type.mismatch`), and so
+     does a connection (FN-3, `connection.as_constant`). `capture{restart: true}` is the
+     `capture` with no option.
+  5. *`.value` and `.error`* are connections of the `capture` and outlast
+     the part. `.error` keeps the last error. `.value` keeps what it held.
+     Where it observed an endpoint outside the part through a reference, it
+     goes on observing that one. Where it observed one of the part's own,
+     it keeps the value held there, with no tick; the endpoint itself is
+     gone, and a reference saved of it designates nothing (TIME-10). A
+     value still leaves a window of a duration by its age (TYPE-11). Once
+     the result of a new part holds a value, `.value` gives that result, as
+     an `if` does at a change of branch (CTRL-13).
+  6. *A `capture` lasts as long as the graph it stands in.* One in a
+     branch, in a member of a `map` or in another captured part is a new
+     one each time that starts, with `restart: false` too. In a member it
+     ends the part of that key alone. The failure of one member under
+     `capture(map, price, xs)` ends the part, and so every member.
+
   Construction, start and stop failures escape every capture, those of a
-  child started or stopped during evaluation among them, and tick no error.
+  child started or stopped during evaluation among them, and of a part that
+  ends or starts by this rule, and tick no error. Where a `stop` fails as
+  a part ends, its other nodes still stop, and the run fails with that
+  failure (ERR-17).
   The operation that fails says which phase it is, whatever context its error
   already has (ERR-4, RUN-4).
-  Child errors follow child membership/lifetime. Earlier writes remain visible.
   A consumer that raises a retained error again (ERR-5) makes a new failure
   event, whose error keeps its first provenance.
 - **ERR-17.** A run that fails, and value code that fails outside one (TST-3,
@@ -406,9 +455,12 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
      (ERR-5, EXPR-13): what would come after it is not evaluated, and is
      never reported in its stead. Within a body the order is EXPR-2's,
      between nodes that of their ranks (TIME-2), and in wiring the order
-     written (FN-3).
-  2. *Where no rule gives an order,* as between two nodes of one rank,
-     either may fail first, and a report of either is right. The operands
+     written (FN-3). Towards a node outside it, a child graph has the rank
+     of its host.
+  2. *Where no rule gives an order,* as between two nodes of one rank or
+     two members of one `map` (core's MAP-12), either may fail first, as
+     it starts, evaluates or stops, and a report of either is right. The
+     operands
      of an expression in a graph can be two such nodes (EXPR-6, FN-6).
      In a value function or a `when` the same expression has one order.
   3. *The line.* An operator is at its symbol, a call at the name it
@@ -486,6 +538,26 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
       yield 1s: 6 // d
   }
 
+  fn pass(x: i64) -> i64 { when { return x } }
+
+  fn gate(x: i64) -> i64 { when { return 10 // (8 - x) } }
+
+  fn grow(x: i64) -> i64 {
+      when {
+          if x == 8 { return big * x }
+          return x
+      }
+  }
+
+  fn late(x: i64) -> i64 => grow(pass(pass(x)))
+
+  fn flat(x: i64) -> i64 => late(x) + gate(pass(x))
+
+  fn chosen(open: bool, x: i64) -> i64 {
+      let grown = if open { late(x) } else { x }
+      return grown + gate(pass(x))
+  }
+
   test first_failure {
       assert total(3, 4, 2) == 11
       assert raises("numeric.out_of_range") { let t = total(big, 1, 0) }
@@ -499,6 +571,10 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
       }
       assert raises("numeric.division_by_zero") {
           let t = eval{length: 5s} steps(0)
+      }
+      assert raises("numeric.division_by_zero") { let t = eval flat([7, 8]) }
+      assert raises("numeric.out_of_range") {
+          let t = eval chosen(open: [true, _], x: [7, 8])
       }
   }
   ```
@@ -516,6 +592,8 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   | `total_again` | `numeric.out_of_range`, of `total_node`, in `evaluate` | The one with `a * a`, in `total`, and not the one with `return outcome` |
   | `closing`, `x` 0 | `numeric.division_by_zero`, in `evaluate` | The one with `6 // x`. The `stop` hook runs and fails too, and is not the failure reported |
   | `steps(0)` | `numeric.division_by_zero`, of `steps`, in `evaluate` | The one with the `yield` |
+  | `flat`, `x` 8 | `numeric.division_by_zero`, of `gate`, in `evaluate`: `gate` is of rank 2 and `grow` of rank 3 | The one of `gate` |
+  | `chosen`, `x` 8 | `numeric.out_of_range`, of `grow`, in `evaluate`: `grow` runs in the host of the `if`, of rank 1 | The one with `big * x` |
 - **ERR-9.** Required constant failures reject where specified. The
   provider's check of a zone, and its finding of an offset left out, are no
   part of evaluating a constant or a default: they fail at execution
@@ -885,7 +963,11 @@ warning_annotation = "@", "suppress_warning", "(", STRING_LITERAL, ")" ;
   An expression statement that holds no call, assignment, or `return` at
   any depth has no effect, and its dropped value is a warning,
   `statement.no_effect`: `a + 1` on a line of its own. A call is not
-  reported, nor is a block or an `if` that assigns.
+  reported, nor is a block or an `if` that assigns. The expression that
+  ends the block of an `assert raises` is not reported either: it is
+  evaluated for the error it raises (TST-10), as in
+  `assert raises("numeric.division_by_zero") { 7 // 0 }`. The rule
+  holds as written for the statements before it.
 
 | Warning code | Condition |
 | --- | --- |
@@ -897,7 +979,7 @@ warning_annotation = "@", "suppress_warning", "(", STRING_LITERAL, ")" ;
 | `operator.sequence_reading` | An operator call selects one candidate after comparing the list reading of an inline sequence with its set or dictionary reading (GEN-5, EXPR-9); each literal taken as a list where an admitted combination took a set or a dictionary |
 | `requires.excluded` | Type or value that a membership of a `requires` lists and that every call rejects: what a function called or a struct applied in the body, or in the body of a function called there, requires of an operator does not hold of it (GEN-16i); the type or the value in the list |
 | `requires.incomplete` | Use of an operator in a body whose `requires` states the use and leaves out an option it gives, or names one it does not give, or gives an option another type or constant (GEN-16i); the operator's symbol or name |
-| `requires.unused` | Named operator requirement that states no use of its operator in the body of its declaration, which is no candidate (GEN-16i); the requirement |
+| `requires.unused` | Named operator requirement of a declaration that is no candidate: one that states no use of its operator in the body, or names the options of no use that it states, where another names those of each (GEN-16i); the requirement |
 | `statement.no_effect` | Expression statement that holds no call, assignment, or `return`, its value dropped; the expression |
 
 Accepted illustration, complete module:
@@ -1027,6 +1109,41 @@ of the name it tested (`result.required_variant`). `var held = book`, and a `let
 that writes the type, `let held: dict<str, f64> = book`, read `book` whole,
 and `held["a"]` is then no endpoint. Conformance planned.
 
+Accepted illustration, complete module, index evaluated at a `let` that
+holds a child endpoint (ERR-14):
+
+```hgl
+module examples.held_index
+
+fn held(parts: list<i64>, i: i64) -> i64 {
+    when valid(parts) && valid(i) {
+        var at = i
+        let entry = parts[at]
+        at = 0
+        if valid(entry) { return entry }
+    }
+}
+
+fn bad_index(parts: list<i64>, z: i64) -> i64 {
+    when valid(parts) && valid(z) {
+        let entry = parts[1 // z]
+        return 0
+    }
+}
+
+test held_index {
+    assert eval held(parts: [[10, 20]], i: [1]) == [20]
+    assert raises("numeric.division_by_zero") {
+        eval bad_index(parts: [[10, 20]], z: [0])
+    }
+}
+```
+
+In `held`, `at` is evaluated once at `let entry = parts[at]`, so the later
+assignment `at = 0` does not change which element `entry` holds. In
+`bad_index`, `entry` is never used, and `1 // z` still fails at the `let`
+when `z` is 0. Conformance planned.
+
 ## Result forms
 
 The rows for `delta_value` and `removed_value` assume the endpoint
@@ -1047,7 +1164,7 @@ permits the read (TIME-1, TIME-9, FN-16).
 | `delta_value(x)` where `result<delta<T>, error>` is expected | An endpoint (ERR-14) | `ok` of the delta; `err` coded `value.unset_read` where the endpoint has no delta in the cycle | None |
 | `removed_value(x)` | A window, where `result<V, error>` or `result<V, error>?` is expected (ERR-14) | `err` coded `value.unset_read` at a sample or where no value left, otherwise `ok` of the value that left | `payload.unguarded` elsewhere |
 | `error(message: text, code: code)` | A `str`, and a `str?` | An `error` | `type.mismatch`; `error_code.unknown` for a `code` written as a string literal that is no accepted code of its module (ERR-4, ERR-16) |
-| `capture(callable, args...)` | A temporal call | `.value` and `.error` connections | `capture.phase`, `capture.output_field`; `type.mismatch` where the capture is given whole (ERR-7) |
+| `capture(callable, args...)`, `capture{restart: false}(callable, args...)` | A temporal call | `.value` and `.error` connections | `capture.phase`, `capture.output_field`; `type.mismatch` where the capture is given whole (ERR-7) or `restart` is not a `bool`; `connection.as_constant` where `restart` is a connection (ERR-8) |
 
 Accepted illustration, complete module:
 
@@ -1436,6 +1553,90 @@ capture given whole (`type.mismatch`): `let again = seen`,
 `return capture(required, value)` and `var whole = capture(required, value)`.
 `let price = seen.value` is accepted, and `price` is that connection.
 Conformance planned.
+
+Accepted illustration, complete module (ERR-7, ERR-8, CTRL-2, TIME-10,
+MAP-10 of core): what a failure ends, and what starts again.
+
+```hgl
+module examples.captured_lifetimes
+
+fn share(x: i64) -> i64 { when { return 12 // x } }
+
+fn tally(q: i64, n: i64) -> i64 {
+    state runs: i64 = 0
+    when {
+        runs += 1
+        return 1000 * runs + 10 * q + n
+    }
+    stop { debug_print("closed after {}", runs) }
+}
+
+fn bill(x: i64, n: i64) -> i64 => tally(share(x), n)
+
+fn whole(x: i64, n: i64) -> i64 {
+    let seen = capture(bill, x, n)
+    return seen.value
+}
+
+fn once(x: i64, n: i64) -> i64 {
+    let seen = capture{restart: false}(bill, x, n)
+    return seen.value
+}
+
+fn share_alone(x: i64, n: i64) -> i64 {
+    let seen = capture(share, x)
+    return tally(seen.value, n)
+}
+
+fn share_once(x: i64) -> i64 {
+    let seen = capture{restart: false}(share, x)
+    return seen.value
+}
+
+fn by_key(xs: dict<str, i64>) -> dict<str, i64> => map(share_once, xs)
+
+fn table(x: i64) -> dict<str, i64> { when { return {"a": 12 // x} } }
+
+fn picked(x: i64) -> i64 {
+    let t = table(x)
+    return t["a"]
+}
+
+fn picked_value(x: i64) -> i64 {
+    let seen = capture(picked, x)
+    return seen.value
+}
+```
+
+| Cycle | `x` | `n` | `whole` | `once` | `share_alone` | `picked_value` |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0 | 2 | 1 | 1061 | 1061 | 1061 | 6 |
+| 1 | 0 | 2 | Error. Prints "closed after 1" | Error. Prints "closed after 1" | 2062, and an error. `tally` is outside, and runs with the 6 that `seen.value` keeps | Error; silent, with 6 held |
+| 2 | _ | _ | _ | _ | _ | _ |
+| 3 | _ | 3 | Error. A new `bill` samples the 0 of `x`. Prints "closed after 0" | _ | 3063. No input of `share` ticks | _ |
+| 4 | 3 | _ | 1043. A new `bill` counts from 1 and samples the 3 of `n` | _ | 4043 | 4 |
+
+"Error" is a tick of `seen.error` and none of the result. At the end of
+the run `whole` prints "closed after 1", `share_alone` "closed after 4",
+and `once` nothing.
+
+`picked` returns `t["a"]`, a selection that designates an entry of the
+part's own `t`. At `x = 2`, `picked_value` publishes 6; at `x = 0`,
+`table` fails and the part ends with `t`, so `seen.error` ticks and
+`seen.value` is silent with 6 held (the entry's endpoint itself is gone,
+and a reference saved of it designates nothing, TIME-10); at `x = 3`, a
+new part starts and `picked_value` publishes 4.
+
+`by_key` given `{"a": 2, "b": 3}` publishes `{"a": 6, "b": 4}`. When "a"
+becomes 0 its part ends, and the entry keeps 6. When "a" becomes 4 and "b"
+6, only "b" publishes, 2. When "a" is removed and later added with 4, it is
+a new member with a new `capture`, and publishes 3.
+
+Deliberate rejections: `capture{restart: 1}(share, x)` (`type.mismatch`),
+and `capture{restart: open}(share, x)` with a parameter `open: bool`
+(`connection.as_constant`). In parsing: `capture{}(share, x)`, which has no
+entry, and `capture{retry: true}(share, x)`, an unknown name. Conformance
+planned.
 
 Accepted illustration, complete module (ERR-7, ERR-8, FN-3, FN-9,
 CTRL-17, RUN-4).

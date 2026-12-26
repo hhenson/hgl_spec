@@ -69,7 +69,12 @@ Four interface kinds and two kinds of implementation.
 | `native adaptor … serves …` | Target code that implements a `channel` | |
 | `bind … [at "path"]` | Chooses an implementation; application files and tests only | |
 
-```hgl
+Sketch of module `market` from the 2026-12-12 session (types, helper
+functions, `strategy`, and `sim_fix_channel`'s body are left out; later
+decisions below replace `order: Order` with `atomic<Order>` and `-> Msg`
+with `-> atomic<Msg>`):
+
+```text
 module market
 
 export feed ticks() -> Tick

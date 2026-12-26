@@ -8,3 +8,16 @@ run = "tar -xf artifacts/rule-heads/rule-heads.tar && rule-heads/scripts/test_ch
 env = { PYTHONDONTWRITEBYTECODE = "1" }
 platforms = ["linux"]
 needs = ["tool:python3", "tool:tar"]
+
+[[step]]
+name = "rule-heads-integration"
+run = "tar -xf artifacts/rule-heads/rule-heads.tar && rule-heads/scripts/test_check_rule_heads_integration.py"
+env = { PYTHONDONTWRITEBYTECODE = "1" }
+platforms = ["linux"]
+paths = [
+  "scripts/check_rule_heads.py",
+  "scripts/test_check_rule_heads_integration.py",
+  "recipe.toml",
+  "tests.toml",
+]
+needs = ["tool:python3", "tool:tar"]

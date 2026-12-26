@@ -566,17 +566,12 @@ and the `...` of a `value_tuple_member` stand for.
   A branch samples a valid outer window when it starts, including one
   that becomes valid in that cycle. If the branch or a mapped child
   returns that window, the result carries the sample (CTRL-2, CTRL-7,
-  CTRL-13), unless an `if` with `tick_on_change: false` leaves it out, as
-  below. If the child makes a fresh window, its first publication is an
+  CTRL-13). If the child makes a fresh window, its first publication is an
   arrival. A mapped result then has an update for that key.
   Whenever a selection or designation brings a reader to a valid
   window it was not already following, the reader samples it
   (TIME-10). This includes returning to a window after another
-  selection or an empty designation. An `if` with
-  `tick_on_change: false` leaves out the sample its own selection would
-  give a reader outside it (CTRL-13). That reader reads the held values
-  at once, and a window wired outside the `if` and returned directly
-  passes an arrival as its delta, in the cycle of the selection too. A
+  selection or an empty designation. A
   constant key selects an entry when it appears or reappears. A constant
   index selects a position when a growing list brings it into bounds. The
   collection's delta can carry an arrival while the reader selecting the
@@ -859,7 +854,8 @@ and the `...` of a `value_tuple_member` stand for.
   delta must name a change, or the child must have become valid (TIME-7,
   core's END-5). An equal value published again is a change here
   (TIME-1). As a branch starts, CTRL-2 counts from an endpoint that
-  holds nothing. A list or dictionary omits from `updated` a child with
+  holds nothing, and where a reader moves to another endpoint, CTRL-13
+  counts from what it held before. A list or dictionary omits from `updated` a child with
   no update. A struct or tuple gives null in its place.
 
   The parent can tick all the same. A sample of a valid window ticks
@@ -1387,9 +1383,10 @@ and the `...` of a `value_tuple_member` stand for.
      valid after it. A field that an abstract struct does not have, the
      `radius` of a `Round` given as a `Shape`, is not named.
   2. It is named whatever unset it: `invalidate(out.b)` in a hook
-     (TIME-7, core's END-11), a delta written with it in `removed`, or
+     (TIME-7, core's END-11), a delta written with it in `removed`,
      the connection given for the field or the position becoming not
-     valid (TYPE-5, EXPR-8).
+     valid (TYPE-5, EXPR-8), or the reader moving to another endpoint
+     that holds no value there (CTRL-13, TIME-10).
   3. A delta that removes a valid field or position and leaves another
      valid ticks. One that leaves none valid makes the struct or the
      tuple not valid, and is no tick (TIME-7).

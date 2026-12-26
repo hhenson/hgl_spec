@@ -4101,6 +4101,15 @@ other opens what follows the `requires`: the body, in
      - In a loop over the fields of a struct, an `each` holds of the
        field's type (GEN-10)
 
+     Where the `requires` joins terms with `||`, a use is admitted where
+     each side, with what the rest of the `requires` states beside it,
+     makes a candidate known to take it, each side in any of these ways.
+     Within an `each` this is asked of each element: one element may meet
+     one side and the next element the other, so
+     `each T in types(Ts) { A || B }` is not
+     `each T in types(Ts) { A } || each T in types(Ts) { B }`. An `||`
+     binds nothing (GEN-3c, GEN-15a).
+
   3. An operator called in a pass of I6 is still one the requirements
      make known. In a branch that a test of a type selects in an
      instance, D2 judges none (GEN-7j, condition 2).
@@ -4108,11 +4117,12 @@ other opens what follows the `requires`: the body, in
      gives arguments of the types it gives, as GEN-16c takes them, or
      gives the operator for a function type whose parameters have those
      types, and asks for no other result than the one it writes. Where
-     the body is declared, the use then has the type of that result:
-     under `requires add_(T, T) -> T`, the `x` of `let x = a + b` is a
-     T. A requirement that writes no result says nothing of the type. In
-     each instance the use has the type that the selected candidate
-     gives (GEN-7g).
+     the body is declared, the use, or a call of the function given,
+     then has the type of that result: under `requires add_(T, T) -> T`,
+     the `x` of `let x = a + b` is a T. A requirement that writes no
+     result says nothing of the type. In each instance the use, or a
+     call of the function given, has the type that the selected
+     candidate gives (GEN-7g).
   5. It states the use whatever options either of them names. So a use
      may give an option that the requirement leaves out, if some
      candidate of the operator, temporal or value, declares that option
@@ -4171,6 +4181,31 @@ other opens what follows the `requires`: the body, in
   candidate of `<` takes every `T`; so does `bare_wrap`, as the two
   candidates of `kind_of` between them take every `U` and neither takes
   every one.
+
+  Accepted illustration and deliberate rejection of `||` in condition 2,
+  complete module:
+
+  ```hgl
+  module examples.generic_operator_or
+
+  struct Tag { text: str }
+
+  const fn less<T>(a: T, b: T) -> bool requires T in {i64} || lt_(T, T) -> bool => a < b
+
+  # expect-error(operator, "operator.no_candidate")
+  const fn half_less<T>(a: T, b: T) -> bool requires T in {i64} || T in {Tag} => a < b
+
+  test known_under_or {
+      assert less(1, 2)
+      assert less(1.5, 2.5)
+  }
+  ```
+
+  In `less`, the left side of `||` admits `a < b` by the membership and
+  the right side by the named requirement; whichever side holds in an
+  instance, a candidate takes it. In `half_less`, a `Tag` has no `<`, so
+  evidence on the left side alone proves nothing and `half_less` rejects
+  where it is declared (`operator.no_candidate`). Conformance planned.
 
   Accepted illustration and deliberate rejections of conditions 5
   and 7, complete module:
@@ -4245,9 +4280,11 @@ other opens what follows the `requires`: the body, in
      holds (GEN-18), and the entries of a pack that the call gives on
      (FN-19b) alike.
   2. They make it known where it holds for everything they admit: under
-     a membership, for each listed type or value, and under `T is S`, for
+     a membership, for each listed type or value, under `T is S`, for
      S and for every struct that may inherit from it (GEN-3e), each that
-     the rest of the `requires` does not rule out (GEN-3b). The type
+     the rest of the `requires` does not rule out (GEN-3b), and under
+     `||`, where it holds on each side (as GEN-7b, condition 2, has it
+     for an operator). The type
      that a signature declares for a value parameter, `const N: i64`
      (GEN-13a), is stated as a `requires` states one: a callee's
      `requires type(N) in {i64, str}` is known to hold for that `N`
@@ -7511,6 +7548,8 @@ other opens what follows the `requires`: the body, in
      - An assignment into a [connection](#terms), by `setitem_` or
        `setattr_`, takes a temporal candidate (GEN-21).
      - A call in an anonymous value function takes a value candidate.
+     - An operator given where a `const fn(...)` is expected takes a
+       value candidate (FN-17a).
      - A call of an operator whose candidate is a node or a value
        function, and requires the same operator, needs a value candidate
        of it (condition 2).
@@ -7970,15 +8009,19 @@ other opens what follows the `requires`: the body, in
      membership may, and none in a branch that a test of a type selects,
      where a use needs no requirement (GEN-7j, condition 2).
   3. A requirement that states no use in the body is a warning
-     (`requires.unused`), at the requirement. One under a `!`, beside an
-     `||` or in an `any` has none, and one in an `each` states a use for
-     each type that the `each` ranges over. Where the body needs the
-     requirement for a candidate of another operator that it calls
-     (GEN-7b, condition 6), the report gives the requirement to write in
-     its place, the one that states that call.
-  4. A requirement whose only fault is its options is reported once, at
-     the use. Where the body has the use both with the option and
-     without, and the `requires` states both, neither is reported.
+     (`requires.unused`), at the requirement. So is one that names the
+     options of no use that it states, where another requirement names
+     those of each. One under a `!`, beside an `||` or in an `any` has
+     none, and one in an `each` states a use for each type that the
+     `each` ranges over. Where the body needs the requirement for a
+     candidate of another operator that it calls (GEN-7b, condition 6),
+     the report gives the requirement to write in its place, the one
+     that states that call.
+  4. A requirement whose only fault is its options is reported once: at
+     the use, or, where another requirement names the options of each
+     use it states, at the requirement. Where the body has the use both
+     with the option and without, and the `requires` states both,
+     neither is reported.
   5. A candidate has no `requires.unused`: its `requires` says which
      calls select it (GEN-5, A6), whether its body uses the operator or
      not. It has `requires.incomplete` and `requires.excluded` as a
@@ -8024,6 +8067,13 @@ other opens what follows the `requires`: the body, in
   # the warning `requires.incomplete`, at the `==`: write `requires eq_{abs: f64}(T, T) -> bool`
   const fn near<T>(a: T, b: T) -> bool requires eq_(T, T) -> bool => a =={abs: 0.1} b
 
+  # the warning `requires.unused`, at `eq_(T, T) -> bool`
+  const fn near_plain<T>(a: T, b: T) -> bool
+      requires eq_(T, T) -> bool && eq_{abs: f64}(T, T) -> bool => a =={abs: 0.1} b
+
+  const fn near_or_exact<T>(a: T, b: T) -> bool
+      requires eq_(T, T) -> bool && eq_{abs: f64}(T, T) -> bool => a == b || a =={abs: 0.1} b
+
   const fn listed<T>(a: T, b: T) -> bool requires T in {i64, f64} => a =={abs: 0.1} b
 
   # the warning `requires.excluded`, at the `bool`
@@ -8040,6 +8090,8 @@ other opens what follows the `requires`: the body, in
       assert twice(1, 2) == 3
       assert repeated(1, 2) == 3
       assert near(1.0, 1.05)
+      assert near_plain(1.0, 1.05)
+      assert near_or_exact(1.0, 1.05)
       assert listed(1.0, 1.05)
       assert either(2) == 4
       assert has_sum(1)
@@ -8049,11 +8101,14 @@ other opens what follows the `requires`: the body, in
 
   `total` states its `+`, and `twice`, which uses no operator, states
   none. `repeated` states what `total` uses, and is warned of. So is
-  `near`, whose `requires` leaves out `abs`. In `listed` the membership
-  makes the `==` known with its option, and `summed` is a candidate:
-  neither is warned of. `either` lists a `bool` and calls `twice`, which
-  calls `total`, and a `bool` has no `+`. So `either(2)` gives 4, and the
-  compiler warns of the `bool`, the report naming `total` and
+  `near`, whose `requires` leaves out `abs`, and `near_plain`, whose
+  plain `eq_(T, T) -> bool` names the options of no use it states while
+  `eq_{abs: f64}(T, T) -> bool` names those of the `==`. In
+  `near_or_exact` the body uses both, in `listed` the membership makes
+  the `==` known with its option, and `summed` is a candidate: none of
+  the three is warned of. `either` lists a `bool` and calls `twice`,
+  which calls `total`, and a `bool` has no `+`. So `either(2)` gives 4,
+  and the compiler warns of the `bool`, the report naming `total` and
   `add_(T, T) -> T`. Deliberate rejection, bounded fragment of that
   module: `either(true)` rejects at that call (`requires.unmet`,
   GEN-7r). Conformance planned.

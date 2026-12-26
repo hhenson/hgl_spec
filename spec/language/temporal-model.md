@@ -125,6 +125,31 @@ chapter.
   delivers its value (core's CSVC-5). Input activity controls notification; required validity
   controls admission. Mutation of output and mutation of configuration are
   different effects.
+
+  A node can hold child graphs, each a graph of its own that the node, its
+  host, evaluates. The graph around the host sees no more than the host.
+
+  1. *What is a child graph.* A branch of a temporal `if` or a case of a
+     temporal `switch` (CTRL-2), and what follows one that returns
+     (CTRL-5); a member of core's `map` and a step of its `reduce`; and
+     what a `capture` holds (ERR-7). A graph called in place is none: its
+     nodes are nodes of the graph that calls it. So are those of a `map`
+     over a list of a fixed size, which is one call for each position
+     (core's MAP-1).
+  2. *Its rank.* A child graph runs whole at the rank of its host: after
+     every node of a lower rank in the graph around it, and before every
+     node of a higher one. The ranks of its own nodes order them among
+     themselves, and nothing outside it. One child graph in another is so
+     too, its host being a node of the other.
+  3. *What its host depends on.* All that its child graphs take from
+     around them: the condition or the selector, the keys, every argument,
+     and each connection and each service that one of them reads. That
+     holds of a branch that is not selected, and of an argument that no
+     node reads.
+  4. *What depends on its host.* All that reads a result of a child graph,
+     or what one sends or publishes (SVC-39).
+  5. Between the members of one `map` no order is promised, and they may
+     run at the same time (core's MAP-12).
 - **TIME-3.** Function-level `when` conditions are checked in source order,
   after the node's `expect` lines that read an input (FN-20).
   The first satisfied condition runs its body first. If that body completes
@@ -295,7 +320,8 @@ chapter.
   delta as removed: a set that held 2, losing 2, given 2 and losing it
   again publishes `removed: [2]`. An
   evaluation whose writes so leave nothing to publish and change no
-  validity publishes nothing, is no tick, and wakes no reader. Validity
+  validity and no struct (TIME-9a) publishes nothing, is no tick, and
+  wakes no reader. Validity
   is part of what the result holds: a set that was not valid, given a
   member and then losing it, ends valid and empty, and ticks once. No
   write follows an `invalidate` in one evaluation.
@@ -383,7 +409,11 @@ chapter.
   TYPE-16g). It publishes
   what `delta_value` of that endpoint gives in the cycle (TYPE-16), and,
   for an abstract struct at any depth of its type, the change of each
-  field that this delta has no place for too (TIME-9a). It
+  field that this delta has no place for too (TIME-9a). Where the
+  endpoint counts as modified by a sample (CTRL-2, CTRL-13, TIME-10),
+  that includes each such field that is valid, with its sample delta
+  (CTRL-2, CTRL-13), and the removal of any that the endpoint held
+  before and holds no more. It
   converts nothing: no value is read, so it requires the admission that
   `delta_value` requires and no `all_valid` (TIME-1, TIME-4). Where the
   endpoint has no delta in the cycle it writes nothing and nothing
@@ -766,6 +796,21 @@ chapter.
 
   fn read_leg(n: i64) -> atomic<Leg> => whole_leg(passed_leg(made_leg(n)))
 
+  fn leg_states(leg: Leg) -> tuple<bool, bool, bool> {
+      when modified(leg) && valid([]) {
+          return (valid(leg), all_valid(leg), delta_value(leg) == delta<Leg>())
+      }
+  }
+
+  fn made_leg_states(n: i64) -> tuple<bool, bool, bool> => leg_states(made_leg(n))
+
+  fn read_late(open: bool, round: Round) -> atomic<Shape> {
+      if open { whole(passed(round)) }
+  }
+
+  fn read_moved(side: bool, first: Round, second: Round) -> atomic<Shape> =>
+      whole(passed(if side { first } else { second }))
+
   fn name_states(name: str) -> tuple<bool, bool, bool> => states(named(name))
 
   test shape_held {
@@ -784,6 +829,14 @@ chapter.
       ) == [round, _, square]
       assert eval read_made(n: [1, 2]) == [round, square]
       assert eval read_leg(n: [1, 2, 2]) == [Low(), High(), _]
+      assert eval made_leg_states(n: [1, 2, 2]) == [(true, true, true), (true, true, true), _]
+      assert eval read_late(open: [false, false, true], round: [round]) == [_, _, round]
+      assert eval read_moved(
+          side: [true, false], first: [round], second: [Round(name: "b", radius: 5.0)]
+      ) == [round, Round(name: "b", radius: 5.0)]
+      assert eval read_moved(
+          side: [true, false], first: [round], second: [delta<Round>(name: "b")]
+      ) == [round, _]
       assert eval name_states(name: ["x"]) == [(true, false, false)]
   }
   ```
@@ -794,8 +847,12 @@ chapter.
   sees the new `radius` of an entry through a node that passes the list
   on. In `read_latest` the second cycle passes on a `Square` that has a
   `name` and no `side`: the result has lost its `radius` and is not all
-  valid. In `read_leg` a `High` replaces a `Low`, which ticks though
-  neither has a field, and a second `High` does not (TIME-7).
+  valid. In `read_leg` and `made_leg_states` a `High` replaces a `Low`,
+  which ticks with `delta<Leg>()` though neither has a field, and a second
+  `High` does not (TIME-7). In `read_late` the branch starts after
+  `round` published, and in `read_moved` the `if` moves to another
+  `Round`: `passed` receives each by a sample and passes on `radius` as
+  well, or drops it where the new endpoint holds none.
   `name_states` writes a `name` to a result that has no struct.
 
   1. **A tick.** Where `radius` alone publishes, or loses its value while
@@ -812,8 +869,15 @@ chapter.
      declares `Shape`. `all_valid` is false. A `Shape?` that holds a
      published null is valid and all valid, as any nullable is.
   4. **The delta.** `delta_value(shape)` is a `delta<Shape>`, which has no
-     place for `radius` (TYPE-16c). `return shape` publishes the change of
-     `radius` too (TIME-7), and `return delta_value(shape)` does not.
+     place for `radius` (TYPE-16c): where only `radius` changes it is
+     `delta<Shape>()`, and where only the struct changes (`Low()` and then
+     `High()`) it is `delta<Leg>()` (so a recording of a `Leg` has a
+     tuple for that cycle, TST-16). `return shape` publishes the change of
+     `radius` too, and where `shape` counts as modified by a sample
+     (CTRL-2, CTRL-13, TIME-10), each valid field that `delta<Shape>` has
+     no place for, with its sample delta, and the removal of any held
+     before and valid no more (TIME-7); `return delta_value(shape)` does
+     not.
   5. **What a write does to a result's struct.**
 
      | Write | The struct the result then has |
@@ -847,7 +911,9 @@ chapter.
   comes to designate another endpoint, the reader observes that one from
   that cycle: it ticks there
   with the value that endpoint holds, whether or not the endpoint
-  publishes in that cycle; where the endpoint holds none, the reader is
+  publishes in that cycle, and with the delta that CTRL-13 gives a sample:
+  the one from what the reader held before the cycle to what it holds now,
+  with what it lost as removed; where the endpoint holds none, the reader is
   not valid, and is silent, until the endpoint publishes, as the endpoint
   itself is not valid until then; and a publication of the endpoint
   left behind no longer reaches it. Where the result is given the empty
@@ -878,7 +944,8 @@ chapter.
   to another position, as with `xs[-1]` when `xs` grows.
   When a selection or a `ref` result first designates an endpoint or
   changes to it from another endpoint or the empty designation, the
-  reader ticks with its held state if the endpoint is valid. The
+  reader ticks with its held state if the endpoint is valid, with that
+  same delta. The
   reader samples every valid window at any depth in that state,
   whether it observes the endpoint itself or projects a child
   (TYPE-11, FN-16).
@@ -1798,7 +1865,9 @@ inputs publishing these values at the start, `followed` gives true and
   and so no rank (TIME-2): a `put` is seen by what is evaluated after it,
   and what a node sees of a `put` by a node of its own rank in the same
   cycle is undefined. A program that shares a key between two such nodes
-  takes that order on itself. The key `"run.output"` is the run's own,
+  takes that order on itself. A `put` in a child graph is seen by the nodes
+  outside it as one by its host is (TIME-2). Core's CAP-6 says what the
+  members of one `map` see of each other's. The key `"run.output"` is the run's own,
   where it keeps its output: a program that names it rejects
   (`store.reserved_key`). Proposed: the rejection is in source where the
   program's text fixes the key: the key is a constant expression (FN-1),
@@ -2001,6 +2070,69 @@ undefined, and `eval level(value: [7])` is `[7]` where `change` is evaluated
 first and `[0]` where `observe` is. A program that needs one of the two
 gives `observe` a dependency on `change`, as `ranked` does. Conformance
 planned for `ranked`; `level` has no one observation to test.
+
+Accepted illustration, complete module, a branch that runs at the rank of
+its host (TIME-2, TIME-12):
+
+```hgl
+module examples.child_order
+
+fn pass(x: i64) -> i64 { when { return x } }
+
+fn check(x: i64) -> i64 {
+    inject global_state
+    when {
+        put(global_state, "checked", x)
+        return x
+    }
+}
+
+fn settle(x: i64) -> i64 {
+    inject global_state
+    when {
+        if has(global_state, "checked") { return get<i64>(global_state, "checked") }
+        return 0
+    }
+}
+
+fn trade(x: i64) -> i64 => settle(pass(pass(x)))
+
+fn in_place(x: i64) -> i64 => 10 * check(pass(x)) + trade(x)
+
+fn in_branch(open: bool, x: i64) -> i64 {
+    let last = if open { trade(x) } else { 0 }
+    return 10 * check(pass(x)) + last
+}
+
+fn after_check(open: bool, x: i64) -> i64 {
+    let checked = check(pass(x))
+    let last = if open { trade(checked) } else { 0 }
+    return 10 * checked + last
+}
+
+test a_branch_runs_at_the_rank_of_its_host {
+    assert eval in_place([7, 8]) == [77, 88]
+    assert eval in_branch(open: [true, _], x: [7, 8]) == [70, 87]
+    assert eval after_check(open: [true, _], x: [7, 8]) == [77, 88]
+}
+```
+
+`pass` is of rank 1 and `check` of rank 2. The tens digit is the price that
+`check` stores, and the units digit the one that `settle` reads:
+
+| Graph | `settle` runs | It reads |
+| --- | --- | --- |
+| `in_place` | At rank 3, after `check` | The price of this cycle |
+| `in_branch` | In the host of the `if`, of rank 1, before `check` | The price of the cycle before, or none |
+| `after_check` | In a host that takes `checked`, so after `check` | The price of this cycle |
+
+A program that needs the check first gives its result to the branch, as
+`after_check` does. With `let late = pass(pass(pass(x)))` before the `if`
+of `in_branch`, and `late` in place of its 0, the trace is `[77, 88]` too:
+the host takes `late`, of rank 3, though the branch that reads it is not
+selected. With the three calls written in that branch the trace stays
+`[70, 87]`: their nodes are the child graph's, which takes `x` alone.
+Conformance planned.
 
 Accepted illustration, complete module, a graph that sets the store for what
 it wraps (FN-9):

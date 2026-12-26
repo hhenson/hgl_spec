@@ -73,9 +73,10 @@ nowhere else (TST-17).
   construction of the nodes, and there is no wiring while the run is
   under way. A failure in wiring ends the application at startup: the run
   has no cycle and no output, and no capture sees it (ERR-8). Construction
-  makes the nodes that wiring laid out. Each time a child starts, for a branch
-  or for a member, it is made from that wiring and evaluates nothing of
-  its graph function again (CTRL-2, CTRL-7). Start and stop follow the
+  makes the nodes that wiring laid out. Each time a child starts, for a branch,
+  for a member or after a captured failure (ERR-8), it is made from that
+  wiring and evaluates nothing of its graph function again (CTRL-2,
+  CTRL-7). Start and stop follow the
   required graph order. A failure keeps its phase, construction, start,
   evaluation or stop, and one in wiring is reported as construction
   (CRUN-6). Normal teardown is required after failure. End-of-run is not
@@ -84,6 +85,10 @@ nowhere else (TST-17).
 - **RUN-5.** Interpretation and native compilation must preserve the same
   observable traces, effects, failures, and cleanup. Optimizations cannot invent
   publications, erase required equal ticks, or change capability lifetimes.
+  Where a rule leaves an order open, as between two nodes of one rank
+  (TIME-2) or two members of one `map` (core's MAP-12), each order is
+  right: two targets may differ in what depends on it, and so may two runs
+  of one program.
   No particular generated code, cache, file format, or tool invocation is required.
 - **RUN-6.** A run has one configuration, a value of core's `RunConfig`.
   The program does not make it. `RunConfig` is the type of the capability

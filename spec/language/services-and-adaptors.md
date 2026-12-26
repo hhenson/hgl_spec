@@ -28,7 +28,7 @@ short reading of that rule and adds none.
 | Key | Of a request: the tuple of its client's `requestor_id` and its own `request_id` | SVC-9 |
 | Delivered | Of a response: the result of its call ticks with it | SVC-8 |
 | Feedback | An edge whose value is delivered in the cycle after the one it is published in | TIME-2 |
-| Depends | Of an output an adaptor assigns, on an input it reads: a path of connections in the adaptor's graph leads from the input to the output through no channel | SVC-23 |
+| Depends | Of an output an adaptor assigns, on an input it reads: a path of connections in the adaptor's graph leads from the input to the output through no channel call, but for one in a child graph | SVC-23 |
 | Admission | The checks made before a run's graph starts | RUN-2 |
 
 ## Grammar
@@ -629,7 +629,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
      in that cycle. This includes a missing key appearing with a
      valid entry. The sample gives one tick, even without a
      publication. For ordinary data the delta gives what the stream
-     holds (CTRL-2). A window at any depth in the sample has no
+     holds, and names as removed what the client held under another key
+     and holds no more (CTRL-13). A window at any depth in the sample has no
      delta, even on its first arrival (TYPE-11).
      A key can be present with an invalid endpoint. The client
      already follows that endpoint. While the selection stays the
@@ -1679,6 +1680,14 @@ through the channel bound at that path (SVC-12). Conformance planned.
      is sent where it has a whole value to read (core's CSVC-20): the
      constant of `wire(7)` is sent at each start. The call's result is
      its branch's (CTRL-2, CTRL-13).
+  6. What the call sends, the child sends, wherever the argument is
+     made. So an output made from what the call takes depends on every
+     input that the child takes (SVC-23), whether the input reaches the
+     child through the argument or through the condition. Where the
+     argument alone is selected, `let sent = if open { x }` and then
+     `wire(sent)`, the call stands in the adaptor's own graph, and there
+     is no such dependence. That is another program: the call is live
+     while `open` is false, and takes what arrives then.
 
   Accepted illustration, bounded fragment: in `listener` of
   [`examples.services.wire`](#simulation-and-tests), with
@@ -1693,6 +1702,31 @@ through the channel bound at that path (SVC-12). Conformance planned.
   with each setting that is delivered. In the cycle `open` is true
   again the call takes the earliest pending arrival. Conformance
   planned.
+
+  Accepted illustrations of item 6, bounded fragments. `quotes` is a
+  `subscribe` of `i64` by a key of `i64`, and `wire` a channel that takes
+  and gives an `i64`, whose stub gives back each value sent. `one_of`
+  gives the key that joins, and `told` a dictionary with ten times what it
+  takes, under it. `open`, a connection of `bool`, is true from the start.
+
+  | In the adaptor | The client `quotes(x)`, given 3 | `quotes(next(quotes(x)))`, `next` giving 4 for 30 |
+  | --- | --- | --- |
+  | `quotes = if open { told(wire(one_of(quotes.keys))) }`: `quotes` depends on `quotes.keys`, which reach the adaptor through a feedback | `[_, _, 30]` | `[_, _, _, _, 40]` |
+  | `let sent = if open { one_of(quotes.keys) }` and `quotes = told(wire(sent))`: it does not | `[_, 30]` | `[_, _, 40]` |
+
+  In `quotes = if wanted(quotes.keys) { told(wire(1)) }` the output depends
+  on `quotes.keys` through the condition.
+
+  Now `number` gives 1 to 5, one in each cycle from the first, one smallest
+  step apart, and `open` is true in the first cycle, false in the third and
+  true again in the seventh:
+
+  | In the adaptor | What `heard` gives |
+  | --- | --- |
+  | `heard = if open { wire(number) }`: the 2 that arrives in the third cycle waits | `[_, 1, _, _, _, _, 2, 5]` |
+  | `let sent = if open { number }` and `heard = wire(sent)` | `[_, 1, 2, _, _, _, _, 5]` |
+
+  Conformance planned.
 - **SVC-41.** The parameter type of a channel and its result type are
   each written with no `rolling_window` and no `signal` at any depth,
   the argument of a `delta` aside (TYPE-12), and the parameter's
@@ -1748,6 +1782,12 @@ through the channel bound at that path (SVC-12). Conformance planned.
      adaptor assigns. A path through a
      channel call is none (SVC-25). Where one path passes through a
      channel and another through none, the output depends on the input.
+     A child graph is one step of such a path (TIME-2): each thing it
+     takes, its condition or selector among them, leads to each it
+     gives, sends or publishes, whether or not the two are joined inside
+     it, and so too where a channel call in it is all that joins them
+     (SVC-40). The `status` and the `error` of that channel are
+     connections of the adaptor's graph, and no child gives them.
      A call that the body makes of a `subscribe` or of a `request` is a
      step of such a path, from its argument to its result, as a call
      of a function is.
@@ -1767,7 +1807,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
 - **SVC-24.** A `request` answered in the adaptor's graph always takes
   two cycles, one on the request and one on the response. One whose
   output does not depend on its `requests`, as where they go out through
-  a channel and the reply comes back through it, adds none on the
+  a channel call that stands in no child graph and the reply comes back
+  through it, adds none on the
   response, and none on the request where no other output of the
   adaptor depends on them. SVC-23 times the request, and this rule the
   response, by the request's own output. The table is for a request
@@ -1871,8 +1912,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
      `channel wire() -> i64`, `wire = count_of(audit.event)`, for a
      graph `fn count_of(events: dict<requestor_id, i64>) -> i64` wired
      to its argument, adds no feedback, whether or not anything calls
-     `wire`. A path through a channel call is no dependence either
-     (SVC-23, item 1).
+     `wire`. A path through a channel call is no dependence either,
+     where the call stands in no child graph (SVC-23, item 1).
   4. The feedback delays joins, ticks and removals alike, and changes
      nothing else, a `rolling_window` being delivered as item 7 says:
      the delta of each cycle is delivered, in order, one
@@ -2045,6 +2086,12 @@ through the channel bound at that path (SVC-12). Conformance planned.
      response, which stand wherever the output of a `request` depends
      on its `requests` (SVC-23). A cycle through a `request` that no
      feedback breaks is a cycle as any other is.
+  6. A child graph is one node of the graph judged, as SVC-23, item 1,
+     has it. So one that sends, and reads what its sending leads to with
+     no feedback on the way, closes a cycle, though nothing in it joins
+     the two. Sending in one `if` and reading in another is no cycle:
+     they are two nodes. What follows a branch that returns is a child
+     graph too (TIME-2), though no `if` is written around it.
 
   Deliberate rejections, bounded fragments, with every adaptor bound.
   `count_of`, `one_of`, `parse` and `total_of` are graphs wired to
@@ -2058,6 +2105,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
   | For two `subscribe`s `s1` and `s2` of `i64` by a key of `i64`: `a1` serves `s1` with `let u = s2(count_of(s1.keys))` and `s1 = {:}`, and `a2` is the same with the two names exchanged | `s1.keys`, the key `a1` joins of `s2`, `s2.keys`, the key `a2` joins of `s1`: calls between two `subscribe`s. No assigned output depends on either `keys`, so neither is fed back |
   | For `subscribe quotes(symbol: str) -> f64` and `channel wire(send: str) -> f64`: `caller` serves `quotes` with `quotes = parse(wire(one_of(quotes.keys)))`, and `stub` serves `wire` with `wire = quotes(wire.send)` | `quotes.keys`, what is sent on `wire`, the key `stub` joins of `quotes`: the path from `keys` to the output is through the channel, so SVC-23 adds no feedback |
   | For `channel wire(send: i64) -> i64`, `feed echo_sent() -> i64` and a `request ask` of `i64`: `spy` serves both `wire` and `echo_sent` with `wire = 0` and `echo_sent = wire.send + 1`, `caller` serves `ask` with `ask = acks(wire(total_of(ask.requests)))`, and a client is written `ask(echo_sent())` | The client's request, `ask.requests`, what is sent on `wire`, `echo_sent`, the client's argument: a client closes it, through two adaptors, and the output of `ask` does not depend on its `requests`, so no feedback stands on it |
+  | With `wire`, `echo_sent`, `ask`, `spy` and `caller` as in the row above, the client `fn client(on: bool, y: i64) -> i64 { return if on { ask(y).request + echo_sent() } else { 0 } }` | The branch, `ask.requests`, what is sent on `wire`, `echo_sent`, the branch: it sends the one and reads the other (item 6), though `y` does not come from `echo_sent`. With `let sent = if on { ask(y).request } else { 0 }`, `let seen = if on { echo_sent() } else { 0 }` and `return sent + seen` in its body it is accepted |
+  | With the same five, the client `fn client(closed: bool, y: i64) -> i64`, whose body is `if closed { return 0 }` and then `return ask(y).request + echo_sent()` | The same: what follows the `if` is one child. A graph with that `if` which then returns `ask(y).request` alone, and a caller that adds `echo_sent()`, are accepted |
   | For `feed held() -> result<i64, error>` and `request ask{timeout: duration = 1s}(n: i64) -> response<i64, i64>`: `first` serves `held` with `held = ask(1).outcome`, and `second` serves `ask` with `ask = answer(ask.requests, held())` | `first` calls `ask`, and `second`, which serves it, calls `held`, which `first` serves: a cycle of calls with a `feed` on it (item 4). The output of `ask` depends on its `requests`, so both of its legs cross a feedback (SVC-24) and no cycle of connections is left: admission fails all the same |
 
   Accepted illustration, bounded fragment: for
