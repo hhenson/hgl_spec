@@ -80,7 +80,10 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   endpoint that is valid and has no value to read whole (TIME-1), as a
   struct one of whose fields holds none, has there the delta of the
   children that hold one. A node that starts
-  in a branch has seen no earlier delta, so its first holds everything.
+  in a branch has seen no earlier delta, so its first holds everything;
+  for an abstract struct at any depth, `delta_value` holds only the valid
+  fields of the declared type (TYPE-16c), and passing the input on passes
+  on each valid field of its concrete struct too (TIME-7, TIME-9a).
   A window is the exception, its delta being one V, which cannot hold it
   whole (TYPE-11): as its branch starts a window counts as modified and
   has no delta, a value arriving in that cycle or not, as where a value

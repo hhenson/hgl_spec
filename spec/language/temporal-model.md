@@ -320,7 +320,8 @@ chapter.
   delta as removed: a set that held 2, losing 2, given 2 and losing it
   again publishes `removed: [2]`. An
   evaluation whose writes so leave nothing to publish and change no
-  validity publishes nothing, is no tick, and wakes no reader. Validity
+  validity and no struct (TIME-9a) publishes nothing, is no tick, and
+  wakes no reader. Validity
   is part of what the result holds: a set that was not valid, given a
   member and then losing it, ends valid and empty, and ticks once. No
   write follows an `invalidate` in one evaluation.
@@ -408,7 +409,11 @@ chapter.
   TYPE-16g). It publishes
   what `delta_value` of that endpoint gives in the cycle (TYPE-16), and,
   for an abstract struct at any depth of its type, the change of each
-  field that this delta has no place for too (TIME-9a). It
+  field that this delta has no place for too (TIME-9a). Where the
+  endpoint counts as modified by a sample (CTRL-2, CTRL-13, TIME-10),
+  that includes each such field that is valid, with its sample delta
+  (CTRL-2, CTRL-13), and the removal of any that the endpoint held
+  before and holds no more. It
   converts nothing: no value is read, so it requires the admission that
   `delta_value` requires and no `all_valid` (TIME-1, TIME-4). Where the
   endpoint has no delta in the cycle it writes nothing and nothing
@@ -791,6 +796,21 @@ chapter.
 
   fn read_leg(n: i64) -> atomic<Leg> => whole_leg(passed_leg(made_leg(n)))
 
+  fn leg_states(leg: Leg) -> tuple<bool, bool, bool> {
+      when modified(leg) && valid([]) {
+          return (valid(leg), all_valid(leg), delta_value(leg) == delta<Leg>())
+      }
+  }
+
+  fn made_leg_states(n: i64) -> tuple<bool, bool, bool> => leg_states(made_leg(n))
+
+  fn read_late(open: bool, round: Round) -> atomic<Shape> {
+      if open { whole(passed(round)) }
+  }
+
+  fn read_moved(side: bool, first: Round, second: Round) -> atomic<Shape> =>
+      whole(passed(if side { first } else { second }))
+
   fn name_states(name: str) -> tuple<bool, bool, bool> => states(named(name))
 
   test shape_held {
@@ -809,6 +829,14 @@ chapter.
       ) == [round, _, square]
       assert eval read_made(n: [1, 2]) == [round, square]
       assert eval read_leg(n: [1, 2, 2]) == [Low(), High(), _]
+      assert eval made_leg_states(n: [1, 2, 2]) == [(true, true, true), (true, true, true), _]
+      assert eval read_late(open: [false, false, true], round: [round]) == [_, _, round]
+      assert eval read_moved(
+          side: [true, false], first: [round], second: [Round(name: "b", radius: 5.0)]
+      ) == [round, Round(name: "b", radius: 5.0)]
+      assert eval read_moved(
+          side: [true, false], first: [round], second: [delta<Round>(name: "b")]
+      ) == [round, _]
       assert eval name_states(name: ["x"]) == [(true, false, false)]
   }
   ```
@@ -819,8 +847,12 @@ chapter.
   sees the new `radius` of an entry through a node that passes the list
   on. In `read_latest` the second cycle passes on a `Square` that has a
   `name` and no `side`: the result has lost its `radius` and is not all
-  valid. In `read_leg` a `High` replaces a `Low`, which ticks though
-  neither has a field, and a second `High` does not (TIME-7).
+  valid. In `read_leg` and `made_leg_states` a `High` replaces a `Low`,
+  which ticks with `delta<Leg>()` though neither has a field, and a second
+  `High` does not (TIME-7). In `read_late` the branch starts after
+  `round` published, and in `read_moved` the `if` moves to another
+  `Round`: `passed` receives each by a sample and passes on `radius` as
+  well, or drops it where the new endpoint holds none.
   `name_states` writes a `name` to a result that has no struct.
 
   1. **A tick.** Where `radius` alone publishes, or loses its value while
@@ -837,8 +869,15 @@ chapter.
      declares `Shape`. `all_valid` is false. A `Shape?` that holds a
      published null is valid and all valid, as any nullable is.
   4. **The delta.** `delta_value(shape)` is a `delta<Shape>`, which has no
-     place for `radius` (TYPE-16c). `return shape` publishes the change of
-     `radius` too (TIME-7), and `return delta_value(shape)` does not.
+     place for `radius` (TYPE-16c): where only `radius` changes it is
+     `delta<Shape>()`, and where only the struct changes (`Low()` and then
+     `High()`) it is `delta<Leg>()` (so a recording of a `Leg` has a
+     tuple for that cycle, TST-16). `return shape` publishes the change of
+     `radius` too, and where `shape` counts as modified by a sample
+     (CTRL-2, CTRL-13, TIME-10), each valid field that `delta<Shape>` has
+     no place for, with its sample delta, and the removal of any held
+     before and valid no more (TIME-7); `return delta_value(shape)` does
+     not.
   5. **What a write does to a result's struct.**
 
      | Write | The struct the result then has |
