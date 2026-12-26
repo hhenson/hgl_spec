@@ -1432,9 +1432,10 @@ other opens what follows the `requires`: the body, in
      S inherits from (GEN-7c). Within an `each` whose view may be empty
      it states nothing of a type parameter of the declaration, as the
      `each` then holds without it (GEN-10a). Of what the `each` ranges
-     over, the U of `each U in field_types(S) { U is Shape }` or the
-     `Ps[k]` of one over the keys of a pack, it states as much in a loop
-     over the same fields or keys (GEN-10h, GEN-17b).
+     over, the U of `each U in field_types(S) { U is Shape }`, the U of
+     `each U in types(Ts) { U is Shape }` or the `Ps[k]` of one over the
+     keys of a pack, it states as much in a loop over the same fields or
+     keys (GEN-10h, GEN-17b).
 
   Accepted illustration and deliberate rejections, complete module:
 
@@ -3124,7 +3125,7 @@ other opens what follows the `requires`: the body, in
   impl const fn sized<T>(value: list<T>) -> str => "list"
   impl const fn sized<T, const N: i64>(value: list<T, N>) -> str => "sized list"
   impl const fn sized(value: list<i64, 2>) -> str => "two i64"
-  impl const fn sized<...Ts>(value: tuple<Ts>) -> str => "tuple"
+  impl const fn sized<...Ts>(value: tuple<...Ts>) -> str => "tuple"
   impl const fn sized<A, B>(value: tuple<A, B>) -> str => "pair"
 
   test specific {
@@ -3998,7 +3999,7 @@ other opens what follows the `requires`: the body, in
      (GEN-13a, condition 4) stands for either. A read of it where a
      value is required is of no known type.
   2. No rule rejects here for the value such a constant has, D2 and D3
-     aside: I5 and I8 judge that.
+     aside: I5, I6 and I8 judge that.
   3. A generic struct applied to an expansion of a type pack is admitted
      here where, for some number of types the pack's cardinality admits,
      the whole list of arguments, those written beside the expansion
@@ -4098,8 +4099,8 @@ other opens what follows the `requires`: the body, in
        may inherit from it, each that the rest of the `requires` does
        not rule out (GEN-3b), as one does whose parameter is an S, the T
        being [widened](#terms) to it (GEN-3e)
-     - In a loop over the fields of a struct, an `each` holds of the
-       field's type (GEN-10)
+     - In a loop over the fields of a struct or the keys of a pack, an
+       `each` holds of the field's or the entry's type (GEN-10h)
 
      Where the `requires` joins terms with `||`, a use is admitted where
      each side, with what the rest of the `requires` states beside it,
@@ -4304,8 +4305,9 @@ other opens what follows the `requires`: the body, in
        out from it, `k + 1` or `i + N`, or a type that has such a
        constant, at any depth, as a size or a generic argument,
        `list<f64, i>` or `Row<i>`
-     - It does not decide `Ps[k]` or the type of a field: an `each`
-       states what is asked of those (GEN-10h, GEN-17b)
+     - It does not decide `Ps[k]` or the type of a field: an `each` over
+       the fields, or over the keys or the types of the pack, states
+       what is asked of those (GEN-10h, GEN-17b)
      - The conditions are those that `&&` joins at the top of the
        `requires`, each taken whole: `K == "a" || T == i64` is one
   6. A conjunct is one of the terms that `&&` joins, or the whole
@@ -5223,11 +5225,13 @@ other opens what follows the `requires`: the body, in
   `when all_valid(a)` rejects where it is declared
   (`endpoint.argument`), whatever its calls give.
 
-  Accepted illustration, bounded fragment of that module, a `requires`
-  that makes the input a type with children (condition 4):
+  Accepted illustration, bounded fragment, a `requires` that makes the
+  input a type with children (condition 4):
 
   ```hgl
   abstract struct Shape { name: str }
+
+  const fn double<V>(x: V) -> V => x
 
   fn doubled<T>(a: T) -> T requires T is Shape {
       when all_valid(a) { return double(a) }
@@ -5748,7 +5752,7 @@ other opens what follows the `requires`: the body, in
   | The view `field_types(S)` and how it is written | `field_types.form`, `name.unknown`, `type.not_a_type` | GEN-10e |
   | `each` and `any` over a struct's fields | | GEN-10f |
   | A requirement that repeats through `field_types` | Proposed code, GEN-24, where a requirement on the way holds only with the repeat left out, and the answer needs it | GEN-10g |
-  | What an `each` over fields makes known in a body | | GEN-10h |
+  | What an `each` makes known in a body | | GEN-10h |
 
   GEN-29 to GEN-32 are proposed, and say more of an expansion: among
   the [generic arguments](#terms) of a call, with a pattern, matched to
@@ -6220,19 +6224,31 @@ other opens what follows the `requires`: the body, in
   takes it and it holds (condition 2).
 
   GEN-10h. **What an `each` makes known in a body.** Where a function or
-  a candidate cannot be called unless its `each` over `field_types(S)`
-  holds, its body may loop over the fields of a value of `S` and use on
+  a candidate cannot be called unless its `each` over `field_types(S)`,
+  or over the keys or the types of a pack, holds, its body may loop over
+  the fields of a value of `S` or over the keys of that pack and use on
   each what the `each` asks of it.
 
   1. Where the whole `requires` cannot hold unless the `each` does, as
-     where the `each` is a positive conjunct of it, a loop in the body
-     over a value of `S` (CTRL-15) is judged where it is declared with a
-     field of a type the `each` holds of, so its body makes an operation
-     known for the field as a requirement of `T` does for a `T` (GEN-7,
-     D2), and each [instance](#terms) has the loop's [passes](#terms)
-     for the fields of `S` (GEN-7, I6): for an abstract `S`, only those
-     `S` declares or inherits, not a concrete child's further fields
-     (CTRL-15).
+     where the `each` is a positive conjunct of it:
+
+     - For `each T in field_types(S) { ... }`, a loop in the body over a
+       value of `S` (CTRL-15) is judged where it is declared with a
+       field of a type the `each` holds of, so the `each` makes known
+       for that field's type what a requirement on a type parameter `T`
+       does for a `T` (GEN-7, D1 to D4), and each [instance](#terms) has
+       the loop's [passes](#terms) for the fields of `S` (GEN-7, I6):
+       for an abstract `S`, only those `S` declares or inherits, not a
+       concrete child's further fields (CTRL-15).
+     - For `each k in arg_keys(Ps) { ... }` or
+       `each T in types(Ps) { ... }`, a loop in the body over the keys
+       of `Ps`, `for k in arg_keys(Ps)` (CTRL-15, GEN-17b), is judged
+       where it is declared with the loop's key `k`, the type `Ps[k]`,
+       and an entry `args[k]` of a pack of `Ps` (FN-19), meeting what
+       the `each` states of its bound key or type, as a requirement on a
+       generic parameter does (GEN-7, D1 to D4), and each instance has
+       the loop's passes for the keys of `Ps` (GEN-7, I6).
+
   2. Under any other `requires` the `each` makes nothing known in the
      body.
 
@@ -6273,6 +6289,50 @@ other opens what follows the `requires`: the body, in
   `requires S == Row || each T in field_types(S) { leaf(T) -> str }`
   rejects where it is declared: the `each` need not hold, and makes
   nothing known (condition 2).
+
+  Accepted illustration of an `each` over a pack's types and over its
+  keys, complete module:
+
+  ```hgl
+  module examples.pack_each_loop
+
+  abstract struct Shape { name: str }
+
+  struct Round : Shape { radius: f64 }
+
+  struct Box : Shape { side: f64 }
+
+  operator leaf<T>(value: T) -> str
+
+  impl const fn leaf(value: i64) -> str => "i64"
+  impl const fn leaf(value: str) -> str => "str"
+
+  const fn names<...Ts>(items: ...Ts) -> str
+      requires each U in types(Ts) { U is Shape }
+  {
+      var out = ""
+      for k in arg_keys(Ts) { out += items[k].name }
+      return out
+  }
+
+  const fn tags<...Ps>(args: ...{Ps}) -> str
+      requires each k in arg_keys(Ps) { leaf(Ps[k]) -> str }
+  {
+      var out = ""
+      for k in arg_keys(Ps) { out += k + ":" + leaf(args[k]) + ";" }
+      return out
+  }
+
+  test pack_loops {
+      assert names(Round(name: "o", radius: 1.0), Box(name: "b", side: 2.0)) == "ob"
+      assert tags(id: 1, label: "a") == "id:i64;label:str;"
+  }
+  ```
+
+  In `names`, `each U in types(Ts) { U is Shape }` makes `items[k].name`
+  known in the loop over `arg_keys(Ts)` (GEN-3e). In `tags`,
+  `each k in arg_keys(Ps) { leaf(Ps[k]) -> str }` makes `leaf(args[k])`
+  known in the loop over `arg_keys(Ps)` (GEN-7b). Conformance planned.
 - **GEN-11.** A [generic parameter](#terms) is bound from the type of
   what a call is given, and from the type asked of its result (GEN-2).
   A `ref` mark changes nothing in that: it is a mode, and no part of a
