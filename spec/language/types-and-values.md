@@ -365,19 +365,29 @@ and the `...` of a `value_tuple_member` stand for.
   whose type is an abstract struct holds every struct that inherits from it.
   A field is recursive when it holds its own struct: in `struct A { b: B }`,
   `struct B { c: C }`, `struct C { a: A }` each of the three fields is.
-  Recursive fields stay within their defining module. So that the recursion
+  Recursive fields stay within their defining module, unless the field
+  names a struct of another module inside an `atomic<...>`. With an
+  abstract struct `Instrument` of a module `lib`,
+  `struct Option : lib::Instrument` may have a field
+  `on: atomic<lib::Instrument?>`, and `struct Basket : lib::Instrument` a
+  field `legs: dict<str, atomic<lib::Instrument>>`. A cycle through such a
+  field counts for the fields of its own module alone: it makes no field of
+  `lib` recursive. So that the recursion
   can end, a recursive field has a value that holds no struct of its cycle.
   It is optional (TYPE-4), `Node?`, `atomic<Node?>`, or `atomic<Node>?`, and
-  may be null; or, inside an `atomic<...>`, it holds the struct only as
-  elements of a collection that may be empty, an unsized list, a list of
-  size zero, a set, or a dictionary: `atomic<list<Tree>>`. A list of any
-  other size and a tuple do not end it. A recursive field's default, its own
+  may be null; or it holds the struct only as elements of a collection that
+  may be empty. Inside an `atomic<...>` that is an unsized list, a list of
+  size zero, a set, or a dictionary: `atomic<list<Tree>>`. Outside one it is
+  an unsized list or a dictionary whose elements are each an `atomic<...>`:
+  `dict<str, atomic<Folder>>`. A list of any other size and a tuple do not
+  end it. A recursive field's default, its own
   or a descendant's, is such a value: `null`, or the empty collection `[]`.
   Descendants cannot remove a null default it has, not for an empty
   collection either. It gives a struct of its cycle each generic parameter
   whole, `Node<T>`, and no type built from one, `Node<list<T>>`. Cycles
-  through inheritance are rejected, and so are cycles through collection
-  elements outside an `atomic<...>`. Cross-module references to
+  through inheritance are rejected. Outside an `atomic<...>` so are cycles
+  through a dictionary's keys, and through the elements of any collection
+  but those two. Cross-module references to
   non-recursive public structs remain admitted.
 - **TYPE-7.** Enum members are distinct typed constants with distinct names.
   `Side.buy` names one, through an alias as `alias::Side.buy`. Where a
@@ -1792,13 +1802,57 @@ a leaf having none, an `Index` its entries by name, a `Link` the next one or
 null, and a `Chain` a snapshot of the next one or nothing. A `Tree` may also
 be written `children: atomic<list<Tree>?> = null`, which tells a leaf with
 no list from one with an empty list. Deliberate rejections:
-`children: list<Tree>`, a cycle through collection elements outside an
-`atomic<...>`; `next: atomic<Node>`, which is not optional;
-`pair: atomic<tuple<Tree, Tree>>`, which always holds two;
+`children: list<Tree>` and `children: list<tuple<str, atomic<Tree>>>`,
+which stand outside an `atomic<...>` and whose elements are none;
+`next: atomic<Node>`, which is not optional;
+`pair: atomic<tuple<Tree, Tree>>` and `pair: list<atomic<Tree>, 2>`, which
+always hold two; `on: lib::Instrument? = null` in a struct that inherits
+from the abstract struct `lib::Instrument` of another module, which it names
+outside an `atomic<...>`;
 `children: atomic<list<Tree>> = [Tree()]`, a default that holds a struct of
 its cycle; `size: i64 = null`, a null default on a field that is not
 optional; and, in a generic `Node<T>`, `next: atomic<Node<list<T>>?> = null`,
 which names a new type at every step. Conformance is planned.
+
+Accepted illustration, complete module, a struct that holds itself in a
+dictionary of `atomic` entries (TYPE-6, TYPE-9):
+
+```hgl
+module examples.recursive_entries
+
+struct Folder {
+    size: i64
+    folders: dict<str, atomic<Folder>> = []
+}
+
+const fn total(folder: Folder) -> i64 {
+    var sum = folder.size
+    for name, inner in folder.folders { sum += total(inner) }
+    return sum
+}
+
+fn totals(folder: Folder) -> dict<str, i64> =>
+    map(fn(inner: atomic<Folder>) => total(inner), folder.folders)
+
+test recursive_entries {
+    let small = Folder(size: 1)
+    let large = Folder(size: 3, folders: {"c": small})
+    let root = Folder(size: 2, folders: {"a": small, "b": large})
+    let change = delta<Folder>(
+        folders: delta<dict<str, atomic<Folder>>>(updated: {"a": large})
+    )
+    assert eval totals(folder: [root, change]) == [
+        {"a": 1, "b": 4}, delta<dict<str, i64>>(updated: {"a": 4})
+    ]
+}
+```
+
+`folder.folders` has a child for each key, where an
+`atomic<dict<str, Folder>>` ticks as one value. The second cycle gives `"a"`
+another folder, whole, and `"b"` does not tick. Conformance planned. The
+modules `examples.instruments` and `examples.options` of
+[GEN-39g](generics-and-operators.md#rules) show a struct that holds itself by
+way of another module's.
 
 Accepted illustration and deliberate rejections, complete module, the
 structs that are ordinary value types (TYPE-12, TYPE-16a):
