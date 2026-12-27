@@ -20,6 +20,7 @@ top_level_item = use_decl | declaration | store_statement | bind_statement
                | run_statement ;
 store_statement = inject_decl | IDENTIFIER, call_suffix ;
 declaration = function_decl | struct_decl | enum_decl | operator_decl
+            | dispatch_decl
             | instantiate_decl | native_type_decl | native_function_decl
             | constant_decl | test_decl | test_context | error_codes_decl
             | interface_decl | adaptor_decl | native_adaptor_decl ;
@@ -52,10 +53,12 @@ admits one as a member name.
   `alias::name` and names nothing alone; in the brackets of a slice a
   `::` may follow a value (EXPR-35). A dotted module path creates no
   privileged access to another module.
-- **UNIT-3.** Functions, types, constants, and operators are private unless
+- **UNIT-3.** Functions, types, constants, operators, and dispatches (GEN-39)
+  are private unless
   exported, a native function and a native type among them (NATIVE-1). A
   candidate, `impl fn` or
-  `impl const fn`, is attached to its operator and is reached only through
+  `impl const fn`, is attached to its operator, or to its dispatch, and is
+  reached only through
   it: it takes no `export` of its own, and is seen wherever its operator
   is, but that one an application declares is seen in that application
   alone (UNIT-14).
@@ -200,7 +203,7 @@ admits one as a member name.
   import alias takes a prelude name. The test scope (TST-1) is in scope only
   in tests and test-only declarations. UNIT-5 governs declarations that share
   a name. An `impl fn` or `impl const fn` adds a candidate to its operator
-  (GEN-4), not a name. A member name is not a binding and may match any
+  (GEN-4) or its dispatch (GEN-39), not a name. A member name is not a binding and may match any
   name. A test's name is not one either: it may match a declaration's, and
   is unique among its module's tests (TST-2).
 - **UNIT-13.** A constant, `const name: T = expression`, names one ordinary

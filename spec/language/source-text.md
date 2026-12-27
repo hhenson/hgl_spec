@@ -131,6 +131,9 @@ endpoint delta error
   `associative`, `commutative`, `identity`, `suppress_warning`, and
   `timeout`;
   `restart`, as the name in the option of a `capture` (ERR-8);
+  `dispatch`, where a top-level item of a file or a declaration of a test
+  begins, after `export` there too, and only where a name follows the word
+  (GEN-39);
   `feed`, `subscribe`, `request`, `publish`, `channel`, and `adaptor`,
   each where a top-level item of a file begins, after `export` and,
   for `adaptor`,

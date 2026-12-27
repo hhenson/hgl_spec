@@ -138,7 +138,9 @@ Local source/native declaration matching is defined in the native chapter.
   lifted when an argument is temporal (FN-6). Otherwise it is evaluated in
   wiring, before the run. Wiring evaluates the whole of a graph function
   once, in the order written: every statement, each branch of a temporal
-  `if`, each case of a temporal `switch`, and the body of a graph function
+  `if`, each case of a temporal `switch`, each candidate of a `dispatch` that
+  a call of it can choose, its block among them (GEN-39e), and the body of a
+  graph function
   given to an operator that makes children, core's `map` among them (CTRL-2,
   CTRL-7). Where a node or a value function is given there, wiring lays out
   the node, or lifts the value function to one (FN-6, FN-17a), without
@@ -316,7 +318,8 @@ Local source/native declaration matching is defined in the native chapter.
   declaration of the module. Count a graph called by `capture` as the
   same graph called
   directly (ERR-7). Giving a function as an argument makes no call of it
-  here. A call through a function parameter does not count (FN-17).
+  here. A call through a function parameter does not count (FN-17). Nor does
+  a call of a `dispatch`, which GEN-39g judges.
 
   Such a call is *always wired* unless it is in the operand of `type`
   (TYPE-18), in an anonymous function's body, in a branch of an ordinary
