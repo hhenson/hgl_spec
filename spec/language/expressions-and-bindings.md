@@ -222,9 +222,19 @@ argument for a parameter that takes a function (SVC-3a).
   Brackets read, by an `i64` index, an element of each type whose
   elements stand in an order: a list, a tuple, a `str`, a `bytes` and a
   window. Of a dictionary they read the value it has for a key. Of an
-  `atomic` collection too, an entry or a position has the type that the
-  collection holds: of an `atomic<dict<str, Leg>>` it is a `Leg`. With a
-  `:` in them they take a slice (EXPR-35). An
+  `atomic` collection or tuple too, an entry or a position has the type
+  that it holds: of an `atomic<dict<str, Leg>>` it is a `Leg`. A field
+  differs. Read in composition, a field of an `atomic` struct is an
+  `atomic` of the type it declares: `what.lead`, declared `lead: Leg`, is
+  an `atomic<Leg>`, and a field of an `f64` is an `f64` (TYPE-9). A field
+  whose declared type is no ordinary value type (TYPE-12), since an
+  `atomic` stands in it, already has that type: `what.legs`, declared
+  `legs: dict<str, atomic<Leg>>`, is that dictionary, whose entries are
+  children. Where such a field is optional and is null in the value, the
+  read holds that null, as a connection of a `V?` does (TYPE-9): of
+  `spare: atomic<Leg>?`, `what.spare == null` is then true, and of a
+  `dict<str, atomic<Leg>>?` no child is valid. With a `:` in them, brackets
+  take a slice (EXPR-35). An
   element of a `str` is a `str` of one character, a Unicode scalar
   value, and one of a `bytes` is its octet, an `i64` from 0 to 255. A
   window's elements are those of its list, oldest first (TYPE-11).
@@ -1336,6 +1346,67 @@ tuple of two, -1 is position 1 and -2 position 0, read and assigned, and
 call that gives it none has no such entry. An empty text has no last
 character, and `"abc"[3]` fails though both are written out: the length
 of a `str` is no part of its type.
+
+Accepted illustration and deliberate rejections of a field read from an
+`atomic` struct (EXPR-7), complete module. Conformance planned:
+
+```hgl
+module examples.atomic_fields
+
+struct Leg { id: str }
+
+struct Held {
+    lead: Leg
+    legs: dict<str, atomic<Leg>> = []
+    row: list<atomic<Leg>> = []
+    book: atomic<dict<str, Leg>> = []
+    spare: atomic<Leg>? = null
+}
+
+fn whole(leg: atomic<Leg>) -> str => leg.id
+
+fn by_field(leg: Leg) -> str => leg.id
+
+fn lead(what: atomic<Held>) -> str => whole(what.lead)
+
+fn names(what: atomic<Held>) -> dict<str, str> =>
+    map(fn(leg: atomic<Leg>) => whole(leg), what.legs)
+
+fn second(what: atomic<Held>) -> str => whole(what.row[1])
+
+fn unspared(what: atomic<Held>) -> bool => what.spare == null
+
+fn lead_by_field(what: atomic<Held>) -> str {
+    # expect-error(type, "type.mismatch")
+    return by_field(what.lead)
+}
+
+fn entry(what: atomic<Held>) -> str {
+    # expect-error(type, "type.mismatch")
+    return whole(what.book["x"])
+}
+
+test atomic_fields {
+    let a = Leg(id: "a")
+    let b = Leg(id: "b")
+    let one = Held(lead: a, legs: {"x": a, "y": b})
+    let two = Held(lead: b, legs: {"x": a}, row: [a, b], spare: a)
+    assert eval lead(what: [one, one, two]) == ["a", "a", "b"]
+    assert eval names(what: [one, one, two]) == [
+        {"x": "a", "y": "b"}, {"x": "a", "y": "b"},
+        delta<dict<str, str>>(updated: {"x": "a"}, removed: ["y"])
+    ]
+    assert eval second(what: [one, one, two]) == [_, _, "b"]
+    assert eval unspared(what: [one, two]) == [true, false]
+}
+```
+
+`what.lead` is an `atomic<Leg>`, which `by_field` does not take, and an
+entry of `what.book` is a `Leg`, which `whole` does not take. `what.legs`
+is published whole each time `what` ticks, so each entry ticks again and
+the one it leaves out is removed (TIME-7). `what.row` has no position 1 at
+first. That is no failure: the read is not valid until the list has it
+(GEN-21a, condition 5).
 
 Accepted syntax fragments, with suitable ordinary expressions `a`, `b`, `c`,
 and `d`; use-site admission is checked separately:
