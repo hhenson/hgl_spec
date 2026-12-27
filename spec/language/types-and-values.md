@@ -101,12 +101,15 @@ and the `...` of a `value_tuple_member` stand for.
 
   Two values are one member of a set, or one key of a dictionary, where
   they are of one type, two structs of one struct, and are the same in
-  every field, element and position at every depth. A `compare_` or an
-  `eq_` that a program gives its struct decides what `==` says of the two
-  (core's OPS-12), and not this.
+  every field, element and position at every depth. A set or a dictionary
+  among those is the same where its own keys are (TYPE-25) and, of a
+  dictionary, the entries too. A `compare_` or an `eq_` that a program
+  gives its struct decides what `==` says of the two (core's OPS-12), and
+  not this.
 
-  A key's type may be an abstract struct, or have one in it, and the
-  struct that a value is then says whether it holds an `f64`. A
+  A key may go by the whole of an abstract struct: one that is written
+  without its parts, as the key's type or in it. The struct that a value
+  is then says whether it holds an `f64`. A
   `set<Instrument>` is accepted, and an `Option` with the field
   `strike: f64`, which inherits from `Instrument`, fails where it is given
   as a member or to find one (`key.unstable`), whatever its strike. Where
@@ -391,7 +394,9 @@ and the `...` of a `value_tuple_member` stand for.
      generic struct or service that uses its parameter as no key of a set
      or a dictionary, at any depth, is one with the braces and without. The
      clients of a `subscribe` share a stream by the parts that its
-     declaration writes, and by none that a generic argument brings.
+     declaration writes, and by none that a generic argument brings: the
+     `keys` of a `subscribe seen<K>(key: atomic<K>)` are a set of the
+     struct alone, whatever K came with.
 - **TYPE-2.** Temporal scalar domains are: Gregorian `date` (years 1–9999),
   microsecond `time`, UTC-instant `datetime`, elapsed `duration`, local
   `civil_datetime`, named `timezone`, resolved `zoned_datetime`, and

@@ -5347,6 +5347,10 @@ other opens what follows the `requires`: the body, in
      `member.unknown` and the `key.unstable` of a part, that part.
   3. What the declaration's `requires` says of the parameter is judged
      where it is declared (D1).
+  4. A key's type that the body writes out is no entry here. Of an `x: T`
+     given to a `set<Instrument>`, the instance does not ask by its type
+     whether it holds an `f64`: one that does fails as the program runs
+     (TYPE-1).
 
   Accepted fragment, bounded, with the structs of `examples.key_parts`
   ([TYPE-25](types-and-values.md#agreed-value-rules)). Conformance

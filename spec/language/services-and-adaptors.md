@@ -676,10 +676,11 @@ through the channel bound at that path (SVC-12). Conformance planned.
   2. A key's value type is one that a set is written with: an ordinary
      value type (TYPE-12), with no `?` (TYPE-14), that holds no `f64` at
      any depth (TYPE-1). An adaptor reads the keys of a `subscribe` as
-     a set of it (SVC-9). Of an abstract struct in it the value that a
-     client gives is asked this: a client that gives a struct with an
-     `f64` fails, or rejects where its argument has that struct's type
-     (TYPE-1). A key may be written with its parts,
+     a set of it (SVC-9). Of an abstract struct in it that is
+     written without its parts, the value that a client gives is asked
+     this: a client that gives a struct with an `f64` fails, or rejects
+     where its argument has that struct's type (TYPE-1). A key may be
+     written with its parts,
      `atomic<Pair> with key {.a}`: its value type is then
      `Pair with key {.a}`, and no other field of the `Pair` is asked this
      (TYPE-25). The parts say which clients share a stream. They are no
