@@ -540,6 +540,13 @@ other opens what follows the `requires`: the body, in
      `([], [1])` is not whole, and parts of two arguments do not
      combine: `same(([], [1]), ([2.5], []))` rejects at each `[]`
      (`sequence.context_type`, EXPR-9), and the writer types one.
+     For a parameter `change: delta<T>`, a type that is its own delta
+     (TYPE-16) does not say what T is: an `f64` is the delta of an `f64`
+     and of a window of them (TYPE-11). So for `moved<T>(change: delta<T>)`
+     and an `f64` named `price`, `moved(price)` rejects at the argument
+     (`type.mismatch`), and `moved<f64>(price)` is accepted, as is a call
+     in which another argument decides T. A `delta<set<i64>>` decides it:
+     T is `set<i64>`.
   5. An argument that does not fit rejects a function's call
      (`type.mismatch`). At an operator's call, the
      [candidate](#terms) is not [admitted](#terms), and the call rejects

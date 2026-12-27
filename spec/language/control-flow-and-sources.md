@@ -117,6 +117,16 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   `switch.unmatched`, in composition as in a value function or a hook.
   Coverage of an enum, or of a `bool` by `true` and `false`, can establish
   exhaustiveness; partial coverage is admitted.
+  `case` and `default` can name values too (LEX-10), so what follows a
+  `return` on its line can read in two ways where a label stands there.
+  Where it reads as a value and then a label, the `return` takes the
+  value: `return case default:` returns the value named `case` and begins
+  the default, and `return case case -1:` returns it and begins the label
+  of -1. Where it reads as a label alone, as in `return case 2:` and
+  `return default:`, the `return` has no value. A line break after
+  `return` ends it (LEX-5), and in parentheses a name is always a value,
+  `return (case)`. A label on a line of its own leaves no such question,
+  and a formatter puts it there.
 - **CTRL-7.** A composition loop is unrolled where the graph is built
   (CTRL-15). Over an ordinary value it receives values; over a
   connection of a fixed-size list, child connections; over a struct, the
@@ -1122,6 +1132,60 @@ so a path reaches the end. `open_end` rejects though `wide` is fixed
 where the graph is built: its path is judged as a value function's is,
 and with `wide` false it has no value. `no_value` rejects: a value
 function that declares a result returns a value. Conformance planned.
+
+Accepted illustration, complete module, a `return` before a label on one
+line, where `case` and `default` name constants as well (CTRL-6):
+
+```hgl
+module examples.return_labels
+
+const case: i64 = 7
+
+const default: i64 = 3
+
+const fn named(x: i64) -> i64 {
+    switch x { case 1: return case default: return 0 }
+}
+
+const fn negative(x: i64) -> i64 {
+    switch x { case 1: return case case -1: return 5 default: return 0 }
+}
+
+const fn grouped(x: i64) -> i64 {
+    switch x { case 1: return (case) case default: return 5 default: return 0 }
+}
+
+fn silent(x: i64) -> i64 {
+    when {
+        switch x { case 1: return case 2: return 5 default: return 0 }
+    }
+}
+
+fn broken(x: i64) -> i64 {
+    when {
+        switch x {
+            case 1: return
+            case default: return 5
+            default: return 0
+        }
+    }
+}
+
+test return_labels {
+    assert named(1) == 7
+    assert named(3) == 0
+    assert negative(1) == 7
+    assert negative(-1) == 5
+    assert grouped(1) == 7
+    assert grouped(3) == 5
+    assert eval silent(x: [1, 2, 9]) == [_, 5, 0]
+    assert eval broken(x: [1, 3, 9]) == [_, 5, 0]
+}
+```
+
+In `named` the `default` after `return case` begins the default, so a 3
+takes it. In `broken` the line break ends the first `return`, and
+`case default:` is the label of 3. Conformance planned.
 
 Accepted illustration, complete module, loops whose bodies assign to
 what they iterate (CTRL-17):
