@@ -199,7 +199,9 @@ argument for a parameter that takes a function (SVC-3a).
   field's default: `const fn deep() -> i64 => wrap([wrap([wrap([1])])])`,
   nested far enough, at `deep`.
 - **EXPR-6.** In value/runtime contexts, Boolean connectives short-circuit left
-  to right, a link and a chain alike (EXPR-20). The operands of `&&`, `||`, and `!` are bools.
+  to right, a link and a chain alike. A link that carries a configuration
+  does not: it evaluates both its operands (EXPR-20). The operands of
+  `&&`, `||`, and `!` are bools.
   A valid or tag guard must precede the protected payload read; a nullable
   one is read as ERR-12 says.
   Composition forms describe dependencies and select core identities; they do
@@ -398,7 +400,8 @@ argument for a parameter that takes a function (SVC-3a).
   argument does (GEN-8): the candidate's generic value parameter of that
   name, or else its parameter of that name. Configuration changes neither
   precedence nor associativity and creates no ambient policy. A link of `&&`
-  or `||` that has one joins no chain, though (EXPR-20). A named-entry
+  or `||` that has one joins no chain, though, and evaluates both its
+  operands (EXPR-20). A named-entry
   brace in this position is configuration. Parentheses put a keyed literal
   in the right operand, as in `p == ({x: 3})` when the operand type is known.
   `{}` there is
@@ -440,8 +443,9 @@ argument for a parameter that takes a function (SVC-3a).
   requested type, the call rejects (GEN-5, ERR-15).
 - **EXPR-13.** Evaluate a configured binary expression in written order:
   left operand, configuration entries in their written order, then right
-  operand, each once. Unary configuration precedes its operand. Preserve
-  EXPR-6's short-circuiting and reject unsupported configuration under EXPR-10.
+  operand, each once. That holds of `&&` and `||` too, which skip no
+  operand where they carry a configuration (EXPR-20). Unary configuration
+  precedes its operand. Reject unsupported configuration under EXPR-10.
   An escaping error prevents later evaluation steps; an ordinary Err value
   follows its result contract. Lowering must preserve this order. A named call
   instead follows EXPR-2's written argument order, the entries of its
@@ -702,9 +706,17 @@ argument for a parameter that takes a function (SVC-3a).
   where they join three or more: `a && b && c &&{x: true} d` is
   `and_{x: true}` of `all_(a, b, c)` and `d`, and
   `a &&{x: true} b && c && d` is `all_` of `and_{x: true}(a, b)`, `c` and
-  `d`. The same holds of `||` with `any_`. Written as a symbol, a link or a chain
-  short-circuits where EXPR-6 says, unlike a call by name, which
-  evaluates every argument (EXPR-2): `and_(a, b)` evaluates both. The core
+  `d`. The same holds of `||` with `any_`. Written as a symbol without a
+  configuration, a link or a chain short-circuits where EXPR-6 says,
+  unlike a call by name, which evaluates every argument (EXPR-2):
+  `and_(a, b)` evaluates both. A link that carries a configuration
+  evaluates both too, in value code as in a graph, in the order of
+  EXPR-13: only the candidate says what its options make of the left
+  operand. So such a link guards nothing, and neither does a call by
+  name. What its left operand tests is not proved in its right one, and
+  what either tests is proved neither where the link is true nor where it
+  is false (ERR-3, ERR-12, EXPR-34, TIME-4). A guard is written with a
+  plain `&&` or `||`, or with an `if`. The core
   [scalar operator contract](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md)
   owns the default candidates of the five identities.
 
@@ -740,6 +752,52 @@ argument for a parameter that takes a function (SVC-3a).
   gives `true`. The third value of each trace shows the grouping from the
   left. Grouped from the right, `a &&{flip: true} (b && c)` and its like,
   each would be the other `bool`.
+
+  Accepted illustration and deliberate rejections, complete module, such a
+  link in value code. Conformance planned:
+
+  ```hgl
+  module examples.configured_values
+
+  impl const fn and_{flip: bool}(lhs: bool, rhs: bool) -> bool {
+      if flip { return !(lhs && rhs) }
+      return lhs && rhs
+  }
+
+  const fn linked(a: bool, d: i64) -> bool => a &&{flip: true} (10 // d > 1)
+
+  const fn guarded(a: bool, d: i64) -> bool => d != 0 && (a &&{flip: true} (10 // d > 1))
+
+  const fn above(r: result<i64, error>) -> bool => is_ok(r) && r.value > 1
+
+  const fn unproved(r: result<i64, error>) -> bool {
+      # expect-error(type, "result.required_variant")
+      return is_ok(r) &&{flip: true} r.value > 1
+  }
+
+  const fn unproved_after(r: result<i64, error>, wanted: bool) -> i64 {
+      if is_ok(r) &&{flip: false} wanted {
+          # expect-error(type, "result.required_variant")
+          return r.value
+      }
+      return 0
+  }
+
+  test configured_values {
+      assert linked(true, 5) == false
+      assert linked(false, 5)
+      assert raises("numeric.division_by_zero") { linked(false, 0) }
+      assert guarded(true, 0) == false
+      assert guarded(false, 5)
+      assert above(ok(2))
+  }
+  ```
+
+  `linked(false, 5)` is true, where a plain `&&` would give false without
+  reading its right operand. So `linked(false, 0)` divides, and fails. In
+  `guarded` the plain `&&` skips the whole link where `d` is 0. In
+  `unproved` the right operand is read whatever `is_ok(r)` gives, and in
+  `unproved_after` the checker follows no option's value, `false` here.
 - **EXPR-21.** `x in c` is whether `c` holds `x`, a `bool`. It is the
   call `in_(x, c)` of a core identity, as a symbol is the call of its
   own, and its candidate is selected as any call's is (GEN-5). It stands

@@ -219,6 +219,8 @@ chapter.
   requires `out` and `a`, and no other input. A selector sets subscription or admission
   when it stands alone in the header or appears as a top-level conjunct.
   Selectors under negation or disjunction leave the default in place.
+  An operand of an `&&` that carries a configuration is no conjunct
+  (EXPR-20), so a selector there leaves it in place too.
   A `when` nested in another block is rejected.
 - **TIME-4.** Aggregate subscriptions cover every handler. Node-wide validity
   includes only requirements common to executable handlers; other guards stay
