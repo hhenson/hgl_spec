@@ -11251,29 +11251,34 @@ other opens what follows the `requires`: the body, in
   is accepted: a `Share` takes the block, which calls nothing, so no round
   leads through it.
 
-  Deliberate rejection, bounded fragment, with the declarations of
-  `examples.dispatch_parts` ([GEN-39g](#rules)), but this candidate for an
-  `Option` in place of its own. Conformance planned:
+  Deliberate rejection, bounded fragment, a named test in the module
+  `examples.dispatch_parts` ([GEN-39g](#rules)). Conformance planned:
 
   ```hgl
-  # expect-error(operator, "dispatch.recursive")
-  fn leg_worth(leg: Instrument, spot: f64) -> f64 => worth(leg, spot)
-
-  impl fn worth(what: Option, spot: f64) -> f64 => leg_worth(not_null(what.on), spot) - what.strike
+  test by_helper {
+      struct Future : Instrument { on: Instrument? = null }
+      # expect-error(operator, "dispatch.recursive")
+      fn leg_worth(leg: Instrument, spot: f64) -> f64 => worth(leg, spot)
+      impl fn worth(what: Future, spot: f64) -> f64 => leg_worth(not_null(what.on), spot)
+      assert eval book(what: [Future(id: "e", on: Share(id: "a"))], spot: [5.0]) == [5.0]
+  }
   ```
 
   The call of `worth` in `leg_worth` is on a round and stands in no
-  candidate: somebody could give `leg_worth` the option itself.
+  candidate: somebody could give `leg_worth` the future itself.
 
-  Deliberate rejection, bounded fragment, with the structs of
+  Deliberate rejection, bounded fragment, a named test in the module
   `examples.dispatch_covered` ([GEN-39d](#rules)), whose one instrument is a
   `Share`. Conformance planned:
 
   ```hgl
-  # expect-error(operator, "dispatch.recursive")
-  dispatch named(what: Instrument) -> str => named(what)
-
-  impl fn named(what: Share) -> str => what.id
+  test by_block {
+      # expect-error(operator, "dispatch.recursive")
+      dispatch named(what: Instrument) -> str => named(what)
+      impl fn named(what: Share) -> str => what.id
+      fn shown(what: Instrument) -> str => named(what)
+      assert eval shown(what: [Share(id: "a")]) == ["a"]
+  }
   ```
 
   Each struct of the program has a candidate, and the block is on a round
@@ -11387,8 +11392,7 @@ other opens what follows the `requires`: the body, in
   inside a type, as in `atomic<Flat>` and `atomic<Shape>`. Two parents of
   which neither inherits from the other stay equal. R5 goes first, so a
   candidate for the struct itself still wins. A call that another
-  parameter, or R8, would decide if the two parents were equal can change
-  too.
+  parameter would decide if the two parents were equal can change too.
 
   Proposed illustration, complete module:
 
