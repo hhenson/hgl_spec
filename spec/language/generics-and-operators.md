@@ -10999,8 +10999,8 @@ other opens what follows the `requires`: the body, in
      call of a dispatch can choose (GEN-39c, condition 7), and in each
      branch that is checked, that of an ordinary `if` too which wiring would
      leave out. A branch that CTRL-16 does not compose is not checked.
-     The report is at the name of that function, or of the adaptor in its
-     `bind`.
+     The report is at the name of that function or dispatch, or of the
+     adaptor in its `bind`.
   6. So a library can leave the candidates to an application, and still run
      the tests that do not call the dispatch.
   7. A struct that a named test declares is one of that test's programs
@@ -11586,7 +11586,7 @@ other opens what follows the `requires`: the body, in
   | `dispatch.selector` | GEN-39a, condition 1; the selector's name, or the dispatch's where it has no parameter |
   | `impl.default` | GEN-39b, condition 3; the candidate parameter's name |
   | `impl.role` | GEN-39b, condition 5; the candidate's name |
-  | `impl.missing` | GEN-39d, condition 2; the name of the function that the run statement, the `eval` or the `run` takes, or of the adaptor in its `bind` |
+  | `impl.missing` | GEN-39d, condition 2; the name of the function or the dispatch that the run statement, the `eval` or the `run` takes, or of the adaptor in its `bind` |
   | `dispatch.recursive` | GEN-39g, condition 3; the call's name |
   | `impl.unmatched` | GEN-39f, condition 2 |
   | `graph.instance_limit` | GEN-39g, condition 6; the call that passes the bound, as the graph is built |

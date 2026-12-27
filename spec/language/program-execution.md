@@ -15,22 +15,24 @@ run_target = ( IDENTIFIER | qualified_name ), [ generic_arguments ],
 `eval_expression` is in [tests and eval](tests-and-eval.md),
 `operator_configuration` and `call_suffix` in
 [expressions](expressions-and-bindings.md), and `generic_arguments` in
-[generics](generics-and-operators.md). The target is a call of a function
-(RUN-1, TST-5), and the configuration, where one is written, the run's
-(RUN-6). A run statement stands among the own statements of a test or of
-an application and in no function body (RUN-3); as an expression,
+[generics](generics-and-operators.md). The target is a call of an entry in
+an application (RUN-1), and of what TST-5 names in a test, and the
+configuration, where one is written, the run's (RUN-6). A run statement
+stands among the own statements of a test or of an application and in no
+function body (RUN-3); as an expression,
 `run_expression` is written among an integration test's own statements and
 nowhere else (TST-17).
 
 ## Rules
 
 - **RUN-1.** A module describes computations. An entry is a temporal function
-  with no temporal parameters. An application (UNIT-14) runs one: its run
-  statement is `run call` or `eval call`, where the call is of an entry,
-  written as any call is and giving the entry's const arguments. The
-  statement gives no configuration: the run's is supplied to it (RUN-6).
-  The run records the deltas of the entry's result, if any, as its output.
-  Core's
+  with no temporal parameters. A dispatch and a mesh each have one
+  (GEN-39a, MESH-1), so neither is an entry. An application (UNIT-14) runs
+  an entry: its run statement is `run call` or `eval call`, where the call
+  is of an entry, written as any call is and giving the entry's const
+  arguments. The statement gives no configuration: the run's is supplied
+  to it (RUN-6). The run records the deltas of the entry's result, if any,
+  as its output. Core's
   [execution contract](https://github.com/hhenson/hgl_core/blob/main/spec/execution.md)
   gives its type and what it holds (CRUN-8); in a test it is a trace
   (TST-16).
@@ -206,8 +208,9 @@ statement; and the two store statements in a module
 (`application.statement`). Conformance planned.
 
 Deliberate rejections: `run heartbeat(every: 1)`, an entry given an `i64`
-for a `duration`; `run scaled(price: [1.0])`, a call of a function with a
-temporal input, which is no entry (`run.entry`); `RunConfig(length: 3s)`,
+for a `duration`; `run scaled(price: [1.0])` as an application's run
+statement, a call of a function with a temporal input, which is no entry
+(`run.entry`); `RunConfig(length: 3s)`,
 a call of a capability's type, which no call constructs
 (`call.not_callable`); `inject run_config{until: 3s}`, an entry that names
 no field (`argument.unknown`); `eval{length: 3s} heartbeat()` as an
