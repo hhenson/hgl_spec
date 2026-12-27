@@ -2086,10 +2086,9 @@ other opens what follows the `requires`: the body, in
   connection it is given, and so is invoked only while that list is all
   valid (FN-12).
 
-  A connection of a `Round` given for a `Shape` differs, since no value is
-  only a `Shape`: the node reads it as the `Round` it is. `all_valid` and a
-  read of it whole ask `radius` too, a field that the body cannot name
-  (TIME-9a).
+  So it is with a connection of a `Round` given for a `Shape`: a node has
+  the fields of `Shape` alone, and a graph and a lifted function have the
+  `Round` (TIME-9a).
 
   For a conversion to `str`, a candidate whose operand parameter resolves
   to `delta<V?>` or `delta<atomic<W?>>` is eligible only if the operand
@@ -3993,7 +3992,7 @@ other opens what follows the `requires`: the body, in
   | I9 | The delta of a type that names a type parameter (TYPE-16), and each use the body makes of it | `delta.unsupported_shape`; for the window's read, `payload.unguarded`; for a use, the code the body written out would have | GEN-7m |
   | I10 | An application of a generic struct in which an argument is an [expansion](#terms) of a type pack (GEN-10) | `generic.argument_count` | GEN-7n |
   | I11 | A type parameter that the instance binds to `signal`, with `?` or without (TYPE-12, TYPE-14) | `signal.position` | GEN-7o |
-  | I12 | The admission of a value required of an input that the declaration cannot ask `all_valid` of (TIME-1, TIME-9, ERR-14) | `payload.unguarded` | GEN-7q |
+  | I12 | The admission of a value required of an input that the declaration cannot ask `all_valid` of (TIME-1, TIME-9, ERR-14), and that there is one (TIME-9a) | `payload.unguarded`; `type.mismatch` where there is none | GEN-7q |
   | I13 | What the `requires` of a function the body calls, or of a struct it applies, asks of an operator (GEN-16) | `requires.unmet` | GEN-7r |
 
   GEN-7a. **The body where it is declared (D1).** Where it is declared a
@@ -5170,8 +5169,10 @@ other opens what follows the `requires`: the body, in
      `requires S is Shape` (GEN-3e) or `requires S == Quote`, the body
      can write `all_valid(a)`. D1 judges its guard where it is
      declared, as in a declaration that has no generic parameter, and
-     I12 judges nothing. Under a membership the read must be admitted
-     for every listed type, as a conversion must (D4): with
+     I12 judges one thing: an instance whose type gives the endpoint no
+     value, a `Shape`, rejects (`type.mismatch`, TIME-9a). Under a
+     membership the read must be admitted for every listed type, as a
+     conversion must (D4): with
      `requires S in {Quote, dict<str, i64>}` a whole read of `a` needs
      `all_valid(a)`, though `valid(a)` would admit that of the
      dictionary (TIME-1).
@@ -10720,9 +10721,9 @@ other opens what follows the `requires`: the body, in
   least one parameter, and the first is its *selector*.
 
   1. The selector's type is `atomic<S>`, for an abstract struct S: a whole
-     value carries the struct that it is, and a connection of S itself,
-     whose fields tick by themselves, cannot be taken as one of a struct
-     that inherits from S, as a candidate would need. Any other type rejects
+     value carries the struct that it is, and a connection of S itself
+     leaves nothing to choose while the program runs, since its struct is
+     settled where the graph is built (TIME-9a). Any other type rejects
      at the selector's name (`dispatch.selector`). For S itself the message
      advises `atomic<S>`. What is to be chosen by any other, the `atomic` of
      a concrete struct, an `atomic<S?>`, an `i64`, a type parameter or a

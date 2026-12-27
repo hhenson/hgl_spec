@@ -4,7 +4,8 @@ Status: agreed expression/binding baseline. EXPR-16, a range, and EXPR-17,
 a list made by a loop, are agreed. EXPR-18, a compound assignment, is
 agreed. EXPR-19, a symbol as the call of its identity, and EXPR-20, the
 Boolean forms and their chains, are agreed. EXPR-21, `x in c`, is agreed.
-EXPR-34, `x is S`, is agreed. EXPR-35, a slice, `x[a:b:c]`, is agreed.
+EXPR-34, `x is S` and `x as S`, is agreed. EXPR-35, a slice, `x[a:b:c]`,
+is agreed.
 EXPR-33, a set and a dictionary written with connections as the calls of
 `make_set_` and `make_dict_`, is agreed.
 EXPR-22, the code of a set's duplicate member, is proposed. EXPR-23,
@@ -29,7 +30,7 @@ equality_expr = comparison_expr,
 comparison_expr = additive_expr,
                   { ( "<" | "<=" | ">" | ">=" | "<=>" | "in" ),
                     [ operator_configuration ], additive_expr
-                  | "is", type } ;
+                  | ( "is" | "as" ), type } ;
 additive_expr = multiplicative_expr,
                 { ( "+" | "-" ), [ operator_configuration ], multiplicative_expr } ;
 multiplicative_expr = unary_expr,
@@ -754,7 +755,8 @@ argument for a parameter that takes a function (SVC-3a).
   value of the type S, or of a struct that inherits from it. `T is S`
   asks the same of a type, which is a type parameter, a struct's name
   with its generic arguments, or a pack's member, `Ps[k]` (GEN-17). Each
-  is a `bool`.
+  is a `bool`. The cast `x as S` gives an `S?`: the value of `x` where
+  `x is S` holds, and else `null`.
 
   Accepted illustration and deliberate rejections, complete module:
 
@@ -780,6 +782,11 @@ argument for a parameter that takes a function (SVC-3a).
   const fn radius(shape: Shape) -> f64 {
       if !(shape is Round) { return 0.0 }
       return shape.radius
+  }
+
+  const fn cast_radius(shape: Shape) -> f64 {
+      let round = shape as Round
+      return if round == null { 0.0 } else { round.radius }
   }
 
   const fn sides(shape: Shape) -> i64 {
@@ -809,6 +816,8 @@ argument for a parameter that takes a function (SVC-3a).
 
   fn rounds(shape: atomic<Shape>) -> bool => shape is Round
 
+  fn round_or_null(shape: atomic<Shape>) -> atomic<Round?> => shape as Round
+
   fn radii(shape: atomic<Shape>) -> f64 {
       when {
           if shape is Round { return shape.radius }
@@ -820,19 +829,21 @@ argument for a parameter that takes a function (SVC-3a).
       return n is Shape
   }
 
+  const fn no_round(square: Square) -> Round? {
+      # expect-error(type, "type.mismatch")
+      return square as Round
+  }
+
   const fn unproved(shape: Shape) -> f64 {
       if shape is Flat { return 0.0 }
       # expect-error(name, "member.unknown")
       return shape.radius
   }
 
-  fn entry_radius(shapes: list<Shape, 2>) -> f64 {
+  fn round_first(shapes: list<Shape, 2>) -> bool {
       when all_valid(shapes[0]) {
-          let entry = shapes[0]
-          if entry is Round {
-              # expect-error(name, "member.unknown")
-              return entry.radius
-          }
+          # expect-error(type, "type.mismatch")
+          return shapes[0] is Round
       }
   }
 
@@ -845,6 +856,8 @@ argument for a parameter that takes a function (SVC-3a).
       assert large(round)
       assert !large(null)
       assert radius(square) == 0.0
+      assert cast_radius(round) == 2.0
+      assert cast_radius(square) == 0.0
       assert sides(square) == 5
       assert sides(round) == 0
       assert only<Round>(round) != null
@@ -854,6 +867,7 @@ argument for a parameter that takes a function (SVC-3a).
       assert shown(round) == "a"
       assert shown(7) == ""
       assert eval rounds(shape: [round, square]) == [true, false]
+      assert eval round_or_null(shape: [round, square]) == [round, null]
       assert eval radii(shape: [square, round]) == [_, 2.0]
   }
   ```
@@ -870,10 +884,10 @@ argument for a parameter that takes a function (SVC-3a).
   `shown` is still accepted, and `shown(square)` rejects at that call
   (`requires.unmet`). `rounds`, a graph, gives a connection of `bool`;
   `radii`, a node, reads the radius of each round. No `i64` is a
-  `Shape`, so `counted` rejects. In `unproved` a `Shape` that is no `Flat`
-  may still be no `Round`. In `entry_radius` the `let` holds a child of
-  an input, so the test proves no `Round` (condition 5); with
-  `let entry: Shape = shapes[0]` it does.
+  `Shape`, so `counted` rejects, and no `Square` a `Round`, so `no_round`
+  does. In `unproved` a `Shape` that is no `Flat` may still be no `Round`.
+  In `round_first` a node has a plain `Shape`, which is no `Round` there
+  (TIME-9a).
 
   1. **Of a value.** The test holds where `x` holds a value and the type
      of that value is S or inherits from S, as GEN-3e has it of types. A
@@ -909,18 +923,9 @@ argument for a parameter that takes a function (SVC-3a).
      Whatever S is, a test that holds proves a nullable binding not
      null, where a null test proves that (ERR-12), and that proof is
      followed on its own.
-  5. It proves no struct of these.
-
-     - A binding whose type is a type parameter. Under
-       `requires T is Shape`, `let shape: Shape = x` gives one whose
-       test does
-     - An endpoint of a type with children (TIME-9): an input, `out`, a
-       child of either, or a `let` that holds one (ERR-14). Its children
-       are those its declared type gives it. `let held: Shape = shape`
-       reads it whole
-     - A connection in composition, where the test is an ordinary lifted
-       call (FN-6) and gives a connection of `bool`
-
+  5. It proves no struct of a binding whose type is a type parameter.
+     Under `requires T is Shape`, `let shape: Shape = x` gives one whose
+     test does.
   6. **Of a type.** Where the left side names a type, the test is
      GEN-3e's `T is S`, and a compile-time `bool`. An `if` on it
      composes the branch it selects, and that branch alone is checked,
@@ -931,6 +936,19 @@ argument for a parameter that takes a function (SVC-3a).
      name a generic parameter. The test is the language's own: it names
      no identity, takes no option, and a program adds no candidate for
      it. It has no negated form: `!(x is S)`.
+  8. **In a graph** a connection whose type is a struct, with no `atomic`
+     and no `?`, has its struct where the graph is built (TIME-9a). Its
+     test is an ordinary `bool`, so an `if` on it composes one branch
+     (CTRL-1), and proves as condition 4 has it. The test of any other
+     connection is a lifted call (FN-6): it gives a connection of `bool`
+     and proves nothing.
+  9. **The cast** is admitted, and rejects, where the test is and does.
+
+     | `x` | `x as S` |
+     | --- | --- |
+     | A value, in a value function or a hook | An `S?` |
+     | A connection whose struct the graph has (condition 8) | The connection itself, as an `S?`, or an ordinary `null`. So a null test of a `let` that holds it is an ordinary `bool`, and proves an S (ERR-12) |
+     | Any other connection | A connection of `atomic<S?>`: at each tick the value where it is an S, and else null |
 
   Conformance planned.
 - **EXPR-35.** `x[a:b:c]` is a slice of `x`: the elements from position
