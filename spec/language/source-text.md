@@ -131,9 +131,9 @@ endpoint delta error
   `associative`, `commutative`, `identity`, `suppress_warning`, and
   `timeout`;
   `restart`, as the name in the option of a `capture` (ERR-8);
-  `with` and `key`, together and before a `{`, after a type that is a
-  set's element, a dictionary's key, a generic argument or the key of a
-  `subscribe` (TYPE-25) or, proposed, of a `mesh` (GEN-40);
+  `with` and `key`, together and before a `{`, after a type that stands in
+  a key (TYPE-25, condition 9), of a `mesh` too, proposed (GEN-40), or in
+  a generic argument;
   `dispatch`, where a top-level item of a file or a declaration of a test
   begins, after `export` there too, and only where a name follows the word
   (GEN-39);

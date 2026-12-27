@@ -44,11 +44,17 @@ value_tuple_member = value_type | "...", value_type ;
 list_type = "list", "<", type, [ ",", size_expression ], ">" ;
 value_list_type = "list", "<", value_type, [ ",", size_expression ], ">" ;
 size_expression = additive_expr | "unbounded" ;
-set_type = "set", "<", value_type, [ key_parts ], ">" ;
-dict_type = "dict", "<", value_type, [ key_parts ], ",", type, ">" ;
-value_dict_type = "dict", "<", value_type, [ key_parts ], ",", value_type, ">" ;
+set_type = "set", "<", key_type, ">" ;
+dict_type = "dict", "<", key_type, ",", type, ">" ;
+value_dict_type = "dict", "<", key_type, ",", value_type, ">" ;
+key_type = value_type, [ key_parts ] | key_holder, [ "?" ] ;
+key_holder = "tuple", "<", key_position, { ",", key_position }, ">"
+           | "list", "<", key_type, [ ",", size_expression ], ">"
+           | "dict", "<", key_type, ",", key_type, ">"
+           | "result", "<", key_type, ",", key_type, ">" ;
+key_position = key_type | "...", value_type ;
 key_parts = "with", "key", "{", key_part, { ",", key_part }, [ "," ], "}" ;
-key_part = "type" | ".", member_name ;
+key_part = "type" | ".", member_name, { ".", member_name } ;
 rolling_window_type = "rolling_window", "<", value_type, ",", const_expression,
                       [ ",", const_expression ], ">" ;
 endpoint_type = "endpoint", "<", type, ">" ;
@@ -68,13 +74,13 @@ enum_member = member_name, [ "=", const_expression ] ;
 Semantic field rules distinguish a typed introduction from an inherited-default
 override. The productions admit `?` on a set's element and a dictionary's key,
 which TYPE-14 rejects, and a type that holds an `f64` there, which TYPE-1
-rejects. TYPE-25 says what `key_parts` are. Where a production gives
-`value_type`, any `type` is admitted as syntax, and one that is no
-ordinary value type is a type rejection (TYPE-12, TYPE-14). TYPE-16 says
-what a `delta_type` is, and GEN-3 what a `strip_null_type` is.
-`type_expansion` is the
-[generic chapter](generics-and-operators.md)'s, and GEN-10 says what it
-and the `...` of a `value_tuple_member` stand for.
+rejects. TYPE-25 says what `key_parts` are, and a `key_holder` with none in
+it is a `value_type`. Where a production gives `value_type`, any `type` is
+admitted as syntax, and one that is no ordinary value type is a type
+rejection (TYPE-12, TYPE-14). TYPE-16 says what a `delta_type` is, and GEN-3
+what a `strip_null_type` is. `type_expansion` is the
+[generic chapter](generics-and-operators.md)'s, and GEN-10 says what it and
+the `...` of a `value_tuple_member` stand for.
 
 ## Agreed value rules
 
@@ -103,25 +109,28 @@ and the `...` of a `value_tuple_member` stand for.
   they are of one type, two structs of one struct, and are the same in
   every field, element and position at every depth. A set or a dictionary
   among those is the same where its own keys are (TYPE-25) and, of a
-  dictionary, the entries too. A `compare_` or an `eq_` that a program
+  dictionary, the entries too. A struct that is written with the parts of
+  its key is the same where they are. A `compare_` or an `eq_` that a program
   gives its struct decides what `==` says of the two (core's OPS-12), and
   not this.
 
-  A key may go by the whole of an abstract struct: one that is written
-  without its parts, as the key's type or in it. The struct that a value
-  is then says whether it holds an `f64`. A
-  `set<Instrument>` is accepted, and an `Option` with the field
-  `strike: f64`, which inherits from `Instrument`, fails where it is given
-  as a member or to find one (`key.unstable`), whatever its strike. Where
-  the type of what is given says so already, it rejects there, with the
-  same code: an `Option` as an entry of a set or a dictionary written out,
-  as an index, or as what a client gives a `subscribe` (SVC-42). A place
-  that writes the type of such a key is warned of, once, where the program
-  knows a struct that inherits from the abstract one and holds an `f64`
-  (GEN-39f), in whichever module (`key.unstable_struct`). Each of the
-  three reports names the struct and its field, `Option.strike`. Where the
-  key is the abstract struct itself, it suggests to write the parts that
-  the key goes by, `Instrument with key {.id}` (TYPE-25).
+  A key may go by the whole of an abstract struct, as its type or in it,
+  where no parts are written, or as the type of a part or in it. With a
+  field `what: Instrument`, `Leg with key {.what}` does so, and
+  `Leg with key {.what.id}` does not. The struct that a value is then says
+  whether it holds an `f64`. A `set<Instrument>` is accepted, and an
+  `Option` with the field `strike: f64`, which inherits from `Instrument`,
+  fails where it is given as a member or to find one (`key.unstable`),
+  whatever its strike. Where the type of what is given says so already, it
+  rejects there, with the same code: an `Option` as an entry of a set or a
+  dictionary written out, as an index, or as what a client gives a
+  `subscribe` (SVC-42). A place that writes the type of such a key is warned
+  of, once, where the program knows a struct that inherits from the abstract
+  one and holds an `f64` (GEN-39f), in whichever module
+  (`key.unstable_struct`). Each of the three reports names the struct and
+  its field, `Option.strike`, and suggests to write the parts that the key
+  goes by (TYPE-25): `Instrument with key {.id}`, in a tuple too, and where
+  a field holds the abstract struct, `Leg with key {.what.id}`.
 
   Accepted illustration and deliberate rejection, complete module:
 
@@ -326,12 +335,92 @@ and the `...` of a `value_tuple_member` stand for.
   the strike 2.0 reaches no reader. Once `other` has taken the place of
   `low`, `high` comes as a new member. Conformance planned.
 
+  Accepted illustration and deliberate rejections of conditions 9 and 10,
+  complete module:
+
+  ```hgl
+  module examples.key_places
+
+  struct Option {
+      id: str
+      strike: f64
+  }
+
+  struct Leg {
+      what: Option?
+      quantity: f64
+  }
+
+  const fn booked(desk: str, a: Option, b: Option) -> dict<tuple<str, Option with key {.id}>, i64> {
+      var book: dict<tuple<str, Option with key {.id}>, i64> = {(desk, a): 1}
+      book[(desk, b)] = 2
+      return book
+  }
+
+  const fn options_of<K, V>(book: dict<tuple<str, K>, V>) -> list<K> {
+      var found: list<K> = []
+      for key, value in book { append(found, key[1]) }
+      return found
+  }
+
+  const fn baskets(a: list<Option>, b: list<Option>) -> i64 {
+      let found: set<list<Option with key {.id}>> = {a, b}
+      return len(found)
+  }
+
+  const fn legs(a: Leg, b: Leg) -> i64 {
+      let found: set<Leg with key {.what.id}> = {a, b}
+      return len(found)
+  }
+
+  const fn paired(what: Option) -> i64 {
+      # expect-error(type, "key.unstable")
+      let found: set<tuple<str, Option>> = {("x", what),}
+      return len(found)
+  }
+
+  const fn by_option(leg: Leg) -> i64 {
+      # expect-error(type, "key.unstable")
+      let found: set<Leg with key {.what}> = {leg,}
+      return len(found)
+  }
+
+  const fn by_length(leg: Leg) -> i64 {
+      # expect-error(type, "key.form")
+      let found: set<Leg with key {.what.id.length}> = {leg,}
+      return len(found)
+  }
+
+  test key_places {
+      let low = Option(id: "a", strike: 1.0)
+      let high = Option(id: "a", strike: 2.0)
+      let other = Option(id: "b", strike: 3.0)
+      assert len(booked("x", low, high)) == 1
+      assert len(booked("x", low, other)) == 2
+      for key, count in booked("x", low, high) {
+          assert key == ("x", low)
+          assert count == 2
+      }
+      assert options_of(booked("x", low, high)) == [low]
+      assert baskets([low, other], [high, other]) == 1
+      assert baskets([low, other], [other, low]) == 2
+      let bare = Leg(what: null, quantity: 1.0)
+      assert legs(Leg(what: low, quantity: 1.0), Leg(what: high, quantity: 2.0)) == 1
+      assert legs(Leg(what: low, quantity: 1.0), bare) == 2
+      assert legs(bare, Leg(what: null, quantity: 2.0)) == 1
+  }
+  ```
+
+  In `booked` the key held is the whole tuple that came first, `("x", low)`.
+  Conformance planned.
+
   1. A name with a dot is a field of the struct, one that it has from a
-     parent included. The dot names a member of what its place expects, as
-     that of `.buy` does (TYPE-7). The bare word `type` is the struct that
-     the value is, with its generic arguments, as `x is S` asks it
-     (EXPR-34). A struct with a field `type` can be told apart by both,
-     `{type, .type}`. The order of the parts does not count.
+     parent included, or a field of such a field (condition 10). The dot
+     names a member of what its place expects, as that of `.buy` does
+     (TYPE-7). The bare word `type` is the struct that the value is, with
+     its generic arguments, as `x is S` asks it (EXPR-34). A struct with a
+     field `type` can be told apart by both, `{type, .type}`. The order of
+     the parts does not count.
   2. Two values are one key where each field named is one in both, and,
      where `type` is named, both are of one struct. A field is one in both
      where both have null, or where the two values that they have would be
@@ -343,18 +432,22 @@ and the `...` of a `value_tuple_member` stand for.
      by the same (TST-4). An `eq_` or a `compare_` that a program declares
      for such a collection says what it says.
   3. Before `with key` stands a struct, abstract or not, that is an
-     ordinary value type (TYPE-12) with no `?` (TYPE-14), or a type
-     parameter, which each instance judges with its argument in place
-     (GEN-7s). For the key of a `subscribe`, or proposed of a `mesh`, this
-     is asked of its value type, the `Option` of an `atomic<Option>`
-     (SVC-42). Any other type there rejects, a `str` or a tuple, and so
-     does a part named twice (`key.form`). A field named is one that this
-     struct has: with `strike`, which an `Instrument` has not,
-     `Instrument with key {.strike}` rejects (`member.unknown`). Its type
-     is one that a key may hold (TYPE-1): no `f64` at any depth
-     (`key.unstable`), and of an abstract struct in it the value given is
-     asked that. What the braces leave out may be an `f64`, in the struct
-     or in one that inherits from it, and nothing warns of it.
+     ordinary value type (TYPE-12) with no `?` (TYPE-14) but as
+     condition 9 has it, or a type parameter, which each instance judges
+     with its argument in place (GEN-7s). For the key of a `subscribe`, or
+     proposed of a `mesh`, this is asked of its value type, the `Option` of
+     an `atomic<Option>` (SVC-42). Any other type there rejects, a `str` or
+     a tuple, and so does a part named twice (`key.form`). What TYPE-12 and
+     TYPE-14 ask goes first: `set<atomic<Option> with key {.id}>` rejects as
+     `set<atomic<Option>>` does (`type.not_ordinary`), and
+     `set<Option? with key {.id}>` as `set<Option?>` (`nullable.key`). A
+     field named is one that this struct has: with `strike`, which an
+     `Instrument` has not, `Instrument with key {.strike}` rejects
+     (`member.unknown`). Its type is one that a key may hold (TYPE-1): no
+     `f64` at any depth (`key.unstable`), and of an abstract struct in it
+     the value given is asked that. What the braces leave out may be an
+     `f64`, in the struct or in one that inherits from it, and nothing warns
+     of it.
   4. The value held is the one that came first, for as long as its key is
      there, and each collection holds its own. Another value of that key
      finds it, in `has`, `in`, an index and `remove`. Added to a set, it
@@ -379,24 +472,53 @@ and the `...` of a `value_tuple_member` stand for.
      (`type.mismatch`), since two members of the one can be one member of
      the other. A set or a dictionary written out has the type its place
      expects (EXPR-9). The text of such a type (TYPE-18) has `type` first
-     and then the fields, in the order `convert<str>` writes the struct's.
-  7. Everywhere but as a key the type is the struct alone: what a loop
-     binds is an `Option`. A type parameter can stand for a struct with its
-     key, as a call writes it, `members<Option with key {.id}>(held)`, or
-     as a set or a dictionary, given or expected, decides it (GEN-2b,
-     condition 8). It is then that key where it stands as a set's element
-     or a dictionary's key, and the struct everywhere else, in a `requires`
-     too, so the `list<T>` of `members` is a `list<Option>`. Two arguments
-     with other braces fit no one T.
+     and then the fields, in the order `convert<str>` writes the struct's,
+     at each step of a path.
+  7. Everywhere but in a key the type is the struct alone: what a loop
+     binds is an `Option`, or a `tuple<str, Option>`. A type parameter can
+     stand for a struct with its key, or for a type with one in it, as a call
+     writes it, `members<Option with key {.id}>(held)`, or as a set or a
+     dictionary, given or expected, decides it (GEN-2b, condition 8). It is
+     then that key where it stands in a key (condition 9), and the struct
+     everywhere else, in a `requires` too, so the `list<T>` of `members` is
+     a `list<Option>`. Two arguments with other braces fit no one T.
   8. Before `with key` a type parameter is the struct too, whatever key it
      came with: in `held: set<T with key {.id}>` the key is `.id`, and a
      `set<Option with key {.id}>` given there decides T as `Option`. A
-     generic struct or service that uses its parameter as no key of a set
-     or a dictionary, at any depth, is one with the braces and without. The
+     generic struct or service whose parameter stands in no key of a set or
+     a dictionary, at any depth, is one with the braces and without. The
      clients of a `subscribe` share a stream by the parts that its
      declaration writes, and by none that a generic argument brings: the
      `keys` of a `subscribe seen<K>(key: atomic<K>)` are a set of the
      struct alone, whatever K came with.
+  9. The parts follow a struct wherever it stands in a key. The element of
+     a set and the key of a dictionary stand in a key. So does the value
+     type of the key of a `subscribe`, or proposed of a `mesh`, for the
+     parts that its declaration writes (condition 8). A position of a tuple,
+     the element of a list, the key and the value of a dictionary, and
+     either side of a `result` do where that type itself stands in one.
+     `dict<tuple<str, Option with key {.id}>, f64>` has a price for each
+     desk and each `id`: two tuples are one key where each position is one
+     in both, and two options are by their parts. A struct in such a place
+     may have a `?` where TYPE-14 admits one,
+     `tuple<str, Option? with key {.id}>`, and two nulls are one. Written
+     in no key and in no generic argument (condition 7), the parts are a
+     syntax rejection, `list<tuple<str, Option with key {.id}>>`. The
+     argument of a generic struct does not stand in a key because the
+     struct does: for a `Pair<T>` with the field `first: T`,
+     `set<Pair<Option with key {.id}>>` is a `set<Pair<Option>>` (condition
+     8). The parts then follow the whole,
+     `set<Pair<Option> with key {.first.id}>`.
+  10. A part may be a field of a field, to any depth.
+     `Leg with key {.what.id}` goes by the `id` of the option that is a
+     leg's `what`. Each name but the last is a field whose value is a
+     struct, abstract or not, with a `?` or without, and the name after it
+     is a field of that struct. Where one on the way is null, the part is
+     null, so two legs with no option are one key. No name follows a field
+     of another type (`key.form`), so a property is no part, as the `hour`
+     of a `datetime`. A `type` after a dot is a field here too: which
+     struct a leg's `what` is, no part says. A part that lies in another
+     one named rejects as a part named twice does, `{.what, .what.id}`.
 - **TYPE-2.** Temporal scalar domains are: Gregorian `date` (years 1–9999),
   microsecond `time`, UTC-instant `datetime`, elapsed `duration`, local
   `civil_datetime`, named `timezone`, resolved `zoned_datetime`, and

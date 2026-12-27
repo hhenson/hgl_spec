@@ -82,7 +82,8 @@ generic_parameter = IDENTIFIER | "...", IDENTIFIER, [ cardinality ]
                   | "const", IDENTIFIER, ":", value_type, [ "=", const_expression ] ;
 cardinality = "{", INTEGER_LITERAL, [ ":", ( INTEGER_LITERAL | "*" ) ], "}" ;
 generic_arguments = "<", generic_argument, { ",", generic_argument }, [ "," ], ">" ;
-generic_argument = type, [ key_parts ] | const_expression | type_expansion ;
+generic_argument = type, [ key_parts ] | key_holder, [ "?" ] | const_expression
+                 | type_expansion ;
 type_expansion = "...", type ;
 requires_clause = "requires", constraint_expression ;
 constraint_expression = constraint_or ;
@@ -114,7 +115,8 @@ operator_property = "associative" | "commutative" | "identity", "=", const_expre
 instantiate_decl = "instantiate", instantiation, { ",", instantiation }, [ "," ] ;
 instantiation = callable_name, "<", materialization_argument,
                 { ",", materialization_argument }, [ "," ], ">" ;
-materialization_argument = type, [ key_parts ] | const_expression | "_" ;
+materialization_argument = type, [ key_parts ] | key_holder, [ "?" ]
+                         | const_expression | "_" ;
 ```
 
 Constraint semantic forms disambiguate type equality, constant equality, and
@@ -312,9 +314,9 @@ other opens what follows the `requires`: the body, in
   2. One later argument or field changes what an earlier one decided: an
      abstract struct that the type decided inherits from
      [widens](#terms) the parameter to it. What the call writes, or
-     its place expects, is not widened (GEN-2). And where a struct alone
-     has decided it, a later set or dictionary adds the parts of its key
-     (GEN-2b, condition 8).
+     its place expects, is not widened (GEN-2). And where a type without
+     the parts of a key has decided it, a later set or dictionary adds
+     them (GEN-2b, condition 8).
   3. Every other use is checked against what is so decided, as a value
      is against its place (EXPR-5): a literal takes the type, an
      ordinary `T?` or `result` is [read](#terms) for it, and a
@@ -561,15 +563,16 @@ other opens what follows the `requires`: the body, in
      and `T` is `atomic<Shape>`.
   7. What the call writes, or its place expects, is not widened:
      `same<Round>(round, shape)` rejects at `shape`.
-  8. The struct alone, from an argument or from the type the place
-     expects, leaves the parts of a key open where the parameter does not
-     stand there as a key. A set or a dictionary whose type has the parts
-     then decides them, and one whose type has none decides that there
+  8. A type written without the parts of a key, `Option` or
+     `tuple<str, Option>`, from an argument or from the type the place
+     expects, leaves them open where the parameter does not stand there in
+     a key (TYPE-25, condition 9). A set or a dictionary whose type has the
+     parts then decides them, and one whose type has none decides that there
      are none (TYPE-25, condition 7). So in
      `let listed: list<Option> = members(held)`, for a `members<T>` that
-     takes a `set<T>` and gives a `list<T>`, T is the key of `held`.
-     Where nothing decides them, there are none. What the call writes
-     leaves nothing open: `members<Option>(held)` rejects.
+     takes a `set<T>` and gives a `list<T>`, T is the key of `held`. Where
+     nothing decides them, there are none. What the call writes leaves
+     nothing open: `members<Option>(held)` rejects.
 
   Accepted illustration and deliberate rejections, complete module:
 
@@ -4007,7 +4010,7 @@ other opens what follows the `requires`: the body, in
   | I11 | A type parameter that the instance binds to `signal`, with `?` or without (TYPE-12, TYPE-14) | `signal.position` | GEN-7o |
   | I12 | The admission of a value required of an input that the declaration cannot ask `all_valid` of (TIME-1, TIME-9, ERR-14), and that there is one (TIME-9a) | `payload.unguarded`; `type.mismatch` where there is none | GEN-7q |
   | I13 | What the `requires` of a function the body calls, or of a struct it applies, asks of an operator (GEN-16) | `requires.unmet` | GEN-7r |
-  | I14 | A type that a type parameter decides, as a set's element or a dictionary's key, or before `with key` (TYPE-1, TYPE-14, TYPE-25) | `key.unstable`, `nullable.key`, `key.form`, `member.unknown` | GEN-7s |
+  | I14 | A type that a type parameter decides, in a set's element or a dictionary's key, or before `with key` (TYPE-1, TYPE-14, TYPE-25) | `key.unstable`, `nullable.key`, `key.form`, `member.unknown` | GEN-7s |
 
   GEN-7a. **The body where it is declared (D1).** Where it is declared a
   body is checked as any body is, with each generic parameter an
@@ -5336,15 +5339,16 @@ other opens what follows the `requires`: the body, in
   uses it and states it, as `stated` does. `unstated` rejects where it
   is declared (GEN-7b). Conformance planned.
   GEN-7s. **A key that a type parameter decides (I14).** In a body a type
-  parameter may stand as a set's element or a dictionary's key, `set<T>`,
-  and before `with key`, `set<T with key {.id}>`.
+  parameter may stand in a set's element or a dictionary's key, `set<T>` or
+  `set<tuple<str, T>>`, and before `with key`, `set<T with key {.id}>`.
 
   1. I14 asks of the type that the instance gives what is asked of one
      written out: that a key may hold it (TYPE-1, TYPE-14) and, where the
      parts of a key follow, that it is a struct with each field they
-     name, of a type that a key may hold (TYPE-25, condition 3).
+     name, of a type that a key may hold (TYPE-25, conditions 3 and 10).
   2. The report names the instance and the type in the body, or, for
-     `member.unknown` and the `key.unstable` of a part, that part.
+     `member.unknown` and the `key.unstable` or the `key.form` of a part,
+     that part.
   3. What the declaration's `requires` says of the parameter is judged
      where it is declared (D1).
   4. A key's type that the body writes out is no entry here. Of an `x: T`
@@ -11452,12 +11456,12 @@ other opens what follows the `requires`: the body, in
   is declared with `mesh` in place of `dispatch`, with a default block or
   without, and an `impl fn` that names it is a candidate of it. Its one
   parameter is written as that of a `subscribe` is,
-  `"(", IDENTIFIER, ":", type, [ key_parts ], ")"`. That of a dispatch or
-  of a candidate has no `key_parts`. `mesh` is then a contextual name as
-  `dispatch` is (LEX-10). GEN-39b, GEN-39c,
-  GEN-39d and GEN-39f hold of it, its key in place of the selector, but
-  for what the table says. What a member is, who asks for one and what a
-  circle of members gives is not in this rule.
+  `"(", IDENTIFIER, ":", key_argument, ")"`. That of a dispatch or of a
+  candidate has no `key_parts`. `mesh` is then a contextual name as
+  `dispatch` is (LEX-10). GEN-39b, GEN-39c, GEN-39d and GEN-39f hold of it,
+  its key in place of the selector, but for what the table says. What a
+  member is, who asks for one and what a circle of members gives is not in
+  this rule.
 
   | | `dispatch` | `mesh` |
   | --- | --- | --- |
@@ -11482,11 +11486,12 @@ other opens what follows the `requires`: the body, in
   a struct below its key's, is warned of (`mesh.key_struct`), at the key.
 
   Where the key is not the `atomic` of an abstract struct, each candidate takes
-  it as the mesh declares it, and is for the generic arguments that it writes
-  or that its `requires` admits: of `mesh quote<T>(id: str) -> result<T, error>`
-  there may be one for `f64` and one for `i64`. An option in braces, as
-  `rate` of `mesh price{rate: f64 = 0.01}(id: str) -> result<f64, error>`,
-  makes instances and chooses nothing (GEN-39b, condition 6).
+  it as the mesh declares it, any parts in it left out, and is for the
+  generic arguments that it writes or that its `requires` admits: of
+  `mesh quote<T>(id: str) -> result<T, error>` there may be one for `f64`
+  and one for `i64`. An option in braces, as `rate` of
+  `mesh price{rate: f64 = 0.01}(id: str) -> result<f64, error>`, makes
+  instances and chooses nothing (GEN-39b, condition 6).
 
   1. One candidate at most is for each set of generic arguments that the
      program calls the mesh with. A set that two are for rejects
