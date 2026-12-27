@@ -327,7 +327,8 @@ argument for a parameter that takes a function (SVC-3a).
   have: `[1, 2.5]` is a `list<f64>`, its integer literal an `f64` (EXPR-5),
   and `[1, null]` a `list<i64?>`. Entries of two types reject, and so do
   entries that give no type: `[]`, `[null]`. Of pairs that make a
-  dictionary, two whose keys are the same constant (UNIT-13) reject:
+  dictionary, two whose keys are the same constant (UNIT-13), or constants
+  of one key (TYPE-25), reject:
   `["a": 1, "a": 2]` (`dict.duplicate_key`). Where the compiler does not
   see that two keys are one, the value written last for a key is the one
   held: `[k: 1, "a": 2]`, for a parameter `k` that is `"a"`, holds 2 under
@@ -355,10 +356,11 @@ argument for a parameter that takes a function (SVC-3a).
   value helper's call is (FN-6): its connections are the node's inputs,
   its ordinary entries configuration. Each evaluation, admitted as FN-11
   says, writes the set of the entries' values whole. Two entries of one
-  value are one member. The set is published as its change from what the
-  node holds (TIME-7): an evaluation whose entries make the set already
-  held is no tick. A dictionary written out with a key that is a
-  connection, `{name: bid}`, or brackets where a dictionary is expected,
+  value, or of one key (TYPE-25), are one member. The set is published as
+  its change from what the node holds (TIME-7): an evaluation whose entries
+  make the set already held is no tick. A dictionary written out with a key
+  that is a connection, `{name: bid}`, or brackets where a dictionary is
+  expected,
   is the call of core's `make_dict_` (EXPR-33), lifted the same way, and writes the
   dictionary whole when a key or a value ticks. A dictionary written out
   whose keys are all ordinary values, with a value that is a connection,
@@ -1118,7 +1120,8 @@ argument for a parameter that takes a function (SVC-3a).
   `xs[a: :b]` and `xs[(a)::b]` are always the slice, and `xs[(a::b)]`
   always the name.
 - **EXPR-22.** Proposed: two entries that make a set and are the same
-  constant reject with the code `set.duplicate_member` (EXPR-9).
+  constant, or constants of one key (TYPE-25), reject with the code
+  `set.duplicate_member` (EXPR-9).
 - **EXPR-23.** Proposed: of a compound assignment whose place has `out`
   as its root (EXPR-18), a place that is no endpoint of its own, a field
   of an `atomic<S>` output, rejects.

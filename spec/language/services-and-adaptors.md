@@ -24,7 +24,7 @@ short reading of that rule and adds none.
 | Pending | Of an arrival: held, on a native adaptor's queue or by the run, and not yet delivered | SVC-16, SVC-20 |
 | Answered | Of a request: it has its one response, its adaptor's or its time-out's | SVC-7 |
 | Atomic | Of an argument: of a type whose connection has no children, `atomic<V>` or a type that is its own `atomic`, so that it is never a part of a value | SVC-42, TYPE-9 |
-| Value type | Of an atomic argument's type: V for `atomic<V>`, and otherwise the type itself | SVC-42 |
+| Value type | Of an atomic argument's type: V for `atomic<V>`, and otherwise the type itself. Of the key `atomic<V> with key {...}`, `V with key {...}` | SVC-42 |
 | Key | Of a request: the tuple of its client's `requestor_id` and its own `request_id` | SVC-9 |
 | Delivered | Of a response: the result of its call ticks with it | SVC-8 |
 | Feedback | An edge whose value is delivered in the cycle after the one it is published in | TIME-2 |
@@ -39,7 +39,7 @@ interface_decl = [ "export" ], ( feed_decl | subscribe_decl | request_decl
 feed_decl = "feed", callable_name, [ generic_parameters ],
             "(", ")", "->", type, [ requires_clause ] ;
 subscribe_decl = "subscribe", callable_name, [ generic_parameters ],
-                 "(", IDENTIFIER, ":", type, ")", "->", type,
+                 "(", IDENTIFIER, ":", type, [ key_parts ], ")", "->", type,
                  [ requires_clause ] ;
 request_decl = "request", callable_name, [ generic_parameters ],
                configuration_parameters,
@@ -398,9 +398,11 @@ through the channel bound at that path (SVC-12). Conformance planned.
   1. The key is a temporal input, as a parameter of a temporal function
      is, and one [atomic](#terms) argument (SVC-42): no tick of it is a
      part of a key. A client joins the key its argument holds. When the
-     argument's value changes, the client leaves that key and joins the
-     new one (SVC-9).
-  2. Two keys are equal where a set holds them as one member (TYPE-1).
+     argument comes to hold another key, the client leaves that key and
+     joins the new one (SVC-9).
+  2. Two keys are equal where a set holds them as one member (TYPE-1,
+     TYPE-25). So a client whose argument changes outside the parts of its
+     key stays where it is, and its result does not tick for that.
   3. A client's result is the stream of its key: the entry for that key
      of the dictionary the adaptor assigns (SVC-9), and not valid while
      the dictionary has none.
@@ -674,7 +676,12 @@ through the channel bound at that path (SVC-12). Conformance planned.
   2. A key's value type is one that a set is written with: an ordinary
      value type (TYPE-12), with no `?` (TYPE-14), that holds no `f64` at
      any depth (TYPE-1). An adaptor reads the keys of a `subscribe` as
-     a set of it (SVC-9).
+     a set of it (SVC-9). A key may be written with its parts,
+     `atomic<Pair> with key {.a}`: its value type is then
+     `Pair with key {.a}`, and no other field of the `Pair` is asked this
+     (TYPE-25). The parts say which clients share a stream. They are no
+     part of what a client gives, which is any `atomic<Pair>`, nor of the
+     template that the service fits (SVC-3a).
   3. A request's value type is any ordinary value type (TYPE-12) that
      is no `T?`, an `f64` and a type that holds one among them. A
      request is the value of its entry of `requests` and part of no key
@@ -707,10 +714,17 @@ through the channel bound at that path (SVC-12). Conformance planned.
   has two fields, `a` and `b`, each an `i64`:
   `subscribe held(key: atomic<Pair>) -> i64`, whose adaptor reads
   `held.keys` as a `set<Pair>`,
+  `subscribe first(key: atomic<Pair> with key {.a}) -> i64`, whose adaptor
+  reads `first.keys` as a `set<Pair with key {.a}>` and assigns a
+  `dict<Pair with key {.a}, i64>`,
   `request summed{timeout: duration = 1s}(pair: atomic<Pair>) -> response<atomic<Pair>, i64>`,
   and `request quote{timeout: duration = 1s}(price: f64) -> response<f64, i64>`:
   an `f64` is a request, and so is an `atomic<Order>` whose `Order` has
   an `f64` field.
+  Expected observation, with two clients of `first`: the one gives
+  `Pair(a: 1, b: 2)`, and the other `Pair(a: 1, b: 3)` a cycle later. They
+  share a stream, and `first.keys` has the `Pair(a: 1, b: 2)` alone, also
+  when the first client has gone and the second has not.
   Deliberate rejections: `subscribe split(key: Pair) -> i64` and
   `request parts{timeout: duration = 1s}(pair: Pair) -> response<Pair, i64>`,
   a composite type with no `atomic`;
@@ -842,7 +856,10 @@ through the channel bound at that path (SVC-12). Conformance planned.
   | `channel wire(send: S) -> R`, served in HGL (SVC-28) | What is sent on it, a connection of S | A connection of R: each tick is one arrival (SVC-25), but where no call names the instance (item 7) |
 
   1. A key is in `keys` while one client or more holds it. A key that
-     the dictionary has and `keys` has not reaches no client.
+     the dictionary has and `keys` has not reaches no client. Of a key
+     with parts, `keys` has the value of the client that joined it first,
+     for as long as the key is in it, that client gone or not (TYPE-25,
+     condition 4).
   2. A request is outstanding from when it is sent until it is
      [answered](#terms) (SVC-7) or cancelled (item 4). Core gives the
      cycles in which its entry joins and leaves `requests` (CSVC-6,

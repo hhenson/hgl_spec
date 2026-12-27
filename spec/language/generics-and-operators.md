@@ -82,7 +82,7 @@ generic_parameter = IDENTIFIER | "...", IDENTIFIER, [ cardinality ]
                   | "const", IDENTIFIER, ":", value_type, [ "=", const_expression ] ;
 cardinality = "{", INTEGER_LITERAL, [ ":", ( INTEGER_LITERAL | "*" ) ], "}" ;
 generic_arguments = "<", generic_argument, { ",", generic_argument }, [ "," ], ">" ;
-generic_argument = type | const_expression | type_expansion ;
+generic_argument = type, [ key_parts ] | const_expression | type_expansion ;
 type_expansion = "...", type ;
 requires_clause = "requires", constraint_expression ;
 constraint_expression = constraint_or ;
@@ -559,6 +559,9 @@ other opens what follows the `requires`: the body, in
      and `T` is `atomic<Shape>`.
   7. What the call writes, or its place expects, is not widened:
      `same<Round>(round, shape)` rejects at `shape`.
+  8. A set or a dictionary whose type has the parts of its key decides a
+     parameter as that key, beside an argument of the struct alone
+     (TYPE-25, condition 6).
 
   Accepted illustration and deliberate rejections, complete module:
 
@@ -11349,7 +11352,7 @@ other opens what follows the `requires`: the body, in
   | | `dispatch` | `mesh` |
   | --- | --- | --- |
   | Chosen by | The first of its parameters | Its one parameter, the key |
-  | Of a type | The `atomic` of an abstract struct | Of any key: one atomic argument with no `?`, whose value type is one that a set is written with (SVC-42) |
+  | Of a type | The `atomic` of an abstract struct | Of any key: one atomic argument with no `?`, whose value type is one that a set is written with (SVC-42), the parts of a key among it, `atomic<Instrument> with key {type, .id}` (TYPE-25) |
   | Chosen when | The struct of the selector changes | The member is made: a key never changes |
   | Where the key is not the `atomic` of an abstract struct | Rejects | Its type chooses nothing, and generic arguments still do, by the conditions of this rule |
   | A struct that the program does not know, and no block | The call fails | The member fails as it is made. No `capture` in it holds that, and the run ends |
@@ -11357,6 +11360,15 @@ other opens what follows the `requires`: the body, in
 
   Its instances, by options and path, have the bound of GEN-39g,
   condition 6, and the same code.
+
+  Two values of one key ask for one member. The member has the value that
+  asked first, for as long as it lives (TYPE-25, condition 4), and that
+  value's struct chooses its candidate. A candidate writes the key as an
+  `atomic` alone, and does not repeat the parts. With no `type` among them,
+  a `Share` and an `Option` of one `id` are one member, priced as the one
+  that asked first. So a mesh whose key names parts but not `type`, and
+  that has a candidate for a struct below its key's, is warned of
+  (`mesh.key_struct`), at the key.
 
   Where the key is not the `atomic` of an abstract struct, each candidate takes
   it as the mesh declares it, and is for the generic arguments that it writes
@@ -11380,17 +11392,17 @@ other opens what follows the `requires`: the body, in
   hold of a mesh too, each at the same place.
 
   Proposed illustration, bounded fragment, with the structs of
-  `examples.dispatch_worth` ([GEN-39](#rules)) but an `i64` for the strike,
-  since a key holds no `f64` (TYPE-1), and a
+  `examples.dispatch_worth` ([GEN-39](#rules)), whose `strike` is an `f64`
+  and so no part of a key (TYPE-1), and a
   `subscribe spot_of(id: str) -> f64`:
 
   ```hgl
-  mesh price(what: atomic<Instrument>) -> result<f64, error> {
+  mesh price(what: atomic<Instrument> with key {type, .id}) -> result<f64, error> {
       return ok(spot_of(what.id))
   }
 
   impl fn price(what: atomic<Derivative>) -> result<f64, error> =>
-      ok(spot_of(what.id) - convert<f64>(what.strike))
+      ok(spot_of(what.id) - what.strike)
   ```
 
   The member for a `Share` runs the block, and the member for an `Option`

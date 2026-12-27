@@ -1,9 +1,9 @@
 # Types and values
 
-Status: agreed type foundation, `delta<T>` (TYPE-16), `tenor` (TYPE-17) and
-a type as a value (TYPE-18) included. TYPE-19, that no connection carries
-a `Type`, is proposed. TYPE-20 to TYPE-23, the ordinary storage
-extensions, are proposed.
+Status: agreed type foundation, `delta<T>` (TYPE-16), `tenor` (TYPE-17), a
+type as a value (TYPE-18) and the parts of a key (TYPE-25) included.
+TYPE-19, that no connection carries a `Type`, is proposed. TYPE-20 to
+TYPE-23, the ordinary storage extensions, are proposed.
 
 ## Terms
 
@@ -18,6 +18,7 @@ first uses it.
 | Optional | Of a delta: the delta of a nullable ordinary value type or of an `atomic<W?>`. It is a type of its own with the one property `value`, which holds what was published, a null among them | TYPE-16 |
 | Constant | Of an entry written in a property's sequence in a delta's constructor, a position, a key, a member or a field's name: given as a compile-time constant, whose value the compiler sees, `updated: [0: 5]` | TYPE-16 |
 | Malformed | Of a delta: it names one member, key, position or field both as added or updated and as removed | TYPE-16 |
+| Parts of a key | What stands in the braces of `Option with key {type, .id}`: by what two values are one member of a set, one key of a dictionary, or one key by which a stream is asked for | TYPE-25 |
 
 ## Grammar
 
@@ -43,9 +44,11 @@ value_tuple_member = value_type | "...", value_type ;
 list_type = "list", "<", type, [ ",", size_expression ], ">" ;
 value_list_type = "list", "<", value_type, [ ",", size_expression ], ">" ;
 size_expression = additive_expr | "unbounded" ;
-set_type = "set", "<", value_type, ">" ;
-dict_type = "dict", "<", value_type, ",", type, ">" ;
-value_dict_type = "dict", "<", value_type, ",", value_type, ">" ;
+set_type = "set", "<", value_type, [ key_parts ], ">" ;
+dict_type = "dict", "<", value_type, [ key_parts ], ",", type, ">" ;
+value_dict_type = "dict", "<", value_type, [ key_parts ], ",", value_type, ">" ;
+key_parts = "with", "key", "{", key_part, { ",", key_part }, [ "," ], "}" ;
+key_part = "type" | ".", member_name ;
 rolling_window_type = "rolling_window", "<", value_type, ",", const_expression,
                       [ ",", const_expression ], ">" ;
 endpoint_type = "endpoint", "<", type, ">" ;
@@ -65,10 +68,11 @@ enum_member = member_name, [ "=", const_expression ] ;
 Semantic field rules distinguish a typed introduction from an inherited-default
 override. The productions admit `?` on a set's element and a dictionary's key,
 which TYPE-14 rejects, and a type that holds an `f64` there, which TYPE-1
-rejects. Where a production gives `value_type`, any `type` is
-admitted as syntax, and one that is no ordinary value type is a type
-rejection (TYPE-12, TYPE-14). TYPE-16 says what a `delta_type` is, and
-GEN-3 what a `strip_null_type` is. `type_expansion` is the
+rejects. TYPE-25 says what `key_parts` are. Where a production gives
+`value_type`, any `type` is admitted as syntax, and one that is no
+ordinary value type is a type rejection (TYPE-12, TYPE-14). TYPE-16 says
+what a `delta_type` is, and GEN-3 what a `strip_null_type` is.
+`type_expansion` is the
 [generic chapter](generics-and-operators.md)'s, and GEN-10 says what it
 and the `...` of a `value_tuple_member` stand for.
 
@@ -85,7 +89,9 @@ and the `...` of a `value_tuple_member` stand for.
   `dict<tuple<str, f64>, i64>` and `set<Quote>`, for a `Quote` with an
   `f64` field, reject (`key.unstable`). An `any` is such a type where what
   it holds is: a value of one given to a set or as a dictionary's key
-  fails where it is given, with the same code.
+  fails where it is given, with the same code. Of a struct written with
+  the parts of its key, `Quote with key {.id}`, the fields that the key
+  names are asked this, and no other (TYPE-25).
   Bytes admit values 0 through 255; length and ordering use unsigned octets.
   A `str` is built by appending to a `var`: `text += piece` appends `piece`
   to `text` in place (EXPR-3), at the cost of the piece and not of the text
@@ -156,6 +162,154 @@ and the `...` of a `value_tuple_member` stand for.
   `impl const fn getattr_(value: bytes, const name: str) -> i64 => 0` in
   a program, which rejects where it is declared (GEN-19, condition 6).
   Conformance planned.
+- **TYPE-25.** A set and a dictionary can go by a part of a struct:
+  `set<Option with key {.id}>` holds options, and two with one `id` are
+  one member. The type before `with key` says what the values are, and the
+  braces say by what two of them are one key. A stream is asked for by
+  such a key too, `subscribe marks(what: atomic<Option> with key {.id}) -> f64`
+  (SVC-42).
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.key_parts
+
+  abstract struct Instrument { id: str }
+
+  struct Share : Instrument {}
+
+  struct Option : Instrument { strike: f64 }
+
+  const fn ids(a: Instrument, b: Instrument) -> i64 {
+      let found: set<Instrument with key {.id}> = {a, b}
+      return len(found)
+  }
+
+  const fn kinds(a: Instrument, b: Instrument) -> i64 {
+      let found: set<Instrument with key {type, .id}> = {a, b}
+      return len(found)
+  }
+
+  const fn booked(a: Option, b: Option) -> dict<Option with key {.id}, i64> {
+      var book: dict<Option with key {.id}, i64> = {a: 1}
+      book[b] = 2
+      return book
+  }
+
+  const fn strike_in(held: set<Option with key {.id}>) -> f64 {
+      for what in held { return what.strike }
+      return 0.0
+  }
+
+  const fn members<T>(values: set<T>) -> list<T> {
+      var found: list<T> = []
+      for value in values { append(found, value) }
+      return found
+  }
+
+  fn latest(what: atomic<Option>) -> set<Option with key {.id}> {
+      when { return {what,} }
+  }
+
+  fn strike_held(what: atomic<Option>) -> f64 => strike_in(latest(what))
+
+  const fn whole(what: Option) -> i64 {
+      # expect-error(type, "key.unstable")
+      let found: set<Option> = {what,}
+      return len(found)
+  }
+
+  const fn struck(what: Option) -> i64 {
+      # expect-error(type, "key.unstable")
+      let found: set<Option with key {.id, .strike}> = {what,}
+      return len(found)
+  }
+
+  const fn retyped(held: set<Share with key {.id}>) -> set<Share> {
+      # expect-error(type, "type.mismatch")
+      return held
+  }
+
+  test key_parts {
+      let share = Share(id: "a")
+      let low = Option(id: "a", strike: 1.0)
+      let high = Option(id: "a", strike: 2.0)
+      let other = Option(id: "b", strike: 3.0)
+      assert low != high
+      assert ids(share, low) == 1
+      assert kinds(share, low) == 2
+      assert kinds(low, high) == 1
+      assert len(booked(low, high)) == 1
+      for what, count in booked(low, high) {
+          assert what == low
+          assert count == 2
+      }
+      let held: set<Option with key {.id}> = {low, high}
+      let listed: list<Option> = members(held)
+      assert listed == [low]
+      assert eval strike_held(what: [low, high, other, high]) == [1.0, _, 3.0, 2.0]
+  }
+  ```
+
+  In `booked` the entry takes the 2 and keeps the key `low`. `latest`
+  publishes nothing for `high` while it holds `low`, whose key that is, so
+  the strike 2.0 reaches no reader. Once `other` has taken the place of
+  `low`, `high` comes as a new member. Conformance planned.
+
+  1. A name with a dot is a field of the struct, one that it has from a
+     parent included. The dot names a member of what its place expects, as
+     that of `.buy` does (TYPE-7). The bare word `type` is the struct that
+     the value is, with its generic arguments, as `x is S` asks it
+     (EXPR-34). A struct with a field `type` can be told apart by both,
+     `{type, .type}`. The order of the parts does not count.
+  2. Two values are one key where each field named is one in both, as a
+     set of the field's type has it (TYPE-1), two nulls among them, and,
+     where `type` is named, both are of one struct. Nothing else counts:
+     with `{.id}` a `Share` and an `Option` of one `id` are one key. The
+     `==` of the two values does not change. Two sets are equal where they
+     have the same keys, and two dictionaries where their entries are equal
+     too, whatever the fields left out hold, in a test's trace as elsewhere
+     (TST-4).
+  3. Before `with key` stands a struct, abstract or not, that is an
+     ordinary value type (TYPE-12) with no `?` (TYPE-14), or a type
+     parameter, which each instance judges with its argument in place. Any
+     other type there rejects, a `str` or a tuple, and so does a part named
+     twice (`key.form`). A field named is one that this struct has: with
+     `strike`, which an `Instrument` has not, `Instrument with key {.strike}`
+     rejects (`member.unknown`). Its type is one that a key may hold
+     (TYPE-1): no `f64` at any depth (`key.unstable`). What the braces
+     leave out may be an `f64`, in the struct or in one that inherits from
+     it.
+  4. The value held is the one that came first, for as long as its key is
+     there, and each collection holds its own. Another value of that key
+     finds it, in `has`, `in`, an index and `remove`. Added to a set, it
+     changes nothing. An entry written under it changes in its value and not
+     in its key. A delta that is read names the value held, whichever value
+     wrote the change. Once the key has gone, the next value that brings it
+     is held. What a node publishes changes once in an evaluation (TIME-7):
+     a key that the evaluation takes out and brings back has not gone,
+     whether it writes deltas or a whole set or dictionary. Of two entries
+     written out the first gives the key, and of `a + b` it is `a` that
+     does. Two keys written out that are constants (UNIT-13) of one key
+     reject as two equal ones do (EXPR-9). Where two values of one key come
+     with no order between them, one of them is held, and which is not said.
+  5. The braces are part of the type. `set<Option with key {.id}>` and
+     `set<Option with key {type, .id}>` are two types, and `set<Share>` and
+     `set<Share with key {.id}>` are two. None is taken for another
+     (`type.mismatch`), since two members of the one can be one member of
+     the other. A set or a dictionary written out has the type its place
+     expects (EXPR-9). The text of such a type (TYPE-18) has `type` first
+     and then the fields, in the order `convert<str>` writes the struct's.
+  6. Everywhere but as a key the type is the struct alone: what a loop
+     binds is an `Option`. A type parameter can stand for a struct with its
+     key, as a call writes it, `members<Option with key {.id}>(held)`, or
+     as a set or a dictionary given decides it. It is then that key where
+     it stands as a set's element or a dictionary's key, and the struct
+     everywhere else, in a `requires` too, so the `list<T>` of `members` is
+     a `list<Option>`. A generic struct that uses its parameter as no key,
+     at any depth, is one type with the braces and without. An `Option`
+     fits such a T, before the argument that decides it or after, and two
+     arguments with other braces fit no one T.
 - **TYPE-2.** Temporal scalar domains are: Gregorian `date` (years 1–9999),
   microsecond `time`, UTC-instant `datetime`, elapsed `duration`, local
   `civil_datetime`, named `timezone`, resolved `zoned_datetime`, and
