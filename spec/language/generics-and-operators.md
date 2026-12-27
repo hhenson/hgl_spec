@@ -82,8 +82,8 @@ generic_parameter = IDENTIFIER | "...", IDENTIFIER, [ cardinality ]
                   | "const", IDENTIFIER, ":", value_type, [ "=", const_expression ] ;
 cardinality = "{", INTEGER_LITERAL, [ ":", ( INTEGER_LITERAL | "*" ) ], "}" ;
 generic_arguments = "<", generic_argument, { ",", generic_argument }, [ "," ], ">" ;
-generic_argument = type, [ key_parts ] | key_holder, [ "?" ] | const_expression
-                 | type_expansion ;
+generic_argument = type, [ key_parts ] | key_holder, [ "?" ], [ key_parts ]
+                 | const_expression | type_expansion ;
 type_expansion = "...", type ;
 requires_clause = "requires", constraint_expression ;
 constraint_expression = constraint_or ;
@@ -115,7 +115,7 @@ operator_property = "associative" | "commutative" | "identity", "=", const_expre
 instantiate_decl = "instantiate", instantiation, { ",", instantiation }, [ "," ] ;
 instantiation = callable_name, "<", materialization_argument,
                 { ",", materialization_argument }, [ "," ], ">" ;
-materialization_argument = type, [ key_parts ] | key_holder, [ "?" ]
+materialization_argument = type, [ key_parts ] | key_holder, [ "?" ], [ key_parts ]
                          | const_expression | "_" ;
 ```
 
@@ -579,9 +579,13 @@ other opens what follows the `requires`: the body, in
   8. A type written without the parts of a key, `Option` or
      `tuple<str, Option>`, from an argument or from the type the place
      expects, leaves them open where the parameter does not stand there in
-     a key (TYPE-25, condition 9). A set or a dictionary whose type has the
-     parts then decides them, and one whose type has none decides that there
-     are none (TYPE-25, condition 7). So in
+     a key (TYPE-25, condition 9). That is asked at each position of the
+     type: a set's element and a dictionary's key inside it stand in a key,
+     so whether they have parts, and which, is decided. A `list<T>` that is
+     expected as a `list<dict<Option with key {.id}, Option>>` decides the
+     key of that dictionary and leaves the parts of its value open. A set or
+     a dictionary whose type has the parts then decides them, and one whose
+     type has none decides that there are none (TYPE-25, condition 7). So in
      `let listed: list<Option> = members(held)`, for a `members<T>` that
      takes a `set<T>` and gives a `list<T>`, T is the key of `held`. Where
      nothing decides them, there are none. What the call writes leaves
@@ -11469,12 +11473,12 @@ other opens what follows the `requires`: the body, in
   is declared with `mesh` in place of `dispatch`, with a default block or
   without, and an `impl fn` that names it is a candidate of it. Its one
   parameter is written as that of a `subscribe` is,
-  `"(", IDENTIFIER, ":", key_argument, ")"`. That of a dispatch or of a
-  candidate has no `key_parts`. `mesh` is then a contextual name as
-  `dispatch` is (LEX-10). GEN-39b, GEN-39c, GEN-39d and GEN-39f hold of it,
-  its key in place of the selector, but for what the table says. What a
-  member is, who asks for one and what a circle of members gives is not in
-  this rule.
+  `"(", IDENTIFIER, ":", key_argument, ")"`. That of a candidate has
+  `key_parts` only in a set's element or a dictionary's key, and that of a
+  dispatch has none. `mesh` is then a contextual name as `dispatch` is
+  (LEX-10). GEN-39b, GEN-39c, GEN-39d and GEN-39f hold of it, its key in
+  place of the selector, but for what the table says. What a member is, who
+  asks for one and what a circle of members gives is not in this rule.
 
   | | `dispatch` | `mesh` |
   | --- | --- | --- |
@@ -11499,10 +11503,10 @@ other opens what follows the `requires`: the body, in
   a struct below its key's, is warned of (`mesh.key_struct`), at the key.
 
   Where the key is not the `atomic` of an abstract struct, each candidate takes
-  it as the mesh declares it, any parts in it left out, and is for the
-  generic arguments that it writes or that its `requires` admits: of
-  `mesh quote<T>(id: str) -> result<T, error>` there may be one for `f64`
-  and one for `i64`. An option in braces, as `rate` of
+  it as the mesh declares it, without the key's parts (TYPE-25, condition
+  7), and is for the generic arguments that it writes or that its `requires`
+  admits: of `mesh quote<T>(id: str) -> result<T, error>` there may be one
+  for `f64` and one for `i64`. An option in braces, as `rate` of
   `mesh price{rate: f64 = 0.01}(id: str) -> result<f64, error>`, makes
   instances and chooses nothing (GEN-39b, condition 6).
 

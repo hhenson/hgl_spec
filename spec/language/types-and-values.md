@@ -47,7 +47,7 @@ size_expression = additive_expr | "unbounded" ;
 set_type = "set", "<", key_type, ">" ;
 dict_type = "dict", "<", key_type, ",", type, ">" ;
 value_dict_type = "dict", "<", key_type, ",", value_type, ">" ;
-key_type = value_type, [ key_parts ] | key_holder, [ "?" ] ;
+key_type = value_type, [ key_parts ] | key_holder, [ "?" ], [ key_parts ] ;
 key_holder = "tuple", "<", key_position, { ",", key_position }, ">"
            | "list", "<", key_type, [ ",", size_expression ], ">"
            | "dict", "<", key_type, ",", key_type, ">"
@@ -96,23 +96,27 @@ the `...` of a `value_tuple_member` stand for.
   `f64` field, reject (`key.unstable`). An `any` is such a type where what
   it holds is: a value of one given to a set or as a dictionary's key
   fails where it is given, with the same code. Of a struct written with
-  the parts of its key, `Quote with key {.id}`, the fields that the key
-  names are asked this, and no other (TYPE-25).
-  Bytes admit values 0 through 255; length and ordering use unsigned octets.
-  A `str` is built by appending to a `var`: `text += piece` appends `piece`
-  to `text` in place (EXPR-3), at the cost of the piece and not of the text
-  so far, so a text of many pieces is built in time linear in its length.
-  A `bytes` is built the same way, `data += piece`, and TYPE-24 says how
-  one is stored.
+  the parts of its key, `Quote with key {.id}`, those parts are asked
+  this, and no other field (TYPE-25). Of a `result` both sides are asked,
+  whichever a value has. Bytes admit values 0 through 255; length and
+  ordering use unsigned octets. A `str` is built by appending to a `var`:
+  `text += piece` appends `piece` to `text` in place (EXPR-3), at the cost
+  of the piece and not of the text so far, so a text of many pieces is built
+  in time linear in its length. A `bytes` is built the same way,
+  `data += piece`, and TYPE-24 says how one is stored.
 
   Two values are one member of a set, or one key of a dictionary, where
   they are of one type, two structs of one struct, and are the same in
   every field, element and position at every depth. A set or a dictionary
   among those is the same where its own keys are (TYPE-25) and, of a
-  dictionary, the entries too. A struct that is written with the parts of
-  its key is the same where they are. A `compare_` or an `eq_` that a program
-  gives its struct decides what `==` says of the two (core's OPS-12), and
-  not this.
+  dictionary, the entries too. Two `result`s are the same where both are a
+  success, or both a failure, and what they hold is the same. A struct that
+  is written with the parts of its key is the same where they are, at each
+  of these places: of `ok(low)`, `ok(high)` and `err(low)`, where `low` and
+  `high` have one `id`, a
+  `set<result<Option with key {.id}, Option with key {.id}>>` has two. A
+  `compare_` or an `eq_` that a program gives its struct decides what `==`
+  says of the two (core's OPS-12), and not this.
 
   A key may go by the whole of an abstract struct, as its type or in it,
   where no parts are written, or as the type of a part or in it. With a
@@ -130,7 +134,9 @@ the `...` of a `value_tuple_member` stand for.
   (`key.unstable_struct`). Each of the three reports names the struct and
   its field, `Option.strike`, and suggests to write the parts that the key
   goes by (TYPE-25): `Instrument with key {.id}`, in a tuple too, and where
-  a field holds the abstract struct, `Leg with key {.what.id}`.
+  a field holds the abstract struct, `Leg with key {.what.id}`. No path leads
+  into a field `items: list<Instrument>` (TYPE-25, condition 10): there the
+  report suggests parts that leave `items` out.
 
   Accepted illustration and deliberate rejection, complete module:
 
@@ -415,39 +421,41 @@ the `...` of a `value_tuple_member` stand for.
   Conformance planned.
 
   1. A name with a dot is a field of the struct, one that it has from a
-     parent included, or a field of such a field (condition 10). The dot
+     parent included, or leads to a field of such a field, `.what.id`
+     (condition 10). The part is then the last one, the `id`. The dot
      names a member of what its place expects, as that of `.buy` does
      (TYPE-7). The bare word `type` is the struct that the value is, with
      its generic arguments, as `x is S` asks it (EXPR-34). A struct with a
      field `type` can be told apart by both, `{type, .type}`. The order of
      the parts does not count.
-  2. Two values are one key where each field named is one in both, and,
-     where `type` is named, both are of one struct. A field is one in both
-     where both have null, or where the two values that they have would be
-     one member of a set (TYPE-1). Nothing else counts: with `{.id}` a
-     `Share` and an `Option` of one `id` are one key. The `==` of the two
-     values does not change. Core's `==` of two sets is true where they
-     have the same keys, and that of two dictionaries where their entries
-     are equal too, whatever the fields left out hold. A test's trace goes
-     by the same (TST-4). An `eq_` or a `compare_` that a program declares
-     for such a collection says what it says.
+  2. Two values are one key where each part is one in both: of `type`, where
+     both are of one struct, and of a field, where it is null in both, or
+     where the two values that it has would be one member of a set (TYPE-1).
+     Nothing else counts, nor do the fields that lead to a part: with
+     `{.id}` a `Share` and an `Option` of one `id` are one key. The `==` of
+     the two values does not change. Core's `==` of two sets is true where
+     they have the same keys, and that of two dictionaries where their
+     entries are equal too, whatever the fields left out hold. A test's
+     trace goes by the same (TST-4). An `eq_` or a `compare_` that a program
+     declares for such a collection says what it says.
   3. Before `with key` stands a struct, abstract or not, that is an
      ordinary value type (TYPE-12) with no `?` (TYPE-14) but as
      condition 9 has it, or a type parameter, which each instance judges
      with its argument in place (GEN-7s). For the key of a `subscribe`, or
      proposed of a `mesh`, this is asked of its value type, the `Option` of
      an `atomic<Option>` (SVC-42). Any other type there rejects, a `str` or
-     a tuple, and so does a part named twice (`key.form`). What TYPE-12 and
-     TYPE-14 ask goes first: `set<atomic<Option> with key {.id}>` rejects as
-     `set<atomic<Option>>` does (`type.not_ordinary`), and
-     `set<Option? with key {.id}>` as `set<Option?>` (`nullable.key`). A
-     field named is one that this struct has: with `strike`, which an
-     `Instrument` has not, `Instrument with key {.strike}` rejects
-     (`member.unknown`). Its type is one that a key may hold (TYPE-1): no
-     `f64` at any depth (`key.unstable`), and of an abstract struct in it
-     the value given is asked that. What the braces leave out may be an
-     `f64`, in the struct or in one that inherits from it, and nothing warns
-     of it.
+     a tuple, one with parts in it too, and so does a part named twice
+     (`key.form`). What TYPE-12 and TYPE-14 ask goes first:
+     `set<atomic<Option> with key {.id}>` rejects as `set<atomic<Option>>`
+     does (`type.not_ordinary`), and `set<Option? with key {.id}>` as
+     `set<Option?>` (`nullable.key`). Each field named is one that its
+     struct has: with `strike`, which an `Instrument` has not,
+     `Instrument with key {.strike}` rejects (`member.unknown`). The type of
+     a part is one that a key may hold (TYPE-1): no `f64` at any depth
+     (`key.unstable`), and of an abstract struct in it the value given is
+     asked that. What is no part may be or hold an `f64`, in the struct or
+     in one that inherits from it, as the `what` of `{.what.id}` does, and
+     nothing warns of it.
   4. The value held is the one that came first, for as long as its key is
      there, and each collection holds its own. Another value of that key
      finds it, in `has`, `in`, an index and `remove`. Added to a set, it
@@ -474,14 +482,19 @@ the `...` of a `value_tuple_member` stand for.
      expects (EXPR-9). The text of such a type (TYPE-18) has `type` first
      and then the fields, in the order `convert<str>` writes the struct's,
      at each step of a path.
-  7. Everywhere but in a key the type is the struct alone: what a loop
-     binds is an `Option`, or a `tuple<str, Option>`. A type parameter can
-     stand for a struct with its key, or for a type with one in it, as a call
-     writes it, `members<Option with key {.id}>(held)`, or as a set or a
-     dictionary, given or expected, decides it (GEN-2b, condition 8). It is
-     then that key where it stands in a key (condition 9), and the struct
-     everywhere else, in a `requires` too, so the `list<T>` of `members` is
-     a `list<Option>`. Two arguments with other braces fit no one T.
+  7. Everywhere but in a key the type is the one *without the key's parts*:
+     what a loop binds is an `Option`, or a `tuple<str, Option>`. A set's
+     element and a dictionary's key inside such a type stand in a key still,
+     and keep theirs: of a set of
+     `dict<Option with key {.id}, Option with key {.id}>` a loop binds a
+     `dict<Option with key {.id}, Option>`. A type parameter can stand for a
+     struct with its key, or for a type with one in it, as a call writes it,
+     `members<Option with key {.id}>(held)`, or as a set or a dictionary,
+     given or expected, decides it (GEN-2b, condition 8). It is then that
+     key where it stands in a key (condition 9), and the type without the
+     key's parts everywhere else, in a `requires` too, so the `list<T>` of
+     `members` is a `list<Option>`. Two arguments with other braces fit no
+     one T.
   8. Before `with key` a type parameter is the struct too, whatever key it
      came with: in `held: set<T with key {.id}>` the key is `.id`, and a
      `set<Option with key {.id}>` given there decides T as `Option`. A
@@ -513,12 +526,15 @@ the `...` of a `value_tuple_member` stand for.
      `Leg with key {.what.id}` goes by the `id` of the option that is a
      leg's `what`. Each name but the last is a field whose value is a
      struct, abstract or not, with a `?` or without, and the name after it
-     is a field of that struct. Where one on the way is null, the part is
-     null, so two legs with no option are one key. No name follows a field
-     of another type (`key.form`), so a property is no part, as the `hour`
-     of a `datetime`. A `type` after a dot is a field here too: which
-     struct a leg's `what` is, no part says. A part that lies in another
-     one named rejects as a part named twice does, `{.what, .what.id}`.
+     is a field of that struct. The names before the last only lead to the
+     part: it alone is compared, and asked what a key may hold. Where one on
+     the way is null, the part is null, so two legs with no option are one
+     key. With an `id: str?` so are a leg with no option and one whose
+     option has a null `id`. No name follows a field of another type
+     (`key.form`), so a property is no part, as the `hour` of a `datetime`.
+     A `type` after a dot is a field here too: which struct a leg's `what`
+     is, no part says. A part that lies in another one named rejects as a
+     part named twice does, `{.what, .what.id}`.
 - **TYPE-2.** Temporal scalar domains are: Gregorian `date` (years 1–9999),
   microsecond `time`, UTC-instant `datetime`, elapsed `duration`, local
   `civil_datetime`, named `timezone`, resolved `zoned_datetime`, and
