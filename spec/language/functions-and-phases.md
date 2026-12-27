@@ -184,11 +184,15 @@ Local source/native declaration matching is defined in the native chapter.
   2. It is the result of the function that a run statement or an `eval`
      names (RUN-1, TST-5), or an output or a status that an adaptor assigns
      (SVC-10, SVC-49).
-  3. It is the result of a child graph that is in the graph itself.
-  4. It is the argument of a call of a `subscribe`, a `request`, a `publish`
-     or a `channel` (SVC-9), or the key of an ask of a mesh. Every such call,
-     one of a channel with no parameter too (SVC-14), and every such ask is
-     in the graph whether or not its own result is read (MESH-3, condition 5).
+  3. It is the result of a child graph whose host is in the graph (TIME-2).
+  4. It is given to a call of a `subscribe`, a `request`, a `publish` or a
+     `channel` (SVC-9), as the argument or as a channel's `reset` (SVC-47),
+     or it is the key of an ask of a mesh. Every such call, one of a channel
+     with no parameter too (SVC-14), and every such ask is in the graph
+     whether or not its own result is read (MESH-3, condition 5).
+  5. A host that is in the graph depends on it (TIME-2, condition 3): it is
+     the condition of an `if`, the selector of a `switch`, the keys or any
+     argument, one that no node reads among them.
 
   Any other node with a result is wired out: it does not start, evaluate,
   fail or stop. That holds of a call written as a statement, of one whose
@@ -200,13 +204,12 @@ Local source/native declaration matching is defined in the native chapter.
   `null_sink(value)` is a sink that does nothing: given the result of a
   node, it keeps that node in the graph.
 
-  A temporal `if` or `switch`, a call of a `dispatch`, a `capture` and an
-  operator that makes children, core's `map` among them, are in the graph
-  where their result is used. They are also in it where a child that they
-  can make holds a sink, or a call or an ask of item 4, at any depth. By
-  item 3 what each of their children returns then counts as used in that
-  child, though nobody reads it outside. A graph that is called is no child:
-  its body is a part of the graph that calls it, and its result is used only
+  The host of a child graph, that of an `if`, a `capture` or a `map` among
+  them, is in the graph where its result is used. It is also in it where a
+  child graph that it can make holds a sink, or a call or an ask of item 4,
+  at any depth. By item 3 what each of its child graphs returns then counts
+  as used in that child graph, though nobody reads it outside. A graph that
+  is called in place is none (TIME-2, condition 1): its result is used only
   where the caller uses it.
 
   A call whose node is wired out is checked and wired as any other: its
@@ -2749,13 +2752,13 @@ second column in successive cycles:
 | --- | --- | --- | --- |
 | `invoice` | 5, 0, 2 | 5, 0, 2 | Nothing. `charge` is wired out, so nothing divides by zero |
 | `invoice_kept` | 5, 0, 2 | No output: the run fails at the second price, with `numeric.division_by_zero` (RUN-4, core's CRUN-6) | `open`, `charge 5`, `charge 0`, `close` |
-| `direct` | 5, 0, 2 | 5, 0, 2 | `paid 5`, `paid 0`, `paid 2`. `bill` is no child: its sink stays, and its `charge` is wired out |
-| `arm` | 5, 2 | 5, 2 | `open`, then `paid 5` and `charge 5`, then `paid 2` and `charge 2`, then `close`. The sink keeps the `if`, and what the branch returns is used in it. The order of the two lines of a cycle is not said |
+| `direct` | 5, 0, 2 | 5, 0, 2 | `paid 5`, `paid 0`, `paid 2`. `bill` is called in place: its sink stays, and its `charge` is wired out |
+| `arm` | 5, 2 | 5, 2 | `open`, then `paid 5` and `charge 5`, then `paid 2` and `charge 2`, then `close`. The sink keeps the `if` and its condition, and what the branch returns is used in it. The order of the two lines of a cycle is not said |
 
 `charge(x)` as a statement in place of the `let` of `invoice` gives and
 prints the same, and is warned of (`statement.no_effect`, ERR-10). With no
-`receipt(x)` in `bill`, `arm` prints nothing: no child of its `if` then has
-a sink. Conformance planned.
+`receipt(x)` in `bill`, `arm` prints nothing: neither branch of its `if` then
+holds a sink. Conformance planned.
 
 Accepted FN-11 binding illustration using `scale` above, with temporal inputs
 supplied for both parameters. Both endpoints start invalid; a dash denotes no

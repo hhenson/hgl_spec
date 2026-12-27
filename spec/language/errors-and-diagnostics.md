@@ -980,15 +980,16 @@ warning_annotation = "@", "suppress_warning", "(", STRING_LITERAL, ")" ;
   An expression statement that holds no call, assignment, or `return` at
   any depth has no effect, and its dropped value is a warning,
   `statement.no_effect`: `a + 1` on a line of its own. In a graph so is a
-  call written as a statement that has a result and does nothing: neither
-  it, nor a call among its arguments, nor anything that they call has a
-  sink, is a call or an ask of FN-3, item 4, or is a call with no result
-  that wiring evaluates, a `put` into the store (FN-9) or a plain
-  `debug_print` (core's DBG-2). An example is `charge(x)` on a line of its
-  own in `invoice` of
-  [`examples.invoice`](functions-and-phases.md#rules). Core's
-  `null_sink(charge(x))` keeps the node and ends the warning. No other call
-  is reported: not one that a `let` binds, one that wiring evaluates, one in
+  call written as a statement that has a result and does nothing. Of the
+  statement and all that it calls, the calls among its arguments included,
+  none is then a sink, a call or an ask of FN-3, item 4, a value function
+  that wiring evaluates, or an `expect` that wiring checks (FN-20). What
+  wiring evaluates runs, and can `put` into the store (FN-9), print (core's
+  DBG-2), change a `var` (FN-15) or fail. An example is `charge(x)` on a line
+  of its own in `invoice` of
+  [`examples.invoice`](functions-and-phases.md#rules). The message names
+  core's `null_sink`: `null_sink(charge(x))` keeps the node and ends the
+  warning. No other call is reported: not one that a `let` binds, one in
   value code or in a hook, or one for which the answer depends on a generic
   argument or on a function that a parameter holds. Nor is a block or an
   `if` that assigns. The expression that
@@ -1011,7 +1012,7 @@ warning_annotation = "@", "suppress_warning", "(", STRING_LITERAL, ")" ;
 | `requires.excluded` | Type or value that a membership of a `requires` lists and that every call rejects: what a function called or a struct applied in the body, or in the body of a function called there, requires of an operator does not hold of it (GEN-16i); the type or the value in the list |
 | `requires.incomplete` | Use of an operator in a body whose `requires` states the use and leaves out an option it gives, or names one it does not give, or gives an option another type or constant (GEN-16i); the operator's symbol or name |
 | `requires.unused` | Named operator requirement of a declaration that is no candidate: one that states no use of its operator in the body, or names the options of no use that it states, where another names those of each (GEN-16i); the requirement |
-| `statement.no_effect` | Expression statement that holds no call, assignment, or `return`, its value dropped; the expression. In a graph, a call written as a statement that has a result, where neither it, nor a call among its arguments, nor anything that they call has a sink, is a call or an ask of FN-3, item 4, or is a call with no result that wiring evaluates (ERR-10); the call |
+| `statement.no_effect` | Expression statement that holds no call, assignment, or `return`, its value dropped; the expression. In a graph, a call written as a statement that has a result, where of the statement and all that it calls none is a sink, a call or an ask of FN-3, item 4, a value function that wiring evaluates, or an `expect` that wiring checks (ERR-10); the call |
 | `switch.return_value` | A `return` before a label on its line takes a name as its value, `return case default:`, where the program would be accepted too with the `return` ended before that name (CTRL-6); the name |
 
 Accepted illustration, complete module:
