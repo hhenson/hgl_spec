@@ -845,7 +845,7 @@ other opens what follows the `requires`: the body, in
   operator portion<T>(value: T) -> i64
 
   impl const fn portion<const parts: i64, const each_part: i64 = 100 // parts>(value: i64) -> i64
-      requires parts != 0 && each_part != 3 => each_part
+      requires !(parts == 0) && !(each_part == 3) => each_part
   impl const fn portion<const parts: i64>(value: i64) -> i64 requires parts == 0 => value
 
   test defaults {
@@ -894,10 +894,10 @@ other opens what follows the `requires`: the body, in
   parameter, so it rejects once, in its declaration. The places of
   `five` and `wide` say what `size` is before a default does, of a
   function as of an operator. With `parts: 0` the default of the first
-  candidate of `portion` would divide by zero. `parts != 0` does not
+  candidate of `portion` would divide by zero. `!(parts == 0)` does not
   hold, so the answer of its `requires` does not need the default: the
   candidate is not admitted, and the second takes the call. Deliberate
-  rejection, bounded fragment: with `requires each_part != 3` alone on
+  rejection, bounded fragment: with `requires !(each_part == 3)` alone on
   the first, `portion(7, parts: 0)` rejects
   (`generic.argument_constant`), and the second does not take it.
 
@@ -908,14 +908,14 @@ other opens what follows the `requires`: the body, in
   it is declared, and so does `1 // (hour - 9)` in its place, which is no
   `constant.failure`. With
   `const fn shifted<const a: i64, const size: i64 = a + hour>() -> i64 => size`,
-  `shifted<1>()` rejects at the callee's name. With `requires size != 3`
-  on `shifted`, it rejects there with the same code, and not as a
-  `requires` that does not hold (LEX-12). It does so with
-  `requires a == 1 || size != 3` too, whose answer does not need `size`:
+  `shifted<1>()` rejects at the callee's name. With
+  `requires !(size == 3)` on `shifted`, it rejects there with the same
+  code, and not as a `requires` that does not hold (LEX-12). It does so with
+  `requires a == 1 || !(size == 3)` too, whose answer does not need `size`:
   the call of a function always requires it (condition 7). With
-  `const fn cut<const parts: i64, const each_part: i64 = 100 // parts>() -> i64 requires parts != 0 && each_part != 3 => each_part`,
+  `const fn cut<const parts: i64, const each_part: i64 = 100 // parts>() -> i64 requires !(parts == 0) && !(each_part == 3) => each_part`,
   `cut<0>()` rejects at the callee's name with that code alone, though
-  `parts != 0` does not hold.
+  `!(parts == 0)` does not hold.
 
   GEN-2e. **A constructor that writes no arguments.** A constructor
   that writes none infers them: from the type expected, then from its
@@ -2581,7 +2581,7 @@ other opens what follows the `requires`: the body, in
   ```hgl
   operator same<L, R>(lhs: L, rhs: R) -> i64
   impl const fn same<T>(lhs: T, rhs: T) -> i64 => 1
-  impl const fn same<L, R>(lhs: L, rhs: R) -> i64 requires L != R => 2
+  impl const fn same<L, R>(lhs: L, rhs: R) -> i64 requires !(L == R) => 2
 
   const fn literals(unsized: list<i64>, short: list<i64, 1>) -> i64 {
       return same(short, [9]) + same([9], short) + same(unsized, short)   # 2 + 2 + 2
@@ -2603,8 +2603,9 @@ other opens what follows the `requires`: the body, in
   takes the literal from a declared type in each candidate, so
   condition 9 does not rank them: R6 selects the sized one.
 
-  Accepted illustration and deliberate rejection, bounded fragment of
-  that module: calls that select a list and warn, and one that crosses.
+  Accepted illustration and deliberate rejections, bounded fragment of
+  `examples.selection_sequence_reading` above, which declares `choose` and
+  `keyed`: calls that select a list and warn, and two that are ambiguous.
 
   ```hgl
   operator lists<A, B>(a: A, b: B) -> str
@@ -12373,9 +12374,11 @@ is `order: dict<str, Order>`, which the second alternative of the
 given by the call's place, `let prices: dict<str, f64> =
 each_key(handled, orders)`: it stands only in the result and under the
 `||` of the `requires`, which tests what is resolved and resolves
-nothing (GEN-3), so a call that gives it neither way rejects
-(`generic.unresolved`). `each_key<str>{key: "id"}(tracked, orders)`
-leaves out the parameter `id` of `tracked` instead (EXPR-10).
+nothing (GEN-3c, condition 2), so a call that gives it neither way, with
+no candidate that fixes K, rejects (`operator.no_candidate`, GEN-3c). Given
+`fn tracked(id: str, order: Order) -> f64`,
+`each_key<str>{key: "id"}(tracked, orders)` leaves out the parameter `id`
+of `tracked` instead (EXPR-10), and matches `orders` to `order` as before.
 
 Accepted declaration fragments, `any` (GEN-10) and a law predicate
 (GEN-18):
@@ -12518,6 +12521,7 @@ operator each_wanted<K, R, ...Ps, ...As, const key: str = "key">{
     }
 ```
 
+With `handled`, `tracked` and `orders` as for `each_key` above,
 `each_wanted{keys: wanted}(handled, orders)` gives `keys`, with `wanted`
 a connection of `set<str>`, which also resolves K as `str` (GEN-2): no
 type is written. `key` is a generic value parameter, since the pack's
