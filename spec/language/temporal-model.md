@@ -802,6 +802,19 @@ chapter.
       return radius(book["x"])
   }
 
+  fn moved_end(row: list<Shape>, round: Round, square: Square) -> f64 {
+      var xs = row
+      xs[0] = round
+      xs[-1] = square
+      return radius(xs[0])
+  }
+
+  fn fixed_end(row: list<Shape, 1>, square: Square) -> f64 {
+      var xs = row
+      xs[-1] = square
+      return radius(xs[0])
+  }
+
   test shape_held {
       let round = Round(name: "a", radius: 2.0)
       let square = Square(name: "b", side: 3.0)
@@ -832,6 +845,10 @@ chapter.
       assert raises("struct.unknown") {
           eval moved(key: ["x"], round: [round], square: [square])
       }
+      assert raises("struct.unknown") {
+          eval moved_end(row: [[round], [round, round]], round: [round], square: [square])
+      }
+      assert eval fixed_end(row: [[round]], square: [square]) == [0.0]
   }
   ```
 
@@ -844,8 +861,11 @@ chapter.
   `by_node` gives a `Shape` and no more, so `lost` fails as its graph is
   built, and so does `mixed`, whose `if` chooses between two structs while
   the program runs. So does `moved`: the entry `"x"` is `square` while
-  `key` is `"x"`, and `round` while it is another. `each` reads the
-  `round` that `by_graph` is given for the first position.
+  `key` is `"x"`, and `round` while it is another. `moved_end` fails too:
+  `xs[0]` is `square` while `row` has one position, and `round` once it
+  has two. In `fixed_end` it is always `square`, which is no `Round`.
+  `each` reads the `round` that `by_graph` is given for the first
+  position.
 
   1. **The struct of a connection** is settled where the graph is built:
 
@@ -853,11 +873,18 @@ chapter.
      | --- | --- |
      | A graph's parameter or result, by way of a `capture` too (ERR-7), or a binding | That of the connection given |
      | An ordinary value that is wired as a connection (FN-3) | The value's own. A null has none |
-     | A part of a struct, a tuple, a list or a dictionary that a graph puts together with no node (TYPE-5, EXPR-9), or writes by a member's name or at an ordinary index or key | That of the connection given for the part |
+     | A part of a struct, a tuple, a list or a dictionary that a graph puts together with no node (TYPE-5, EXPR-9), or writes by a member's name or at an index or a key that does not move | That of the connection given for the part |
      | What the write of a part leaves of the whole, `next` after `next.name = name` (GEN-21c) | The one that it had |
-     | One selected while the program runs: by a temporal `if` or `switch`, by the index or the key of a read that is a connection, or as what core's `map` gives a child graph (CTRL-7) | The one that all it is selected from have, where they have one, and else its declared type. A missing `else` does not count, nor does an arm that is a null |
-     | An entry or a position of what a write at a key or an index that is a connection leaves, `book["x"]` after `book[key] = shape` (GEN-21g) | As one selected from the connection given and from what the place had there, where it had one |
+     | One selected while the program runs: by a temporal `if` or `switch`, by the index or the key of a read, where it moves, or as what core's `map` gives a child graph (CTRL-7) | The one that all it is selected from have, where they have one, and else its declared type. A missing `else` does not count, nor does an arm that is a null |
+     | An entry or a position of what a write at a key or an index that moves leaves, `book["x"]` after `book[key] = shape` (GEN-21g) | As one selected from the connection given and from what the place had there, where it had one |
      | Any other: what a node gives, by a `ref` result too, a service, an `eval`'s trace, an entry of what a `map` with child graphs gives, a call of a mesh, or a call of a `dispatch`, whose result is settled by its declaration (GEN-39a, condition 4) | Its declared type |
+
+     A key or an index *moves* where it is a connection. So does an ordinary
+     index below zero of a list that grows, as in `xs[-1]`: it counts from
+     the end of the list as it then is (GEN-21a, condition 4; core's IDX-7).
+     After `xs[-1] = square` each position of `xs` is then `square` or what
+     the place had there. An index below zero of a `list<V, N>` or a tuple
+     is one position always, and does not move.
 
      A `map` over lists of a fixed size has no child graph. It is one call
      for each position (TIME-2), and the rows above hold of what each is
