@@ -1627,7 +1627,7 @@ fn later(a: f64, const after: duration = 1s) -> f64 {
 }
 
 @suppress_warning("node.no_activation")
-fn null_sink(a: f64) {
+fn dormant(a: f64) {
     when modified([]) { }
 }
 ```
@@ -1668,13 +1668,14 @@ runs only at a wake already asked for, and nothing asks for the first.
 With `modified(a) && false` there it is not warned of, though that body
 never runs and the handler is dormant: the header's selectors alone are
 read.
-`null_sink`
+`dormant`
 takes its input and does nothing with it: no input wakes it and it has no
-scheduler, so its handler is dormant, which is what it is for, and it
-acknowledges the warning. Without the annotation it is warned of
-(`node.no_activation`) and still accepted, as `sampled` would be with no
-`start`: its one use of the scheduler is then in the handler the wake
-would run. Deliberate
+scheduler, so its handler is dormant. It is a sink all the same and keeps
+the node that gives `a` in the graph, as core's `null_sink` does (FN-3). That
+is what it is for, and it acknowledges the warning. Without the annotation
+it is warned of (`node.no_activation`) and still accepted, as `sampled`
+would be with no `start`: its one use of the scheduler is then in the handler
+the wake would run. Deliberate
 rejections: in `while_a_valid`, `return a + b`, a read of `b` that neither
 the header requires nor a guard proves (`payload.unguarded`); in
 `first_given`, `return args[1]`, a read of the entry the header does not
