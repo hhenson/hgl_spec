@@ -395,7 +395,8 @@ argument for a parameter that takes a function (SVC-3a).
   and ordinary argument checks. An entry finds what it names as a named
   argument does (GEN-8): the candidate's generic value parameter of that
   name, or else its parameter of that name. Configuration changes neither
-  precedence nor associativity and creates no ambient policy. A named-entry
+  precedence nor associativity and creates no ambient policy. A link of `&&`
+  or `||` that has one joins no chain, though (EXPR-20). A named-entry
   brace in this position is configuration. Parentheses put a keyed literal
   in the right operand, as in `p == ({x: 3})` when the operand type is known.
   `{}` there is
@@ -723,15 +724,20 @@ argument for a parameter that takes a function (SVC-3a).
   fn both(a: bool, b: bool, c: bool) -> bool => a &&{flip: true} b &&{flip: true} c
 
   test configured_links {
-      assert eval first(a: [true], b: [true, false], c: [true]) == [false, true]
-      assert eval last(a: [true], b: [true], c: [true, false]) == [false, true]
-      assert eval both(a: [true], b: [true, false], c: [true]) == [true, false]
+      assert eval first(a: [true], b: [true, false, true], c: [true, _, false])
+          == [false, true, false]
+      assert eval last(a: [true, _, false], b: [true], c: [false, true])
+          == [true, false, true]
+      assert eval both(a: [true], b: [true, false, true], c: [true, _, false])
+          == [true, false, true]
   }
   ```
 
   In `both` the second link flips the `&&` of what the first one gives and
   `c`: with three times `true` the first gives `false`, and so the second
-  gives `true`.
+  gives `true`. The third value of each trace shows the grouping from the
+  left. Grouped from the right, `a &&{flip: true} (b && c)` and its like,
+  each would be the other `bool`.
 - **EXPR-21.** `x in c` is whether `c` holds `x`, a `bool`. It is the
   call `in_(x, c)` of a core identity, as a symbol is the call of its
   own, and its candidate is selected as any call's is (GEN-5). It stands

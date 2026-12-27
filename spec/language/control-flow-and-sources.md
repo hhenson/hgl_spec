@@ -123,10 +123,16 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   value: `return case default:` returns the value named `case` and begins
   the default, and `return case case -1:` returns it and begins the label
   of -1. Where it reads as a label alone, as in `return case 2:` and
-  `return default:`, the `return` has no value. A line break after
-  `return` ends it (LEX-5), and in parentheses a name is always a value,
-  `return (case)`. A label on a line of its own leaves no such question,
-  and a formatter puts it there.
+  `return default:`, the `return` has no value. In parentheses a name is
+  always a value: `return (case) default:`. A line break between `return`
+  and a label ends the `return` (LEX-5). A label on a line of its own
+  leaves no such question, and a formatter puts it there.
+  Without the value, `return case case -1:` would be a `return` and the
+  label of `case - 1`, and `return case default:` one and the label of a
+  constant named `default`. Where the program would be accepted so too, as
+  in a hook, whose `return` needs no value (FN-7), the `return` that takes
+  the value is warned of (`switch.return_value`). The warning says that it
+  returns `case`, and suggests `return (case) case -1:`.
 - **CTRL-7.** A composition loop is unrolled where the graph is built
   (CTRL-15). Over an ordinary value it receives values; over a
   connection of a fixed-size list, child connections; over a struct, the
@@ -1148,12 +1154,14 @@ const fn named(x: i64) -> i64 {
     switch x { case 1: return case default: return 0 }
 }
 
-const fn negative(x: i64) -> i64 {
-    switch x { case 1: return case case -1: return 5 default: return 0 }
-}
-
 const fn grouped(x: i64) -> i64 {
     switch x { case 1: return (case) case default: return 5 default: return 0 }
+}
+
+fn chosen(x: i64) -> i64 {
+    when {
+        switch x { case 1: return case case -1: return 5 default: return 0 }
+    }
 }
 
 fn silent(x: i64) -> i64 {
@@ -1175,17 +1183,19 @@ fn broken(x: i64) -> i64 {
 test return_labels {
     assert named(1) == 7
     assert named(3) == 0
-    assert negative(1) == 7
-    assert negative(-1) == 5
     assert grouped(1) == 7
     assert grouped(3) == 5
+    assert eval chosen(x: [1, -1, 6]) == [7, 5, 0]
     assert eval silent(x: [1, 2, 9]) == [_, 5, 0]
     assert eval broken(x: [1, 3, 9]) == [_, 5, 0]
 }
 ```
 
 In `named` the `default` after `return case` begins the default, so a 3
-takes it. In `broken` the line break ends the first `return`, and
+takes it. The `return` in `chosen` is warned of (`switch.return_value`):
+without its value the 1 would give no tick, and the second label would be
+that of 6. `named` is not, since a `const fn` with a result returns a
+value. In `broken` the line break ends the first `return`, and
 `case default:` is the label of 3. Conformance planned.
 
 Accepted illustration, complete module, loops whose bodies assign to
