@@ -397,7 +397,8 @@ argument for a parameter that takes a function (SVC-3a).
   and ordinary argument checks. An entry finds what it names as a named
   argument does (GEN-8): the candidate's generic value parameter of that
   name, or else its parameter of that name. Configuration changes neither
-  precedence nor associativity and creates no ambient policy. A named-entry
+  precedence nor associativity and creates no ambient policy. A link of `&&`
+  or `||` that has one joins no chain, though (EXPR-20). A named-entry
   brace in this position is configuration. Parentheses put a keyed literal
   in the right operand, as in `p == ({x: 3})` when the operand type is known.
   `{}` there is
@@ -693,11 +694,52 @@ argument for a parameter that takes a function (SVC-3a).
   joined by `||` alone is one call of `any_`. This is the one exception
   to EXPR-1's left association. The candidate selected for the operands'
   types (GEN-5) takes the chain whole. `(ready && open) && live` is no
-  chain: it is `and_` twice. Written as a symbol, a link or a chain
+  chain: it is `and_` twice. A link that carries a configuration (EXPR-10)
+  is a call of its own and joins no chain: `a &&{x: true} b && c` is
+  `and_{x: true}(a, b)`, and then `and_` of that and `c`. Its left operand
+  is all that `&&` joins before it, and with what follows it is one
+  operand. So links without a configuration still make a chain beside it,
+  where they join three or more: `a && b && c &&{x: true} d` is
+  `and_{x: true}` of `all_(a, b, c)` and `d`, and
+  `a &&{x: true} b && c && d` is `all_` of `and_{x: true}(a, b)`, `c` and
+  `d`. The same holds of `||` with `any_`. Written as a symbol, a link or a chain
   short-circuits where EXPR-6 says, unlike a call by name, which
   evaluates every argument (EXPR-2): `and_(a, b)` evaluates both. The core
   [scalar operator contract](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md)
   owns the default candidates of the five identities.
+
+  Accepted illustration, complete module, with a candidate of its own that
+  takes an option. Conformance planned:
+
+  ```hgl
+  module examples.configured_links
+
+  impl const fn and_{flip: bool}(lhs: bool, rhs: bool) -> bool {
+      if flip { return !(lhs && rhs) }
+      return lhs && rhs
+  }
+
+  fn first(a: bool, b: bool, c: bool) -> bool => a &&{flip: true} b && c
+
+  fn last(a: bool, b: bool, c: bool) -> bool => a && b &&{flip: true} c
+
+  fn both(a: bool, b: bool, c: bool) -> bool => a &&{flip: true} b &&{flip: true} c
+
+  test configured_links {
+      assert eval first(a: [true], b: [true, false, true], c: [true, _, false])
+          == [false, true, false]
+      assert eval last(a: [true, _, false], b: [true], c: [false, true])
+          == [true, false, true]
+      assert eval both(a: [true], b: [true, false, true], c: [true, _, false])
+          == [true, false, true]
+  }
+  ```
+
+  In `both` the second link flips the `&&` of what the first one gives and
+  `c`: with three times `true` the first gives `false`, and so the second
+  gives `true`. The third value of each trace shows the grouping from the
+  left. Grouped from the right, `a &&{flip: true} (b && c)` and its like,
+  each would be the other `bool`.
 - **EXPR-21.** `x in c` is whether `c` holds `x`, a `bool`. It is the
   call `in_(x, c)` of a core identity, as a symbol is the call of its
   own, and its candidate is selected as any call's is (GEN-5). It stands

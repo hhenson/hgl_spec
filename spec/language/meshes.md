@@ -61,8 +61,8 @@ mesh_decl = [ "export" ], "mesh", callable_name, [ generic_parameters ],
      call's is (EXPR-2). In value code and in a hook it rejects
      (`call.role`).
   5. A mesh is given where a function is taken, as a service is (SVC-3a).
-     `price` fits `fn(str) -> result<f64, error>`, and the parts of a key
-     are not in the template (SVC-42).
+     `price` fits `fn(str) -> result<f64, error>`. The template has the type
+     without the key's parts (TYPE-25, condition 7).
   6. A mesh is no interface: no adaptor serves it and no `bind` names it. A
      test binds stubs to the services that its implementations call
      (SVC-11, SVC-28).

@@ -82,8 +82,8 @@ generic_parameter = IDENTIFIER | "...", IDENTIFIER, [ cardinality ]
                   | "const", IDENTIFIER, ":", value_type, [ "=", const_expression ] ;
 cardinality = "{", INTEGER_LITERAL, [ ":", ( INTEGER_LITERAL | "*" ) ], "}" ;
 generic_arguments = "<", generic_argument, { ",", generic_argument }, [ "," ], ">" ;
-generic_argument = type, [ key_parts ] | key_holder, [ "?" ] | const_expression
-                 | type_expansion ;
+generic_argument = type, [ key_parts ] | key_holder, [ "?" ], [ key_parts ]
+                 | const_expression | type_expansion ;
 type_expansion = "...", type ;
 requires_clause = "requires", constraint_expression ;
 constraint_expression = constraint_or ;
@@ -115,7 +115,7 @@ operator_property = "associative" | "commutative" | "identity", "=", const_expre
 instantiate_decl = "instantiate", instantiation, { ",", instantiation }, [ "," ] ;
 instantiation = callable_name, "<", materialization_argument,
                 { ",", materialization_argument }, [ "," ], ">" ;
-materialization_argument = type, [ key_parts ] | key_holder, [ "?" ]
+materialization_argument = type, [ key_parts ] | key_holder, [ "?" ], [ key_parts ]
                          | const_expression | "_" ;
 ```
 
@@ -544,6 +544,19 @@ other opens what follows the `requires`: the body, in
      `([], [1])` is not whole, and parts of two arguments do not
      combine: `same(([], [1]), ([2.5], []))` rejects at each `[]`
      (`sequence.context_type`, EXPR-9), and the writer types one.
+     For a parameter `change: delta<T>`, only a delta that is a
+     [type of its own](types-and-values.md#terms) says what T is: a
+     `delta<set<i64>>` decides `set<i64>`, and not itself, though it is
+     its own delta too (TYPE-16b). An argument of any other type, an
+     `f64`, an `i64?`, a list or a struct, leaves T open, since that type
+     does not show whose delta it is: an `f64` is that of an `f64` and of
+     a window of them (TYPE-16a). So for `moved<T>(change: delta<T>)` and
+     an `f64` named `price`, `moved(price)` rejects at the argument
+     (`type.mismatch`), and `moved<f64>(price)` is accepted. Where another
+     argument decides T, or the type the place expects, the delta is
+     checked against that: for `since<T>(change: delta<T>, last: T)`,
+     `since(price, 1.0)` is accepted, and `since(price, true)` rejects at
+     `price`.
   5. An argument that does not fit rejects a function's call
      (`type.mismatch`). At an operator's call, the
      [candidate](#terms) is not [admitted](#terms), and the call rejects
@@ -566,9 +579,13 @@ other opens what follows the `requires`: the body, in
   8. A type written without the parts of a key, `Option` or
      `tuple<str, Option>`, from an argument or from the type the place
      expects, leaves them open where the parameter does not stand there in
-     a key (TYPE-25, condition 9). A set or a dictionary whose type has the
-     parts then decides them, and one whose type has none decides that there
-     are none (TYPE-25, condition 7). So in
+     a key (TYPE-25, condition 9). That is asked at each position of the
+     type: a set's element and a dictionary's key inside it stand in a key,
+     so whether they have parts, and which, is decided. A `list<T>` that is
+     expected as a `list<dict<Option with key {.id}, Option>>` decides the
+     key of that dictionary and leaves the parts of its value open. A set or
+     a dictionary whose type has the parts then decides them, and one whose
+     type has none decides that there are none (TYPE-25, condition 7). So in
      `let listed: list<Option> = members(held)`, for a `members<T>` that
      takes a `set<T>` and gives a `list<T>`, T is the key of `held`. Where
      nothing decides them, there are none. What the call writes leaves
@@ -11454,9 +11471,10 @@ other opens what follows the `requires`: the body, in
 - **GEN-40.** Proposed: a `mesh` (MESH-1) chooses an implementation for the
   key of each member as a `dispatch` does for the struct of its selector. It
   has a default block or none, and an `impl fn` that names it is a candidate
-  of it. The parameter of a candidate, as that of a dispatch, has no
-  `key_parts`. GEN-39b, GEN-39c, GEN-39d and GEN-39f hold of a mesh, its key
-  in place of the selector, but for what the table says.
+  of it. The parameter of a candidate has `key_parts` only in a set's element
+  or a dictionary's key, and that of a dispatch has none. GEN-39b, GEN-39c,
+  GEN-39d and GEN-39f hold of a mesh, its key in place of the selector, but
+  for what the table says.
 
   | | `dispatch` | `mesh` |
   | --- | --- | --- |
@@ -11481,10 +11499,10 @@ other opens what follows the `requires`: the body, in
   a struct below its key's, is warned of (`mesh.key_struct`), at the key.
 
   Where the key is not the `atomic` of an abstract struct, each candidate takes
-  it as the mesh declares it, any parts in it left out, and is for the
-  generic arguments that it writes or that its `requires` admits: of
-  `mesh quote<T>(id: str) -> result<T, error>` there may be one for `f64`
-  and one for `i64`. An option in braces, as `rate` of
+  it as the mesh declares it, without the key's parts (TYPE-25, condition
+  7), and is for the generic arguments that it writes or that its `requires`
+  admits: of `mesh quote<T>(id: str) -> result<T, error>` there may be one
+  for `f64` and one for `i64`. An option in braces, as `rate` of
   `mesh price{rate: f64 = 0.01}(id: str) -> result<f64, error>`, makes
   instances and chooses nothing (GEN-39b, condition 6).
 

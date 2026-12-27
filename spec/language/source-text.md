@@ -132,8 +132,8 @@ endpoint delta error
   `timeout`;
   `restart`, as the name in the option of a `capture` (ERR-8);
   `with` and `key`, together and before a `{`, after a type that stands in
-  a key (TYPE-25, condition 9), of a `mesh` too (MESH-1), or in
-  a generic argument;
+  a key (TYPE-25, condition 9), after the type of the key of a `subscribe`
+  or of a `mesh` (MESH-1), or in a generic argument;
   `dispatch` and `mesh`, each where a top-level item of a file or a
   declaration of a test begins, after `export` there too, and only where a
   name follows the word (GEN-39, MESH-1);
