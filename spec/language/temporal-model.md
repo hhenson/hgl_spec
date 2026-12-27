@@ -399,7 +399,9 @@ chapter.
   or an assignment with `=` to `out` or to a place in it passes an
   input on where three things hold. Its expression names a temporal input of the
   node that is not marked `ref`, or a child of one, `quote`, `rows[0]`
-  or `quote.inner`, by its name or by a `let` that holds the endpoint (ERR-14). The type of what
+  or `quote.inner`, by its name, by a `let` that holds the endpoint
+  (ERR-14), or by the name that a `for` binds to a child (TIME-9a,
+  condition 3). The type of what
   it names has children, membership or arrivals: a struct, a tuple, a
   list, a dictionary, a set or the nullable of one (TYPE-9), or a
   window (TYPE-11). And the place written has that type, or the
@@ -738,6 +740,19 @@ chapter.
       }
   }
 
+  fn held(first: Round, second: Round) -> i64 =>
+      count({"x": first, "y": second})
+
+  fn rounds(members: set<Shape>) -> i64 {
+      when {
+          var found = 0
+          for member in members {
+              if member is Round { found += 1 }
+          }
+          return found
+      }
+  }
+
   const fn area(shape: Shape) -> f64 {
       if shape is Round { return 3.0 * shape.radius * shape.radius }
       return 0.0
@@ -769,12 +784,18 @@ chapter.
       let round = Round(name: "a", radius: 2.0)
       let square = Square(name: "b", side: 3.0)
       let book: dict<str, Shape> = {"x": round, "y": square}
+      let members: set<Shape> = {round, square}
       assert eval by_graph(shape: [round]) == [delta<Shape>(name: "a")]
       assert eval seen(
           round: [delta<Round>(radius: 2.0), delta<Round>(name: "a"), delta<Round>(radius: 5.0)]
       ) == [_, true, _]
       assert eval count(book: [book]) == [2]
       assert eval named(book: [book], name: ["b"]) == [1]
+      assert eval held(
+          first: [delta<Round>(radius: 2.0), delta<Round>(name: "a")],
+          second: [delta<Round>(name: "b"), _]
+      ) == [1, 2]
+      assert eval rounds(members: [members]) == [1]
       assert eval lifted(round: [round]) == [12.0]
       assert eval passed(round: [round, delta<Round>(radius: 5.0)]) == [2.0, 5.0]
       assert eval other(square: [square]) == [0.0]
@@ -790,7 +811,10 @@ chapter.
 
   The trace of `by_graph` is of a `Shape`, so its `Round` publishes the
   `name` alone, and what is expected is a delta (TST-5). In `seen`,
-  `radius` neither makes `shape` valid nor wakes `complete`.
+  `radius` neither makes `shape` valid nor wakes `complete`. In `held`
+  the entry `"x"` has at first a `radius` and no `name`, so in `count` it
+  is not valid and its key is not counted. A set holds whole values, so in
+  `rounds` each member is the `Round` or the `Square` that it was.
   `by_node` gives a `Shape` and no more, so `lost` fails as its graph is
   built, and so does `mixed`, whose `if` chooses between two structs while
   the program runs.
@@ -801,7 +825,7 @@ chapter.
      | --- | --- |
      | A graph's parameter or result, by way of a `capture` too (ERR-7), or a binding | That of the connection given |
      | An ordinary value that is wired as a connection (FN-3) | The value's own. A null has none |
-     | A part of a struct, a tuple or a list that a graph puts together or writes | That of the connection given for the part |
+     | A part of a struct, a tuple, a list or a dictionary that a graph puts together with no node (TYPE-5, EXPR-9) or writes | That of the connection given for the part |
      | What the write of a part leaves of the whole, `next` after `next.name = name` (GEN-21c) | The one that it had |
      | One selected while the program runs: by a temporal `if` or `switch`, by an index or a key that is a connection, or as what core's `map` gives its function for each child (CTRL-7) | The one that all it is selected from have, where they have one, and else its declared type. A missing `else` does not count, nor does an arm that is a null |
      | Any other: what a node gives, by a `ref` result too, a service, an `eval`'s trace, an entry of what `map` gives, or a call of a `dispatch`, whose result is settled by its declaration (GEN-39a, condition 4) | Its declared type |
@@ -813,19 +837,28 @@ chapter.
   2. **In a graph** `x is S` and `x as S` ask that struct (EXPR-34), and a
      lifted value function takes the whole value, as `area` takes a
      `Round`. There is none to take where the struct of the connection, or
-     of a part of it at any depth outside an `atomic`, is an abstract one:
-     the graph's building fails at that call (`struct.unknown`), but for
-     the calls that condition 3 admits, as `len(book)`. It fails so too at
-     a test or a cast whose answer an abstract struct leaves open.
+     of a child of it (TIME-9) at any depth, is an abstract one: the
+     graph's building fails at that call (`struct.unknown`), but for the
+     calls that condition 3 admits, as `len(book)`. It fails so too at a
+     test or a cast whose answer an abstract struct leaves open.
   3. **In a node** a tick, `valid`, `all_valid` and the delta are of the
      declared fields, and there is no value to read, since none is of an
      abstract struct alone (TYPE-3). A place that requires one (ERR-14)
      rejects (`type.mismatch`), and so does a test or a cast. A
      `Round(...)` that a node gives as a `Shape` publishes its `name`.
 
-     Nor is there a value of a larger type with an abstract struct in it
-     outside an `atomic`, as of a `book: dict<str, Shape>`, or of a
-     `trade: Trade` with a field `what: Shape`. A place that requires the
+     A type *has a plain abstract struct in it* where it is one, `Shape`
+     or `Shape?`, or where a child of it (TIME-9), at any depth, is one:
+     a field, a position, an element or a dictionary's entry. A
+     `dict<str, Shape>` has one, and so has a `Trade` with a field
+     `what: Shape`. An `atomic`, a set, a window and a `result` have no
+     children, and a dictionary's key is none. Each holds whole values,
+     so there is none in `atomic<Shape>`, `set<Shape>`,
+     `rolling_window<Shape, 2>`, `result<Shape, error>` or
+     `dict<Shape, i64>`, and each is read as any other type is.
+
+     Nor is there a value to read of an endpoint whose type has one, as of
+     `book: dict<str, Shape>` or `trade: Trade`. A place that requires the
      whole rejects so too: `trade` given to a value function, `book` kept
      in a `state`, `book == other`. With `dict<str, atomic<Shape>>` and
      `what: atomic<Shape>` each is accepted.
@@ -835,8 +868,11 @@ chapter.
 
      - A dictionary's keys and a list's size: core's `len(book)`,
        `keys(book)`, `has(book, key)` and `key in book`. They read no
-       entry. So one that is valid and not all valid neither fails the
-       call (TIME-1) nor, in a graph, holds it back (FN-11).
+       entry's value. So an entry that is valid and not all valid neither
+       fails the call (TIME-1) nor holds it back (FN-11) in a graph that
+       has no struct for the entries. A graph that has it, as of a
+       dictionary written out there, lifts `len(book)` over the whole
+       value (condition 2), and the call waits as FN-11 has it.
      - A `for` (CTRL-12) and a loop form (EXPR-17). What the loop binds
        for an entry, an element or a field is the child itself: in
        `for key, value in book`, `value` is `book[key]`, as after
@@ -846,6 +882,13 @@ chapter.
      - Of a nullable one, a `Shape?` or a `Trade?`, a field read through
        the nullable (TIME-9), and `shape == null`, in a graph too, which
        asks for the null alone.
+
+     A key whose entry is not valid is left out, as it is from the whole
+     value (TIME-1): `len` does not count it, `has` and `in` are false of
+     it, and a loop has no pass for it. A list's position that has no
+     value is counted, and a loop has a pass for it, as for a field that
+     has none. A graph's `keys(book)` is core's node, and has every key
+     that the dictionary has (core's SET-1).
   4. An `atomic<Shape>` carries its struct through graphs and nodes alike.
      A graph that has a `Round` makes it one by a node that declares the
      `Round`, `fn kept(round: Round) -> atomic<Round>`.

@@ -177,9 +177,9 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   `for key, value in entries` for each key and value of a dictionary. A
   set and a dictionary promise no order. What the loop iterates is read
   once, and an assignment in the body changes no pass (CTRL-17). Over an
-  endpoint that has no value to read, for an abstract struct in its type,
-  the loop binds the children (TIME-9a, condition 3). Over a
-  struct it runs its body
+  endpoint whose type has a plain abstract struct in it, so that there is
+  no value to read, the loop binds the children (TIME-9a, condition 3).
+  Over a struct it runs its body
   for each field, as in composition (CTRL-15), in a hook as in a value
   function: `for name in quote`, or `for name, value in quote`. In a
   `when` or in `stop`, over an input or a child of one, the form with one
@@ -191,11 +191,12 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   `getattr_(quote, name)`, is the read of that field (GEN-19): where
   `name` is `"bid"` it needs what `quote.bid` needs (TIME-1, TIME-4). The
   form with two names binds every field's value, so it reads the struct
-  whole: it needs `all_valid(quote)` (TIME-1), or `valid(quote)` where
-  `quote` is an `atomic<Quote>`, and over a `ref` parameter
-  it rejects (FN-16). In `start` both forms reject over an input or a
-  child of one (`input.lifecycle`): `start` runs before any input has a
-  value (TIME-5). One
+  whole, or binds every field's child where the struct has a plain
+  abstract one in it (above). Either way it needs `all_valid(quote)`
+  (TIME-1), or `valid(quote)` where `quote` is an `atomic<Quote>`, and
+  over a `ref` parameter it rejects (FN-16). In `start` both forms
+  reject over an input or a child of one (`input.lifecycle`): `start`
+  runs before any input has a value (TIME-5). One
   name over a dictionary, two over a list, a set, or a range (EXPR-16),
   and any other type after
   `in` reject with `type.mismatch`; a nullable list, set, or dictionary there is read, and a

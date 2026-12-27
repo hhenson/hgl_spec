@@ -5159,11 +5159,12 @@ other opens what follows the `requires`: the body, in
      writes, `valid(a)` or the default admission. It can write no more:
      `all_valid(a)` rejects there (`endpoint.argument`, TIME-9). A read
      that no guard dominates rejects there, as in any body (TIME-4).
-  3. An instance whose type gives that input no value to read, as a
-     `Shape` gives none, rejects whatever its guard (`type.mismatch`),
-     but where TIME-9a, condition 3, admits what the place asks, as a
-     null test or `len(a)`. Of the others, one in which its type is a
-     struct, a tuple, a fixed list or the nullable of one rejects
+  3. An instance that gives that input a type with a plain abstract
+     struct in it, `Shape` or `dict<str, Shape>`, has no value to read
+     (TIME-9a, condition 3). It rejects whatever its guard
+     (`type.mismatch`), but where that condition admits what the place
+     asks, as a null test or `len(a)`. Of the others, one in which its
+     type is a struct, a tuple, a fixed list or the nullable of one rejects
      (`payload.unguarded`): `valid(a)` admits no whole read of one
      (TIME-1). So `a: T` given a `Quote` rejects, and `a: T?` given a
      `Quote?`. An instance in which it is any other type is accepted.
