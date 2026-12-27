@@ -2036,13 +2036,15 @@ inputs publishing these values at the start, `followed` gives true and
   run watch()
   ```
 
-  Both links take their memory from the one pool `FEEDS`. With `pool` left
-  out, each takes it from the run's own. Two more are accepted, as bounded
-  fragments. `const OTHER: BufferPool = FEEDS` in the module is the pool
+  Both links take their memory from the one pool `FEEDS`, which
+  [`examples.pools`](#alarm-and-global-state) declares. With `pool` left out,
+  each takes it from the run's own. Two more are accepted, as bounded
+  fragments. `const OTHER: BufferPool = FEEDS` in that module is the pool
   `FEEDS` under a second name. In an integration test,
   `bind link{host: "a.example", pool: FEEDS} at "a"` gives `link` a pool,
   and where the test has two `run`s, each has its own `FEEDS`. Deliberate
-  source rejections, bounded fragments (`capability.as_value`):
+  source rejections, bounded fragments of the same module
+  (`capability.as_value`):
   `const USED: i64 = FEEDS.used_bytes`;
   `const fn used() -> i64 => FEEDS.used_bytes`;
   `let n = pool.used_bytes` in the body of an
@@ -2050,8 +2052,8 @@ inputs publishing these values at the start, `followed` gives true and
   `let pool = make_buffer_pool()` in
   a hook; `state kept: BufferPool = FEEDS`;
   `fn sized(const pool: BufferPool) -> i64`, a parameter of a node; and
-  `FEEDS == FEEDS`, a pool given to a generic parameter. Conformance
-  planned.
+  in the `when` of `busy`, `let same = FEEDS == FEEDS`, a pool given to a
+  generic parameter. Conformance planned.
 
 Accepted illustration, complete module:
 

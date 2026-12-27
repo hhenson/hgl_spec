@@ -1660,7 +1660,8 @@ entry, and `capture{retry: true}(share, x)`, an unknown name. Conformance
 planned.
 
 Accepted illustration, complete module (ERR-8, condition 3, and TIME-10): a
-captured part that is given a connection as a reference.
+captured part that is given a connection as a reference, with `modified` and
+`valid` as [TIME-9](temporal-model.md#rules) declares them.
 
 ```hgl
 module examples.captured_designations
