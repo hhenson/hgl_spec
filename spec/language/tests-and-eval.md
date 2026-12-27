@@ -430,7 +430,8 @@ outside the test sees. Conformance source is planned, not supplied by
 this example.
 
 Deliberate source rejections: `eval add_(lhs: [7], rhs: [9])`, whose
-call is of an operator (`eval.target`, TST-5); `eval 7` and
+call is of an operator (`eval.target`, TST-5), and so with `run` in an
+integration test (TST-17); `eval 7` and
 `eval pass_through_i64`, where no call follows the word
 (`syntax.expected_token`); `let seen = eval sink(value: [7])` with
 an outputless `sink` (`eval.no_result`); `[0s: 7, 2s: _]` and a `_` outside

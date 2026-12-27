@@ -24,9 +24,9 @@ This is source-language documentation, distinct from specification authoring.
   keys must name real parameters, generics, requirements, or properties. A
   `Requires:` key is the requirement's text as written, and a `Properties:`
   key is the declared name of a property the operator's clauses record
-  (GEN-9). The `Args:` of a dispatch name its selector and its other
-  parameters, and those of a mesh its key. A struct field is documented by
-  its own comment only (SDOC-1).
+  (GEN-9). The `Args:` of a dispatch name its selector, its other
+  parameters and its options, and those of a mesh its key and its options.
+  A struct field is documented by its own comment only (SDOC-1).
   Missing descriptions are permitted. Documentation declares no new type,
   capability, property, constraint, or runtime behavior.
 - **SDOC-4.** The public declaration owns public behavior. Selected implementations
