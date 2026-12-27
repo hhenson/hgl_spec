@@ -866,11 +866,11 @@ chapter.
      lifted value function takes the whole value, as `area` takes a
      `Round`. There is none to take where the struct of the connection, or
      of a child of it (TIME-9) at any depth, is an abstract one, or one
-     that is no ordinary value type, as a struct with a window in a field
-     (TYPE-12): the graph's building fails at that call
-     (`struct.unknown`), but for the calls that condition 3 admits, as
-     `len(book)`. It fails so too at a test or a cast whose answer an
-     abstract struct leaves open.
+     of which a connection holds no ordinary value (TYPE-12), as a struct
+     whose own declaration writes a window: the graph's building fails at
+     that call (`struct.unknown`), but for the calls that condition 3
+     admits, as `len(book)`. It fails so too at a test or a cast whose
+     answer an abstract struct leaves open.
   3. **In a node** a tick, `valid`, `all_valid` and the delta are of the
      declared fields, and there is no value to read, since none is of an
      abstract struct alone (TYPE-3). A place that requires one (ERR-14)
