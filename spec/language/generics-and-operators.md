@@ -10740,7 +10740,7 @@ other opens what follows the `requires`: the body, in
      a function's is, and no other declaration takes that name (UNIT-5).
 
   Deliberate rejections, bounded fragment, with the structs of
-  `examples.dispatch_worth`, each at the name `what`
+  `examples.dispatch_worth` ([GEN-39](#rules)), each at the name `what`
   (`dispatch.selector`): `dispatch a(what: atomic<Share>) -> f64`,
   `dispatch b(what: Instrument?) -> f64` and
   `dispatch c<T>(what: T) -> f64`. Conformance planned.
@@ -10778,7 +10778,8 @@ other opens what follows the `requires`: the body, in
      anything calls the dispatch.
 
   Accepted declaration fragment, and deliberate rejections, bounded, with
-  the structs of `examples.dispatch_worth`. Conformance planned:
+  the structs of `examples.dispatch_worth` ([GEN-39](#rules)). Conformance
+  planned:
 
   ```hgl
   dispatch label(what: Instrument) -> str { return what.id }
@@ -10830,9 +10831,10 @@ other opens what follows the `requires`: the body, in
      both. It rejects where GEN-39d judges the dispatch, beside a block
      too.
 
-  Of `label` above, a `Share` and a `Future` take the third declaration,
-  a `Future` though the second takes its parent. An `Option` takes the
-  second. Any other instrument takes the block.
+  Of the `label` that [GEN-39b](#rules) declares, a `Share` and a `Future`
+  take the candidate with a list, a `Future` though another takes its
+  parent. An `Option` takes the candidate for `Derivative`. Any other
+  instrument takes the block.
 
   GEN-39d. **What must be covered.** A dispatch without a default block
   covers every struct that the program could give it. Where one has no
@@ -11026,8 +11028,8 @@ other opens what follows the `requires`: the body, in
      raises.
 
   Accepted declaration fragment, bounded, with the structs of
-  `examples.dispatch_worth`: a block that raises. The node reads an `err`
-  as its `f64` (ERR-5). Conformance planned:
+  `examples.dispatch_worth` ([GEN-39](#rules)): a block that raises. The
+  node reads an `err` as its `f64` (ERR-5). Conformance planned:
 
   ```hgl
   errors { "priced.no_price" }
@@ -11064,7 +11066,7 @@ other opens what follows the `requires`: the body, in
      selector takes the same candidate, and nothing but the condition ends
      that. A dispatch given as a function shows no selector there, so on a
      round it rejects too. An anonymous function that calls it on a part, as
-     that of the `map` below, shows one.
+     that of the `map` in `examples.dispatch_parts`, shows one.
   4. A call on a round is always a `switch` of GEN-39e, with a concrete
      struct too.
   5. A call of a dispatch is none of those that FN-3 counts to find a graph
@@ -11155,7 +11157,7 @@ other opens what follows the `requires`: the body, in
   | Chosen by | The first of its parameters | Its one parameter, the key |
   | Of a type | An abstract struct, or the `atomic` of one | Of any key: one atomic argument (SVC-42) with no `?`, of a type that a set is written with |
   | Chosen when | The struct of the selector changes | The member is made: a key never changes |
-  | Where the key is of no abstract struct's type | Rejects | Its type chooses nothing, and generic arguments still do, as below |
+  | Where the key is of no abstract struct's type | Rejects | Its type chooses nothing, and generic arguments still do, by the conditions of this rule |
   | A struct that the program does not know, and no block | The call fails | The member fails as it is made. No `capture` in it holds that, and the run ends |
   | A call again | GEN-39g | A mesh may ask by any key. A call of a mesh ends the search of GEN-39g, condition 2 |
 
@@ -11179,8 +11181,9 @@ other opens what follows the `requires`: the body, in
      (`impl.default`).
 
   Proposed illustration, bounded fragment, with the structs of
-  `examples.dispatch_worth` but an `i64` for the strike, since a key holds
-  no `f64` (TYPE-1), and a `subscribe spot_of(id: str) -> f64`:
+  `examples.dispatch_worth` ([GEN-39](#rules)) but an `i64` for the strike,
+  since a key holds no `f64` (TYPE-1), and a `subscribe spot_of(id: str) ->
+  f64`:
 
   ```hgl
   mesh price(what: atomic<Instrument>) -> result<f64, error> {
