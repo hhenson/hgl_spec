@@ -366,18 +366,19 @@ and the `...` of a `value_tuple_member` stand for.
   A field is recursive when it holds its own struct: in `struct A { b: B }`,
   `struct B { c: C }`, `struct C { a: A }` each of the three fields is.
   Wherever the type of a recursive field names a struct of another module,
-  by which the field holds its own, it names it inside an `atomic<...>`.
-  With an
+  by which the field holds its own, it names it inside an `atomic<...>`. A
+  generic struct that holds it only by an argument that the type gives it
+  is no such struct: `next: lib::Box<Node>?` names `Node` itself. With an
   abstract struct `Instrument` of a module `lib`,
   `struct Option : lib::Instrument` may have a field
   `on: atomic<lib::Instrument?>`, and `struct Basket : lib::Instrument` a
   field `legs: dict<str, atomic<lib::Instrument>>`. A field that names a
   struct of its own module, which in turn has such a field, is recursive as
   within one module: `legs: dict<str, atomic<Leg>>`, where `Leg` has the
-  field `of: atomic<lib::Instrument?>`. A cycle through such a
-  field counts for the fields of its own module alone: it makes no field of
-  `lib` recursive. Where fields of two modules are such fields of one
-  cycle, it counts for neither. So that the recursion
+  field `of: atomic<lib::Instrument?>`. A cycle through such a field counts
+  for the fields of its own module alone: it makes no field of `lib`
+  recursive. Where fields of two modules are such fields of one cycle, it
+  counts for neither. So that the recursion
   can end, a recursive field has a value that holds no struct of its cycle.
   It is optional (TYPE-4), `Node?`, `atomic<Node?>`, or `atomic<Node>?`, and
   may be null; or it holds the struct only as elements of a collection that
