@@ -11193,10 +11193,10 @@ other opens what follows the `requires`: the body, in
      reject where the program is compiled (`generic.instance_limit`,
      GEN-13d).
   7. A part that is given on is an `atomic` itself. Read from an `atomic`,
-     as the selector is, a field that holds a struct is one (EXPR-7),
-     `on: Share` as well as `on: atomic<Share>`, and
-     `on: atomic<Instrument?>` once `not_null` has taken its `?` off. An
-     entry or a position has the type that its collection holds. So one of
+     as the selector is, `on: Share` is an `atomic<Share>` (EXPR-7), as
+     `on: atomic<Share>` is, and `on: atomic<Instrument?>` is an `atomic`
+     once `not_null` has taken its `?` off. An entry or a position has the
+     type that its collection holds. So one of
      `legs: dict<str, atomic<Instrument>>` is given on as it stands, also in
      a basket that is an instrument itself (TYPE-6), as in
      `examples.options`. One of `legs: atomic<dict<str, Instrument>>` is an
