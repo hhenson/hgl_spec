@@ -409,12 +409,15 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
      consumes the event once, and `.error` ticks.
   3. *A new part starts* in the next cycle in which an input of the part
      ticks: an argument of the `capture`, or any other connection the part
-     takes from around it, a `feed` that it reads among them (SVC-4). It
-     is made from the same wiring (RUN-4) and starts as a branch selected
-     in that cycle does, with fresh state and its inputs sampled (CTRL-2).
-     Nothing else starts one, neither time nor an input that loses its
-     value, so a part that takes no connection stays ended. A new part
-     that fails ends in the same way.
+     takes from around it, a `feed` that it reads among them (SVC-4). A
+     connection that the part gives to `ref` parameters alone ticks here as
+     a reference does: where they are given a designation that wakes an
+     active `ref` parameter, and not where the endpoint designated publishes
+     (TIME-10). The new part is made from the same wiring (RUN-4) and starts
+     as a branch selected in that cycle does, with fresh state and its
+     inputs sampled (CTRL-2). Nothing else starts one, neither time nor an
+     input that loses its value, so a part that takes no connection stays
+     ended. A new part that fails ends in the same way.
   4. *`capture{restart: false}(callable, args...)`* starts no new part: the
      first failure is the last, and `.error` ticks once. The option is a
      `bool` fixed when the graph is built, as the argument of a `const`
@@ -1655,6 +1658,54 @@ and `capture{restart: open}(share, x)` with a parameter `open: bool`
 (`connection.as_constant`). In parsing: `capture{}(share, x)`, which has no
 entry, and `capture{retry: true}(share, x)`, an unknown name. Conformance
 planned.
+
+Accepted illustration, complete module (ERR-8, condition 3, and TIME-10): a
+captured part that is given a connection as a reference.
+
+```hgl
+module examples.captured_designations
+
+fn refuse(ref target: i64) -> i64 {
+    when modified(target) {
+        let refusal: result<i64, error> = err(error(message: "refused"))
+        return refusal
+    }
+}
+
+fn refuse_beside(ref target: i64, x: i64) -> i64 {
+    when modified(target) && valid([]) {
+        let refusal: result<i64, error> = err(error(message: "refused"))
+        return refusal
+    }
+}
+
+fn refusals(x: i64) -> str {
+    let seen = capture(refuse, x)
+    return seen.error.message
+}
+
+fn refusals_beside(x: i64) -> str {
+    let seen = capture(refuse_beside, x, x)
+    return seen.error.message
+}
+
+test a_publication_starts_no_new_part {
+    assert eval refusals(x: [_, _, 7]) == ["refused", _, _]
+}
+
+test an_ordinary_input_that_ticks_starts_one {
+    assert eval refusals_beside(x: [_, _, 7]) == ["refused", _, "refused"]
+}
+```
+
+In the first cycle `target` is given the endpoint of `x`, which holds no
+value yet, and both parts fail. The 7 is a publication of that endpoint, so
+the part of `refuse` stays ended. That of `refuse_beside` takes `x` as an
+ordinary input too, which ticks: a new part starts, its `target` is newly
+designated, and it fails again. Core's
+[captured_reference.hgl](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/captured_reference.hgl)
+has the first, and a designation that starts a new part; conformance of the
+second is planned.
 
 Accepted illustration, complete module (ERR-7, ERR-8, FN-3, FN-9,
 CTRL-17, RUN-4).
