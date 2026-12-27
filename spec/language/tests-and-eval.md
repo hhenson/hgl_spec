@@ -43,8 +43,8 @@ error_category = ? a source category of the diagnostic catalog ? ;
 `mesh_decl` in [meshes](meshes.md), and
 `bind_statement` and `adaptor_decl` in
 [services and adaptors](services-and-adaptors.md). The
-target is a call of a function, a dispatch or a mesh (TST-5), and the
-configuration, where one is written, the run's (RUN-6).
+target is a call of a function, a dispatch, a mesh or a service (TST-5),
+and the configuration, where one is written, the run's (RUN-6).
 `expect_error` gives the characters of one line comment, not a token sequence.
 
 ## Test scope and assertions
@@ -189,11 +189,11 @@ declares a candidate of `==` with an option `scale`.
 - **TST-5.** Eval takes a call of a module function, or of a helper
   function of the test it stands in (TST-1), written as any call is:
   `eval target(value: [7, _, 9])`. A dispatch (GEN-39a) and a mesh
-  (MESH-1), the module's or the test's own, are targets as a function is,
-  and their declaration gives the traces their types. The call of a mesh
-  is an ask from outside (MESH-3). The call binds its arguments by the
-  function's public positional/named rules, and its generic arguments as
-  any call does. Temporal/value role selection follows FN-4; a
+  (MESH-1), the module's or the test's own, and a service (SVC-3a) are
+  targets as a function is, and their declaration gives the traces their
+  types. The call of a mesh is an ask from outside (MESH-3). The call binds
+  its arguments by the function's public positional/named rules, and its
+  generic arguments as any call does. Temporal/value role selection follows FN-4; a
   selected value helper uses ordinary lifting. An operator is no target: a
   function wraps it, and that function's parameters give the traces their
   types. Const parameters receive configuration; temporal
@@ -692,8 +692,8 @@ is not. The dense dictionary trace has a cell at 1us and at 2us, though no
 cycle need run then (TST-6). Conformance source is planned, not supplied by
 this example.
 
-Accepted illustration, complete module, an eval of a dispatch and of a
-mesh (TST-5). Conformance planned:
+Accepted illustration, complete module, an eval of a dispatch, of a mesh
+and of a service (TST-5). Conformance planned:
 
 ```hgl
 module examples.eval_targets
@@ -714,6 +714,8 @@ mesh sum_to(n: i64) -> result<i64, error> {
     return if n < 1 { ok(0) } else { plus(n, sum_to(n - 1)) }
 }
 
+subscribe spot_of(id: str) -> f64
+
 test a_dispatch {
     assert eval worth(
         what: [Share(id: "a"), Option(id: "b", strike: 2.0)], spot: [5.0]
@@ -724,6 +726,12 @@ test a_mesh {
     assert eval sum_to(n: [3]) == [_, ok(6)]
 }
 
+test a_service {
+    adaptor fixed serves spot_of { spot_of = {"a": 5.0} }
+    bind fixed
+    assert eval spot_of(id: ["a"]) == [5.0]
+}
+
 test a_dispatch_of_its_own {
     dispatch label(what: atomic<Instrument>) -> str { return what.id }
     impl fn label(what: atomic<Option>) -> str => "option"
@@ -731,9 +739,9 @@ test a_dispatch_of_its_own {
 }
 ```
 
-No function wraps `worth`, `sum_to` or `label`. The key 3 reaches the mesh
-one cycle after the eval asks for it (MESH-3), and the members of 3, 2, 1
-and 0 then start in one cycle.
+No function wraps `worth`, `sum_to`, `spot_of` or `label`. The key 3
+reaches the mesh one cycle after the eval asks for it (MESH-3), and the
+members of 3, 2, 1 and 0 then start in one cycle.
 
 Deliberate rejection, complete module, value code in a test (TST-3):
 

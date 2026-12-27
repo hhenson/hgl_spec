@@ -15,8 +15,8 @@ run_target = ( IDENTIFIER | qualified_name ), [ generic_arguments ],
 `eval_expression` is in [tests and eval](tests-and-eval.md),
 `operator_configuration` and `call_suffix` in
 [expressions](expressions-and-bindings.md), and `generic_arguments` in
-[generics](generics-and-operators.md). The target is a call of a function,
-and in a test also of a dispatch or a mesh (RUN-1, TST-5), and the
+[generics](generics-and-operators.md). The target is a call of an entry in
+an application (RUN-1), and of what TST-5 names in a test, and the
 configuration, where one is written, the run's (RUN-6). A run statement
 stands among the own statements of a test or of an application and in no
 function body (RUN-3); as an expression,
