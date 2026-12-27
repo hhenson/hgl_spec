@@ -82,7 +82,7 @@ generic_parameter = IDENTIFIER | "...", IDENTIFIER, [ cardinality ]
                   | "const", IDENTIFIER, ":", value_type, [ "=", const_expression ] ;
 cardinality = "{", INTEGER_LITERAL, [ ":", ( INTEGER_LITERAL | "*" ) ], "}" ;
 generic_arguments = "<", generic_argument, { ",", generic_argument }, [ "," ], ">" ;
-generic_argument = type | const_expression | type_expansion ;
+generic_argument = type, [ key_parts ] | const_expression | type_expansion ;
 type_expansion = "...", type ;
 requires_clause = "requires", constraint_expression ;
 constraint_expression = constraint_or ;
@@ -114,7 +114,7 @@ operator_property = "associative" | "commutative" | "identity", "=", const_expre
 instantiate_decl = "instantiate", instantiation, { ",", instantiation }, [ "," ] ;
 instantiation = callable_name, "<", materialization_argument,
                 { ",", materialization_argument }, [ "," ], ">" ;
-materialization_argument = type | const_expression | "_" ;
+materialization_argument = type, [ key_parts ] | const_expression | "_" ;
 ```
 
 Constraint semantic forms disambiguate type equality, constant equality, and
@@ -312,7 +312,9 @@ other opens what follows the `requires`: the body, in
   2. One later argument or field changes what an earlier one decided: an
      abstract struct that the type decided inherits from
      [widens](#terms) the parameter to it. What the call writes, or
-     its place expects, is not widened (GEN-2).
+     its place expects, is not widened (GEN-2). And where a struct alone
+     has decided it, a later set or dictionary adds the parts of its key
+     (GEN-2b, condition 8).
   3. Every other use is checked against what is so decided, as a value
      is against its place (EXPR-5): a literal takes the type, an
      ordinary `T?` or `result` is [read](#terms) for it, and a
@@ -572,6 +574,15 @@ other opens what follows the `requires`: the body, in
      and `T` is `atomic<Shape>`.
   7. What the call writes, or its place expects, is not widened:
      `same<Round>(round, shape)` rejects at `shape`.
+  8. The struct alone, from an argument or from the type the place
+     expects, leaves the parts of a key open where the parameter does not
+     stand there as a key. A set or a dictionary whose type has the parts
+     then decides them, and one whose type has none decides that there
+     are none (TYPE-25, condition 7). So in
+     `let listed: list<Option> = members(held)`, for a `members<T>` that
+     takes a `set<T>` and gives a `list<T>`, T is the key of `held`.
+     Where nothing decides them, there are none. What the call writes
+     leaves nothing open: `members<Option>(held)` rejects.
 
   Accepted illustration and deliberate rejections, complete module:
 
@@ -920,7 +931,9 @@ other opens what follows the `requires`: the body, in
      the type decided inherits from widens the parameter to that
      struct, so the order of two such fields does not matter. What the
      constructor writes, or its place expects, is not widened:
-     `Pair<Round>(first: round, second: shape)` rejects at `shape`.
+     `Pair<Round>(first: round, second: shape)` rejects at `shape`. The
+     parts of a key come from a field as from an argument (GEN-2b,
+     condition 8).
 
   Accepted illustration and deliberate rejections, complete module:
 
@@ -3964,7 +3977,7 @@ other opens what follows the `requires`: the body, in
      is given: the entries D1 to D4.
   2. Each instance, the declaration with the generic arguments a call
      gives (GEN-13), is judged for what those arguments decide, and for
-     that alone: the entries I1 to I13.
+     that alone: the entries I1 to I14.
   3. Both lists are closed for a body: each thing judged of it is judged
      in one of the two places.
   4. What is no body is judged by its own rule and is no entry here: a
@@ -4007,6 +4020,7 @@ other opens what follows the `requires`: the body, in
   | I11 | A type parameter that the instance binds to `signal`, with `?` or without (TYPE-12, TYPE-14) | `signal.position` | GEN-7o |
   | I12 | The admission of a value required of an input that the declaration cannot ask `all_valid` of (TIME-1, TIME-9, ERR-14), and that there is one (TIME-9a) | `payload.unguarded`; `type.mismatch` where there is none | GEN-7q |
   | I13 | What the `requires` of a function the body calls, or of a struct it applies, asks of an operator (GEN-16) | `requires.unmet` | GEN-7r |
+  | I14 | A type that a type parameter decides, as a set's element or a dictionary's key, or before `with key` (TYPE-1, TYPE-14, TYPE-25) | `key.unstable`, `nullable.key`, `key.form`, `member.unknown` | GEN-7s |
 
   GEN-7a. **The body where it is declared (D1).** Where it is declared a
   body is checked as any body is, with each generic parameter an
@@ -5115,7 +5129,7 @@ other opens what follows the `requires`: the body, in
   is reported at the call, written outside every generic body, that led
   to that instance, since the declaration itself is sound.
 
-  1. An instance in which an entry of I1 to I6 or I8 to I13 does not
+  1. An instance in which an entry of I1 to I6 or I8 to I14 does not
      hold rejects at the call that makes the instance, with the code its
      entry gives.
   2. The report names the instance and what in the body does not hold:
@@ -5334,6 +5348,38 @@ other opens what follows the `requires`: the body, in
   `add_(T, T) -> T`. `doubled` is an operator, so a body that calls it
   uses it and states it, as `stated` does. `unstated` rejects where it
   is declared (GEN-7b). Conformance planned.
+  GEN-7s. **A key that a type parameter decides (I14).** In a body a type
+  parameter may stand as a set's element or a dictionary's key, `set<T>`,
+  and before `with key`, `set<T with key {.id}>`.
+
+  1. I14 asks of the type that the instance gives what is asked of one
+     written out: that a key may hold it (TYPE-1, TYPE-14) and, where the
+     parts of a key follow, that it is a struct with each field they
+     name, of a type that a key may hold (TYPE-25, condition 3).
+  2. The report names the instance and the type in the body, or, for
+     `member.unknown` and the `key.unstable` of a part, that part.
+  3. What the declaration's `requires` says of the parameter is judged
+     where it is declared (D1).
+  4. A key's type that the body writes out is no entry here. Of an `x: T`
+     given to a `set<Instrument>`, the instance does not ask by its type
+     whether it holds an `f64`: one that does fails as the program runs
+     (TYPE-1).
+
+  Accepted fragment, bounded, with the structs of `examples.key_parts`
+  ([TYPE-25](types-and-values.md#agreed-value-rules)). Conformance
+  planned:
+
+  ```hgl
+  const fn first_by<T>(a: T, b: T) -> i64 {
+      let found: set<T with key {.id}> = {a, b}
+      return len(found)
+  }
+  ```
+
+  For two options of one `id`, `first_by(low, high)` is 1.
+  `first_by("a", "b")` rejects at that call (`key.form`), and so does
+  one with two values of a struct that has no `id` (`member.unknown`).
+
 - **GEN-8.** A call may write [generic arguments](#terms) of its callee
   itself, where GEN-2 would otherwise resolve them: types and values
   after the name, `count<i64>(3)` and `window<f64, 5>(x)`, or a generic
@@ -11417,8 +11463,11 @@ other opens what follows the `requires`: the body, in
 - **GEN-40.** Proposed: a `mesh` is a computation by key whose members can
   ask one another, `mesh price(id: str) -> result<f64, error> { ... }`. It
   is declared with `mesh` in place of `dispatch`, with a default block or
-  without, and an `impl fn` that names it is a candidate of it. `mesh` is
-  then a contextual name as `dispatch` is (LEX-10). GEN-39b, GEN-39c,
+  without, and an `impl fn` that names it is a candidate of it. Its one
+  parameter is written as that of a `subscribe` is,
+  `"(", IDENTIFIER, ":", type, [ key_parts ], ")"`. That of a dispatch or
+  of a candidate has no `key_parts`. `mesh` is then a contextual name as
+  `dispatch` is (LEX-10). GEN-39b, GEN-39c,
   GEN-39d and GEN-39f hold of it, its key in place of the selector, but
   for what the table says. What a member is, who asks for one and what a
   circle of members gives is not in this rule.
@@ -11426,7 +11475,7 @@ other opens what follows the `requires`: the body, in
   | | `dispatch` | `mesh` |
   | --- | --- | --- |
   | Chosen by | The first of its parameters | Its one parameter, the key |
-  | Of a type | The `atomic` of an abstract struct | Of any key: one atomic argument with no `?`, whose value type is one that a set is written with (SVC-42) |
+  | Of a type | The `atomic` of an abstract struct | Of any key: one atomic argument with no `?`, whose value type is one that a set is written with (SVC-42), with the parts of a key or without, `atomic<Instrument> with key {type, .id}` (TYPE-25) |
   | Chosen when | The struct of the selector changes | The member is made: a key never changes |
   | Where the key is not the `atomic` of an abstract struct | Rejects | Its type chooses nothing, and generic arguments still do, by the conditions of this rule |
   | A struct that the program does not know, and no block | The call fails | The member fails as it is made. No `capture` in it holds that, and the run ends |
@@ -11434,6 +11483,16 @@ other opens what follows the `requires`: the body, in
 
   Its instances, by options and path, have the bound of GEN-39g,
   condition 6, and the same code.
+
+  Two values of one key ask for one member. The member has the value that
+  asked first, for as long as it lives (TYPE-25, condition 4), and that
+  value's struct chooses its candidate. Where two ask first in one cycle,
+  as two members of a `map` may, one of them counts, and which is not
+  said. A candidate writes the key as an `atomic` alone, and does not
+  repeat the parts. With no `type` among them, a `Share` and an `Option`
+  of one `id` are one member, priced as the one that asked first. So a
+  mesh whose key names parts but not `type`, and that has a candidate for
+  a struct below its key's, is warned of (`mesh.key_struct`), at the key.
 
   Where the key is not the `atomic` of an abstract struct, each candidate takes
   it as the mesh declares it, and is for the generic arguments that it writes
@@ -11457,17 +11516,17 @@ other opens what follows the `requires`: the body, in
   hold of a mesh too, each at the same place.
 
   Proposed illustration, bounded fragment, with the structs of
-  `examples.dispatch_worth` ([GEN-39](#rules)) but an `i64` for the strike,
-  since a key holds no `f64` (TYPE-1), and a
+  `examples.dispatch_worth` ([GEN-39](#rules)), whose `strike` is an `f64`
+  and so no part of a key (TYPE-1), and a
   `subscribe spot_of(id: str) -> f64`:
 
   ```hgl
-  mesh price(what: atomic<Instrument>) -> result<f64, error> {
+  mesh price(what: atomic<Instrument> with key {type, .id}) -> result<f64, error> {
       return ok(spot_of(what.id))
   }
 
   impl fn price(what: atomic<Derivative>) -> result<f64, error> =>
-      ok(spot_of(what.id) - convert<f64>(what.strike))
+      ok(spot_of(what.id) - what.strike)
   ```
 
   The member for a `Share` runs the block, and the member for an `Option`
@@ -11629,6 +11688,7 @@ declarations of one row stand together.
 | I11 | `second_of`, below, with `bid` a connection of `f64` and `tick` a `signal` | `second_of` is accepted where declared, and so is `second_of(bid, bid)`. `second_of(tick, bid)` rejects at that call (`signal.position`), the report naming the instance and the entry `x`: `tuple<signal, f64>` is no type (EXPR-8) |
 | I12 | `twice` and `entire`, below, with `const fn double<V>(x: V) -> V => x`, `count` a connection of `i64` and `q` one of a struct `Quote` | `twice` is accepted where declared, and so is `twice(count)`. `twice(q)` rejects at that call (`payload.unguarded`), the report naming the instance and the read `double(a)`. With `when all_valid(a)`, `twice` rejects where it is declared (`endpoint.argument`). `entire` is judged where it is declared (D1), since its `requires` makes `S` a struct: it is accepted as written, and with `when valid(a)` it rejects there (`payload.unguarded`), with no call |
 | I13 | `const fn total<T>(a: T, b: T) -> T requires add_(T, T) -> T => a + b` and `const fn twice<T>(a: T) -> T => total(a, a)` | `twice` is accepted where declared, and so is `twice(2)`. `twice(true)` rejects at that call (`requires.unmet`), the report naming the instance, `total` and the requirement `add_(T, T) -> T` |
+| I14 | `const fn distinct<T>(a: T, b: T) -> i64 { let found: set<T> = {a, b} return len(found) }`, each statement on a line of its own | Accepted where declared, and `distinct(1, 2)` is 2. `distinct(1.5, 2.5)` rejects at that call (`key.unstable`), the report naming the instance and `set<T>` |
 
 ```hgl
 const fn pick<const K: i64>(v: i64) -> str {
