@@ -771,6 +771,8 @@ argument for a parameter that takes a function (SVC-3a).
 
   struct Square : Flat { side: f64 }
 
+  struct Recent : Shape { prices: rolling_window<i64, 2> }
+
   const fn area(shape: Shape) -> f64 {
       if shape is Round { return 3.0 * shape.radius * shape.radius }
       if shape is Square { return shape.side * shape.side }
@@ -842,6 +844,11 @@ argument for a parameter that takes a function (SVC-3a).
       return square as Round
   }
 
+  fn no_recent(shape: atomic<Shape>) -> bool {
+      # expect-error(type, "type.not_ordinary")
+      return (shape as Recent) == null
+  }
+
   const fn unproved(shape: Shape) -> f64 {
       if shape is Flat { return 0.0 }
       # expect-error(name, "member.unknown")
@@ -894,8 +901,9 @@ argument for a parameter that takes a function (SVC-3a).
   (`requires.unmet`). `rounds`, a graph, gives a connection of `bool`;
   `radii`, a node, reads the radius of each round, and `cast_radii` casts
   the value that its input holds. No `i64` is a `Shape`, so `counted`
-  rejects, and no `Square` a `Round`, so `no_round` does. In `unproved` a
-  `Shape` that is no `Flat` may still be no `Round`.
+  rejects, and no `Square` a `Round`, so `no_round` does. A `Recent` has a
+  window, so there is no `Recent?` for `no_recent` to give (condition 9).
+  In `unproved` a `Shape` that is no `Flat` may still be no `Round`.
   In `round_first` a node has a plain `Shape`, which is no `Round` there
   (TIME-9a).
 
@@ -954,7 +962,11 @@ argument for a parameter that takes a function (SVC-3a).
      any other connection is a lifted call (FN-6): it gives a connection
      of `bool` and proves nothing.
   9. **The cast** of a value or a connection is admitted, and rejects,
-     where its test is and does. A type is not cast.
+     where its test is and does. A type is not cast. S is an ordinary
+     value type: any other, as a struct with a window in a field (TYPE-12),
+     leaves no `S?` to give (TYPE-14) and rejects (`type.not_ordinary`), in
+     an instance too (GEN-1a). The test takes such an S, and in a graph
+     proves a `Recent` of a plain `shape`.
 
      | `x` | `x as S` |
      | --- | --- |

@@ -709,6 +709,12 @@ chapter.
 
   struct Square : Shape { side: f64 }
 
+  abstract struct Mark { name: str }
+
+  struct Dot : Mark { size: i64 }
+
+  struct Cross : Mark { arms: i64 }
+
   fn by_graph(shape: Shape) -> Shape => shape
 
   fn by_node(shape: Shape) -> Shape {
@@ -743,11 +749,11 @@ chapter.
   fn held(first: Round, second: Round) -> i64 =>
       count({"x": first, "y": second})
 
-  fn rounds(members: set<Shape>) -> i64 {
+  fn dots(marks: set<Mark>) -> i64 {
       when {
           var found = 0
-          for member in members {
-              if member is Round { found += 1 }
+          for mark in marks {
+              if mark is Dot { found += 1 }
           }
           return found
       }
@@ -780,11 +786,22 @@ chapter.
   fn mixed(side: bool, round: Round, square: Square) -> f64 =>
       radius(if side { round } else { square })
 
+  fn each(round: Round, square: Square) -> f64 {
+      let shapes: list<Shape, 2> = [round, square]
+      return radius(map(by_graph, shapes)[0])
+  }
+
+  fn moved(key: str, round: Round, square: Square) -> f64 {
+      var book: dict<str, Shape> = {"x": round}
+      book[key] = square
+      return radius(book["x"])
+  }
+
   test shape_held {
       let round = Round(name: "a", radius: 2.0)
       let square = Square(name: "b", side: 3.0)
       let book: dict<str, Shape> = {"x": round, "y": square}
-      let members: set<Shape> = {round, square}
+      let marks: set<Mark> = {Dot(name: "a", size: 1), Cross(name: "b", arms: 4)}
       assert eval by_graph(shape: [round]) == [delta<Shape>(name: "a")]
       assert eval seen(
           round: [delta<Round>(radius: 2.0), delta<Round>(name: "a"), delta<Round>(radius: 5.0)]
@@ -795,7 +812,7 @@ chapter.
           first: [delta<Round>(radius: 2.0), delta<Round>(name: "a")],
           second: [delta<Round>(name: "b"), _]
       ) == [1, 2]
-      assert eval rounds(members: [members]) == [1]
+      assert eval dots(marks: [marks]) == [1]
       assert eval lifted(round: [round]) == [12.0]
       assert eval passed(round: [round, delta<Round>(radius: 5.0)]) == [2.0, 5.0]
       assert eval other(square: [square]) == [0.0]
@@ -806,6 +823,10 @@ chapter.
       assert raises("struct.unknown") {
           eval mixed(side: [true], round: [round], square: [square])
       }
+      assert eval each(round: [round], square: [square]) == [2.0]
+      assert raises("struct.unknown") {
+          eval moved(key: ["x"], round: [round], square: [square])
+      }
   }
   ```
 
@@ -814,10 +835,12 @@ chapter.
   `radius` neither makes `shape` valid nor wakes `complete`. In `held`
   the entry `"x"` has at first a `radius` and no `name`, so in `count` it
   is not valid and its key is not counted. A set holds whole values, so in
-  `rounds` each member is the `Round` or the `Square` that it was.
+  `dots` each member is the `Dot` or the `Cross` that it was.
   `by_node` gives a `Shape` and no more, so `lost` fails as its graph is
   built, and so does `mixed`, whose `if` chooses between two structs while
-  the program runs.
+  the program runs. So does `moved`: the entry `"x"` is `square` while
+  `key` is `"x"`, and `round` while it is another. `each` reads the
+  `round` that `by_graph` is given for the first position.
 
   1. **The struct of a connection** is settled where the graph is built:
 
@@ -825,10 +848,15 @@ chapter.
      | --- | --- |
      | A graph's parameter or result, by way of a `capture` too (ERR-7), or a binding | That of the connection given |
      | An ordinary value that is wired as a connection (FN-3) | The value's own. A null has none |
-     | A part of a struct, a tuple, a list or a dictionary that a graph puts together with no node (TYPE-5, EXPR-9) or writes | That of the connection given for the part |
+     | A part of a struct, a tuple, a list or a dictionary that a graph puts together with no node (TYPE-5, EXPR-9), or writes by a member's name or at an ordinary index or key | That of the connection given for the part |
      | What the write of a part leaves of the whole, `next` after `next.name = name` (GEN-21c) | The one that it had |
-     | One selected while the program runs: by a temporal `if` or `switch`, by an index or a key that is a connection, or as what core's `map` gives its function for each child (CTRL-7) | The one that all it is selected from have, where they have one, and else its declared type. A missing `else` does not count, nor does an arm that is a null |
-     | Any other: what a node gives, by a `ref` result too, a service, an `eval`'s trace, an entry of what `map` gives, or a call of a `dispatch`, whose result is settled by its declaration (GEN-39a, condition 4) | Its declared type |
+     | One selected while the program runs: by a temporal `if` or `switch`, by the index or the key of a read that is a connection, or as what core's `map` gives a child graph (CTRL-7) | The one that all it is selected from have, where they have one, and else its declared type. A missing `else` does not count, nor does an arm that is a null |
+     | An entry or a position of what a write at a key or an index that is a connection leaves, `book["x"]` after `book[key] = shape` (GEN-21g) | As one selected from the connection given and from what the place had there, where it had one |
+     | Any other: what a node gives, by a `ref` result too, a service, an `eval`'s trace, an entry of what a `map` with child graphs gives, or a call of a `dispatch`, whose result is settled by its declaration (GEN-39a, condition 4) | Its declared type |
+
+     A `map` over lists of a fixed size has no child graph. It is one call
+     for each position (TIME-2), and the rows above hold of what each is
+     given and gives: `map(by_graph, shapes)[0]` is `by_graph(shapes[0])`.
 
      A connection that is a null and no more, an ordinary `null` or a cast
      that gave one, has no struct: a test of it is false, a cast of it
@@ -837,10 +865,12 @@ chapter.
   2. **In a graph** `x is S` and `x as S` ask that struct (EXPR-34), and a
      lifted value function takes the whole value, as `area` takes a
      `Round`. There is none to take where the struct of the connection, or
-     of a child of it (TIME-9) at any depth, is an abstract one: the
-     graph's building fails at that call (`struct.unknown`), but for the
-     calls that condition 3 admits, as `len(book)`. It fails so too at a
-     test or a cast whose answer an abstract struct leaves open.
+     of a child of it (TIME-9) at any depth, is an abstract one, or one
+     that is no ordinary value type, as a struct with a window in a field
+     (TYPE-12): the graph's building fails at that call
+     (`struct.unknown`), but for the calls that condition 3 admits, as
+     `len(book)`. It fails so too at a test or a cast whose answer an
+     abstract struct leaves open.
   3. **In a node** a tick, `valid`, `all_valid` and the delta are of the
      declared fields, and there is no value to read, since none is of an
      abstract struct alone (TYPE-3). A place that requires one (ERR-14)
@@ -853,9 +883,9 @@ chapter.
      `dict<str, Shape>` has one, and so has a `Trade` with a field
      `what: Shape`. An `atomic`, a set, a window and a `result` have no
      children, and a dictionary's key is none. Each holds whole values,
-     so there is none in `atomic<Shape>`, `set<Shape>`,
+     so there is none in `atomic<Shape>`, `set<Mark>`,
      `rolling_window<Shape, 2>`, `result<Shape, error>` or
-     `dict<Shape, i64>`, and each is read as any other type is.
+     `dict<Mark, i64>`, and each is read as any other type is.
 
      Nor is there a value to read of an endpoint whose type has one, as of
      `book: dict<str, Shape>` or `trade: Trade`. A place that requires the
@@ -870,9 +900,9 @@ chapter.
        `keys(book)`, `has(book, key)` and `key in book`. They read no
        entry's value. So an entry that is valid and not all valid neither
        fails the call (TIME-1) nor holds it back (FN-11) in a graph that
-       has no struct for the entries. A graph that has it, as of a
-       dictionary written out there, lifts `len(book)` over the whole
-       value (condition 2), and the call waits as FN-11 has it.
+       has no whole value to take (condition 2). Where there is one, as of
+       a dictionary of `Round`s written out there, `len(book)` is lifted
+       over it, and the call waits as FN-11 has it.
      - A `for` (CTRL-12) and a loop form (EXPR-17). What the loop binds
        for an entry, an element or a field is the child itself: in
        `for key, value in book`, `value` is `book[key]`, as after

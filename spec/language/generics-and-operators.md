@@ -5173,7 +5173,7 @@ other opens what follows the `requires`: the body, in
      `requires S is Shape` (GEN-3e) or `requires S == Quote`, the body
      can write `all_valid(a)`. D1 judges its guard where it is
      declared, as in a declaration that has no generic parameter, and
-     I12 judges the first sentence of condition 3 alone. Under a
+     I12 judges the first two sentences of condition 3 alone. Under a
      membership the read must be admitted for every listed type, as a
      conversion must (D4): with
      `requires S in {Quote, dict<str, i64>}` a whole read of `a` needs
