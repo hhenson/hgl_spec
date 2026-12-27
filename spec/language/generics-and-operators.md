@@ -11182,8 +11182,8 @@ other opens what follows the `requires`: the body, in
 
   Proposed illustration, bounded fragment, with the structs of
   `examples.dispatch_worth` ([GEN-39](#rules)) but an `i64` for the strike,
-  since a key holds no `f64` (TYPE-1), and a `subscribe spot_of(id: str) ->
-  f64`:
+  since a key holds no `f64` (TYPE-1), and a
+  `subscribe spot_of(id: str) -> f64`:
 
   ```hgl
   mesh price(what: atomic<Instrument>) -> result<f64, error> {
