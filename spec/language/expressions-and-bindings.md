@@ -671,8 +671,8 @@ argument for a parameter that takes a function (SVC-3a).
 
   The core [numeric contract](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md)
   owns default and configured numeric behavior, including full
-  comparison. Harness comparison, null presence checks, `x is S`
-  (EXPR-34), and constraint predicates have their own language rules;
+  comparison. Harness comparison, null presence checks, `x is S` and
+  `x as S` (EXPR-34), and constraint predicates have their own language rules;
   token shape alone does not make them extensible candidate calls.
 - **EXPR-20.** Boolean forms `&&`, `||`, and `!` bind `and_`, `or_`, and
   `not_` respectively (EXPR-19). A chain of three or more operands joined by `&&` alone,
@@ -785,7 +785,7 @@ argument for a parameter that takes a function (SVC-3a).
   }
 
   const fn cast_radius(shape: Shape) -> f64 {
-      let round = shape as Round
+      let round: Round? = shape as Round
       return if round == null { 0.0 } else { round.radius }
   }
 
@@ -931,18 +931,20 @@ argument for a parameter that takes a function (SVC-3a).
      composes the branch it selects, and that branch alone is checked,
      for the type the instance has (CTRL-16), what it calls included
      (GEN-7j). What follows the `if` is checked for every type.
-  7. **The form.** It stands at the tier of a comparison (EXPR-1). S is a
-     type written with its generic arguments, `x is Base<i64>`, and may
-     name a generic parameter. The test is the language's own: it names
-     no identity, takes no option, and a program adds no candidate for
-     it. It has no negated form: `!(x is S)`.
+  7. **The form.** The test and the cast stand at the tier of a comparison
+     (EXPR-1). S is a type written with its generic arguments,
+     `x is Base<i64>`, and may name a generic parameter. Both are the
+     language's own: they name no identity, take no option, and a program
+     adds no candidate for them. The test has no negated form:
+     `!(x is S)`.
   8. **In a graph** a connection whose type is a struct, with no `atomic`
      and no `?`, has its struct where the graph is built (TIME-9a). Its
      test is an ordinary `bool`, so an `if` on it composes one branch
      (CTRL-1), and proves as condition 4 has it. The test of any other
      connection is a lifted call (FN-6): it gives a connection of `bool`
      and proves nothing.
-  9. **The cast** is admitted, and rejects, where the test is and does.
+  9. **The cast** of a value or a connection is admitted, and rejects,
+     where its test is and does. A type is not cast.
 
      | `x` | `x as S` |
      | --- | --- |

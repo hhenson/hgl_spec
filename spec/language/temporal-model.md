@@ -730,7 +730,7 @@ chapter.
   }
 
   fn radius(shape: Shape) -> f64 {
-      let round = shape as Round
+      let round: Round? = shape as Round
       if round != null { return round.radius }
       return 0.0
   }

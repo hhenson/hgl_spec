@@ -75,8 +75,9 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   alias, fresh expression, or mutable var supplies no retained fact. Tag facts
   grant no temporal validity or modification fact. In composition a test of
   a connection is an ordinary lifted call (FN-6): it gives a connection of
-  `bool` and no fact. A test `x is S` proves a struct's type along the
-  same paths (EXPR-34).
+  `bool` and no fact, but where the test is settled as the graph is built
+  (EXPR-34, conditions 8 and 9). A test `x is S` proves a struct's type
+  along the same paths (EXPR-34).
 - **ERR-4.** `error(message: text, code: optional_code)` owns a required string
   message and optional string code, each given by its name: `message` is a
   `str`, and `code` a `str?` that is null when omitted. A `code` written
@@ -1862,7 +1863,9 @@ executable conformance is planned.
   A `null` written where a T is expected rejects (TYPE-14).
   A null test establishes value presence, not temporal input validity.
   In a graph `p == null` is true of a connection `p` that has lost its
-  value, as of one that holds a null (FN-11).
+  value, as of one that holds a null (FN-11). Where `p` is a `let` that
+  holds a cast settled as the graph is built, the test is settled there
+  too, whatever value the connection has (EXPR-34, condition 9).
 
 The accepted `value_or_zero` example in [types and values](types-and-values.md)
 uses this refinement. Accepted fragments, reads that may fail:
