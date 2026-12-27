@@ -818,6 +818,14 @@ argument for a parameter that takes a function (SVC-3a).
 
   fn round_or_null(shape: atomic<Shape>) -> atomic<Round?> => shape as Round
 
+  fn cast_radii(shape: atomic<Shape>) -> f64 {
+      when modified(shape) {
+          let round: Round? = shape as Round
+          if round != null { return round.radius }
+          return 0.0
+      }
+  }
+
   fn radii(shape: atomic<Shape>) -> f64 {
       when {
           if shape is Round { return shape.radius }
@@ -868,6 +876,7 @@ argument for a parameter that takes a function (SVC-3a).
       assert shown(7) == ""
       assert eval rounds(shape: [round, square]) == [true, false]
       assert eval round_or_null(shape: [round, square]) == [round, null]
+      assert eval cast_radii(shape: [round, square]) == [2.0, 0.0]
       assert eval radii(shape: [square, round]) == [_, 2.0]
   }
   ```
@@ -883,9 +892,10 @@ argument for a parameter that takes a function (SVC-3a).
   in the instance (condition 6). With `requires T is Round` on `title`,
   `shown` is still accepted, and `shown(square)` rejects at that call
   (`requires.unmet`). `rounds`, a graph, gives a connection of `bool`;
-  `radii`, a node, reads the radius of each round. No `i64` is a
-  `Shape`, so `counted` rejects, and no `Square` a `Round`, so `no_round`
-  does. In `unproved` a `Shape` that is no `Flat` may still be no `Round`.
+  `radii`, a node, reads the radius of each round, and `cast_radii` casts
+  the value that its input holds. No `i64` is a `Shape`, so `counted`
+  rejects, and no `Square` a `Round`, so `no_round` does. In `unproved` a
+  `Shape` that is no `Flat` may still be no `Round`.
   In `round_first` a node has a plain `Shape`, which is no `Round` there
   (TIME-9a).
 
@@ -962,7 +972,8 @@ argument for a parameter that takes a function (SVC-3a).
      The third row's `atomic` stays whatever type is expected (EXPR-5). With
      `held: atomic<Shape>` in a graph, `let round: Round? = held as Round`
      rejects (`type.mismatch`): its type is written `atomic<Round?>`, or
-     not at all.
+     not at all. In a node's `when` the same line is accepted, as in
+     `cast_radii`: there `held` is read for its value, the first row.
 
   Conformance planned.
 - **EXPR-35.** `x[a:b:c]` is a slice of `x`: the elements from position
