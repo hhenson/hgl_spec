@@ -10853,8 +10853,10 @@ other opens what follows the `requires`: the body, in
   call.
 
   1. A candidate takes C where the type that it writes is C or a parent
-     of C at any depth, or a type parameter that C may be, and where its
-     `requires` holds.
+     of C at any depth, or a type parameter that C may be, and where it is
+     for the generic arguments of the call: those that it writes in place of
+     the dispatch's generic parameters (GEN-6b), and those that its
+     `requires` admits.
   2. One that takes C as its own type goes before one that takes it as a
      parent: C itself before a type parameter, and a type parameter
      before each parent.
@@ -10862,14 +10864,14 @@ other opens what follows the `requires`: the body, in
      other. Of two that write the same generic struct, the one that writes an
      argument goes before one that has a type parameter there (GEN-5n).
   4. Where no candidate takes C, the default block does.
-  5. A `requires` ranks nothing. It only says whether the candidate takes
-     C.
+  5. Only the selector's type ranks. A `requires`, or a type written for
+     another generic parameter, says only whether the candidate takes C.
   6. Where two candidates are left, the choice is ambiguous
      (`operator.ambiguous`): two parents of which neither inherits from
      the other, one generic struct where each writes an argument that the
-     other does not, or one type, or a type parameter, written twice, with a
-     `requires` that holds in both. It rejects where GEN-39d judges the
-     dispatch, beside a block too.
+     other does not, or one type, or a type parameter, written twice, where
+     both are for the generic arguments of the call. It rejects where GEN-39d
+     judges the dispatch, beside a block too.
   7. What a call *can choose* is settled where the program is compiled.
      Where its argument is of a concrete struct's type, that is what this
      struct takes. Where it is of an abstract one's, it is each candidate that
@@ -10894,9 +10896,10 @@ other opens what follows the `requires`: the body, in
      generic arguments that the program uses. Whether a value of one is ever
      made does not matter.
   2. Each takes a candidate by GEN-39c. The program rejects for those that
-     take none (`impl.missing`), in one report that names the dispatch and
-     each of these structs. So a struct that some module adds later rejects
-     the program until a candidate takes it.
+     take none (`impl.missing`), in one report that names the dispatch, the
+     generic arguments that it is judged for, where it has any, and each of
+     these structs. So a struct that some module adds later rejects the
+     program until a candidate takes it.
   3. With a block none is missing.
   4. A dispatch is judged where the program calls it, for each set of
      generic arguments by itself, an option that is a generic value parameter
@@ -10967,6 +10970,49 @@ other opens what follows the `requires`: the body, in
   it is not judged. `charged_if` rejects with `on: false` too: wiring would
   leave the call of `fee` out, but its branch is checked. `charged_all` gives
   `charged` to `map`, which counts as a call of it.
+
+  Accepted illustration and deliberate rejection, complete module, a
+  dispatch with a generic parameter of its own. Conformance planned:
+
+  ```hgl
+  module examples.dispatch_generic
+
+  abstract struct Instrument { id: str }
+
+  struct Share : Instrument {}
+
+  dispatch quote<T>(what: Instrument) -> T
+
+  impl fn quote(what: Share) -> f64 => 1.0
+
+  impl fn quote(what: Share) -> i64 => 1
+
+  fn number(what: Instrument) -> f64 => quote(what)
+
+  fn count(what: Instrument) -> i64 => quote(what)
+
+  fn text(what: Instrument) -> str => quote(what)
+
+  test quoted {
+      assert eval number(what: [Share(id: "a")]) == [1.0]
+      assert eval count(what: [Share(id: "a")]) == [1]
+  }
+
+  test no_text {
+      # expect-error(operator, "impl.missing")
+      assert eval text(what: [Share(id: "a")]) == ["1"]
+  }
+  ```
+
+  Both candidates take a `Share`, each for a T of its own, so no call is
+  ambiguous. None is for a `str`: the report names `quote`, that T and
+  `Share`. Bounded fragment, with the structs of
+  `examples.dispatch_generic` ([GEN-39d](#rules)): for
+  `dispatch pair<T>(what: Instrument, v: T) -> str`, the candidates
+  `pair(what: Share, v: i64)` and `pair<T>(what: Share, v: T)` are both for
+  an `i64`, and a call with one is ambiguous (`operator.ambiguous`), where an
+  operator selects the first (GEN-5n). A `requires !(T == i64)` on the second
+  parts them.
 
   GEN-39e. **What a call does.** Where the selector's argument is of an
   abstract struct's type, the call is a temporal `switch` (CTRL-2, CTRL-13)
@@ -11339,10 +11385,10 @@ other opens what follows the `requires`: the body, in
   argument as a parent of its struct, R6 (GEN-5n) prefers the nearer: the
   struct that inherits from the other is the more specific, alone and
   inside a type, as in `atomic<Flat>` and `atomic<Shape>`. Two parents of
-  which neither inherits from the other stay equal. GEN-39c has the same
-  order. R5 goes first, so a candidate for the struct itself still wins. A
-  call that another parameter, or R8, would decide if the two parents were
-  equal can change too.
+  which neither inherits from the other stay equal. R5 goes first, so a
+  candidate for the struct itself still wins. A call that another
+  parameter, or R8, would decide if the two parents were equal can change
+  too.
 
   Proposed illustration, complete module:
 
@@ -11370,6 +11416,14 @@ other opens what follows the `requires`: the body, in
 
   Both candidates take a `Square` as a parent of it, and `Flat` inherits
   from `Shape`.
+
+  A parent written out goes before one with a generic parameter in it
+  (GEN-5n, condition 1), also where that one is the nearer. Bounded
+  fragment, with the `Shape` of `examples.nearest_parent`
+  ([GEN-41](#rules)): with `abstract struct Sided<A> : Shape { sides: A }`
+  and `struct Tile : Sided<i64> {}`, a `Tile` selects a candidate for
+  `Shape` before one for `Sided<A>`. GEN-39c orders two parents in the same
+  way but for that: a dispatch takes the nearer there too.
 - **GEN-42.** Proposed: the codes of GEN-39 and GEN-40, each of category
   `operator` but the last two, which are execution codes.
 
