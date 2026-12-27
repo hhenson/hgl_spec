@@ -542,6 +542,19 @@ other opens what follows the `requires`: the body, in
      `([], [1])` is not whole, and parts of two arguments do not
      combine: `same(([], [1]), ([2.5], []))` rejects at each `[]`
      (`sequence.context_type`, EXPR-9), and the writer types one.
+     For a parameter `change: delta<T>`, only a delta that is a
+     [type of its own](types-and-values.md#terms) says what T is: a
+     `delta<set<i64>>` decides `set<i64>`, and not itself, though it is
+     its own delta too (TYPE-16b). An argument of any other type, an
+     `f64`, an `i64?`, a list or a struct, leaves T open, since that type
+     does not show whose delta it is: an `f64` is that of an `f64` and of
+     a window of them (TYPE-16a). So for `moved<T>(change: delta<T>)` and
+     an `f64` named `price`, `moved(price)` rejects at the argument
+     (`type.mismatch`), and `moved<f64>(price)` is accepted. Where another
+     argument decides T, or the type the place expects, the delta is
+     checked against that: for `since<T>(change: delta<T>, last: T)`,
+     `since(price, 1.0)` is accepted, and `since(price, true)` rejects at
+     `price`.
   5. An argument that does not fit rejects a function's call
      (`type.mismatch`). At an operator's call, the
      [candidate](#terms) is not [admitted](#terms), and the call rejects
