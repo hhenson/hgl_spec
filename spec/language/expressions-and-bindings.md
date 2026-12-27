@@ -7,7 +7,8 @@ Boolean forms and their chains, are agreed. EXPR-21, `x in c`, is agreed.
 EXPR-34, `x is S`, is agreed. EXPR-35, a slice, `x[a:b:c]`, is agreed.
 EXPR-33, a set and a dictionary written with connections as the calls of
 `make_set_` and `make_dict_`, is agreed.
-EXPR-36, that a part of a whole value is whole, is proposed.
+EXPR-36, that an entry, a position or a slice of a whole value is whole as
+a field is, is proposed.
 EXPR-22, the code of a set's duplicate member, is proposed. EXPR-23,
 EXPR-24 and EXPR-32, of a compound assignment on `out`, are proposed:
 EXPR-23 that a place with no endpoint of its own rejects, EXPR-24 how
@@ -205,8 +206,9 @@ argument for a parameter that takes a function (SVC-3a).
   Composition forms describe dependencies and select core identities; they do
   not read current payloads or inherit scalar execution order as topology.
 - **EXPR-7.** Structural projection selects a child connection. Atomic
-  projection computes from a whole payload; EXPR-36 proposes the type of
-  what it gives. A date or clock property
+  projection computes from a whole payload: a field read of an `atomic`
+  struct is an `atomic` of the field's type, and EXPR-36 proposes the same
+  of the other parts. A date or clock property
   (TYPE-2) is such a projection, and so are `is_contiguous` of a `bytes`
   (TYPE-24) and an element of a `str`, a `bytes` or a window, none of
   which has a child. A read of `trade.month` on a `date`
@@ -1114,11 +1116,12 @@ argument for a parameter that takes a function (SVC-3a).
 
   The core [collection contract](https://github.com/hhenson/hgl_core/blob/main/spec/collection-operations.md)
   owns core's candidates of the two identities (COLL-7).
-- **EXPR-36.** Proposed: what is read of a whole value is whole. What an
-  atomic projection of a connection gives (EXPR-7) is a connection of the
-  `atomic` of the part's type, where a `const fn` that is lifted gives one of
-  the type itself (GEN-19a, FN-6). For a part of no composite type the two are
-  one type (TYPE-9).
+- **EXPR-36.** Proposed: an entry, a position, an element and a slice read of
+  a whole value are whole, as a field is (EXPR-7). What such an atomic
+  projection of a connection gives is a connection of the `atomic` of the
+  part's type, where a `const fn` that is lifted gives one of the type itself
+  (GEN-19a, FN-6). For a part of no composite type the two are one type
+  (TYPE-9).
 
   Proposed illustration and deliberate rejection, complete module:
 
@@ -1170,10 +1173,8 @@ argument for a parameter that takes a function (SVC-3a).
   `atomic<list<Leg>>`. `same` is a program's own function, so what it gives is
   a `Leg`, with a child for `id`.
 
-  1. It holds however the part is selected: a field, an entry or a position,
-     by a constant or by a connection, by the dot, in brackets or by the
-     written call (GEN-19b, GEN-19d), and the `value` of a `for` over an
-     `atomic<S>` (CTRL-15).
+  1. It holds however the entry or the position is selected: by a constant or
+     by a connection, in brackets or by the written call (GEN-19d).
   2. It holds of an element of a window, and of a slice of an `atomic` or of a
      window (GEN-21h), which compute from a whole value too.
   3. It publishes whole at each call of the read, so a part that is equal to
