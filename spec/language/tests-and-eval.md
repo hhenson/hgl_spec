@@ -24,7 +24,7 @@ test_decl = "test", IDENTIFIER, test_block
 test_block = "{", [ NL ], { test_declaration, NL }, { bind_statement, NL },
              [ statement, { NL, statement }, [ NL ] ], "}" ;
 test_declaration = function_decl | constant_decl | struct_decl | enum_decl
-                 | operator_decl | adaptor_decl ;
+                 | operator_decl | dispatch_decl | adaptor_decl ;
 timeout_annotation = "@", "timeout", "(", TEMPORAL_LITERAL, ")" ;
 test_context = "test", "{", [ NL ],
                [ test_item, { NL, test_item }, [ NL ] ], "}" ;
@@ -51,8 +51,10 @@ is written, the run's (RUN-6).
 - **TST-1.** A named test sees module-private declarations. It may begin
   with declarations of its own, before its statements: a function, `fn`
   or `const fn`, a constant, a struct, an enum, an operator, a
+  dispatch (GEN-39), a
   candidate of an operator, `impl fn` or `impl const fn`, of its own
-  operator or of one the test sees, and an adaptor, which the test
+  operator or of one the test sees, one of a dispatch in the same way, and
+  an adaptor, which the test
   binds as a stub (SVC-10, SVC-28) and which is never a native one.
   They are private to that test:
   nothing outside it names them, another test may declare one of the same
@@ -60,17 +62,18 @@ is written, the run's (RUN-6).
   part of the identity of a type or an operator it declares,
   `(module, test, name)`, so the same name in two tests is two
   declarations with nothing in common (GEN-4, UNIT-4). A candidate a test
-  declares is a candidate of its operator for every test of its module,
-  selected by the ordinary rules (GEN-5), in a call a test writes and in
+  declares is a candidate of its operator, or its dispatch, for every test of
+  its module,
+  selected by the ordinary rules (GEN-5, GEN-39c), in a call a test writes and in
   a call inside a function or an operator a test calls; the module as
   released, an application's run, and another module do not have it.
   None is exported or native, and a test imports nothing. A test declares
   no error code: the `errors` block is its module's (ERR-16). Unnamed contexts
   contribute private fn/const-fn helpers, unexported struct/enum types, and
   named tests to one module-wide test scope across all parts, independent of
-  order. They create no helper namespace. Nested contexts, imports, operator
-  and native declarations, instantiations, exports, and operator
-  implementations are not admitted here.
+  order. They create no helper namespace. Nested contexts, imports, operator,
+  dispatch and native declarations, instantiations, exports, and
+  implementations, `impl fn` and `impl const fn`, are not admitted here.
 - **TST-2.** Production cannot refer to test-only declarations. Artifacts omit
   their types, helpers, tests, and test-only lifts. A test-only helper or
   type takes no name of a production declaration or import (UNIT-12).

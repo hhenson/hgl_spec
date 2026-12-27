@@ -994,7 +994,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
   7. [Admission](#terms) fails where an instance that is called is not
      bound. An instance is called where a call that names it stands in
      what wiring lays out for the run's entry, each branch of a temporal
-     `if`, each case of a temporal `switch` and each function given to an
+     `if`, each case of a temporal `switch`, each candidate, or the block, that
+     a call of a `dispatch` can choose (GEN-39c) and each function given to an
      operator that makes children among it, selected or not (FN-3), or in
      the body of a bound adaptor.
   8. Admission fails where two bound adaptors serve one instance: one

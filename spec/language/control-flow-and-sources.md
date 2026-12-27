@@ -60,7 +60,8 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   the conditional keep their own lifetime. Selecting between pre-existing
   outputs is a different operation from controlling child execution.
   A branch started while the program runs is the child a temporal `if`
-  or `switch` selects. So is one core's mapping operators make for a
+  or `switch` selects, or a call of a `dispatch` (GEN-39e). So is one core's
+  mapping operators make for a
   member (CTRL-7), and a captured part that starts after a failure
   (ERR-8). An input of a node in such a branch, bound to an endpoint that
   is already valid, counts as modified in the

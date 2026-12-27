@@ -220,7 +220,9 @@ argument for a parameter that takes a function (SVC-3a).
   `ref quote: atomic<Quote>`, reads its payload and rejects (FN-16).
   Brackets read, by an `i64` index, an element of each type whose
   elements stand in an order: a list, a tuple, a `str`, a `bytes` and a
-  window. Of a dictionary they read the value it has for a key. With a
+  window. Of a dictionary they read the value it has for a key. Of an
+  `atomic` collection too, an entry or a position has the type that the
+  collection holds: of an `atomic<dict<str, Leg>>` it is a `Leg`. With a
   `:` in them they take a slice (EXPR-35). An
   element of a `str` is a `str` of one character, a Unicode scalar
   value, and one of a `bytes` is its octet, an `i64` from 0 to 255. A
