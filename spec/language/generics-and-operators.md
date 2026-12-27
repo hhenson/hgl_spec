@@ -10743,9 +10743,9 @@ other opens what follows the `requires`: the body, in
      the type of its result are settled there, whichever candidate the
      struct takes. An argument of S itself, or of a struct that inherits
      from it, without the `atomic`, rejects as in any call
-     (`type.mismatch`, EXPR-5). A graph that holds one gives it on whole by
-     a node, as `whole` in `examples.shape_held` does
-     ([TIME-9a](temporal-model.md#rules)).
+     (`type.mismatch`, EXPR-5). A graph that holds a `Share` gives it
+     on whole by a node,
+     `fn whole(held: Share) -> atomic<Share> { when all_valid(held) { return held } }`.
   5. A module or a named test (TST-1) declares it. Its name is bound as
      a function's is, and no other declaration takes that name (UNIT-5).
 
