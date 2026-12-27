@@ -98,6 +98,73 @@ and the `...` of a `value_tuple_member` stand for.
   so far, so a text of many pieces is built in time linear in its length.
   A `bytes` is built the same way, `data += piece`, and TYPE-24 says how
   one is stored.
+
+  Two values are one member of a set, or one key of a dictionary, where
+  they are of one type, two structs of one struct, and are the same in
+  every field, element and position at every depth. A `compare_` or an
+  `eq_` that a program gives its struct decides what `==` says of the two
+  (core's OPS-12), and not this.
+
+  A key's type may be an abstract struct, or have one in it, and the
+  struct that a value is then says whether it holds an `f64`. A
+  `set<Instrument>` is accepted, and an `Option` with the field
+  `strike: f64`, which inherits from `Instrument`, fails where it is given
+  as a member or to find one (`key.unstable`), whatever its strike. Where
+  the type of what is given says so already, it rejects there, with the
+  same code: an `Option` as an entry of a set or a dictionary written out,
+  as an index, or as what a client gives a `subscribe` (SVC-42). A place
+  that writes the type of such a key is warned of, once, where the program
+  knows a struct that inherits from the abstract one and holds an `f64`
+  (GEN-39f), in whichever module (`key.unstable_struct`). Each of the
+  three reports names the struct and its field, `Option.strike`. Where the
+  key is the abstract struct itself, it suggests to write the parts that
+  the key goes by, `Instrument with key {.id}` (TYPE-25).
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.whole_keys
+
+  struct Mark {
+      id: str
+      seen: i64
+  }
+
+  impl const fn compare_(lhs: Mark, rhs: Mark) -> CmpResult => lhs.id <=> rhs.id
+
+  abstract struct Instrument { id: str }
+
+  struct Share : Instrument {}
+
+  struct Option : Instrument { strike: f64 }
+
+  const fn held(a: Instrument, b: Instrument) -> i64 {
+      let found: set<Instrument> = {a, b}
+      return len(found)
+  }
+
+  const fn given(what: Option) -> i64 {
+      # expect-error(type, "key.unstable")
+      let found: set<Instrument> = {what,}
+      return len(found)
+  }
+
+  test whole_keys {
+      let early = Mark(id: "a", seen: 1)
+      let late = Mark(id: "a", seen: 2)
+      let marks: set<Mark> = {early, late}
+      assert early == late
+      assert len(marks) == 2
+      assert !has(marks, Mark(id: "a", seen: 3))
+      assert held(Share(id: "a"), Share(id: "b")) == 2
+      assert raises("key.unstable") {
+          held(Share(id: "a"), Option(id: "b", strike: 1.5))
+      }
+  }
+  ```
+
+  Each `set<Instrument>` here is warned of, since the module has the
+  `Option`. Conformance planned.
 - **TYPE-24.** A `bytes` is stored in one block of memory or in several,
   and is one type either way. Its value is its octets alone.
 
@@ -262,54 +329,69 @@ and the `...` of a `value_tuple_member` stand for.
      the value is, with its generic arguments, as `x is S` asks it
      (EXPR-34). A struct with a field `type` can be told apart by both,
      `{type, .type}`. The order of the parts does not count.
-  2. Two values are one key where each field named is one in both, as a
-     set of the field's type has it (TYPE-1), two nulls among them, and,
-     where `type` is named, both are of one struct. Nothing else counts:
-     with `{.id}` a `Share` and an `Option` of one `id` are one key. The
-     `==` of the two values does not change. Two sets are equal where they
-     have the same keys, and two dictionaries where their entries are equal
-     too, whatever the fields left out hold, in a test's trace as elsewhere
-     (TST-4).
+  2. Two values are one key where each field named is one in both, and,
+     where `type` is named, both are of one struct. A field is one in both
+     where both have null, or where the two values that they have would be
+     one member of a set (TYPE-1). Nothing else counts: with `{.id}` a
+     `Share` and an `Option` of one `id` are one key. The `==` of the two
+     values does not change. Core's `==` of two sets is true where they
+     have the same keys, and that of two dictionaries where their entries
+     are equal too, whatever the fields left out hold. A test's trace goes
+     by the same (TST-4). An `eq_` or a `compare_` that a program declares
+     for such a collection says what it says.
   3. Before `with key` stands a struct, abstract or not, that is an
      ordinary value type (TYPE-12) with no `?` (TYPE-14), or a type
-     parameter, which each instance judges with its argument in place. Any
-     other type there rejects, a `str` or a tuple, and so does a part named
-     twice (`key.form`). A field named is one that this struct has: with
-     `strike`, which an `Instrument` has not, `Instrument with key {.strike}`
-     rejects (`member.unknown`). Its type is one that a key may hold
-     (TYPE-1): no `f64` at any depth (`key.unstable`). What the braces
-     leave out may be an `f64`, in the struct or in one that inherits from
-     it.
+     parameter, which each instance judges with its argument in place
+     (GEN-7s). For the key of a `subscribe`, or proposed of a `mesh`, this
+     is asked of its value type, the `Option` of an `atomic<Option>`
+     (SVC-42). Any other type there rejects, a `str` or a tuple, and so
+     does a part named twice (`key.form`). A field named is one that this
+     struct has: with `strike`, which an `Instrument` has not,
+     `Instrument with key {.strike}` rejects (`member.unknown`). Its type
+     is one that a key may hold (TYPE-1): no `f64` at any depth
+     (`key.unstable`), and of an abstract struct in it the value given is
+     asked that. What the braces leave out may be an `f64`, in the struct
+     or in one that inherits from it, and nothing warns of it.
   4. The value held is the one that came first, for as long as its key is
      there, and each collection holds its own. Another value of that key
      finds it, in `has`, `in`, an index and `remove`. Added to a set, it
      changes nothing. An entry written under it changes in its value and not
      in its key. A delta that is read names the value held, whichever value
      wrote the change. Once the key has gone, the next value that brings it
-     is held. What a node publishes changes once in an evaluation (TIME-7):
-     a key that the evaluation takes out and brings back has not gone,
-     whether it writes deltas or a whole set or dictionary. Of two entries
-     written out the first gives the key, and of `a + b` it is `a` that
-     does. Two keys written out that are constants (UNIT-13) of one key
-     reject as two equal ones do (EXPR-9). Where two values of one key come
-     with no order between them, one of them is held, and which is not said.
-  5. The braces are part of the type. `set<Option with key {.id}>` and
+     is held. Of two entries written out the first gives the key, and of
+     `a + b` it is `a` that does. Two keys written out that are constants
+     (UNIT-13) of one key reject as two equal ones do (EXPR-9). Where two
+     values of one key come with no order between them, as from two members
+     of a `map` in one cycle, one of them is held, and which is not said.
+  5. What a node publishes changes once in an evaluation (TIME-7). A key
+     that was held before the evaluation, and that it takes out and brings
+     back, has not gone, whether it writes deltas or a whole set or
+     dictionary. This is of a set or a dictionary that publishes its
+     changes by key. One that publishes whole, in an `atomic`, holds the
+     value written last, and so does a variable that is assigned another
+     collection.
+  6. The braces are part of the type. `set<Option with key {.id}>` and
      `set<Option with key {type, .id}>` are two types, and `set<Share>` and
      `set<Share with key {.id}>` are two. None is taken for another
      (`type.mismatch`), since two members of the one can be one member of
      the other. A set or a dictionary written out has the type its place
      expects (EXPR-9). The text of such a type (TYPE-18) has `type` first
      and then the fields, in the order `convert<str>` writes the struct's.
-  6. Everywhere but as a key the type is the struct alone: what a loop
+  7. Everywhere but as a key the type is the struct alone: what a loop
      binds is an `Option`. A type parameter can stand for a struct with its
      key, as a call writes it, `members<Option with key {.id}>(held)`, or
-     as a set or a dictionary given decides it. It is then that key where
-     it stands as a set's element or a dictionary's key, and the struct
-     everywhere else, in a `requires` too, so the `list<T>` of `members` is
-     a `list<Option>`. A generic struct that uses its parameter as no key,
-     at any depth, is one type with the braces and without. An `Option`
-     fits such a T, before the argument that decides it or after, and two
-     arguments with other braces fit no one T.
+     as a set or a dictionary, given or expected, decides it (GEN-2b,
+     condition 8). It is then that key where it stands as a set's element
+     or a dictionary's key, and the struct everywhere else, in a `requires`
+     too, so the `list<T>` of `members` is a `list<Option>`. Two arguments
+     with other braces fit no one T.
+  8. Before `with key` a type parameter is the struct too, whatever key it
+     came with: in `held: set<T with key {.id}>` the key is `.id`, and a
+     `set<Option with key {.id}>` given there decides T as `Option`. A
+     generic struct or service that uses its parameter as no key of a set
+     or a dictionary, at any depth, is one with the braces and without. The
+     clients of a `subscribe` share a stream by the parts that its
+     declaration writes, and by none that a generic argument brings.
 - **TYPE-2.** Temporal scalar domains are: Gregorian `date` (years 1–9999),
   microsecond `time`, UTC-instant `datetime`, elapsed `duration`, local
   `civil_datetime`, named `timezone`, resolved `zoned_datetime`, and

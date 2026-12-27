@@ -623,9 +623,9 @@ through the channel bound at that path (SVC-12). Conformance planned.
      holds no key (core's CSVC-29): it is then counted in no entry of
      `keys` (SVC-9), and its result is not valid.
   2. It leaves its key in the cycle its argument
-     stops being valid, as in the cycle the argument changes (SVC-5),
-     and joins the key the argument holds in the first cycle it is
-     valid again.
+     stops being valid, as in the cycle the argument comes to hold
+     another key (SVC-5), and joins the key the argument holds in the
+     first cycle it is valid again.
   3. When the selection first designates an endpoint or changes to
      one (TIME-10), the client samples that endpoint if it is valid
      in that cycle. This includes a missing key appearing with a
@@ -676,7 +676,10 @@ through the channel bound at that path (SVC-12). Conformance planned.
   2. A key's value type is one that a set is written with: an ordinary
      value type (TYPE-12), with no `?` (TYPE-14), that holds no `f64` at
      any depth (TYPE-1). An adaptor reads the keys of a `subscribe` as
-     a set of it (SVC-9). A key may be written with its parts,
+     a set of it (SVC-9). Of an abstract struct in it the value that a
+     client gives is asked this: a client that gives a struct with an
+     `f64` fails, or rejects where its argument has that struct's type
+     (TYPE-1). A key may be written with its parts,
      `atomic<Pair> with key {.a}`: its value type is then
      `Pair with key {.a}`, and no other field of the `Pair` is asked this
      (TYPE-25). The parts say which clients share a stream. They are no
@@ -859,7 +862,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
      the dictionary has and `keys` has not reaches no client. Of a key
      with parts, `keys` has the value of the client that joined it first,
      for as long as the key is in it, that client gone or not (TYPE-25,
-     condition 4).
+     condition 4). Where two join it first in one cycle, it is the value
+     of one of them, and which is not said.
   2. A request is outstanding from when it is sent until it is
      [answered](#terms) (SVC-7) or cancelled (item 4). Core gives the
      cycles in which its entry joins and leaves `requests` (CSVC-6,
