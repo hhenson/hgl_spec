@@ -19,6 +19,7 @@ first uses it.
 
 | Term | Reading | Rule |
 | --- | --- | --- |
+| Sink | A node that has no result | FN-3 |
 | Lifted | Of a value function or a value candidate called in composition with a temporal argument: it becomes a node, and its temporal arguments the node's inputs | FN-6 |
 | Pack | A parameter that captures the arguments the fixed parameters leave. A positional pack captures those given by position, all of one type, `values: ...i64`, or each of its own, `items: ...Ts`. An ordinary named pack captures those given by name, `named: ...{Fields}`. A named pack declared for a function, `args: ...{As for f}`, captures those a call of that function takes, given by position or by name. In a body the parameter is a pack value, entries under keys, and a loop over keys makes another | FN-8, FN-19 |
 | Type pack | A generic parameter written `...Ts`: a sequence of types. A pack written of one, `items: ...Ts` or `named: ...{Fields}`, binds it to the types of what it captures | GEN-1, FN-8 |
@@ -174,13 +175,46 @@ Local source/native declaration matching is defined in the native chapter.
   or a value function the call selects a value candidate, and in value code
   the candidate selected must be one (GEN-5).
 
-  *A node runs whether or not its result is read.* That holds of a call
-  written as a statement, of one whose result is bound and never used, of
-  a lifted call (FN-6) and of a source (SOURCE-1). The node starts and
-  stops with the graph it belongs to (TIME-5, RUN-4), in a branch only
-  while that branch is selected (CTRL-2), and its inputs and scheduled
-  wakes still say when it evaluates (TIME-2, TIME-3). A call inside the
-  operand of `type` composes no node (TYPE-18).
+  *A node whose result nothing uses is wired out.* A [sink](#terms) is
+  always in the graph that it is wired in. A node with a result is in it
+  only where that result is used, directly or through other nodes, in one
+  of these ways:
+
+  1. A sink takes it, by a passive input (TIME-3) or a `ref` one too.
+  2. It is the result of the function that a run statement or an `eval`
+     names (RUN-1, TST-5), or an output or a status that an adaptor assigns
+     (SVC-10, SVC-49).
+  3. It is the result of a child graph that is in the graph itself.
+  4. A call sends it to a service or an adaptor, one of a `subscribe`, a
+     `request`, a `publish` or a `channel` (SVC-9), or it is the key of an
+     ask of a mesh. Such a call and such an ask are in the graph whether or
+     not their own result is read (MESH-3, condition 5).
+
+  Any other node with a result is wired out: it does not start, evaluate,
+  fail or stop. That holds of a call written as a statement, of one whose
+  result is bound and never used, of a lifted call (FN-6) and of a source
+  (SOURCE-1). Where equal calls share a node, a use of one of them is
+  enough. What a node does beside its result, a line that it prints or a
+  `put` into the store (core's CAP-6), is no use of the result, and no
+  program may rely on it. Core's `null_sink(value)` is a sink that does
+  nothing: given the result of a node, it keeps that node in the graph.
+
+  A temporal `if` or `switch`, a call of a `dispatch`, a `capture` and an
+  operator that makes children, core's `map` among them, are in the graph
+  where their result is used. They are also in it where a child that they
+  can make holds a sink, or a call or an ask of item 4, at any depth. By
+  item 3 what each of their children returns then counts as used in that
+  child, though nobody reads it outside. A graph that is called is no child:
+  its body is a part of the graph that calls it, and its result is used only
+  where the caller uses it.
+
+  A call whose node is wired out is checked and wired as any other: its
+  arguments, its `expect` lines where it is compiled (FN-20), the `bind` of
+  a service that it reads (SVC-11). A call that wiring evaluates has no node,
+  and runs. A node in the graph starts and stops with the graph it belongs
+  to (TIME-5, RUN-4), in a branch only while that branch is selected
+  (CTRL-2), and its inputs and scheduled wakes say when it evaluates (TIME-2,
+  TIME-3). A call inside the operand of `type` composes no node (TYPE-18).
 
   *Equal calls share one node.* In one graph lifetime, equal calls of a
   node are one node with one output, if it has any (FN-9). A lifted call
@@ -2667,8 +2701,8 @@ value. Deliberate source rejections: `switch lots { case price: ... }` and
 `pair[price]` for a tuple `pair`, a connection where a constant is required
 (`connection.as_constant`).
 
-Accepted illustration of FN-3, complete module, a node whose result nothing
-reads:
+Accepted illustration of FN-3, complete module, nodes whose result nothing
+uses:
 
 ```hgl
 module examples.invoice
@@ -2681,19 +2715,46 @@ fn charge(x: i64) -> i64 {
     }
     stop { debug_print("close") }
 }
+fn receipt(amount: i64) {
+    when { debug_print("paid {}", amount) }
+}
+fn bill(x: i64) -> i64 {
+    receipt(x)
+    return charge(x)
+}
+
 fn invoice(x: i64) -> i64 {
     let amount = charge(x)
     return x
 }
+fn invoice_kept(x: i64) -> i64 {
+    null_sink(charge(x))
+    return x
+}
+fn direct(x: i64) -> i64 {
+    let ignored = bill(x)
+    return x
+}
+fn arm(x: i64) -> i64 {
+    let ignored = if x > 0 { bill(x) } else { x }
+    return x
+}
 ```
 
-Give `invoice` the prices 5, 0 and 2 in successive cycles. It returns
-the price connection. The run prints `open`, `charge 5`, `charge 0`
-and `close`. The division by zero fails the run at the second price
-(`numeric.division_by_zero`). There is no third evaluation and the
-failed run has no output (RUN-4, core's CRUN-6). Replacing the
-binding with the statement `charge(x)` gives the same failure.
-Conformance planned.
+Each graph is the target of an `eval` of its own, with the prices of the
+second column in successive cycles:
+
+| Graph | Prices | Gives | Prints |
+| --- | --- | --- | --- |
+| `invoice` | 5, 0, 2 | 5, 0, 2 | Nothing. `charge` is wired out, so nothing divides by zero |
+| `invoice_kept` | 5, 0, 2 | No output: the run fails at the second price, with `numeric.division_by_zero` (RUN-4, core's CRUN-6) | `open`, `charge 5`, `charge 0`, `close` |
+| `direct` | 5, 0, 2 | 5, 0, 2 | `paid 5`, `paid 0`, `paid 2`. `bill` is no child: its sink stays, and its `charge` is wired out |
+| `arm` | 5, 2 | 5, 2 | `open`, then `paid 5` and `charge 5`, then `paid 2` and `charge 2`, then `close`. The sink keeps the `if`, and what the branch returns is used in it. The order of the two lines of a cycle is not said |
+
+`charge(x)` as a statement in place of the `let` of `invoice` gives and
+prints the same, and is warned of (`statement.no_effect`, ERR-10). With no
+`receipt(x)` in `bill`, `arm` prints nothing: no child of its `if` then has
+a sink. Conformance planned.
 
 Accepted FN-11 binding illustration using `scale` above, with temporal inputs
 supplied for both parameters. Both endpoints start invalid; a dash denotes no
