@@ -8845,7 +8845,7 @@ other opens what follows the `requires`: the body, in
   | --- | --- |
   | Of an ordinary value, wherever value code runs: a value function, a hook, a test, a constant expression, or a value fixed where a graph is built (FN-3) | The [value candidate](#terms) |
   | An ordinary tuple's position; a field of an `error` | The value candidate, its index or name a constant |
-  | Atomic projection of a connection, an element of a `str`, a `bytes` or a window among them (EXPR-7) | The [lifted](#terms) call of the value candidate (FN-6); of a window it is a list's (TYPE-11) |
+  | Atomic projection of a connection, an element of a `str`, a `bytes` or a window among them (EXPR-7) | The [lifted](#terms) call of the value candidate (FN-6), its result of the type that EXPR-7 gives the read; of a window it is a list's (TYPE-11) |
   | A child of a structural connection by a key or an index that is itself a connection (GEN-21, TIME-10) | The [temporal candidate](#terms), the key its input, or the value candidate lifted (FN-6) where the type declares no temporal one |
   | Structural projection of a connection, in [composition](#terms) (EXPR-7) | The temporal candidate, or the value candidate lifted (FN-6) where the type declares no temporal one; core's selects the child connection and creates no node, but for an index of a list that grows which GEN-21 has followed as a connection is |
 
@@ -11160,8 +11160,9 @@ other opens what follows the `requires`: the body, in
   Any other way back rejects.
 
   1. A part of the selector is a field, an entry or a position of it, at
-     any depth, also through a `let`, a null test or `not_null`, or as the
-     value that a `for` over the selector or over a part gives (CTRL-15). A
+     any depth, also through a `let`, a null test or `not_null`, as the
+     value that a `for` over the selector or over a part gives (CTRL-15), or
+     as the child of a part that core's `map` gives its function (CTRL-7). A
      key or an index may be a connection.
   2. Calls lead from a graph, a candidate or a block to those that it
      calls, and a call of a dispatch to all that it can choose (GEN-39c,
@@ -11198,15 +11199,18 @@ other opens what follows the `requires`: the body, in
      counts afresh in each layout. Generic arguments that change without end
      reject where the program is compiled (`generic.instance_limit`,
      GEN-13d).
-  7. A part that is given on is an `atomic` itself. A field declared so is
-     one: `on: atomic<Instrument?>`, once `not_null` has taken its `?` off. An
-     entry or a position has the type that its collection holds (EXPR-7). So
-     one of `legs: dict<str, atomic<Share>>` is given on as it stands,
-     and one of `legs: atomic<dict<str, Instrument>>` is an `Instrument`,
-     which the call rejects (`type.mismatch`). A struct holds itself in a
-     collection only inside an `atomic` (TYPE-6). A basket that is an
-     instrument too therefore has legs of a struct of their own, as the `Leg`
-     of `examples.dispatch_basket`, whose field `of` is the `atomic`.
+  7. A part that is given on is an `atomic` itself. Read from an `atomic`,
+     as the selector is, `on: Share` is an `atomic<Share>` (EXPR-7), as
+     `on: atomic<Share>` is, and `on: atomic<Instrument?>` is an `atomic`
+     once `not_null` has taken its `?` off. An entry or a position has the
+     type that its collection holds. So one of
+     `legs: dict<str, atomic<Instrument>>` is given on as it stands, also in
+     a basket that is an instrument itself (TYPE-6), as in
+     `examples.options`. One of `legs: atomic<dict<str, Instrument>>` is an
+     `Instrument`, which the call rejects (`type.mismatch`). One of
+     `legs: atomic<dict<str, Leg>>` is a `Leg`, whose fields have the types
+     that they declare: an `of: atomic<Instrument?>` is given on, as in
+     `examples.dispatch_basket`, and an `on: Share` is rejected.
 
   Accepted illustration, complete module. Conformance planned:
 
@@ -11344,6 +11348,66 @@ other opens what follows the `requires`: the body, in
   The option is worth 5.0 less its strike. The basket holds two of the share
   and one of that option, 10.0 and 3.0. `what.legs[key]` is a `Leg`, as the
   dictionary holds, and its `of` is a part, whichever key the `map` gives.
+
+  Accepted illustration, two complete modules, an application that adds an
+  option and a basket of its own to a library's instruments. Conformance
+  planned:
+
+  ```hgl
+  module examples.instruments
+
+  export abstract struct Instrument { id: str }
+
+  export struct Share : Instrument {}
+
+  export dispatch worth(what: atomic<Instrument>, spot: f64) -> f64
+
+  impl fn worth(what: atomic<Share>, spot: f64) -> f64 => spot
+
+  export fn book(what: atomic<Instrument>, spot: f64) -> f64 => worth(what, spot)
+
+  test shares {
+      assert eval book(what: [Share(id: "a")], spot: [5.0]) == [5.0]
+  }
+  ```
+
+  ```hgl
+  module examples.options
+
+  use examples.instruments as lib
+  use examples.instruments::{worth}
+
+  struct Option : lib::Instrument {
+      strike: f64
+      on: atomic<lib::Instrument?> = null
+  }
+
+  struct Basket : lib::Instrument { legs: dict<str, atomic<lib::Instrument>> }
+
+  impl fn worth(what: atomic<Option>, spot: f64) -> f64 =>
+      worth(not_null(what.on), spot) - what.strike
+
+  impl fn worth(what: atomic<Basket>, spot: f64) -> f64 {
+      let each = map(fn(leg: atomic<lib::Instrument>) => worth(leg, spot), what.legs)
+      return reduce(add_, each, 0.0)
+  }
+
+  test from_outside {
+      let share = lib::Share(id: "a")
+      let option = Option(id: "b", strike: 2.0, on: share)
+      let basket = Basket(id: "c", legs: {"a": share, "b": option})
+      assert eval lib::book(what: [option, basket], spot: [5.0, _]) == [3.0, 8.0]
+  }
+  ```
+
+  `examples.instruments` knows of no option and no basket: to it an
+  `atomic<Instrument>` is one whole value. In the program of `from_outside`
+  its `book` takes the candidates of `examples.options` too (GEN-39d), and
+  they go back into `worth` on a part, whichever module declares the struct
+  that the part has. An `Option` may hold a `Basket`, since `on` names their
+  common parent inside an `atomic` (TYPE-6). `what.legs` is the dictionary
+  that the field declares (EXPR-7), and each `leg` that the `map` gives is a
+  part: the basket is worth 5.0 and 3.0.
 - **GEN-40.** Proposed: a `mesh` is a computation by key whose members can
   ask one another, `mesh price(id: str) -> result<f64, error> { ... }`. It
   is declared with `mesh` in place of `dispatch`, with a default block or

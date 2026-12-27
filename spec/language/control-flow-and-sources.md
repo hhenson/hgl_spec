@@ -365,14 +365,15 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   The body reads the field by that name with the operation that member
   projection is, `getattr_` in the operator table of
   [generics](generics-and-operators.md): where `name` is `"bid"` the read
-  is `quote.bid`. With the name a constant, the read has that field's own
-  type, so the fields need not share one. That read is written
+  is `quote.bid`. With the name a constant, the read is of that field
+  alone, so the fields need not share a type. That read is written
   `getattr_(quote, name)` (GEN-19). `for name, value in quote` binds the field
   itself as well: `value` is that field of the struct value or the
   connection the loop holds from before its first pass (CTRL-17),
   projected as that read projects, a
-  connection of the field's type over a connection, and an ordinary value
-  over an ordinary struct. A read the body writes, `getattr_(quote, name)`
+  connection of the type that the read has (EXPR-7) over a connection, and
+  an ordinary value over an ordinary struct. A read the body writes,
+  `getattr_(quote, name)`
   or `quote.bid`, reads `quote` as it is at that point of the body, and
   can differ from `value` once a pass has assigned the field or rebound
   `quote`.
