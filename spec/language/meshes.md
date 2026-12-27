@@ -1,8 +1,7 @@
 # Meshes
 
-Status: MESH-1 to MESH-8 are agreed. MESH-9, the instances that options and
-paths make, and MESH-10, the codes, are proposed. So is GEN-40, which says
-how a mesh chooses an implementation for a key.
+Status: MESH-1 to MESH-10 are agreed, and so is GEN-40, which says how a mesh
+chooses an implementation for a key.
 
 ## Terms
 
@@ -47,8 +46,12 @@ mesh_decl = [ "export" ], "mesh", callable_name, [ generic_parameters ],
   prices, and has them in the same cycle.
 
   1. The body, where one is written, is the default block. An `impl fn` that
-     names the mesh is a candidate of it. GEN-40 says what the key may be,
-     and which of them a key takes.
+     names the mesh is a candidate of it. GEN-40 says which of them a key
+     takes. The key is held to what SVC-42 asks of that of a `subscribe`
+     (its conditions 1, 2, 4 and 5): one atomic argument with no `?`, of a
+     value type that a set is written with, each instantiation tested, and
+     the same codes. So for a struct `Pair` of two `i64` an `atomic<Pair>` is
+     a key, and `Pair`, `i64?` and `f64` reject.
   2. The result type is a `result<T, error>`, with the standard `error`,
      since the data can close a circle of members (MESH-6). Any other rejects
      at that type (`mesh.result`), also where no implementation asks for
@@ -60,9 +63,12 @@ mesh_decl = [ "export" ], "mesh", callable_name, [ generic_parameters ],
      temporal function is, in composition, with its argument checked as a
      call's is (EXPR-2). In value code and in a hook it rejects
      (`call.role`).
-  5. A mesh is given where a function is taken, as a service is (SVC-3a).
-     `price` fits `fn(str) -> result<f64, error>`. The template has the type
-     without the key's parts (TYPE-25, condition 7).
+  5. A mesh is given where a function is taken, as a service is (SVC-3a):
+     by its name, `map(price, ids)` for an `ids` of `list<str>`, or with its
+     options in braces, `map(price{path: "b"}, ids)`. `price` fits
+     `fn(str) -> result<f64, error>`. The template has the type without the
+     key's parts (TYPE-25, condition 7). Each call that the taking function
+     makes is an ask.
   6. A mesh is no interface: no adaptor serves it and no `bind` names it. A
      test binds stubs to the services that its implementations call
      (SVC-11, SVC-28).
@@ -110,7 +116,7 @@ mesh_decl = [ "export" ], "mesh", callable_name, [ generic_parameters ],
      member that lives is read at once, whoever asked for it. Where there is
      none, the result is not valid until the member is made and has a value.
      A member can live and have no value.
-  5. An ask holds its key whether or not its result is read (FN-3). So a call
+  5. An ask holds its key whether or not its result is read. So a call
      written as a statement keeps members alive that nobody reads yet.
 
   Accepted observations, for askers from outside. Each row is a case of its
@@ -160,20 +166,22 @@ mesh_decl = [ "export" ], "mesh", callable_name, [ generic_parameters ],
   4. Between members of which neither reads the other, itself or through
      others, no order is promised, as between those of a `map` (core's
      MAP-12). What they do beside their results has none either.
-  5. Who asks from outside is evaluated after all members (MESH-8).
+  5. Who asks a mesh from outside is evaluated after all members of that mesh
+     and of those joined to it (MESH-8, condition 2).
 
-  Accepted observation: `d` asks for `b` and `c`, and both ask for `a`. Where
-  only `d` is asked for, all four start in one cycle. When `a` ticks later,
-  each of the four ticks once in that cycle, and `d` with one value.
-  Conformance planned.
+  Accepted observation: `d` asks for `b` and `c`, both ask for `a`, and each
+  of the three gives the sum of what it reads and of a number of its own.
+  Where only `d` is asked for, all four start in one cycle. When `a` ticks
+  later, each of the four is evaluated once and ticks once in that cycle, and
+  `d` has the new `a` by both ways. Conformance planned.
 - **MESH-6.** A circle of members is an error as a value: each member on it
   gives an `err`, all others go on, and it mends when the data does.
 
   1. A member is on a circle in a cycle in which its reads lead back to it,
      directly or through other members, of its own mesh or of others. Its
-     reads are the asks in line that it holds at the end of that cycle. A
-     branch that is not selected has none. So two members that exchange which
-     of them reads the other are on no circle.
+     reads are the asks in line that it holds at the end of that cycle, and
+     those that condition 6 adds. A branch that is not selected has none. So
+     two members that exchange which of them reads the other are on no circle.
   2. A member that only reads one on a circle is not on it. It gets the
      `err` as any other value, and may make something else of it.
   3. While a member is on a circle, its result is an `err`, whose code is
@@ -189,19 +197,62 @@ mesh_decl = [ "export" ], "mesh", callable_name, [ generic_parameters ],
   5. Members on a circle live as long as another ask holds one of them. Where
      the last one lets go in the very cycle that closes the circle, they stop
      (MESH-4), and nobody reads the `err`.
+  6. A `capture` in a member can break a circle in the very cycle that closes
+     it: its part reads the `err`, raises it and fails, and the part's asks go
+     (MESH-7, condition 2). An ask that went so counts in that cycle all the
+     same, if the part had read it. So do the reads of a member that stops
+     for want of that ask (MESH-4). So each member on the circle gives the
+     `err` in that cycle. The run then makes a cycle one smallest step later,
+     as for a feedback (TIME-2). A member that is on no circle in it has what
+     its graph gives, by condition 3. Where no rule says which came first in
+     the part, the read or another failure (ERR-17, condition 2), it is not
+     said whether the ask counts.
 
-  Expected observation, with `price` of `examples.meshes` below. `"a"` is
-  based on `"b"`, and `"b"` on `"a"`. Both give the `err`, and so does
-  `"c"`, which is based on `"a"`: `sum_of` reads that `err` (ERR-5). When
-  `"a"` comes to be based on nothing, all three have their prices in that
-  cycle, in one tick each. Conformance planned.
+  Expected observation, with `price` of [`examples.meshes`](#rules). `"a"` is
+  based on `"b"`, and `"b"` and `"c"` on `"a"`. One outside asks for `"b"`,
+  and one for `"c"`. `"a"` and `"b"` give the `err`, and so does `"c"`, which
+  is on no circle: `sum_of` reads the `err` of `"a"` (ERR-5). When `"a"`
+  comes to be based on nothing, all three have their prices in that cycle, in
+  one tick each. With no ask for `"b"` from outside, `"b"` stops in that
+  cycle: `"a"` alone had asked for it. Conformance planned.
+
+  Expected observation of condition 6, bounded fragment, with the two services
+  of [`examples.meshes`](#rules). A member of `steady` goes on with the last
+  good price of its base:
+
+  ```hgl
+  fn needed(price: result<f64, error>) -> f64 {
+      when { return price }
+  }
+
+  fn good_base(id: str) -> f64 => needed(steady(id))
+
+  mesh steady(id: str) -> result<f64, error> {
+      let own = own_of(id)
+      let base = base_of(id)
+      if base == "" { return ok(own) }
+      let kept = capture(good_base, base)
+      return ok(own + kept.value)
+  }
+  ```
+
+  `"b"` is based on `"a"` and is asked for from outside. Its own price is
+  10.0, that of `"a"` is 1.0, and it gives 11.0. Then `"a"` comes to be based
+  on `"b"`. In that cycle each reads the other, both captured parts fail, and
+  both members give the `err`. `"a"` stops, since only the part of `"b"` had
+  asked for it. One smallest step later `"b"` ticks with 11.0 again, from the
+  1.0 that `kept.value` still holds (ERR-8, condition 5). It asks for `"a"`
+  again when `base_of("b")` ticks (ERR-8, condition 3), and not because
+  `base_of("a")` has changed. Conformance planned.
 - **MESH-7.** A mesh has no rule of its own for a failure, as a `map` has
   none.
 
   1. An error that a member returns is its result, an `err`, and an ordinary
      tick (ERR-5).
   2. A failure in a member ends the run, or the part that a `capture` in that
-     member holds (ERR-7, ERR-8). The asks of that part let go with it.
+     member holds (ERR-7, ERR-8). The asks of that part let go with it. For
+     the cycle in which one of them had closed a circle, see MESH-6, condition
+     6.
   3. A `capture` around an ask holds the asker alone, whether the ask is in
      line or from outside: the member is no part of what it holds, as an
      adaptor is none of a client's.
@@ -211,9 +262,12 @@ mesh_decl = [ "export" ], "mesh", callable_name, [ generic_parameters ],
   1. Two meshes are joined where an implementation of one asks the other in
      line, and where both are joined to a third. The implementations are all
      that wiring lays out (MESH-2).
-  2. The host depends on each service that one of these implementations
-     calls. A key that is asked for from outside comes through a feedback,
-     and is no dependency. Each ask from outside depends on the host.
+  2. The host has its place as any host has (TIME-2, items 3 and 4). It
+     depends on what one of these implementations reads of a service, and
+     what reads that which one of them sends or publishes depends on the
+     host. So does each ask from outside of one of these meshes. What comes
+     through a feedback is no dependency, so a key that is asked for from
+     outside is none.
   3. For [admission](services-and-adaptors.md#terms) an instance of a service
      that one of these implementations calls is called, and must be bound
      (SVC-11, item 7).
@@ -224,12 +278,14 @@ mesh_decl = [ "export" ], "mesh", callable_name, [ generic_parameters ],
      adaptors, fails admission. Between two meshes that are not joined an
      adaptor may stand. An ask in line is no such call.
 
-  Deliberate rejection at admission, bounded fragment, with the `price` of
-  `examples.meshes` and a node `owned` that gives a `dict<str, f64>`: an
-  adaptor that serves `own_of` with `own_of = owned(price("a"))`. `price`
+  Deliberate rejection at admission, bounded fragment, with the module
+  [`examples.meshes`](#rules), an adaptor bound for `base_of` that asks no
+  mesh, and a node `fn owned(price: result<f64, error>) -> dict<str, f64>`:
+  the adaptor bound for `own_of` assigns `own_of = owned(price("a"))`. `price`
   calls `own_of`, and the adaptor that serves it asks `price`. With a mesh in
-  place of `own_of` each asks the other in line. Conformance planned.
-- **MESH-9.** Proposed: a mesh has members apart for each instance, as an
+  place of `own_of` each asks the other in line, and nothing rejects.
+  Conformance planned.
+- **MESH-9.** A mesh has members apart for each instance, as an
   interface has a stream apart for each of its own (SVC-3).
 
   1. A mesh takes the option `path` as an interface does, `price{path: "b"}("a")`,
@@ -240,23 +296,41 @@ mesh_decl = [ "export" ], "mesh", callable_name, [ generic_parameters ],
      one where their generic arguments and paths are the same and the values
      of their options are identical (FN-3), after defaults (UNIT-8).
   3. An ask in line of its own mesh that writes no `path` is for the path of
-     the member that it stands in, as SVC-12 has it for a channel. Any other
-     ask without one is for the default instance. An option that is left out
-     has its default in both, so an implementation gives its own on by name:
-     `price{rate: rate}(base)`.
+     the member that it stands in, as SVC-12 has it for a channel, also where
+     the mesh is given there as a function (MESH-1, condition 5). Any other
+     ask without one, one of another mesh among them, is for the instance at
+     no path. An option that is left out has its default in each ask, so an
+     implementation gives its own on by name: `price{rate: rate}(base)`.
   4. An ask in line of another instance is in line too.
-  5. Where the implementations ask for ever new instances,
+  5. Where the implementations ask for ever new values of an option,
      `price{depth: depth + 1}(id)` in `price`, itself or by way of a graph or
      of another mesh, wiring fails at the ask that passes the
      implementation's bound (`graph.instance_limit`, GEN-40). An ordinary
-     `if` can end them (CTRL-1).
-- **MESH-10.** Proposed: the codes of this chapter.
+     `if` can end them (CTRL-1). Generic arguments that change without end,
+     `quote<N + 1>(id)` in `quote`, reject where the program is compiled
+     (`generic.instance_limit`, GEN-13d).
+
+  Expected observation, for two meshes without options, `price` and `curve`,
+  each with a key of `str`, and an implementation of each that asks for both.
+  Conformance planned:
+
+  | An ask | In a member of `price` at `"b"` | In a member of `curve` at no path | From outside |
+  | --- | --- | --- | --- |
+  | `price("x")`, or `price` given to a `map` that calls it with `"x"` | `price` at `"b"` | `price` at no path | `price` at no path |
+  | `price{path: "b"}("x")` | `price` at `"b"` | `price` at `"b"` | `price` at `"b"` |
+  | `curve("x")` | `curve` at no path | `curve` at no path | `curve` at no path |
+  | `curve{path: "b"}("x")` | `curve` at `"b"` | `curve` at `"b"` | `curve` at `"b"` |
+
+  Asks to which the table gives one instance read one member, that of `"x"`,
+  wherever they stand. So a `price` at `"b"` and one at no path share the
+  curves.
+- **MESH-10.** The codes of this chapter.
 
   | Code | Kind | Where |
   | --- | --- | --- |
   | `mesh.result` | type | MESH-1, condition 2; the result type |
   | `mesh.circle` | Execution code | MESH-6, condition 3. The `error` has no context, and its message names the member's own mesh and no key, so it is the same in every cycle |
-  | `mesh.no_ask` | Warning | The function that a run statement takes calls a mesh that no mesh asks in line, and none of whose implementations asks one; the name of that function. A `dispatch` (GEN-39) or a `subscribe` does the same. The mesh itself is not refused, since an application may add an implementation that asks |
+  | `mesh.no_ask` | Warning | The function that a run statement takes calls a mesh that no mesh asks in line, and none of whose implementations asks one; the name of that function. A `dispatch` (GEN-39) or a `subscribe` does the same. It is advice and refuses no program, since an application may add an implementation that asks |
 
 Accepted illustration, complete module, the prices of things that are
 based on one another:
@@ -319,5 +393,6 @@ test a_circle_mends {
 reaches the mesh one cycle later, and `"b"` and `"a"` then start in one
 cycle. In `book` the function of the `map` asks from outside too. `"a"` is
 one member for `"b"` and `"c"`, and no entry of the book. In
-`a_circle_mends` `"c"` is on no circle: it shows the `err` that it read.
+`a_circle_mends` `"c"` is on no circle: it shows the `err` that it read. The
+times in that test rest on a relative `yield`, which SOURCE-2 proposes.
 Conformance planned.

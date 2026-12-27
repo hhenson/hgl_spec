@@ -27,7 +27,7 @@ type with date or clock properties (TYPE-2) or `bytes` (TYPE-24), is
 proposed.
 GEN-39, how a `dispatch` chooses while the program runs, GEN-41, that the
 nearer of two parents goes first at an operator too, and GEN-42, the codes
-of GEN-39, are agreed. GEN-40, how a `mesh` chooses for a key, is proposed.
+of GEN-39, are agreed. So is GEN-40, how a `mesh` chooses for a key.
 [Meshes](meshes.md) has the other rules of a mesh.
 GEN-38, the code of the rejection of a candidate of `getitem_` or
 `setitem_` declared outside core's mandatory module for a list, a
@@ -11468,7 +11468,7 @@ other opens what follows the `requires`: the body, in
   common parent inside an `atomic` (TYPE-6). `what.legs` is the dictionary
   that the field declares (EXPR-7), and each `leg` that the `map` gives is a
   part: the basket is worth 5.0 and 3.0.
-- **GEN-40.** Proposed: a `mesh` (MESH-1) chooses an implementation for the
+- **GEN-40.** A `mesh` (MESH-1) chooses an implementation for the
   key of each member as a `dispatch` does for the struct of its selector. It
   has a default block or none, and an `impl fn` that names it is a candidate
   of it. The parameter of a candidate has `key_parts` only in a set's element
@@ -11520,7 +11520,7 @@ other opens what follows the `requires`: the body, in
   But for `dispatch.selector` and `dispatch.recursive`, the codes of GEN-42
   hold of a mesh too, each at the same place.
 
-  Proposed illustration, bounded fragment, with the structs of
+  Accepted illustration, bounded fragment, with the structs of
   `examples.dispatch_worth` ([GEN-39](#rules)), whose `strike` is an `f64`
   and so no part of a key (TYPE-1), and a
   `subscribe spot_of(id: str) -> f64`:
@@ -11535,7 +11535,7 @@ other opens what follows the `requires`: the body, in
   ```
 
   The member for a `Share` runs the block, and the member for an `Option`
-  the candidate.
+  the candidate. Conformance planned.
 - **GEN-41.** Of two candidates of an operator that take an
   argument as a parent of its struct, R6 (GEN-5n) prefers the nearer: the
   struct that inherits from the other is the more specific, alone and

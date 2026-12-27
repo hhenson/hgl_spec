@@ -1164,8 +1164,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
      in the argument (SVC-52, item 5). Until it joins it has no entry.
   2. A client's removal reaches the adaptor as the removal of its
      entry, which names its `requestor_id`, and as nothing else. A
-     client in a child that a temporal `if`, a `switch` or a `map`
-     builds leaves when the child is removed (SVC-9, item 4). No last
+     client in a child that a temporal `if`, a `switch`, a `map` or a
+     mesh builds leaves when the child is removed (SVC-9, item 4). No last
      value is published for it.
   3. An entry that leaves in a cycle does not tick in it. Where the
      argument ticks in the cycle its client is removed, the adaptor

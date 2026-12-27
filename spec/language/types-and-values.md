@@ -499,11 +499,11 @@ the `...` of a `value_tuple_member` stand for.
      came with: in `held: set<T with key {.id}>` the key is `.id`, and a
      `set<Option with key {.id}>` given there decides T as `Option`. A
      generic struct or service whose parameter stands in no key of a set or
-     a dictionary, at any depth, is one with the braces and without. The
-     clients of a `subscribe` share a stream by the parts that its
-     declaration writes, and by none that a generic argument brings: the
-     `keys` of a `subscribe seen<K>(key: atomic<K>)` are a set of the
-     struct alone, whatever K came with.
+     a dictionary, at any depth, is one with the key's parts and without
+     them (condition 7). The clients of a `subscribe` share a stream by the
+     parts that its declaration writes, and by none that a generic argument
+     brings: the `keys` of a `subscribe seen<K>(key: atomic<K>)` are a set
+     of K without the key's parts, whatever K came with.
   9. The parts follow a struct wherever it stands in a key. The element of
      a set and the key of a dictionary stand in a key. So does the value
      type of the key of a `subscribe`, or of a `mesh`, for the
