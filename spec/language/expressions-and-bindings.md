@@ -7,8 +7,6 @@ Boolean forms and their chains, are agreed. EXPR-21, `x in c`, is agreed.
 EXPR-34, `x is S`, is agreed. EXPR-35, a slice, `x[a:b:c]`, is agreed.
 EXPR-33, a set and a dictionary written with connections as the calls of
 `make_set_` and `make_dict_`, is agreed.
-EXPR-36, that an entry, a position or a slice of a whole value is whole as
-a field is, is proposed.
 EXPR-22, the code of a set's duplicate member, is proposed. EXPR-23,
 EXPR-24 and EXPR-32, of a compound assignment on `out`, are proposed:
 EXPR-23 that a place with no endpoint of its own rejects, EXPR-24 how
@@ -206,9 +204,7 @@ argument for a parameter that takes a function (SVC-3a).
   Composition forms describe dependencies and select core identities; they do
   not read current payloads or inherit scalar execution order as topology.
 - **EXPR-7.** Structural projection selects a child connection. Atomic
-  projection computes from a whole payload: a field read of an `atomic`
-  struct is an `atomic` of the field's type, and EXPR-36 proposes the same
-  of the other parts. A date or clock property
+  projection computes from a whole payload. A date or clock property
   (TYPE-2) is such a projection, and so are `is_contiguous` of a `bytes`
   (TYPE-24) and an element of a `str`, a `bytes` or a window, none of
   which has a child. A read of `trade.month` on a `date`
@@ -224,7 +220,9 @@ argument for a parameter that takes a function (SVC-3a).
   `ref quote: atomic<Quote>`, reads its payload and rejects (FN-16).
   Brackets read, by an `i64` index, an element of each type whose
   elements stand in an order: a list, a tuple, a `str`, a `bytes` and a
-  window. Of a dictionary they read the value it has for a key. With a
+  window. Of a dictionary they read the value it has for a key. Of an
+  `atomic` collection too, an entry or a position has the type that the
+  collection holds: of an `atomic<dict<str, Leg>>` it is a `Leg`. With a
   `:` in them they take a slice (EXPR-35). An
   element of a `str` is a `str` of one character, a Unicode scalar
   value, and one of a `bytes` is its octet, an `i64` from 0 to 255. A
@@ -1116,72 +1114,6 @@ argument for a parameter that takes a function (SVC-3a).
 
   The core [collection contract](https://github.com/hhenson/hgl_core/blob/main/spec/collection-operations.md)
   owns core's candidates of the two identities (COLL-7).
-- **EXPR-36.** Proposed: an entry, a position, an element and a slice read of
-  a whole value are whole, as a field is (EXPR-7). What such an atomic
-  projection of a connection gives is a connection of the `atomic` of the
-  part's type, where a `const fn` that is lifted gives one of the type itself
-  (GEN-19a, FN-6). For a part of no composite type the two are one type
-  (TYPE-9).
-
-  Proposed illustration and deliberate rejection, complete module:
-
-  ```hgl
-  module examples.whole_parts
-
-  struct Leg { id: str }
-
-  struct Basket {
-      first: Leg
-      legs: dict<str, Leg>
-      row: list<Leg>
-  }
-
-  fn whole(leg: atomic<Leg>) -> str => leg.id
-
-  fn by_child(leg: Leg) -> str => leg.id
-
-  const fn same(leg: Leg) -> Leg => leg
-
-  fn by_field(what: atomic<Basket>) -> str => whole(what.first)
-
-  fn by_key(what: atomic<Basket>, key: str) -> str => whole(what.legs[key])
-
-  fn by_place(what: atomic<Basket>) -> str => whole(what.row[-1])
-
-  fn by_slice(what: atomic<Basket>) -> str => whole(what.row[1:][0])
-
-  fn by_call(what: atomic<Basket>) -> str => by_child(same(what.first))
-
-  fn as_child(what: atomic<Basket>, key: str) -> str {
-      # expect-error(type, "type.mismatch")
-      return by_child(what.legs[key])
-  }
-
-  test parts {
-      let a = Leg(id: "a")
-      let b = Leg(id: "b")
-      let basket = Basket(first: a, legs: ["x": b], row: [a, b])
-      assert eval by_field(what: [basket]) == ["a"]
-      assert eval by_key(what: [basket], key: ["x"]) == ["b"]
-      assert eval by_place(what: [basket]) == ["b"]
-      assert eval by_slice(what: [basket]) == ["b"]
-      assert eval by_call(what: [basket]) == ["a"]
-  }
-  ```
-
-  Each part of `what` is an `atomic<Leg>`, and the slice an
-  `atomic<list<Leg>>`. `same` is a program's own function, so what it gives is
-  a `Leg`, with a child for `id`.
-
-  1. It holds however the entry or the position is selected: by a constant or
-     by a connection, in brackets or by the written call (GEN-19d).
-  2. It holds of an element of a window, and of a slice of an `atomic` or of a
-     window (GEN-21h), which compute from a whole value too.
-  3. It publishes whole at each call of the read, so a part that is equal to
-     the one before ticks as well (TIME-7).
-  4. It is of the language's own reads, which core's candidates serve. A read
-     that a program's own candidate serves (GEN-19, GEN-19f) gives the type
-     that this candidate declares.
 
 Accepted declaration fragments, bounded (EXPR-33), each the call its
 literal is:

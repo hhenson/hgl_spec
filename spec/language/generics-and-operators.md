@@ -8834,7 +8834,7 @@ other opens what follows the `requires`: the body, in
   | --- | --- |
   | Of an ordinary value, wherever value code runs: a value function, a hook, a test, a constant expression, or a value fixed where a graph is built (FN-3) | The [value candidate](#terms) |
   | An ordinary tuple's position; a field of an `error` | The value candidate, its index or name a constant |
-  | Atomic projection of a connection, an element of a `str`, a `bytes` or a window among them (EXPR-7) | The [lifted](#terms) call of the value candidate (FN-6); of a window it is a list's (TYPE-11). EXPR-7 has the type of a field so read, and EXPR-36 proposes that of the other parts |
+  | Atomic projection of a connection, an element of a `str`, a `bytes` or a window among them (EXPR-7) | The [lifted](#terms) call of the value candidate (FN-6); of a window it is a list's (TYPE-11) |
   | A child of a structural connection by a key or an index that is itself a connection (GEN-21, TIME-10) | The [temporal candidate](#terms), the key its input, or the value candidate lifted (FN-6) where the type declares no temporal one |
   | Structural projection of a connection, in [composition](#terms) (EXPR-7) | The temporal candidate, or the value candidate lifted (FN-6) where the type declares no temporal one; core's selects the child connection and creates no node, but for an index of a list that grows which GEN-21 has followed as a connection is |
 
@@ -9783,8 +9783,7 @@ other opens what follows the `requires`: the body, in
      [lifted](#terms) (FN-6).
   2. An atomic projection is as GEN-19 has it, the lifted call of the
      value candidate, which computes from the whole payload and selects
-     no child. EXPR-7 has the type of a field so read, and EXPR-36
-     proposes that of the other parts.
+     no child (EXPR-7).
   3. Where a program's candidate gives a type the syntax (GEN-19,
      GEN-20), the type has it in a graph by a temporal candidate of its
      own, or, for a read, by its value candidate lifted (FN-6). A
@@ -10352,8 +10351,6 @@ other opens what follows the `requires`: the body, in
      and publishes once, when the graph starts, whatever `x` holds.
   8. **What the call publishes** is as FN-6 and TIME-7 have it: an equal
      `str` is a tick, and an empty list after an empty list is none.
-     EXPR-36 proposes that a slice of an `atomic` or of a window is whole:
-     there the second empty list ticks too.
 
   Accepted illustration, complete module. Conformance planned:
 
@@ -10722,14 +10719,16 @@ other opens what follows the `requires`: the body, in
   with `dispatch` in place of `fn`, and may leave the body out. It has at
   least one parameter, and the first is its *selector*.
 
-  1. The selector's type is `atomic<S>`, for an abstract struct S: its value
-     comes whole, and the struct of the value with it. Any other type
-     rejects at the selector's name (`dispatch.selector`). For S itself,
-     whose fields tick by themselves, the message advises `atomic<S>`. What
-     is to be chosen by any other, the `atomic` of a concrete struct, an
-     `atomic<S?>`, an `i64`, a type parameter or a pack, is an operator. A
-     `const`, a `var` or a `ref` on the selector rejects there with the same
-     code, and so does a dispatch with no parameter, at its own name.
+  1. The selector's type is `atomic<S>`, for an abstract struct S: a whole
+     value carries the struct that it is, and a connection of S itself,
+     whose fields tick by themselves, cannot be taken as one of a struct
+     that inherits from S, as a candidate would need. Any other type rejects
+     at the selector's name (`dispatch.selector`). For S itself the message
+     advises `atomic<S>`. What is to be chosen by any other, the `atomic` of
+     a concrete struct, an `atomic<S?>`, an `i64`, a type parameter or a
+     pack, is an operator. A `const`, a `var` or a `ref` on the selector
+     rejects there with the same code, and so does a dispatch with no
+     parameter, at its own name.
   2. The body, where it is written, is the *default block*. It is a graph
      or a node, as a function's body is, and it takes the selector as
      `atomic<S>`.
@@ -11187,11 +11186,15 @@ other opens what follows the `requires`: the body, in
      counts afresh in each layout. Generic arguments that change without end
      reject where the program is compiled (`generic.instance_limit`,
      GEN-13d).
-  7. A field of an `atomic` struct is an `atomic` (EXPR-7), so it is given on
-     as it stands: of an `atomic<Option>` with `on: Instrument?`, `what.on` is
-     an `atomic<Instrument?>`, and `not_null(what.on)` an
-     `atomic<Instrument>`. That an entry and a position are an `atomic` too is
-     EXPR-36, which is proposed.
+  7. A part that is given on is an `atomic` itself. A field declared so is
+     one: `on: atomic<Instrument?>`, once `not_null` has taken its `?` off. An
+     entry or a position has the type that its collection holds (EXPR-7). So
+     one of `legs: dict<str, atomic<Instrument>>` is given on as it stands,
+     and one of `legs: atomic<dict<str, Instrument>>` is an `Instrument`,
+     which the call rejects (`type.mismatch`). A struct holds itself in a
+     collection only inside an `atomic` (TYPE-6). A basket that is an
+     instrument too therefore has legs of a struct of their own, as the `Leg`
+     of `examples.dispatch_basket`, whose field `of` is the `atomic`.
 
   Accepted illustration, complete module. Conformance planned:
 
@@ -11204,10 +11207,10 @@ other opens what follows the `requires`: the body, in
 
   struct Option : Instrument {
       strike: f64
-      on: Instrument? = null
+      on: atomic<Instrument?> = null
   }
 
-  struct Warrant : Instrument { on: Share }
+  struct Warrant : Instrument { on: atomic<Share> }
 
   dispatch worth(what: atomic<Instrument>, spot: f64) -> f64 {
       return spot
@@ -11242,7 +11245,7 @@ other opens what follows the `requires`: the body, in
 
   ```hgl
   test by_helper {
-      struct Future : Instrument { on: Instrument? = null }
+      struct Future : Instrument { on: atomic<Instrument?> = null }
       # expect-error(operator, "dispatch.recursive")
       fn leg_worth(leg: atomic<Instrument>, spot: f64) -> f64 => worth(leg, spot)
       impl fn worth(what: atomic<Future>, spot: f64) -> f64 => leg_worth(not_null(what.on), spot)
@@ -11271,8 +11274,8 @@ other opens what follows the `requires`: the body, in
   still: one that the program does not know takes the block, which would call
   itself without end.
 
-  Proposed illustration, complete module, which rests on EXPR-36. Conformance
-  planned:
+  Accepted illustration, complete module, a basket of instruments that is one
+  itself. Conformance planned:
 
   ```hgl
   module examples.dispatch_basket
@@ -11283,12 +11286,17 @@ other opens what follows the `requires`: the body, in
 
   struct Option : Instrument {
       strike: f64
-      on: Instrument? = null
+      on: atomic<Instrument?> = null
   }
 
-  struct Basket : Instrument { legs: atomic<dict<str, Instrument>> }
+  struct Leg {
+      qty: f64
+      of: atomic<Instrument?> = null
+  }
 
-  const fn ids(legs: dict<str, Instrument>) -> dict<str, bool> {
+  struct Basket : Instrument { legs: atomic<dict<str, Leg>> }
+
+  const fn ids(legs: dict<str, Leg>) -> dict<str, bool> {
       var held: dict<str, bool> = {:}
       for key, leg in legs { held[key] = true }
       return held
@@ -11301,22 +11309,29 @@ other opens what follows the `requires`: the body, in
   impl fn worth(what: atomic<Option>, spot: f64) -> f64 =>
       worth(not_null(what.on), spot) - what.strike
 
-  impl fn worth(what: atomic<Basket>, spot: f64) -> f64 =>
-      reduce(add_, map(fn(key: str, held: bool) => worth(what.legs[key], spot), ids(what.legs)), 0.0)
+  impl fn worth(what: atomic<Basket>, spot: f64) -> f64 {
+      let each = map(
+          fn(key: str, held: bool) =>
+              worth(not_null(what.legs[key].of), spot) * what.legs[key].qty,
+          ids(what.legs)
+      )
+      return reduce(add_, each, 0.0)
+  }
 
   fn book(what: atomic<Instrument>, spot: f64) -> f64 => worth(what, spot)
 
   test basket {
       let share = Share(id: "a")
       let option = Option(id: "b", strike: 2.0, on: share)
-      let basket = Basket(id: "c", legs: ["a": share, "b": option])
-      assert eval book(what: [option, basket], spot: [5.0, _]) == [3.0, 8.0]
+      let legs = {"a": Leg(qty: 2.0, of: share), "b": Leg(qty: 1.0, of: option)}
+      let basket = Basket(id: "c", legs: legs)
+      assert eval book(what: [option, basket], spot: [5.0, _]) == [3.0, 13.0]
   }
   ```
 
-  The option is worth 5.0 less its strike. The basket holds the share and
-  that option, 5.0 and 3.0. `what.legs[key]` is a part, whichever key the
-  `map` gives.
+  The option is worth 5.0 less its strike. The basket holds two of the share
+  and one of that option, 10.0 and 3.0. `what.legs[key]` is a `Leg`, as the
+  dictionary holds, and its `of` is a part, whichever key the `map` gives.
 - **GEN-40.** Proposed: a `mesh` is a computation by key whose members can
   ask one another, `mesh price(id: str) -> result<f64, error> { ... }`. It
   is declared with `mesh` in place of `dispatch`, with a default block or
