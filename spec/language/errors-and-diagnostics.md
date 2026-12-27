@@ -718,7 +718,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | operator | `impl.option_kind` | Candidate declares as a parameter an option that another candidate of its operator declares as a generic value parameter (GEN-6); the parameter's name |
 | operator | `impl.default` | A candidate of a `dispatch` takes the selector as the `atomic` of the abstract struct declared, or of a type parameter that nothing bounds below it (GEN-39b, GEN-42), or one of a `mesh` takes the key so (GEN-40); the parameter's name. One of a `mesh` with another key restricts nothing, beside a default block (GEN-40); the candidate's name |
 | operator | `impl.role` | An `impl const fn` names a `dispatch` (GEN-39b, GEN-42) or a `mesh` (GEN-40); the candidate's name |
-| operator | `impl.missing` | A program calls a `dispatch` without a default block, and a struct of the program has no candidate (GEN-39d, GEN-42); the name of the function that the run statement, the `eval` or the `run` takes, or of the adaptor in its `bind`. Or a `mesh`, at the same place, where also a set of generic arguments can have none, if its key is not the `atomic` of an abstract struct (GEN-40) |
+| operator | `impl.missing` | A program calls a `dispatch` without a default block, and a struct of the program has no candidate (GEN-39d, GEN-42); the name of the function or the dispatch that the run statement, the `eval` or the `run` takes, or of the adaptor in its `bind`. Or a `mesh`, at the same place, where also a set of generic arguments can have none, if its key is not the `atomic` of an abstract struct (GEN-40) |
 | operator | `dispatch.selector` | The type of the first parameter of a `dispatch` is not the `atomic` of an abstract struct, or it has a `const`, a `var` or a `ref`, or there is none (GEN-39a, GEN-42); the parameter's name, or the dispatch's where there is none |
 | operator | `dispatch.recursive` | A call of a `dispatch` leads back to where it stands, and is not on a part of the selector of the candidate or the block whose body it stands in (GEN-39g, GEN-42); the call's name |
 | operator | `impl.configuration` | Candidate does not declare a configuration parameter of its operator (GEN-6, FN-18); the candidate's name |
@@ -850,7 +850,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | type | `rolling_window.size_bounds` | Invalid bounds; offending size/minimum |
 | type | `yield.time_type` | Wrong time type; yield time operand |
 | type | `test.raises_code` | The argument of `assert raises` is not one string literal, or is a literal that is no accepted code of the test's module (TST-10, ERR-16); argument |
-| type | `eval.target` | Eval's call is of no function of a module: a call of an operator among them (TST-5); or of a function that declares a `var` parameter (FN-15); the call |
+| type | `eval.target` | Eval's call is of no function, no `dispatch` and no `mesh`: a call of an operator among them (TST-5); or of a function that declares a `var` parameter (FN-15); the call |
 | type | `eval.no_result` | The value of an eval of an outputless target is bound or compared (TST-8); the eval |
 | type | `trace.placeholder` | `_` in a timed trace, or outside a trace of a test (EXPR-8, TST-7); the `_` |
 | type | `trace.style` | Dense and timed traces in one eval, its expectation included (TST-7); the later trace |
