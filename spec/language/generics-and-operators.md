@@ -25,10 +25,10 @@ rejection of a candidate of `getattr_` or `setattr_` declared outside
 core's mandatory module for a struct, an `error`, a native type, a
 type with date or clock properties (TYPE-2) or `bytes` (TYPE-24), is
 proposed.
-GEN-39, how a `dispatch` chooses while the program runs, is agreed. GEN-40,
-of a `mesh`, whose members have no rule yet, GEN-41, that the nearer of
-two parents goes first at an operator too, and GEN-42, the codes of
-GEN-39 and GEN-40, are proposed.
+GEN-39, how a `dispatch` chooses while the program runs, GEN-41, that the
+nearer of two parents goes first at an operator too, and GEN-42, the codes
+of GEN-39, are agreed. GEN-40, of a `mesh`, whose members have no rule yet,
+is proposed.
 GEN-38, the code of the rejection of a candidate of `getitem_` or
 `setitem_` declared outside core's mandatory module for a list, a
 dictionary, a tuple, a `str`, a `bytes` or a window, or of `slice` for
@@ -5160,8 +5160,9 @@ other opens what follows the `requires`: the body, in
      `all_valid(a)` rejects there (`endpoint.argument`, TIME-9). A read
      that no guard dominates rejects there, as in any body (TIME-4).
   3. An instance whose type gives that input no value to read, as a
-     `Shape` gives none, rejects whatever its guard (`type.mismatch`,
-     TIME-9a, condition 3). Of the others, one in which its type is a
+     `Shape` gives none, rejects whatever its guard (`type.mismatch`),
+     but where TIME-9a, condition 3, admits what the place asks, as a
+     null test or `len(a)`. Of the others, one in which its type is a
      struct, a tuple, a fixed list or the nullable of one rejects
      (`payload.unguarded`): `valid(a)` admits no whole read of one
      (TIME-1). So `a: T` given a `Quote` rejects, and `a: T?` given a
@@ -10715,7 +10716,8 @@ other opens what follows the `requires`: the body, in
   | A struct that the program does not know | `impl.unmatched` | GEN-39f |
   | A call again on a part | `dispatch.recursive`, `graph.instance_limit` | GEN-39g |
 
-  GEN-23 and GEN-42 propose these codes, but `operator.ambiguous`.
+  GEN-42 gives these codes, but `operator.ambiguous` (GEN-5) and
+  `impl.parameter`, which GEN-23 proposes.
 
   GEN-39a. **The declaration.** A dispatch is declared as a graph is,
   with `dispatch` in place of `fn`, and may leave the body out. It has at
@@ -11371,7 +11373,10 @@ other opens what follows the `requires`: the body, in
      a set to an application. Both are judged as in GEN-39d.
   3. A block takes each set that has none. A candidate beside it that
      restricts nothing is the block's, and rejects where it is declared
-     (`impl.default`).
+     (`impl.default`), at its name.
+
+  But for `dispatch.selector` and `dispatch.recursive`, the codes of GEN-42
+  hold of a mesh too, each at the same place.
 
   Proposed illustration, bounded fragment, with the structs of
   `examples.dispatch_worth` ([GEN-39](#rules)) but an `i64` for the strike,
@@ -11389,7 +11394,7 @@ other opens what follows the `requires`: the body, in
 
   The member for a `Share` runs the block, and the member for an `Option`
   the candidate.
-- **GEN-41.** Proposed: of two candidates of an operator that take an
+- **GEN-41.** Of two candidates of an operator that take an
   argument as a parent of its struct, R6 (GEN-5n) prefers the nearer: the
   struct that inherits from the other is the more specific, alone and
   inside a type, as in `atomic<Flat>` and `atomic<Shape>`. Two parents of
@@ -11397,7 +11402,7 @@ other opens what follows the `requires`: the body, in
   candidate for the struct itself still wins. A call that another
   parameter would decide if the two parents were equal can change too.
 
-  Proposed illustration, complete module:
+  Accepted illustration, complete module:
 
   ```hgl
   module examples.nearest_parent
@@ -11431,21 +11436,21 @@ other opens what follows the `requires`: the body, in
   and `struct Tile : Sided<i64> {}`, a `Tile` selects a candidate for
   `Shape` before one for `Sided<A>`. GEN-39c orders two parents in the same
   way but for that: a dispatch takes the nearer there too.
-- **GEN-42.** Proposed: the codes of GEN-39 and GEN-40, each of category
+- **GEN-42.** The codes of GEN-39, each of category
   `operator` but the last two, which are execution codes.
 
   | Code | Where |
   | --- | --- |
   | `dispatch.selector` | GEN-39a, condition 1; the selector's name, or the dispatch's where it has no parameter |
-  | `impl.default` | GEN-39b, condition 3; the candidate parameter's name. GEN-40, condition 3; the candidate's name |
+  | `impl.default` | GEN-39b, condition 3; the candidate parameter's name |
   | `impl.role` | GEN-39b, condition 5; the candidate's name |
-  | `impl.missing` | GEN-39d, condition 2, and GEN-40, condition 2; the name of the function that the run statement, the `eval` or the `run` takes, or of the adaptor in its `bind` |
+  | `impl.missing` | GEN-39d, condition 2; the name of the function that the run statement, the `eval` or the `run` takes, or of the adaptor in its `bind` |
   | `dispatch.recursive` | GEN-39g, condition 3; the call's name |
   | `impl.unmatched` | GEN-39f, condition 2 |
   | `graph.instance_limit` | GEN-39g, condition 6; the call that passes the bound, as the graph is built |
 
-  `impl.parameter` (GEN-23) is also the code of GEN-39b, conditions 4,
-  6 and 7.
+  GEN-39b, conditions 4, 6 and 7, have the code that GEN-23 proposes,
+  `impl.parameter`.
 
 A symbol is the call of a core identity, and a chain of `&&` or of `||`
 one call: EXPR-19 and EXPR-20 say which. GEN-19 to GEN-21 say which

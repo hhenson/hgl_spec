@@ -5,8 +5,8 @@ TIME-11, the alarm, is agreed. TIME-12, the run-wide keyed store, is
 agreed, but for what begins "Proposed:" in it: that sentence and those
 after it in its paragraph are proposed. The validity of a type with
 children, with `all_valid` (TIME-9), and the read of its child and of it
-whole (TIME-1) are agreed. What begins "Proposed:" in TIME-9 and in
-TIME-9a is proposed.
+whole (TIME-1) are agreed. The sentence of TIME-9 that begins
+"Proposed:" is proposed.
 
 ## Grammar
 
@@ -724,6 +724,20 @@ chapter.
       }
   }
 
+  fn count(book: dict<str, Shape>) -> i64 {
+      when { return len(book) }
+  }
+
+  fn named(book: dict<str, Shape>, name: str) -> i64 {
+      when {
+          var found = 0
+          for key, value in book {
+              if value.name == name { found += 1 }
+          }
+          return found
+      }
+  }
+
   const fn area(shape: Shape) -> f64 {
       if shape is Round { return 3.0 * shape.radius * shape.radius }
       return 0.0
@@ -754,10 +768,13 @@ chapter.
   test shape_held {
       let round = Round(name: "a", radius: 2.0)
       let square = Square(name: "b", side: 3.0)
+      let book: dict<str, Shape> = {"x": round, "y": square}
       assert eval by_graph(shape: [round]) == [delta<Shape>(name: "a")]
       assert eval seen(
           round: [delta<Round>(radius: 2.0), delta<Round>(name: "a"), delta<Round>(radius: 5.0)]
       ) == [_, true, _]
+      assert eval count(book: [book]) == [2]
+      assert eval named(book: [book], name: ["b"]) == [1]
       assert eval lifted(round: [round]) == [12.0]
       assert eval passed(round: [round, delta<Round>(radius: 5.0)]) == [2.0, 5.0]
       assert eval other(square: [square]) == [0.0]
@@ -783,34 +800,52 @@ chapter.
      | Connection | Its struct |
      | --- | --- |
      | A graph's parameter or result, by way of a `capture` too (ERR-7), or a binding | That of the connection given |
-     | An ordinary value that is wired as a connection (FN-3) | The value's own |
+     | An ordinary value that is wired as a connection (FN-3) | The value's own. A null has none |
      | A part of a struct, a tuple or a list that a graph puts together or writes | That of the connection given for the part |
      | What the write of a part leaves of the whole, `next` after `next.name = name` (GEN-21c) | The one that it had |
-     | One selected while the program runs: by a temporal `if` or `switch`, by an index or a key that is a connection, or as what core's `map` gives its function for each child (CTRL-7) | Proposed: the one that all it is selected from have, where they have one, and else its declared type. A missing `else` does not count |
+     | One selected while the program runs: by a temporal `if` or `switch`, by an index or a key that is a connection, or as what core's `map` gives its function for each child (CTRL-7) | The one that all it is selected from have, where they have one, and else its declared type. A missing `else` does not count, nor does an arm that is a null |
      | Any other: what a node gives, by a `ref` result too, a service, an `eval`'s trace, an entry of what `map` gives, or a call of a `dispatch`, whose result is settled by its declaration (GEN-39a, condition 4) | Its declared type |
+
+     A connection that is a null and no more, an ordinary `null` or a cast
+     that gave one, has no struct: a test of it is false, a cast of it
+     gives a null, and a lifted function is given the null.
 
   2. **In a graph** `x is S` and `x as S` ask that struct (EXPR-34), and a
      lifted value function takes the whole value, as `area` takes a
      `Round`. There is none to take where the struct of the connection, or
      of a part of it at any depth outside an `atomic`, is an abstract one:
-     the graph's building fails at that call (`struct.unknown`). Proposed:
-     it fails so too at a test or a cast whose answer an abstract struct
-     leaves open.
+     the graph's building fails at that call (`struct.unknown`), but for
+     the calls that condition 3 admits, as `len(book)`. It fails so too at
+     a test or a cast whose answer an abstract struct leaves open.
   3. **In a node** a tick, `valid`, `all_valid` and the delta are of the
      declared fields, and there is no value to read, since none is of an
      abstract struct alone (TYPE-3). A place that requires one (ERR-14)
      rejects (`type.mismatch`), and so does a test or a cast. A
      `Round(...)` that a node gives as a `Shape` publishes its `name`.
 
-     Of a `Shape?`, a field is still read through the nullable (TIME-9),
-     and `shape == null` is admitted, in a graph too: it asks for the null
-     alone. Each needs the guard that it needs of a `Quote?`.
-
-     Proposed: a value required of any endpoint whose type has an abstract
-     struct in it outside an `atomic` rejects so too: `len(book)`, or a
-     `for` over `book`, of a `book: dict<str, Shape>`, and a struct with a
-     field `what: Shape` read whole. With `dict<str, atomic<Shape>>` and
+     Nor is there a value of a larger type with an abstract struct in it
+     outside an `atomic`, as of a `book: dict<str, Shape>`, or of a
+     `trade: Trade` with a field `what: Shape`. A place that requires the
+     whole rejects so too: `trade` given to a value function, `book` kept
+     in a `state`, `book == other`. With `dict<str, atomic<Shape>>` and
      `what: atomic<Shape>` each is accepted.
+
+     What asks for no whole value is admitted, under the guard that it
+     needs of any other type:
+
+     - A dictionary's keys and a list's size: core's `len(book)`,
+       `keys(book)`, `has(book, key)` and `key in book`. They read no
+       entry. So one that is valid and not all valid neither fails the
+       call (TIME-1) nor, in a graph, holds it back (FN-11).
+     - A `for` (CTRL-12) and a loop form (EXPR-17). What the loop binds
+       for an entry, an element or a field is the child itself: in
+       `for key, value in book`, `value` is `book[key]`, as after
+       `let value = book[key]` (ERR-14). So `value.name` is read where it
+       stands, `valid(value.name)` guards it, and `return value` passes
+       the entry on as `return book[key]` does (TIME-7).
+     - Of a nullable one, a `Shape?` or a `Trade?`, a field read through
+       the nullable (TIME-9), and `shape == null`, in a graph too, which
+       asks for the null alone.
   4. An `atomic<Shape>` carries its struct through graphs and nodes alike.
      A graph that has a `Round` makes it one by a node that declares the
      `Round`, `fn kept(round: Round) -> atomic<Round>`.

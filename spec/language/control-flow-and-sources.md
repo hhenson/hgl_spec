@@ -176,7 +176,9 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   each element of a list, in index order, or of a set, and
   `for key, value in entries` for each key and value of a dictionary. A
   set and a dictionary promise no order. What the loop iterates is read
-  once, and an assignment in the body changes no pass (CTRL-17). Over a
+  once, and an assignment in the body changes no pass (CTRL-17). Over an
+  endpoint that has no value to read, for an abstract struct in its type,
+  the loop binds the children (TIME-9a, condition 3). Over a
   struct it runs its body
   for each field, as in composition (CTRL-15), in a hook as in a value
   function: `for name in quote`, or `for name, value in quote`. In a
