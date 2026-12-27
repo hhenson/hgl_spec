@@ -239,11 +239,12 @@ the `...` of a `value_tuple_member` stand for.
   }
   ```
 
-  `collected` gives a value in one block or in two, and it equals `PING`
-  in both cases. A test that asserts `collected([first, last]).is_contiguous`
-  relies on what condition 3 does not promise. Deliberate source
-  rejections, bounded fragments: `data.is_contiguous = true`
-  (`binding.immutable`), `data.length` (`member.unknown`), and
+  `collected` gives a value in one block or in several (condition 6), and
+  it equals `PING` either way. A test that asserts
+  `collected([first, last]).is_contiguous` relies on what condition 3 does
+  not promise. Deliberate source rejections, bounded fragments: in
+  `collected`, after its loop, `data.is_contiguous = true`
+  (`binding.immutable`) and `let n = data.length` (`member.unknown`); and
   `impl const fn getattr_(value: bytes, const name: str) -> i64 => 0` in
   a program, which rejects where it is declared (GEN-19, condition 6).
   Conformance planned.
