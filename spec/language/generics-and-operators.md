@@ -27,8 +27,8 @@ type with date or clock properties (TYPE-2) or `bytes` (TYPE-24), is
 proposed.
 GEN-39, how a `dispatch` chooses while the program runs, GEN-41, that the
 nearer of two parents goes first at an operator too, and GEN-42, the codes
-of GEN-39, are agreed. GEN-40, of a `mesh`, whose members have no rule yet,
-is proposed.
+of GEN-39, are agreed. So is GEN-40, how a `mesh` chooses for a key.
+[Meshes](meshes.md) has the other rules of a mesh.
 GEN-38, the code of the rejection of a candidate of `getitem_` or
 `setitem_` declared outside core's mandatory module for a list, a
 dictionary, a tuple, a `str`, a `bytes` or a window, or of `slice` for
@@ -1651,8 +1651,8 @@ other opens what follows the `requires`: the body, in
   2. No matching operator is a declaration error
      (`impl.unknown_operator`).
   3. A plain fn is not a candidate.
-  4. A `dispatch` is named in the same way, by an `impl fn` that is then a
-     candidate of it (GEN-39b).
+  4. A `dispatch` or a `mesh` is named in the same way, by an `impl fn` that
+     is then a candidate of it (GEN-39b, GEN-40).
 
   Accepted illustration and deliberate rejections, complete module:
 
@@ -11468,17 +11468,13 @@ other opens what follows the `requires`: the body, in
   common parent inside an `atomic` (TYPE-6). `what.legs` is the dictionary
   that the field declares (EXPR-7), and each `leg` that the `map` gives is a
   part: the basket is worth 5.0 and 3.0.
-- **GEN-40.** Proposed: a `mesh` is a computation by key whose members can
-  ask one another, `mesh price(id: str) -> result<f64, error> { ... }`. It
-  is declared with `mesh` in place of `dispatch`, with a default block or
-  without, and an `impl fn` that names it is a candidate of it. Its one
-  parameter is written as that of a `subscribe` is,
-  `"(", IDENTIFIER, ":", key_argument, ")"`. That of a candidate has
-  `key_parts` only in a set's element or a dictionary's key, and that of a
-  dispatch has none. `mesh` is then a contextual name as `dispatch` is
-  (LEX-10). GEN-39b, GEN-39c, GEN-39d and GEN-39f hold of it, its key in
-  place of the selector, but for what the table says. What a member is, who
-  asks for one and what a circle of members gives is not in this rule.
+- **GEN-40.** A `mesh` (MESH-1) chooses an implementation for the
+  key of each member as a `dispatch` does for the struct of its selector. It
+  has a default block or none, and an `impl fn` that names it is a candidate
+  of it. The parameter of a candidate has `key_parts` only in a set's element
+  or a dictionary's key, and that of a dispatch has none. GEN-39b, GEN-39c,
+  GEN-39d and GEN-39f hold of a mesh, its key in place of the selector, but
+  for what the table says.
 
   | | `dispatch` | `mesh` |
   | --- | --- | --- |
@@ -11487,10 +11483,10 @@ other opens what follows the `requires`: the body, in
   | Chosen when | The struct of the selector changes | The member is made: a key never changes |
   | Where the key is not the `atomic` of an abstract struct | Rejects | Its type chooses nothing, and generic arguments still do, by the conditions of this rule |
   | A struct that the program does not know, and no block | The call fails | The member fails as it is made. No `capture` in it holds that, and the run ends |
-  | A call again | GEN-39g | A mesh may ask by any key. A call of a mesh ends the search of GEN-39g, condition 2 |
+  | A call again | GEN-39g | An implementation may ask by any key (MESH-3). A call of a mesh ends the search of GEN-39g, condition 2 |
 
-  Its instances, by options and path, have the bound of GEN-39g,
-  condition 6, and the same code.
+  Its instances, by generic arguments, options and path (MESH-9), have the
+  bound of GEN-39g, condition 6, and the same code.
 
   Two values of one key ask for one member. The member has the value that
   asked first, for as long as it lives (TYPE-25, condition 4), and that
@@ -11524,7 +11520,7 @@ other opens what follows the `requires`: the body, in
   But for `dispatch.selector` and `dispatch.recursive`, the codes of GEN-42
   hold of a mesh too, each at the same place.
 
-  Proposed illustration, bounded fragment, with the structs of
+  Accepted illustration, bounded fragment, with the structs of
   `examples.dispatch_worth` ([GEN-39](#rules)), whose `strike` is an `f64`
   and so no part of a key (TYPE-1), and a
   `subscribe spot_of(id: str) -> f64`:
@@ -11539,7 +11535,7 @@ other opens what follows the `requires`: the body, in
   ```
 
   The member for a `Share` runs the block, and the member for an `Option`
-  the candidate.
+  the candidate. Conformance planned.
 - **GEN-41.** Of two candidates of an operator that take an
   argument as a parent of its struct, R6 (GEN-5n) prefers the nearer: the
   struct that inherits from the other is the more specific, alone and

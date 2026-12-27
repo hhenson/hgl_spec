@@ -133,10 +133,10 @@ endpoint delta error
   `restart`, as the name in the option of a `capture` (ERR-8);
   `with` and `key`, together and before a `{`, after a type that stands in
   a key (TYPE-25, condition 9), after the type of the key of a `subscribe`
-  or, proposed, of a `mesh` (GEN-40), or in a generic argument;
-  `dispatch`, where a top-level item of a file or a declaration of a test
-  begins, after `export` there too, and only where a name follows the word
-  (GEN-39);
+  or of a `mesh` (MESH-1), or in a generic argument;
+  `dispatch` and `mesh`, each where a top-level item of a file or a
+  declaration of a test begins, after `export` there too, and only where a
+  name follows the word (GEN-39, MESH-1);
   `feed`, `subscribe`, `request`, `publish`, `channel`, and `adaptor`,
   each where a top-level item of a file begins, after `export` and,
   for `adaptor`,

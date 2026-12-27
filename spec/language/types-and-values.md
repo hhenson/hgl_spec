@@ -442,7 +442,7 @@ the `...` of a `value_tuple_member` stand for.
      ordinary value type (TYPE-12) with no `?` (TYPE-14) but as
      condition 9 has it, or a type parameter, which each instance judges
      with its argument in place (GEN-7s). For the key of a `subscribe`, or
-     proposed of a `mesh`, this is asked of its value type, the `Option` of
+     of a `mesh`, this is asked of its value type, the `Option` of
      an `atomic<Option>` (SVC-42). Any other type there rejects, a `str` or
      a tuple, one with parts in it too, and so does a part named twice
      (`key.form`). What TYPE-12 and TYPE-14 ask goes first:
@@ -499,14 +499,14 @@ the `...` of a `value_tuple_member` stand for.
      came with: in `held: set<T with key {.id}>` the key is `.id`, and a
      `set<Option with key {.id}>` given there decides T as `Option`. A
      generic struct or service whose parameter stands in no key of a set or
-     a dictionary, at any depth, is one with the braces and without. The
-     clients of a `subscribe` share a stream by the parts that its
-     declaration writes, and by none that a generic argument brings: the
-     `keys` of a `subscribe seen<K>(key: atomic<K>)` are a set of the
-     struct alone, whatever K came with.
+     a dictionary, at any depth, is one with the key's parts and without
+     them (condition 7). The clients of a `subscribe` share a stream by the
+     parts that its declaration writes, and by none that a generic argument
+     brings: the `keys` of a `subscribe seen<K>(key: atomic<K>)` are a set
+     of K without the key's parts, whatever K came with.
   9. The parts follow a struct wherever it stands in a key. The element of
      a set and the key of a dictionary stand in a key. So does the value
-     type of the key of a `subscribe`, or proposed of a `mesh`, for the
+     type of the key of a `subscribe`, or of a `mesh`, for the
      parts that its declaration writes (condition 8). A position of a tuple,
      the element of a list, the key and the value of a dictionary, and
      either side of a `result` do where that type itself stands in one.
