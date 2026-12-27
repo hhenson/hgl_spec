@@ -193,7 +193,9 @@ mesh_decl = [ "export" ], "mesh", callable_name, [ generic_parameters ],
      that holds a value, and not valid where it holds none.
   4. The graph of a member on a circle goes on all the same, so its state
      misses no tick. What it reads of a member that is on the same circle is
-     the `err`.
+     that member's `err`, and it sees this one like any other value: the `err`
+     ticks as condition 3 says, and a reader that takes the plain value
+     raises it (ERR-5).
   5. Members on a circle live as long as another ask holds one of them. Where
      the last one lets go in the very cycle that closes the circle, they stop
      (MESH-4), and nobody reads the `err`.
