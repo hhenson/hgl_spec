@@ -64,16 +64,16 @@ is written, the run's (RUN-6).
   declarations with nothing in common (GEN-4, UNIT-4). A candidate a test
   declares is a candidate of its operator, or its dispatch, for every test of
   its module,
-  selected by the ordinary rules (GEN-5), in a call a test writes and in
+  selected by the ordinary rules (GEN-5, GEN-39c), in a call a test writes and in
   a call inside a function or an operator a test calls; the module as
   released, an application's run, and another module do not have it.
   None is exported or native, and a test imports nothing. A test declares
   no error code: the `errors` block is its module's (ERR-16). Unnamed contexts
   contribute private fn/const-fn helpers, unexported struct/enum types, and
   named tests to one module-wide test scope across all parts, independent of
-  order. They create no helper namespace. Nested contexts, imports, operator
-  and native declarations, instantiations, exports, and operator
-  implementations are not admitted here.
+  order. They create no helper namespace. Nested contexts, imports, operator,
+  dispatch and native declarations, instantiations, exports, and
+  implementations, `impl fn` and `impl const fn`, are not admitted here.
 - **TST-2.** Production cannot refer to test-only declarations. Artifacts omit
   their types, helpers, tests, and test-only lifts. A test-only helper or
   type takes no name of a production declaration or import (UNIT-12).

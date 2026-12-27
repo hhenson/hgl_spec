@@ -139,8 +139,8 @@ Local source/native declaration matching is defined in the native chapter.
   wiring, before the run. Wiring evaluates the whole of a graph function
   once, in the order written: every statement, each branch of a temporal
   `if`, each case of a temporal `switch`, each candidate of a `dispatch` that
-  a call of it can choose, its block among them (GEN-39e), and the body of a
-  graph function
+  a call of it can choose, its block among them (GEN-39e, which leaves their
+  order open), and the body of a graph function
   given to an operator that makes children, core's `map` among them (CTRL-2,
   CTRL-7). Where a node or a value function is given there, wiring lays out
   the node, or lifts the value function to one (FN-6, FN-17a), without

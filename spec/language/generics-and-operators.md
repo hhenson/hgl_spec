@@ -10718,24 +10718,28 @@ other opens what follows the `requires`: the body, in
   GEN-23 and GEN-42 propose these codes, but `operator.ambiguous`.
 
   GEN-39a. **The declaration.** A dispatch is declared as a graph is,
-  with `dispatch` in place of `fn`, and may leave the body out. Its
-  first parameter is its *selector*.
+  with `dispatch` in place of `fn`, and may leave the body out. It has at
+  least one parameter, and the first is its *selector*.
 
   1. The selector's type is an abstract struct S, or `atomic<S>`. Any
      other rejects at the selector's name (`dispatch.selector`): a
      concrete struct, `S?`, an `i64`, a type parameter, a pack. What is
-     to be chosen by such a type is an operator. The selector takes no
-     `const`, `var` or `ref`.
+     to be chosen by such a type is an operator. A `const`, a `var` or a
+     `ref` on the selector rejects there with the same code, and so does a
+     dispatch with no parameter, at its own name.
   2. The body, where it is written, is the *default block*. It is a graph
      or a node, as a function's body is, and it takes the selector as
      the type declared.
   3. The other parameters, the configuration (FN-18), the generic
      parameters, the `requires` and the result are those of a graph
-     function. There may be any number of parameters, and no result.
+     function. There may be any number of other parameters, and no result.
   4. A dispatch is private unless it is exported (UNIT-3). It is
      imported, called and given as a function (FN-17) as a graph function
      of its signature is. So a call of it in a value function or a
-     runtime body rejects (`call.role`).
+     runtime body rejects (`call.role`). A call is matched against the
+     declaration alone: its generic arguments, what it may leave out and
+     the type of its result are settled there, whichever candidate the
+     struct takes.
   5. A module or a named test (TST-1) declares it. Its name is bound as
      a function's is, and no other declaration takes that name (UNIT-5).
 
@@ -10747,7 +10751,8 @@ other opens what follows the `requires`: the body, in
 
   GEN-39b. **The candidates.** An `impl fn` that names a dispatch
   (GEN-4a) is a candidate of it. What GEN-4b, GEN-4c and GEN-6 say of an
-  operator's candidate holds of it, but for the selector.
+  operator's candidate holds of it, but for the selector, and for GEN-6f,
+  since a call is matched against the declaration (GEN-39a, condition 4).
 
   1. A candidate takes the selector as a struct that inherits from S,
      concrete or abstract: `Option`, `Derivative`.
@@ -10773,8 +10778,18 @@ other opens what follows the `requires`: the body, in
   7. Its options are those that the dispatch declares, since a call does not
      know which candidate it gets. One that declares another rejects
      (`impl.parameter`). An option that is a generic value parameter chooses,
-     by the `requires` of the candidates (GEN-6e), and no other does.
-  8. Each of these rejects where the candidate is declared, whether or not
+     by the `requires` of the candidates (GEN-6e), and no other does. A
+     candidate that leaves such an option out is for every value of it. The
+     default of an option that chooses is the dispatch's. A candidate that
+     writes one rejects (`impl.parameter`).
+  8. For the same reason it asks no more of any other parameter than the
+     dispatch does. One that states a `const` which the dispatch does not, or
+     takes a nullable parameter as required, rejects (`impl.parameter`). So
+     does one whose `requires` reads a function that it is given,
+     `associative(f)` (GEN-18), unless the `requires` of the dispatch states
+     the same. To choose by a law, the dispatch declares an option whose
+     default reads it (GEN-18a).
+  9. Each of these rejects where the candidate is declared, whether or not
      anything calls the dispatch.
 
   Accepted declaration fragment, and deliberate rejections, bounded, with
@@ -10808,7 +10823,30 @@ other opens what follows the `requires`: the body, in
 
   # expect-error(operator, "impl.role")
   impl const fn label(what: Option) -> str => "value"
+
+  dispatch quoted<const live: bool = true>(what: Instrument, spot: f64, floor: f64? = null) -> f64? {
+      return spot
+  }
+
+  impl fn quoted<const live: bool>(what: Option, spot: f64, floor: f64?) -> f64 requires live => spot
+
+  # expect-error(operator, "impl.parameter")
+  impl fn quoted<const live: bool = false>(what: Share, spot: f64, floor: f64?) -> f64 requires live => spot
+
+  # expect-error(operator, "impl.parameter")
+  impl fn quoted(what: Future, spot: f64, floor: f64?, digits: i64 = 2) -> f64 => spot
+
+  # expect-error(operator, "impl.parameter")
+  impl fn quoted(what: Future, const spot: f64, floor: f64?) -> f64 => spot
+
+  # expect-error(operator, "impl.parameter")
+  impl fn quoted(what: Future, spot: f64, floor: f64) -> f64 => floor
   ```
+
+  The candidate of `quoted` for an `Option` gives an `f64`, and a call still
+  gives the `f64?` that the dispatch declares. The last four write a default
+  for an option that chooses, declare an option of their own, and ask for a
+  constant and for a floor, which a call need not give.
 
   GEN-39c. **Which candidate a struct takes.** The struct is a concrete
   one, C. The choice is made for C, and for the generic arguments of the
@@ -10821,20 +10859,30 @@ other opens what follows the `requires`: the body, in
      parent: C itself before a type parameter, and a type parameter
      before each parent.
   3. Of two parents the nearer goes first: the one that inherits from the
-     other.
+     other. Of two that write the same generic struct, the one that writes an
+     argument goes before one that has a type parameter there (GEN-5n).
   4. Where no candidate takes C, the default block does.
   5. A `requires` ranks nothing. It only says whether the candidate takes
      C.
   6. Where two candidates are left, the choice is ambiguous
      (`operator.ambiguous`): two parents of which neither inherits from
-     the other, or one type written twice with a `requires` that holds in
-     both. It rejects where GEN-39d judges the dispatch, beside a block
-     too.
+     the other, one generic struct where each writes an argument that the
+     other does not, or one type, or a type parameter, written twice, with a
+     `requires` that holds in both. It rejects where GEN-39d judges the
+     dispatch, beside a block too.
+  7. What a call *can choose* is settled where the program is compiled.
+     Where its argument is of a concrete struct's type, that is what this
+     struct takes. Where it is of an abstract one's, it is each candidate that
+     a struct of the program (GEN-39d, condition 1) inheriting from it takes,
+     and the block, where there is one. The block is among them also where
+     each of these structs has a candidate, since it takes a struct that the
+     program does not know (GEN-39f).
 
   Of the `label` that [GEN-39b](#rules) declares, a `Share` and a `Future`
   take the candidate with a list, a `Future` though another takes its
   parent. An `Option` takes the candidate for `Derivative`. Any other
-  instrument takes the block.
+  instrument takes the block. With a `struct Listed<A> : Instrument`, a
+  candidate for `Listed<i64>` goes before one for `Listed<A>`.
 
   GEN-39d. **What must be covered.** A dispatch without a default block
   covers every struct that the program could give it. Where one has no
@@ -10852,14 +10900,17 @@ other opens what follows the `requires`: the body, in
   3. With a block none is missing.
   4. A dispatch is judged where the program calls it, for each set of
      generic arguments by itself, an option that is a generic value parameter
-     among them. What a call gives to a `const` parameter or in the
-     configuration makes no difference, since no `requires` can name such a
-     parameter.
+     among them. What a call gives to a `const` parameter, in the
+     configuration or as a function makes no difference: a `requires` names
+     no `const` parameter, and reads of a function only what the dispatch
+     itself states (GEN-39b, condition 8).
   5. The program calls what is called, at any depth, by the function that
      its run statement takes (UNIT-14), or that an `eval` or a `run` of a
      test takes, and in the body of each adaptor that is bound for it
-     (SVC-11, item 7). A dispatch given as a function (FN-17) counts as
-     called. A call counts in each candidate that can be chosen, and in each
+     (SVC-11, item 7). A function given as an argument (FN-17) counts as
+     called where it is given, a dispatch among them, and so does a dispatch
+     that the `eval` or the `run` takes itself. A call counts in all that a
+     call of a dispatch can choose (GEN-39c, condition 7), and in each
      branch that is checked, that of an ordinary `if` too which wiring would
      leave out. A branch that CTRL-16 does not compose is not checked.
      The report is at the name of that function, or of the adaptor in its
@@ -10893,6 +10944,9 @@ other opens what follows the `requires`: the body, in
       return spot
   }
 
+  fn charged_all(whats: dict<str, atomic<Instrument>>, spots: dict<str, f64>) -> dict<str, f64> =>
+      map(charged, whats, spots)
+
   test covered {
       assert eval charged(what: [Share(id: "a")], spot: [100.0]) == [1.0]
   }
@@ -10903,13 +10957,16 @@ other opens what follows the `requires`: the body, in
       assert eval charged(what: [Share(id: "a")], spot: [100.0]) == [1.0]
       # expect-error(operator, "impl.missing")
       assert eval charged_if{on: false}(what: [Share(id: "a")], spot: [100.0]) == [100.0]
+      # expect-error(operator, "impl.missing")
+      assert eval charged_all(whats: [{"x": Share(id: "a")}], spots: [{"x": 100.0}]) == [{"x": 1.0}]
   }
   ```
 
   In `covered` the only instrument is a `Share`. `one_more` declares a
   `Bond`, which no candidate of `fee` takes. Nothing calls `uncalled`, so
   it is not judged. `charged_if` rejects with `on: false` too: wiring would
-  leave the call of `fee` out, but its branch is checked.
+  leave the call of `fee` out, but its branch is checked. `charged_all` gives
+  `charged` to `map`, which counts as a call of it.
 
   GEN-39e. **What a call does.** Where the selector's argument is of an
   abstract struct's type, the call is a temporal `switch` (CTRL-2, CTRL-13)
@@ -10940,6 +10997,12 @@ other opens what follows the `requires`: the body, in
      selector has a value, and keeps its state when the value is lost.
   7. Two calls that choose while the program runs have a graph each, equal
      ones too, as two `switch`es have (FN-3).
+  8. Wiring evaluates the graphs that a call can choose (GEN-39c, condition
+     7) once for each call, before the run, as the cases of a `switch` (FN-3),
+     but for a call on a round (GEN-39g, condition 6). The order among them is
+     not defined, since they may stand in several modules. Where two of them
+     put a value under one key of `global_state` there (FN-9), either may be
+     the one that stays.
 
   Accepted illustration, complete module. Conformance planned:
 
@@ -11016,8 +11079,9 @@ other opens what follows the `requires`: the body, in
   `id` and no struct, so nothing is chosen yet.
 
   GEN-39f. **A struct that the program does not know.** GEN-39d leaves out
-  only a struct that no module of the program declares, as a value from
-  another process may have one.
+  only a struct that the program does not know, as a value from another
+  process may have one: no module of the program declares it, or it is a
+  generic one with generic arguments that the program does not use (GEN-13c).
 
   1. With a block, the block takes it.
   2. Without one, the call fails in that cycle (`impl.unmatched`), and the
@@ -11048,14 +11112,15 @@ other opens what follows the `requires`: the body, in
   Any other way back rejects.
 
   1. A part of the selector is a field, an entry or a position of it, at
-     any depth, also through a `let`, a null test or `not_null`. A key or
-     an index may be a connection.
+     any depth, also through a `let`, a null test or `not_null`, or as the
+     value that a `for` over the selector or over a part gives (CTRL-15). A
+     key or an index may be a connection.
   2. Calls lead from a graph, a candidate or a block to those that it
-     calls. A call of a dispatch with a concrete struct leads to what that
-     struct takes, and one with an abstract struct to each candidate, and
-     the block, that a struct of the program inheriting from it takes. A
-     call counts in the branches that GEN-39d, condition 5, counts. A
-     function given as an argument counts as called where it is given.
+     calls, and a call of a dispatch to all that it can choose (GEN-39c,
+     condition 7), so to the block too, which a struct that the program does
+     not know takes. A call counts in the branches that GEN-39d, condition 5,
+     counts. A function given as an argument counts as called where it is
+     given.
   3. A call of a dispatch that leads back to where it stands is *on a
      round*. It stands in the body of a candidate or a block, a branch, a
      loop, a `capture` and an anonymous function there among it, and its
@@ -11066,34 +11131,114 @@ other opens what follows the `requires`: the body, in
      selector takes the same candidate, and nothing but the condition ends
      that. A dispatch given as a function shows no selector there, so on a
      round it rejects too. An anonymous function that calls it on a part, as
-     that of the `map` in `examples.dispatch_parts`, shows one.
+     that of the `map` in `examples.dispatch_basket`, shows one.
   4. A call on a round is always a `switch` of GEN-39e, with a concrete
      struct too.
   5. A call of a dispatch is none of those that FN-3 counts to find a graph
      that always calls itself.
-  6. Wiring lays a candidate out once for each set of generic arguments,
-     ordinary arguments and functions that the calls to it give. A call on
-     a part that gives on what it was given adds nothing to lay out. One
-     that changes them on the way, `worth{depth: depth - 1}(what.on)`,
-     adds a layout each time. An implementation bounds their number, and
-     wiring fails where they pass the bound, at the call that passes it
-     (`graph.instance_limit`). An ordinary `if` can end them (CTRL-1). So
-     the bound is for calls on a part, and for a `mesh` (GEN-40): any other
-     call on a round has rejected by condition 3.
-  7. A part of an `atomic<S>` is an `atomic` (EXPR-36 proposes it), and a
-     child of an S is an S. A collection of instruments inside an instrument
-     is held in an `atomic` (`field.recursive`), so what is looked up in it
-     is an `atomic<Instrument>`, also where the candidate takes a plain
-     `Basket`. A dispatch whose candidates call it again on an entry or a
-     position therefore takes its selector as `atomic<Instrument>`. With a
-     plain one that call rejects (`type.mismatch`), and the message advises
-     the other form. A single part, `on: Instrument?`, is given on in either
+  6. For each call that leads into a round from outside it, wiring lays out
+     all that this call and those on the round can choose, a block among it,
+     once for each set of generic arguments, ordinary arguments and functions
+     that they give. Two calls from outside share no layout. A call on a part
+     that gives on what it was given adds nothing to lay out. One that changes
+     them on the way, `worth{depth: depth - 1}(what.on)`, adds a layout each
+     time. An implementation bounds their number, and wiring fails where they
+     pass the bound, at the call that passes it (`graph.instance_limit`). An
+     ordinary `if` can end them (CTRL-1). So the bound is for calls on a
+     part, and for a `mesh` (GEN-40): any other call on a round has rejected
+     by condition 3. The bound of FN-3 on graph calls inside one another
+     counts afresh in each layout. Generic arguments that change without end
+     reject where the program is compiled (`generic.instance_limit`,
+     GEN-13d).
+  7. A child of an S is an S. So a candidate that takes a plain `Option`
+     gives a single part of it, `on: Instrument?`, to a dispatch over a plain
+     `Instrument`. With EXPR-36, which is proposed: a part of an `atomic<S>`
+     is an `atomic`, and a single part is given on in either form. A field
+     that is recursive and holds its structs in a collection is an `atomic`
+     (TYPE-6), so an instrument that is looked up in one is an
+     `atomic<Instrument>`, also where the candidate takes a plain `Basket`. A
+     dispatch whose candidates call it again on such an entry or position
+     therefore takes its selector as `atomic<Instrument>`. With a plain one
+     that call rejects (`type.mismatch`), and the message advises the other
      form.
 
   Accepted illustration, complete module. Conformance planned:
 
   ```hgl
   module examples.dispatch_parts
+
+  abstract struct Instrument { id: str }
+
+  struct Share : Instrument {}
+
+  struct Option : Instrument {
+      strike: f64
+      on: Instrument? = null
+  }
+
+  struct Warrant : Instrument { on: Share }
+
+  dispatch worth(what: Instrument, spot: f64) -> f64 {
+      return spot
+  }
+
+  fn share_worth(leg: Share, spot: f64) -> f64 => worth(leg, spot)
+
+  impl fn worth(what: Option, spot: f64) -> f64 => worth(not_null(what.on), spot) - what.strike
+
+  impl fn worth(what: Warrant, spot: f64) -> f64 => share_worth(what.on, spot) / 10.0
+
+  fn book(what: Instrument, spot: f64) -> f64 => worth(what, spot)
+
+  test parts {
+      let share = Share(id: "a")
+      let option = Option(id: "b", strike: 2.0, on: share)
+      let on_option = Option(id: "c", strike: 1.0, on: option)
+      let warrant = Warrant(id: "d", on: share)
+      assert eval book(what: [on_option], spot: [5.0, 6.0]) == [2.0, 3.0]
+      assert eval book(what: [warrant], spot: [5.0]) == [0.5]
+  }
+  ```
+
+  `on_option` is worth what the option under it is, 5.0 less 2.0, less its
+  own strike. The call of `worth` in `share_worth` stands in no candidate and
+  is accepted: a `Share` takes the block, which calls nothing, so no round
+  leads through it.
+
+  Deliberate rejection, bounded fragment, with the declarations of
+  `examples.dispatch_parts` ([GEN-39g](#rules)), but this candidate for an
+  `Option` in place of its own. Conformance planned:
+
+  ```hgl
+  # expect-error(operator, "dispatch.recursive")
+  fn leg_worth(leg: Instrument, spot: f64) -> f64 => worth(leg, spot)
+
+  impl fn worth(what: Option, spot: f64) -> f64 => leg_worth(not_null(what.on), spot) - what.strike
+  ```
+
+  The call of `worth` in `leg_worth` is on a round and stands in no
+  candidate: somebody could give `leg_worth` the option itself.
+
+  Deliberate rejection, bounded fragment, with the structs of
+  `examples.dispatch_covered` ([GEN-39d](#rules)), whose one instrument is a
+  `Share`. Conformance planned:
+
+  ```hgl
+  # expect-error(operator, "dispatch.recursive")
+  dispatch named(what: Instrument) -> str => named(what)
+
+  impl fn named(what: Share) -> str => what.id
+  ```
+
+  Each struct of the program has a candidate, and the block is on a round
+  still: one that the program does not know takes the block, which would call
+  itself without end.
+
+  Proposed illustration, complete module, which rests on EXPR-36. Conformance
+  planned:
+
+  ```hgl
+  module examples.dispatch_basket
 
   abstract struct Instrument { id: str }
 
@@ -11124,7 +11269,7 @@ other opens what follows the `requires`: the body, in
 
   fn book(what: atomic<Instrument>, spot: f64) -> f64 => worth(what, spot)
 
-  test parts {
+  test basket {
       let share = Share(id: "a")
       let option = Option(id: "b", strike: 2.0, on: share)
       let basket = Basket(id: "c", legs: ["a": share, "b": option])
@@ -11135,14 +11280,6 @@ other opens what follows the `requires`: the body, in
   The option is worth 5.0 less its strike. The basket holds the share and
   that option, 5.0 and 3.0. `what.legs[key]` is a part, whichever key the
   `map` gives.
-
-  Deliberate rejection, bounded fragment: with
-  `fn leg_worth(leg: atomic<Instrument>, spot: f64) -> f64 => worth(leg, spot)`
-  and a candidate for `Option` that calls `leg_worth(what.on, spot)`, the
-  call of `worth` in `leg_worth` is on a round and stands in no candidate
-  (`dispatch.recursive`): somebody could give `leg_worth` the option
-  itself. Where `leg_worth` takes an `atomic<Share>` it is accepted: the
-  block that a `Share` takes calls nothing, so no round leads through it.
 - **GEN-40.** Proposed: a `mesh` is a computation by key whose members can
   ask one another, `mesh price(id: str) -> result<f64, error> { ... }`. It
   is declared with `mesh` in place of `dispatch`, with a default block or
@@ -11155,7 +11292,7 @@ other opens what follows the `requires`: the body, in
   | | `dispatch` | `mesh` |
   | --- | --- | --- |
   | Chosen by | The first of its parameters | Its one parameter, the key |
-  | Of a type | An abstract struct, or the `atomic` of one | Of any key: one atomic argument (SVC-42) with no `?`, of a type that a set is written with |
+  | Of a type | An abstract struct, or the `atomic` of one | Of any key: one atomic argument with no `?`, whose value type is one that a set is written with (SVC-42) |
   | Chosen when | The struct of the selector changes | The member is made: a key never changes |
   | Where the key is of no abstract struct's type | Rejects | Its type chooses nothing, and generic arguments still do, by the conditions of this rule |
   | A struct that the program does not know, and no block | The call fails | The member fails as it is made. No `capture` in it holds that, and the run ends |
@@ -11171,12 +11308,14 @@ other opens what follows the `requires`: the body, in
   `rate` of `mesh price{rate: f64 = 0.01}(id: str) -> result<f64, error>`,
   makes instances and chooses nothing (GEN-39b, condition 7).
 
-  1. Without a block, one candidate is for each set of generic arguments
-     that the program calls the mesh with, so a library can leave it to an
-     application. A set that has none, as a `str` for the T of `quote`,
-     rejects (`impl.missing`), and the report names it. One that has two
-     rejects (`operator.ambiguous`). Both are judged as in GEN-39d.
-  2. Beside a block, a candidate for some sets alone goes before it. One that
+  1. One candidate at most is for each set of generic arguments that the
+     program calls the mesh with. A set that two are for rejects
+     (`operator.ambiguous`), beside a block too, as one for `f64` and one with
+     `T in {f64, i64}` do for the `f64`.
+  2. Without a block, a set that has none, as a `str` for the T of `quote`,
+     rejects (`impl.missing`), and the report names it. So a library can leave
+     a set to an application. Both are judged as in GEN-39d.
+  3. A block takes each set that has none. A candidate beside it that
      restricts nothing is the block's, and rejects where it is declared
      (`impl.default`).
 
@@ -11201,8 +11340,9 @@ other opens what follows the `requires`: the body, in
   struct that inherits from the other is the more specific, alone and
   inside a type, as in `atomic<Flat>` and `atomic<Shape>`. Two parents of
   which neither inherits from the other stay equal. GEN-39c has the same
-  order. Since R6 comes after R5, only a call that is ambiguous without
-  this rule changes.
+  order. R5 goes first, so a candidate for the struct itself still wins. A
+  call that another parameter, or R8, would decide if the two parents were
+  equal can change too.
 
   Proposed illustration, complete module:
 
@@ -11235,16 +11375,16 @@ other opens what follows the `requires`: the body, in
 
   | Code | Where |
   | --- | --- |
-  | `dispatch.selector` | GEN-39a, condition 1; the selector's name |
-  | `impl.default` | GEN-39b, condition 4; the candidate parameter's name. GEN-40, condition 2; the candidate's name |
+  | `dispatch.selector` | GEN-39a, condition 1; the selector's name, or the dispatch's where it has no parameter |
+  | `impl.default` | GEN-39b, condition 4; the candidate parameter's name. GEN-40, condition 3; the candidate's name |
   | `impl.role` | GEN-39b, condition 6; the candidate's name |
-  | `impl.missing` | GEN-39d, condition 2, and GEN-40, condition 1; the name of the function that the run statement, the `eval` or the `run` takes, or of the adaptor in its `bind` |
+  | `impl.missing` | GEN-39d, condition 2, and GEN-40, condition 2; the name of the function that the run statement, the `eval` or the `run` takes, or of the adaptor in its `bind` |
   | `dispatch.recursive` | GEN-39g, condition 3; the call's name |
   | `impl.unmatched` | GEN-39f, condition 2 |
   | `graph.instance_limit` | GEN-39g, condition 6; the call that passes the bound, as the graph is built |
 
-  `impl.parameter` (GEN-23) is also the code of GEN-39b, conditions 5
-  and 7.
+  `impl.parameter` (GEN-23) is also the code of GEN-39b, conditions 5,
+  7 and 8.
 
 A symbol is the call of a core identity, and a chain of `&&` or of `||`
 one call: EXPR-19 and EXPR-20 say which. GEN-19 to GEN-21 say which
