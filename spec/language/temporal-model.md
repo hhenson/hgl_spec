@@ -883,8 +883,8 @@ chapter.
      index below zero of a list that grows, as in `xs[-1]`: it counts from
      the end of the list as it then is (GEN-21a, condition 4; core's IDX-7).
      After `xs[-1] = square` each position of `xs` is then `square` or what
-     the place had there. An index below zero of a `list<V, N>` or a tuple
-     is one position always, and does not move.
+     the place had there. An ordinary index below zero of a `list<V, N>` or
+     a tuple is one position always, and does not move.
 
      A `map` over lists of a fixed size has no child graph. It is one call
      for each position (TIME-2), and the rows above hold of what each is
