@@ -185,19 +185,20 @@ Local source/native declaration matching is defined in the native chapter.
      names (RUN-1, TST-5), or an output or a status that an adaptor assigns
      (SVC-10, SVC-49).
   3. It is the result of a child graph that is in the graph itself.
-  4. A call sends it to a service or an adaptor, one of a `subscribe`, a
-     `request`, a `publish` or a `channel` (SVC-9), or it is the key of an
-     ask of a mesh. Such a call and such an ask are in the graph whether or
-     not their own result is read (MESH-3, condition 5).
+  4. It is the argument of a call of a `subscribe`, a `request`, a `publish`
+     or a `channel` (SVC-9), or the key of an ask of a mesh. Every such call,
+     one of a channel with no parameter too (SVC-14), and every such ask is
+     in the graph whether or not its own result is read (MESH-3, condition 5).
 
   Any other node with a result is wired out: it does not start, evaluate,
   fail or stop. That holds of a call written as a statement, of one whose
   result is bound and never used, of a lifted call (FN-6) and of a source
   (SOURCE-1). Where equal calls share a node, a use of one of them is
   enough. What a node does beside its result, a line that it prints or a
-  `put` into the store (core's CAP-6), is no use of the result, and no
-  program may rely on it. Core's `null_sink(value)` is a sink that does
-  nothing: given the result of a node, it keeps that node in the graph.
+  `put` into the store (core's CAP-6), is no use of the result: it keeps no
+  node in the graph, and it is not done where the node is wired out. Core's
+  `null_sink(value)` is a sink that does nothing: given the result of a
+  node, it keeps that node in the graph.
 
   A temporal `if` or `switch`, a call of a `dispatch`, a `capture` and an
   operator that makes children, core's `map` among them, are in the graph
