@@ -5159,18 +5159,19 @@ other opens what follows the `requires`: the body, in
      writes, `valid(a)` or the default admission. It can write no more:
      `all_valid(a)` rejects there (`endpoint.argument`, TIME-9). A read
      that no guard dominates rejects there, as in any body (TIME-4).
-  3. An instance in which that input's type is a struct, a tuple, a
-     fixed list or the nullable of one rejects (`payload.unguarded`):
-     `valid(a)` admits no whole read of one (TIME-1). So `a: T` given a
-     `Quote` rejects, and `a: T?` given a `Quote?`. An instance in which
-     it is any other type is accepted.
+  3. An instance whose type gives that input no value to read, as a
+     `Shape` gives none, rejects whatever its guard (`type.mismatch`,
+     TIME-9a, condition 3). Of the others, one in which its type is a
+     struct, a tuple, a fixed list or the nullable of one rejects
+     (`payload.unguarded`): `valid(a)` admits no whole read of one
+     (TIME-1). So `a: T` given a `Quote` rejects, and `a: T?` given a
+     `Quote?`. An instance in which it is any other type is accepted.
   4. Where the declared type or the `requires` makes the input a type
      with children, `list<T, 2>`, `requires S in struct`,
      `requires S is Shape` (GEN-3e) or `requires S == Quote`, the body
      can write `all_valid(a)`. D1 judges its guard where it is
      declared, as in a declaration that has no generic parameter, and
-     I12 judges one thing: an instance whose type gives the endpoint no
-     value, a `Shape`, rejects (`type.mismatch`, TIME-9a). Under a
+     I12 judges the first sentence of condition 3 alone. Under a
      membership the read must be admitted for every listed type, as a
      conversion must (D4): with
      `requires S in {Quote, dict<str, i64>}` a whole read of `a` needs

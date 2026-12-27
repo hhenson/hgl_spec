@@ -76,8 +76,8 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   grant no temporal validity or modification fact. In composition a test of
   a connection is an ordinary lifted call (FN-6): it gives a connection of
   `bool` and no fact, but where the test is settled as the graph is built
-  (EXPR-34, conditions 8 and 9). A test `x is S` proves a struct's type
-  along the same paths (EXPR-34).
+  (EXPR-34, conditions 8 and 9, proposed). A test `x is S` proves a struct's
+  type along the same paths (EXPR-34).
 - **ERR-4.** `error(message: text, code: optional_code)` owns a required string
   message and optional string code, each given by its name: `message` is a
   `str`, and `code` a `str?` that is null when omitted. A `code` written
@@ -807,7 +807,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | type | `enum.duplicate_value` | Two members of an enum share a number (TYPE-7); later member |
 | type | `enum.overflow` | Unnumbered member follows the largest `i64` (TYPE-7); member |
 | type | `enum.duplicate_member` | Two members of an enum share a name (TYPE-7); later name |
-| type | `type.mismatch` | Value's type is not the type its place expects, nor a `T?` the place reads (ERR-12) or a result whose form it takes (ERR-5, ERR-15); a connection that ERR-15's table rejects, its T not nullable, where no operator's candidates are selected among (GEN-5), a `result<T, error>` given to a `result<T, error>?` being taken whole and no such one: an annotation, a `var`, a result, an operand, an element, an argument (EXPR-5); `null` written where the type has no `?` (TYPE-14), but as the default of a `signal` input, which is admitted (TYPE-12, UNIT-8), and as the argument of an optional `signal` input, which is omission (UNIT-8); a `return` that does not fit its function (FN-7), a value among them where a `ref` result takes an endpoint (FN-16); a list of another length than the size expected (TYPE-10); in the trace given to a parameter or a pack entry of `signal`, a cell that is not `true` or `_`, and the trace itself where it is not written out (TST-5); a `for` or loop form with the wrong number of names, two names over a range included, or a value after `in` of no iterable type (CTRL-12, EXPR-16, EXPR-17); a test `x is S` or a cast `x as S` that can never hold (EXPR-34); a value required, a test or a cast of a node's endpoint whose type has an abstract struct outside an `atomic` (TIME-9a); value |
+| type | `type.mismatch` | Value's type is not the type its place expects, nor a `T?` the place reads (ERR-12) or a result whose form it takes (ERR-5, ERR-15); a connection that ERR-15's table rejects, its T not nullable, where no operator's candidates are selected among (GEN-5), a `result<T, error>` given to a `result<T, error>?` being taken whole and no such one: an annotation, a `var`, a result, an operand, an element, an argument (EXPR-5); `null` written where the type has no `?` (TYPE-14), but as the default of a `signal` input, which is admitted (TYPE-12, UNIT-8), and as the argument of an optional `signal` input, which is omission (UNIT-8); a `return` that does not fit its function (FN-7), a value among them where a `ref` result takes an endpoint (FN-16); a list of another length than the size expected (TYPE-10); in the trace given to a parameter or a pack entry of `signal`, a cell that is not `true` or `_`, and the trace itself where it is not written out (TST-5); a `for` or loop form with the wrong number of names, two names over a range included, or a value after `in` of no iterable type (CTRL-12, EXPR-16, EXPR-17); a test `x is S` or a cast `x as S` that can never hold (EXPR-34); a value required, a test or a cast of a node's endpoint whose type has an abstract struct outside an `atomic` (TIME-9a), and a cell written as a value where a result of such a type is expected (TST-5); value |
 | type | `null.context_type` | `null` where nothing gives it a type (TYPE-14); the literal |
 | type | `sequence.context_type` | Sequence whose entries give no type, where none is expected (EXPR-9), among them a part of an argument that decides no generic parameter (GEN-2b); the sequence |
 | type | `dict.duplicate_key` | Two keys of a dictionary written as pairs are the same constant (EXPR-9); the later key |
@@ -882,7 +882,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | `value.write_after_invalidate` | A write that gives a value to `out`, or to a place in it, that the same evaluation has invalidated, or to a part of that place, where the compiler rejects none (`out.write_after_invalidate`). This includes a write after an `invalidate` on only some paths or in an earlier handler, a write whose overlap depends on a run-time key, index or delta, and one by a call that takes the place as a `var` endpoint. Any designation given to `out` of a `ref` result counts as a value (TIME-7, core's END-4) |
 | `value.no_field` | A struct's delta made as the program runs names in `removed` what is no field of the struct, where the delta is published (TYPE-16) |
 | `enum.no_member` | An enum is constructed, where it is evaluated, from an `i64` or a `str` that is no member's number or name (TYPE-7) |
-| `struct.unknown` | Proposed: a graph tests or casts a connection that has an abstract struct alone, where that leaves the answer open, or gives it to a lifted value function; as the graph is built (TIME-9a) |
+| `struct.unknown` | Proposed: a graph tests or casts a connection whose struct is an abstract one, where that leaves the answer open, or gives a lifted value function one that has such a struct, itself or in a part outside an `atomic`; as the graph is built (TIME-9a) |
 | `switch.unmatched` | A `switch` with no `default` is given a selector that matches none of its labels, in composition as elsewhere (CTRL-6) |
 | `impl.unmatched` | Proposed: the selector of a `dispatch`, or the key of a `mesh`, has a struct that the program does not know, and there is no default block (GEN-39f, GEN-42) |
 | `store.key_type` | A `put` or a `get` of a key of the global store of another type than an earlier use of the key, where the two uses are not in one program (TIME-12, core's CAP-6) |
@@ -1863,9 +1863,10 @@ executable conformance is planned.
   A `null` written where a T is expected rejects (TYPE-14).
   A null test establishes value presence, not temporal input validity.
   In a graph `p == null` is true of a connection `p` that has lost its
-  value, as of one that holds a null (FN-11). Where `p` is a `let` that
-  holds a cast settled as the graph is built, the test is settled there
-  too, whatever value the connection has (EXPR-34, condition 9).
+  value, as of one that holds a null (FN-11). Where `p` is a cast settled as
+  the graph is built, or a `let` that holds one, the test is settled there
+  too, whatever value the connection has, and it proves a value of the
+  `let` (EXPR-34, condition 9, proposed).
 
 The accepted `value_or_zero` example in [types and values](types-and-values.md)
 uses this refinement. Accepted fragments, reads that may fail:

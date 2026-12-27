@@ -4,8 +4,8 @@ Status: agreed expression/binding baseline. EXPR-16, a range, and EXPR-17,
 a list made by a loop, are agreed. EXPR-18, a compound assignment, is
 agreed. EXPR-19, a symbol as the call of its identity, and EXPR-20, the
 Boolean forms and their chains, are agreed. EXPR-21, `x in c`, is agreed.
-EXPR-34, `x is S` and `x as S`, is agreed. EXPR-35, a slice, `x[a:b:c]`,
-is agreed.
+EXPR-34, `x is S` and `x as S`, is agreed, but for what begins "Proposed:"
+in it. EXPR-35, a slice, `x[a:b:c]`, is agreed.
 EXPR-33, a set and a dictionary written with connections as the calls of
 `make_set_` and `make_dict_`, is agreed.
 EXPR-22, the code of a set's duplicate member, is proposed. EXPR-23,
@@ -938,19 +938,31 @@ argument for a parameter that takes a function (SVC-3a).
      adds no candidate for them. The test has no negated form:
      `!(x is S)`.
   8. **In a graph** a connection whose type is a struct, with no `atomic`
-     and no `?`, has its struct where the graph is built (TIME-9a). Its
-     test is an ordinary `bool`, so an `if` on it composes one branch
-     (CTRL-1), and proves as condition 4 has it. The test of any other
-     connection is a lifted call (FN-6): it gives a connection of `bool`
-     and proves nothing.
+     and no `?`, has its struct where the graph is built (TIME-9a).
+     Proposed: its test is an ordinary `bool`, so an `if` on it composes
+     one branch (CTRL-1), and proves as condition 4 has it. The test of
+     any other connection is a lifted call (FN-6): it gives a connection
+     of `bool` and proves nothing.
   9. **The cast** of a value or a connection is admitted, and rejects,
      where its test is and does. A type is not cast.
 
      | `x` | `x as S` |
      | --- | --- |
-     | A value, in a value function or a hook | An `S?` |
-     | A connection whose struct the graph has (condition 8) | The connection itself, as an `S?`, or an ordinary `null`. So a null test of a `let` that holds it is an ordinary `bool`, and proves an S (ERR-12) |
+     | A value: in a value function or a hook, or an ordinary one in a graph | An `S?` |
+     | A connection whose struct the graph has (condition 8) | A connection of `S?`: `x` itself where its struct is an S, and else one that holds a null |
      | Any other connection | A connection of `atomic<S?>`: at each tick the value where it is an S, and else null |
+
+     A connection of `S?` rejects where one of S is expected, a cast as any
+     other (ERR-12). Proposed: a null test of a cast in the second row, by
+     itself, `(x as S) == null`, or of a `let` that holds it, asks the
+     struct alone. It is an ordinary `bool`, as the test in condition 8 is,
+     and the `let` is a connection of S where it proves one. A `var` that
+     holds the cast is tested as any connection of `S?`.
+
+     The third row's `atomic` stays whatever type is expected (EXPR-5). With
+     `held: atomic<Shape>` in a graph, `let round: Round? = held as Round`
+     rejects (`type.mismatch`): its type is written `atomic<Round?>`, or
+     not at all.
 
   Conformance planned.
 - **EXPR-35.** `x[a:b:c]` is a slice of `x`: the elements from position

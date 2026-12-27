@@ -235,7 +235,11 @@ declares a candidate of `==` with an option `scale`.
   every cell other than `_` requires one, a cell that is a delta naming no
   change included. A cell written as a `delta<T>` is compared with the
   delta its tuple holds, and one written as a T with the value the result
-  holds at the end of that cycle.
+  holds at the end of that cycle. A type with an abstract struct in it
+  outside an `atomic`, `Shape` or `list<Shape>`, has no such value
+  (TIME-9a): a cell expected of one is a `delta<T>` or `_`, and one written
+  as a T rejects (`type.mismatch`). In an input, a cell `Round(...)` of a
+  `Shape` publishes the fields of `Shape`.
 - **TST-7.** A timed trace is an ordered list of (time, value) pairs, written
   `[0s: 7, 2s: 9]` using EXPR-9. A one-entry trace still has one pair. A
   dense trace uses one cell per smallest step (TST-6), as in `[7, _, 9]`.
