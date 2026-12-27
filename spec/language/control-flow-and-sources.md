@@ -132,7 +132,9 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   constant named `default`. Where the program would be accepted so too, as
   in a hook, whose `return` needs no value (FN-7), the `return` that takes
   the value is warned of (`switch.return_value`). The warning says that it
-  returns `case`, and suggests `return (case) case -1:`.
+  returns `case`, and suggests that name in parentheses, with the label as
+  it stands: `return (case) case -1:` for the first of these, and
+  `return (case) default:` for the second.
 - **CTRL-7.** A composition loop is unrolled where the graph is built
   (CTRL-15). Over an ordinary value it receives values; over a
   connection of a fixed-size list, child connections; over a struct, the
