@@ -2604,8 +2604,8 @@ other opens what follows the `requires`: the body, in
   condition 9 does not rank them: R6 selects the sized one.
 
   Accepted illustration and deliberate rejections, bounded fragment of
-  `examples.selection_sequence_reading` above, which declares `choose` and
-  `keyed`: calls that select a list and warn, and two that are ambiguous.
+  [`examples.selection_sequence_reading`](#rules), which declares `choose`
+  and `keyed`: calls that select a list and warn, and two that are ambiguous.
 
   ```hgl
   operator lists<A, B>(a: A, b: B) -> str
@@ -12366,7 +12366,8 @@ nothing, as `scaled(quote)` does not (`argument.missing`);
 hold (`operator.no_candidate`, GEN-3, condition 3).
 
 `each_key` leaves the parameter its `key` names out of the matching.
-Given `fn handled(key: str, order: Order) -> f64` and `orders` a
+Given `struct Order { qty: i64 }`,
+`fn handled(key: str, order: Order) -> f64` and `orders` a
 connection of `dict<str, Order>`, `each_key<str>(handled, orders)`
 matches `orders` to `order`, the first parameter the matching has: `As`
 is `order: dict<str, Order>`, which the second alternative of the
@@ -12521,16 +12522,19 @@ operator each_wanted<K, R, ...Ps, ...As, const key: str = "key">{
     }
 ```
 
-With `handled`, `tracked` and `orders` as for `each_key` above,
-`each_wanted{keys: wanted}(handled, orders)` gives `keys`, with `wanted`
-a connection of `set<str>`, which also resolves K as `str` (GEN-2): no
-type is written. `key` is a generic value parameter, since the pack's
-`without` reads it when the call is compiled; `strict` is read by the
-operator's implementation alone, so it is a configuration parameter,
-`const` since it is fixed when the graph is built. A call gives all
-three in its braces alike: `each_wanted{key: "id", strict: false, keys:
-wanted}(tracked, orders)`. Everything in the parentheses after `handled` is
-`handled`'s own. Given `fn found(order: Order, keys: set<str>) -> f64`,
+Given `struct Order { qty: i64 }`,
+`fn handled(key: str, order: Order) -> f64`,
+`fn tracked(id: str, order: Order) -> f64`, `orders` a connection of
+`dict<str, Order>`, and `wanted` and `allowed` connections of `set<str>`,
+`each_wanted{keys: wanted}(handled, orders)` gives `keys`, which also
+resolves K as `str` (GEN-2): no type is written. `key` is a generic value
+parameter, since the pack's `without` reads it when the call is compiled;
+`strict` is read by the operator's implementation alone, so it is a
+configuration parameter, `const` since it is fixed when the graph is
+built. A call gives all three in its braces alike:
+`each_wanted{key: "id", strict: false, keys: wanted}(tracked, orders)`.
+Everything in the parentheses after `handled` is `handled`'s own.
+Given `fn found(order: Order, keys: set<str>) -> f64`,
 `each_wanted{keys: wanted}(found, orders, keys: allowed)` gives the
 operator its `keys` in the braces and `found` its parameter `keys` in
 the parentheses: the two do not meet. Deliberate rejection:
@@ -12553,7 +12557,9 @@ operator each_given<R, ...Ps, ...As, const given: set<str> = ["key", "index"]>(
 ```
 
 Both leave out the parameters named `key` and `index` where the function
-has them. Given `fn placed(index: i64, key: str, order: Order) -> f64`,
+has them. Given `struct Order { qty: i64 }`,
+`fn placed(index: i64, key: str, order: Order) -> f64`, `orders` a
+connection of `dict<str, Order>` and `slots` one of `i64`,
 `each_slot(placed, orders)` and `each_given(placed, orders)` match
 `orders` to `order`. `each_given{given: ["key"]}(placed, slots, orders)`
 leaves out `key` alone, and so matches `slots` to `index`.
