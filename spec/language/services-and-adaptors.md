@@ -39,8 +39,10 @@ interface_decl = [ "export" ], ( feed_decl | subscribe_decl | request_decl
 feed_decl = "feed", callable_name, [ generic_parameters ],
             "(", ")", "->", type, [ requires_clause ] ;
 subscribe_decl = "subscribe", callable_name, [ generic_parameters ],
-                 "(", IDENTIFIER, ":", type, [ key_parts ], ")", "->", type,
+                 "(", IDENTIFIER, ":", key_argument, ")", "->", type,
                  [ requires_clause ] ;
+key_argument = type, [ key_parts ]
+             | "atomic", "<", key_holder, [ "?" ], ">", [ "?" ], [ key_parts ] ;
 request_decl = "request", callable_name, [ generic_parameters ],
                configuration_parameters,
                "(", IDENTIFIER, ":", type, ")", "->", type,
@@ -683,9 +685,12 @@ through the channel bound at that path (SVC-12). Conformance planned.
      written with its parts,
      `atomic<Pair> with key {.a}`: its value type is then
      `Pair with key {.a}`, and no other field of the `Pair` is asked this
-     (TYPE-25). The parts say which clients share a stream. They are no
-     part of what a client gives, which is any `atomic<Pair>`, nor of the
-     template that the service fits (SVC-3a).
+     (TYPE-25). In a tuple, or another type that TYPE-25's condition 9
+     names, the parts stand inside the `atomic`,
+     `atomic<tuple<str, Pair with key {.a}>>`. The parts say which clients
+     share a stream. What a client gives, and the template that the service
+     fits (SVC-3a), have the type without the key's parts (TYPE-25,
+     condition 7), `atomic<Pair>` or `atomic<tuple<str, Pair>>`.
   3. A request's value type is any ordinary value type (TYPE-12) that
      is no `T?`, an `f64` and a type that holds one among them. A
      request is the value of its entry of `requests` and part of no key
@@ -721,6 +726,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
   `subscribe first(key: atomic<Pair> with key {.a}) -> i64`, whose adaptor
   reads `first.keys` as a `set<Pair with key {.a}>` and assigns a
   `dict<Pair with key {.a}, i64>`,
+  `subscribe at_desk(key: atomic<tuple<str, Pair with key {.a}>>) -> i64`,
+  whose `at_desk.keys` is a `set<tuple<str, Pair with key {.a}>>`,
   `request summed{timeout: duration = 1s}(pair: atomic<Pair>) -> response<atomic<Pair>, i64>`,
   and `request quote{timeout: duration = 1s}(price: f64) -> response<f64, i64>`:
   an `f64` is a request, and so is an `atomic<Order>` whose `Order` has
