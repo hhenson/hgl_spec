@@ -25,10 +25,10 @@ rejection of a candidate of `getattr_` or `setattr_` declared outside
 core's mandatory module for a struct, an `error`, a native type, a
 type with date or clock properties (TYPE-2) or `bytes` (TYPE-24), is
 proposed.
-GEN-39, how a `dispatch` chooses while the program runs, is agreed. GEN-40,
-of a `mesh`, whose members have no rule yet, GEN-41, that the nearer of
-two parents goes first at an operator too, and GEN-42, the codes of
-GEN-39 and GEN-40, are proposed.
+GEN-39, how a `dispatch` chooses while the program runs, GEN-41, that the
+nearer of two parents goes first at an operator too, and GEN-42, the codes
+of GEN-39, are agreed. GEN-40, of a `mesh`, whose members have no rule yet,
+is proposed.
 GEN-38, the code of the rejection of a candidate of `getitem_` or
 `setitem_` declared outside core's mandatory module for a list, a
 dictionary, a tuple, a `str`, a `bytes` or a window, or of `slice` for
@@ -2086,10 +2086,9 @@ other opens what follows the `requires`: the body, in
   connection it is given, and so is invoked only while that list is all
   valid (FN-12).
 
-  A connection of a `Round` given for a `Shape` differs, since no value is
-  only a `Shape`: the node reads it as the `Round` it is. `all_valid` and a
-  read of it whole ask `radius` too, a field that the body cannot name
-  (TIME-9a).
+  So it is with a connection of a `Round` given for a `Shape`: a node has
+  the fields of `Shape` alone, and a graph and a lifted function have the
+  `Round` (TIME-9a).
 
   For a conversion to `str`, a candidate whose operand parameter resolves
   to `delta<V?>` or `delta<atomic<W?>>` is eligible only if the operand
@@ -3993,7 +3992,7 @@ other opens what follows the `requires`: the body, in
   | I9 | The delta of a type that names a type parameter (TYPE-16), and each use the body makes of it | `delta.unsupported_shape`; for the window's read, `payload.unguarded`; for a use, the code the body written out would have | GEN-7m |
   | I10 | An application of a generic struct in which an argument is an [expansion](#terms) of a type pack (GEN-10) | `generic.argument_count` | GEN-7n |
   | I11 | A type parameter that the instance binds to `signal`, with `?` or without (TYPE-12, TYPE-14) | `signal.position` | GEN-7o |
-  | I12 | The admission of a value required of an input that the declaration cannot ask `all_valid` of (TIME-1, TIME-9, ERR-14) | `payload.unguarded` | GEN-7q |
+  | I12 | The admission of a value required of an input that the declaration cannot ask `all_valid` of (TIME-1, TIME-9, ERR-14), and that there is one (TIME-9a) | `payload.unguarded`; `type.mismatch` where there is none | GEN-7q |
   | I13 | What the `requires` of a function the body calls, or of a struct it applies, asks of an operator (GEN-16) | `requires.unmet` | GEN-7r |
 
   GEN-7a. **The body where it is declared (D1).** Where it is declared a
@@ -5160,18 +5159,23 @@ other opens what follows the `requires`: the body, in
      writes, `valid(a)` or the default admission. It can write no more:
      `all_valid(a)` rejects there (`endpoint.argument`, TIME-9). A read
      that no guard dominates rejects there, as in any body (TIME-4).
-  3. An instance in which that input's type is a struct, a tuple, a
-     fixed list or the nullable of one rejects (`payload.unguarded`):
-     `valid(a)` admits no whole read of one (TIME-1). So `a: T` given a
-     `Quote` rejects, and `a: T?` given a `Quote?`. An instance in which
-     it is any other type is accepted.
+  3. An instance that gives that input a type with a plain abstract
+     struct in it, `Shape` or `dict<str, Shape>`, has no value to read
+     (TIME-9a, condition 3). It rejects whatever its guard
+     (`type.mismatch`), but where that condition admits what the place
+     asks, as a null test or `len(a)`. Of the others, one in which its
+     type is a struct, a tuple, a fixed list or the nullable of one rejects
+     (`payload.unguarded`): `valid(a)` admits no whole read of one
+     (TIME-1). So `a: T` given a `Quote` rejects, and `a: T?` given a
+     `Quote?`. An instance in which it is any other type is accepted.
   4. Where the declared type or the `requires` makes the input a type
      with children, `list<T, 2>`, `requires S in struct`,
      `requires S is Shape` (GEN-3e) or `requires S == Quote`, the body
      can write `all_valid(a)`. D1 judges its guard where it is
      declared, as in a declaration that has no generic parameter, and
-     I12 judges nothing. Under a membership the read must be admitted
-     for every listed type, as a conversion must (D4): with
+     I12 judges the first two sentences of condition 3 alone. Under a
+     membership the read must be admitted for every listed type, as a
+     conversion must (D4): with
      `requires S in {Quote, dict<str, i64>}` a whole read of `a` needs
      `all_valid(a)`, though `valid(a)` would admit that of the
      dictionary (TIME-1).
@@ -10713,16 +10717,17 @@ other opens what follows the `requires`: the body, in
   | A struct that the program does not know | `impl.unmatched` | GEN-39f |
   | A call again on a part | `dispatch.recursive`, `graph.instance_limit` | GEN-39g |
 
-  GEN-23 and GEN-42 propose these codes, but `operator.ambiguous`.
+  GEN-42 gives these codes, but `operator.ambiguous` (GEN-5) and
+  `impl.parameter`, which GEN-23 proposes.
 
   GEN-39a. **The declaration.** A dispatch is declared as a graph is,
   with `dispatch` in place of `fn`, and may leave the body out. It has at
   least one parameter, and the first is its *selector*.
 
   1. The selector's type is `atomic<S>`, for an abstract struct S: a whole
-     value carries the struct that it is, and a connection of S itself,
-     whose fields tick by themselves, cannot be taken as one of a struct
-     that inherits from S, as a candidate would need. Any other type rejects
+     value carries the struct that it is, and a connection of S itself
+     leaves nothing to choose while the program runs, since its struct is
+     settled where the graph is built (TIME-9a). Any other type rejects
      at the selector's name (`dispatch.selector`). For S itself the message
      advises `atomic<S>`. What is to be chosen by any other, the `atomic` of
      a concrete struct, an `atomic<S?>`, an `i64`, a type parameter or a
@@ -11369,7 +11374,10 @@ other opens what follows the `requires`: the body, in
      a set to an application. Both are judged as in GEN-39d.
   3. A block takes each set that has none. A candidate beside it that
      restricts nothing is the block's, and rejects where it is declared
-     (`impl.default`).
+     (`impl.default`), at its name.
+
+  But for `dispatch.selector` and `dispatch.recursive`, the codes of GEN-42
+  hold of a mesh too, each at the same place.
 
   Proposed illustration, bounded fragment, with the structs of
   `examples.dispatch_worth` ([GEN-39](#rules)) but an `i64` for the strike,
@@ -11387,7 +11395,7 @@ other opens what follows the `requires`: the body, in
 
   The member for a `Share` runs the block, and the member for an `Option`
   the candidate.
-- **GEN-41.** Proposed: of two candidates of an operator that take an
+- **GEN-41.** Of two candidates of an operator that take an
   argument as a parent of its struct, R6 (GEN-5n) prefers the nearer: the
   struct that inherits from the other is the more specific, alone and
   inside a type, as in `atomic<Flat>` and `atomic<Shape>`. Two parents of
@@ -11395,7 +11403,7 @@ other opens what follows the `requires`: the body, in
   candidate for the struct itself still wins. A call that another
   parameter would decide if the two parents were equal can change too.
 
-  Proposed illustration, complete module:
+  Accepted illustration, complete module:
 
   ```hgl
   module examples.nearest_parent
@@ -11429,21 +11437,21 @@ other opens what follows the `requires`: the body, in
   and `struct Tile : Sided<i64> {}`, a `Tile` selects a candidate for
   `Shape` before one for `Sided<A>`. GEN-39c orders two parents in the same
   way but for that: a dispatch takes the nearer there too.
-- **GEN-42.** Proposed: the codes of GEN-39 and GEN-40, each of category
+- **GEN-42.** The codes of GEN-39, each of category
   `operator` but the last two, which are execution codes.
 
   | Code | Where |
   | --- | --- |
   | `dispatch.selector` | GEN-39a, condition 1; the selector's name, or the dispatch's where it has no parameter |
-  | `impl.default` | GEN-39b, condition 3; the candidate parameter's name. GEN-40, condition 3; the candidate's name |
+  | `impl.default` | GEN-39b, condition 3; the candidate parameter's name |
   | `impl.role` | GEN-39b, condition 5; the candidate's name |
-  | `impl.missing` | GEN-39d, condition 2, and GEN-40, condition 2; the name of the function that the run statement, the `eval` or the `run` takes, or of the adaptor in its `bind` |
+  | `impl.missing` | GEN-39d, condition 2; the name of the function that the run statement, the `eval` or the `run` takes, or of the adaptor in its `bind` |
   | `dispatch.recursive` | GEN-39g, condition 3; the call's name |
   | `impl.unmatched` | GEN-39f, condition 2 |
   | `graph.instance_limit` | GEN-39g, condition 6; the call that passes the bound, as the graph is built |
 
-  `impl.parameter` (GEN-23) is also the code of GEN-39b, conditions 4,
-  6 and 7.
+  GEN-39b, conditions 4, 6 and 7, have the code that GEN-23 proposes,
+  `impl.parameter`.
 
 A symbol is the call of a core identity, and a chain of `&&` or of `||`
 one call: EXPR-19 and EXPR-20 say which. GEN-19 to GEN-21 say which

@@ -75,8 +75,9 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   alias, fresh expression, or mutable var supplies no retained fact. Tag facts
   grant no temporal validity or modification fact. In composition a test of
   a connection is an ordinary lifted call (FN-6): it gives a connection of
-  `bool` and no fact. A test `x is S` proves a struct's type along the
-  same paths (EXPR-34).
+  `bool` and no fact, but where the test is settled as the graph is built
+  (EXPR-34, conditions 8 and 9). A test `x is S` proves a struct's
+  type along the same paths (EXPR-34).
 - **ERR-4.** `error(message: text, code: optional_code)` owns a required string
   message and optional string code, each given by its name: `message` is a
   `str`, and `code` a `str?` that is null when omitted. A `code` written
@@ -715,11 +716,11 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | operator | `impl.result` | Candidate's result is not the type its operator's declaration gives for the candidate's parameters, or is a result where it gives none (GEN-6); the result type |
 | operator | `impl.requires` | Candidate for types its operator's `requires` does not admit (GEN-6); the candidate's name |
 | operator | `impl.option_kind` | Candidate declares as a parameter an option that another candidate of its operator declares as a generic value parameter (GEN-6); the parameter's name |
-| operator | `impl.default` | Proposed: a candidate of a `dispatch` or a `mesh` takes the selector or the key as the `atomic` of the abstract struct declared, or of a type parameter that nothing bounds below it (GEN-39b, GEN-42); the parameter's name. Or one of a `mesh` by another key restricts nothing, beside a default block (GEN-40); the candidate's name |
-| operator | `impl.role` | Proposed: an `impl const fn` names a `dispatch` or a `mesh` (GEN-39b, GEN-42); the candidate's name |
-| operator | `impl.missing` | Proposed: a program calls a `dispatch` or a `mesh` without a default block, and a struct of the program has no candidate (GEN-39d, GEN-42), or, of a `mesh` whose key is not the `atomic` of an abstract struct, a set of generic arguments has none (GEN-40); the name of the function that the run statement, the `eval` or the `run` takes, or of the adaptor in its `bind` |
-| operator | `dispatch.selector` | Proposed: the type of the first parameter of a `dispatch` is not the `atomic` of an abstract struct, or it has a `const`, a `var` or a `ref`, or there is none (GEN-39a, GEN-42); the parameter's name, or the dispatch's where there is none |
-| operator | `dispatch.recursive` | Proposed: a call of a `dispatch` leads back to where it stands, and is not on a part of the selector of the candidate or the block whose body it stands in (GEN-39g, GEN-42); the call's name |
+| operator | `impl.default` | A candidate of a `dispatch` takes the selector as the `atomic` of the abstract struct declared, or of a type parameter that nothing bounds below it (GEN-39b, GEN-42); the parameter's name. Proposed: one of a `mesh` takes the key so; the parameter's name. Or, by another key, it restricts nothing, beside a default block (GEN-40); the candidate's name |
+| operator | `impl.role` | An `impl const fn` names a `dispatch` (GEN-39b, GEN-42); the candidate's name. Proposed: or a `mesh` (GEN-40) |
+| operator | `impl.missing` | A program calls a `dispatch` without a default block, and a struct of the program has no candidate (GEN-39d, GEN-42); the name of the function that the run statement, the `eval` or the `run` takes, or of the adaptor in its `bind`. Proposed: or a `mesh`, at the same place, where also a set of generic arguments can have none, if its key is not the `atomic` of an abstract struct (GEN-40) |
+| operator | `dispatch.selector` | The type of the first parameter of a `dispatch` is not the `atomic` of an abstract struct, or it has a `const`, a `var` or a `ref`, or there is none (GEN-39a, GEN-42); the parameter's name, or the dispatch's where there is none |
+| operator | `dispatch.recursive` | A call of a `dispatch` leads back to where it stands, and is not on a part of the selector of the candidate or the block whose body it stands in (GEN-39g, GEN-42); the call's name |
 | operator | `impl.configuration` | Candidate does not declare a configuration parameter of its operator (GEN-6, FN-18); the candidate's name |
 | operator | `property.duplicate` | A domain that a second property clause of an operator names, or that one clause names twice, or a property that one clause gives twice (GEN-9); the later domain or property |
 | type | `property.domain` | Domain of a property clause names a generic parameter (GEN-9); the domain |
@@ -776,7 +777,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | type | `field_types.form` | `field_types` given no argument, several, a named one, or one that is not written as a name (GEN-10); the view |
 | type | `switch.label_constant` | Proposed: a `switch` label that is no compile-time constant (CTRL-12, UNIT-13); the label |
 | type | `type.not_a_type` | Name in a type position is no type: a function, operator, local, generic value parameter, a type pack where one type is needed (UNIT-10, GEN-2, GEN-13), or the `strip_null` of a `requires` written elsewhere (GEN-3); name |
-| type | `type.not_ordinary` | `rolling_window`, `atomic` or `signal`, or a struct with a window in a field, where an ordinary value type is required, or under a `?` that is not on the whole type of an input or a field (TYPE-12, TYPE-14, FN-1), or a connection that holds no ordinary value, given where its value is required (TYPE-12); offending type, or what is given |
+| type | `type.not_ordinary` | `rolling_window`, `atomic` or `signal`, or a struct with a window in a field, where an ordinary value type is required, as of the S of a cast `x as S` (EXPR-34), or under a `?` that is not on the whole type of an input or a field (TYPE-12, TYPE-14, FN-1), or a connection that holds no ordinary value, given where its value is required (TYPE-12); offending type, or what is given |
 | type | `signal.position` | `signal` other than as the whole type of a function's temporal parameter (TYPE-12), or a connection of `signal` or of `signal?` given as an entry of a tuple, a list or a set written out, or as a key or a value of a dictionary written out, where no other type is expected of that entry, or to a field whose type is a type parameter or the nullable of one that this connection decides (GEN-2), in an instance of a generic declaration too (EXPR-8, EXPR-9, TYPE-5; GEN-7, I11). A field whose parameter the constructor's written arguments, the type expected or another field decides has that type, and a signal given to it is `type.mismatch`; `signal`, or what is given |
 | type | `endpoint.position` | Endpoint type outside a native value function's fixed endpoint parameter or endpoint pack (TYPE-12, FN-8); `endpoint` |
 | type | `nullable.key` | Set element or dictionary key has a `?` (TYPE-14); the nullable type |
@@ -806,7 +807,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | type | `enum.duplicate_value` | Two members of an enum share a number (TYPE-7); later member |
 | type | `enum.overflow` | Unnumbered member follows the largest `i64` (TYPE-7); member |
 | type | `enum.duplicate_member` | Two members of an enum share a name (TYPE-7); later name |
-| type | `type.mismatch` | Value's type is not the type its place expects, nor a `T?` the place reads (ERR-12) or a result whose form it takes (ERR-5, ERR-15); a connection that ERR-15's table rejects, its T not nullable, where no operator's candidates are selected among (GEN-5), a `result<T, error>` given to a `result<T, error>?` being taken whole and no such one: an annotation, a `var`, a result, an operand, an element, an argument (EXPR-5); `null` written where the type has no `?` (TYPE-14), but as the default of a `signal` input, which is admitted (TYPE-12, UNIT-8), and as the argument of an optional `signal` input, which is omission (UNIT-8); a `return` that does not fit its function (FN-7), a value among them where a `ref` result takes an endpoint (FN-16); a list of another length than the size expected (TYPE-10); in the trace given to a parameter or a pack entry of `signal`, a cell that is not `true` or `_`, and the trace itself where it is not written out (TST-5); a `for` or loop form with the wrong number of names, two names over a range included, or a value after `in` of no iterable type (CTRL-12, EXPR-16, EXPR-17); a test `x is S` that can never hold (EXPR-34); value |
+| type | `type.mismatch` | Value's type is not the type its place expects, nor a `T?` the place reads (ERR-12) or a result whose form it takes (ERR-5, ERR-15); a connection that ERR-15's table rejects, its T not nullable, where no operator's candidates are selected among (GEN-5), a `result<T, error>` given to a `result<T, error>?` being taken whole and no such one: an annotation, a `var`, a result, an operand, an element, an argument (EXPR-5); `null` written where the type has no `?` (TYPE-14), but as the default of a `signal` input, which is admitted (TYPE-12, UNIT-8), and as the argument of an optional `signal` input, which is omission (UNIT-8); a `return` that does not fit its function (FN-7), a value among them where a `ref` result takes an endpoint (FN-16); a list of another length than the size expected (TYPE-10); in the trace given to a parameter or a pack entry of `signal`, a cell that is not `true` or `_`, and the trace itself where it is not written out (TST-5); a `for` or loop form with the wrong number of names, two names over a range included, or a value after `in` of no iterable type (CTRL-12, EXPR-16, EXPR-17); a test `x is S` or a cast `x as S` that can never hold (EXPR-34); a value required, a test or a cast of a node's endpoint whose type has a plain abstract struct in it (TIME-9a), and a cell written as a value, `null` aside, where a result of such a type is expected (TST-5); value |
 | type | `null.context_type` | `null` where nothing gives it a type (TYPE-14); the literal |
 | type | `sequence.context_type` | Sequence whose entries give no type, where none is expected (EXPR-9), among them a part of an argument that decides no generic parameter (GEN-2b); the sequence |
 | type | `dict.duplicate_key` | Two keys of a dictionary written as pairs are the same constant (EXPR-9); the later key |
@@ -881,8 +882,9 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | `value.write_after_invalidate` | A write that gives a value to `out`, or to a place in it, that the same evaluation has invalidated, or to a part of that place, where the compiler rejects none (`out.write_after_invalidate`). This includes a write after an `invalidate` on only some paths or in an earlier handler, a write whose overlap depends on a run-time key, index or delta, and one by a call that takes the place as a `var` endpoint. Any designation given to `out` of a `ref` result counts as a value (TIME-7, core's END-4) |
 | `value.no_field` | A struct's delta made as the program runs names in `removed` what is no field of the struct, where the delta is published (TYPE-16) |
 | `enum.no_member` | An enum is constructed, where it is evaluated, from an `i64` or a `str` that is no member's number or name (TYPE-7) |
+| `struct.unknown` | A graph tests or casts a connection whose struct is an abstract one, where that leaves the answer open, or gives a lifted value function that takes its value one that has none, since its struct, or that of a child at any depth, is an abstract one, or one of which a connection holds no ordinary value (TYPE-12); as the graph is built (TIME-9a) |
 | `switch.unmatched` | A `switch` with no `default` is given a selector that matches none of its labels, in composition as elsewhere (CTRL-6) |
-| `impl.unmatched` | Proposed: the selector of a `dispatch`, or the key of a `mesh`, has a struct that the program does not know, and there is no default block (GEN-39f, GEN-42) |
+| `impl.unmatched` | The selector of a `dispatch` has a struct that the program does not know, and there is no default block (GEN-39f, GEN-42). Proposed: or the key of a `mesh` has (GEN-40) |
 | `store.key_type` | A `put` or a `get` of a key of the global store of another type than an earlier use of the key, where the two uses are not in one program (TIME-12, core's CAP-6) |
 | `store.reserved_key` | Proposed: a key of the global store that is the run's own, `"run.output"`, where the program's text does not fix the key and it takes that value as the graph is built, or in a call the run decides (TIME-12, core's CAP-6) |
 | `numeric.division_by_zero` | A division's divisor is zero under the `fail` policy of its `zero` option, or a checked division's Err is raised, given where its value is expected (ERR-5, ERR-15); see the [core numeric contract](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md) (NUM-3) |
@@ -895,7 +897,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | `schedule.non_positive_duration` | A wake asked of the scheduler or the alarm with a `duration` that is not more than zero, other than a zero in `start`, whose value the compiler does not see (TIME-8) |
 | `yield.non_increasing_time` | Resolved target does not exceed the previous target |
 | `graph.depth_limit` | Graph calls being wired one inside another pass the implementation's bound, as calls that no ordinary value ends do; wiring fails at the call that passes it, in construction, before the run's first cycle (FN-3, RUN-4) |
-| `graph.instance_limit` | Proposed: the layouts of the candidates and the block of a `dispatch` for the arguments that its calls give, or the instances of a `mesh`, pass the implementation's bound; wiring fails at the call that passes it (GEN-39g, GEN-42) |
+| `graph.instance_limit` | The layouts of the candidates and the block of a `dispatch` for the arguments that its calls give pass the implementation's bound; wiring fails at the call that passes it (GEN-39g, GEN-42). Proposed: or the instances of a `mesh` do (GEN-40) |
 | `run.end_and_length` | A run's configuration gives both an `end` and a `length`; refused before the run's graph is built. See the [core execution contract](https://github.com/hhenson/hgl_core/blob/main/spec/execution.md) (CRUN-2) |
 | `run.bounds` | A run's start or end is outside the instants a run may have: a start before the earliest start, or an end after the latest end. See the [core execution contract](https://github.com/hhenson/hgl_core/blob/main/spec/execution.md) (CRUN-3) |
 
@@ -1861,7 +1863,10 @@ executable conformance is planned.
   A `null` written where a T is expected rejects (TYPE-14).
   A null test establishes value presence, not temporal input validity.
   In a graph `p == null` is true of a connection `p` that has lost its
-  value, as of one that holds a null (FN-11).
+  value, as of one that holds a null (FN-11). Where `p` is a cast settled as
+  the graph is built, or a `let` that holds one, the test is settled there
+  too, whatever value the connection has, and it proves a value of the
+  `let` (EXPR-34, condition 9).
 
 The accepted `value_or_zero` example in [types and values](types-and-values.md)
 uses this refinement. Accepted fragments, reads that may fail:
