@@ -120,8 +120,9 @@ chapter.
   after the one it is published in, a `rolling_window` in it as core's
   CSVC-5 says: for its rank a node does not depend
   on what reaches it through one. No source text writes a feedback
-  (EXPR-4). The run inserts one where a service's timing requires it and
-  nowhere else (SVC-23, SVC-24), and core schedules the cycle that
+  (EXPR-4). The run inserts one where the timing of a service or of a mesh
+  requires it and nowhere else (SVC-23, SVC-24, MESH-3), and core schedules
+  the cycle that
   delivers its value (core's CSVC-5). Input activity controls notification; required validity
   controls admission. Mutation of output and mutation of configuration are
   different effects.
@@ -131,7 +132,8 @@ chapter.
 
   1. *What is a child graph.* A branch of a temporal `if` or a case of a
      temporal `switch` (CTRL-2), and what follows one that returns
-     (CTRL-5); a member of core's `map` and a step of its `reduce`; and
+     (CTRL-5); a member of core's `map` and a step of its `reduce`; a
+     member of a mesh (MESH-2); and
      what a `capture` holds (ERR-7). A graph called in place is none: its
      nodes are nodes of the graph that calls it. So are those of a `map`
      over a list of a fixed size, which is one call for each position
@@ -149,7 +151,8 @@ chapter.
   4. *What depends on its host.* All that reads a result of a child graph,
      or what one sends or publishes (SVC-39).
   5. Between the members of one `map` no order is promised, and they may
-     run at the same time (core's MAP-12).
+     run at the same time (core's MAP-12). MESH-5 says it of the members of a
+     mesh, of which one may read another.
 - **TIME-3.** Function-level `when` conditions are checked in source order,
   after the node's `expect` lines that read an input (FN-20).
   The first satisfied condition runs its body first. If that body completes
@@ -852,7 +855,7 @@ chapter.
      | What the write of a part leaves of the whole, `next` after `next.name = name` (GEN-21c) | The one that it had |
      | One selected while the program runs: by a temporal `if` or `switch`, by the index or the key of a read that is a connection, or as what core's `map` gives a child graph (CTRL-7) | The one that all it is selected from have, where they have one, and else its declared type. A missing `else` does not count, nor does an arm that is a null |
      | An entry or a position of what a write at a key or an index that is a connection leaves, `book["x"]` after `book[key] = shape` (GEN-21g) | As one selected from the connection given and from what the place had there, where it had one |
-     | Any other: what a node gives, by a `ref` result too, a service, an `eval`'s trace, an entry of what a `map` with child graphs gives, or a call of a `dispatch`, whose result is settled by its declaration (GEN-39a, condition 4) | Its declared type |
+     | Any other: what a node gives, by a `ref` result too, a service, an `eval`'s trace, an entry of what a `map` with child graphs gives, a call of a mesh, or a call of a `dispatch`, whose result is settled by its declaration (GEN-39a, condition 4) | Its declared type |
 
      A `map` over lists of a fixed size has no child graph. It is one call
      for each position (TIME-2), and the rows above hold of what each is

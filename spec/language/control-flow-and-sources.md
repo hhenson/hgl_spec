@@ -62,7 +62,7 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   A branch started while the program runs is the child a temporal `if`
   or `switch` selects, or a call of a `dispatch` (GEN-39e). So is one core's
   mapping operators make for a
-  member (CTRL-7), and a captured part that starts after a failure
+  member (CTRL-7), a member of a mesh (MESH-2), and a captured part that starts after a failure
   (ERR-8). An input of a node in such a branch, bound to an endpoint that
   is already valid, counts as modified in the
   cycle the branch starts, published in that cycle or not (TIME-3), and

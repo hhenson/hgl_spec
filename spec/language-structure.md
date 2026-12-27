@@ -22,6 +22,7 @@ baseline; each chapter labels proposed extensions separately.
 | 12 | [Program execution](language/program-execution.md) | Entries, applications and their run statements, run configuration, observable run bounds, termination, and results |
 | 13 | [Services and adaptors](language/services-and-adaptors.md) | Service interfaces, channels, adaptors and their binding, receiving of outside events, service timing, and simulation |
 | 14 | [Source documentation](language/source-documentation.md) | Documentation comments, attachment, declaration association, and non-semantic presentation |
+| 15 | [Meshes](language/meshes.md) | Computations by key whose members ask one another: members, asks, lifetime, circles, and their place in the run's graph |
 
 The table is a dependency-aware reading order, not a compiler pipeline. A
 chapter may reference a later definition. Forward references are explicit;

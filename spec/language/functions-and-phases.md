@@ -140,7 +140,8 @@ Local source/native declaration matching is defined in the native chapter.
   once, in the order written: every statement, each branch of a temporal
   `if`, each case of a temporal `switch`, each candidate of a `dispatch` that
   a call of it can choose, its block among them (GEN-39e, which leaves their
-  order open), and the body of a graph function
+  order open), each implementation that an instance of a mesh can choose, once
+  for the instance (MESH-2), and the body of a graph function
   given to an operator that makes children, core's `map` among them (CTRL-2,
   CTRL-7). Where a node or a value function is given there, wiring lays out
   the node, or lifts the value function to one (FN-6, FN-17a), without
@@ -235,7 +236,8 @@ Local source/native declaration matching is defined in the native chapter.
   in it, with the graph around it, with another child, or with an earlier
   lifetime of its own. A connection passed into it stays the same endpoint.
   Each call of a service is a client of its own (SVC-3, core's CSVC-14): two
-  equal calls of a `request` make two requests. Clients read a `feed`, and
+  equal calls of a `request` make two requests. Each call of a mesh asks for
+  itself, and equal ones read one member (MESH-2). Clients read a `feed`, and
   the stream of a `subscribe` key, as SVC-4 and SVC-5 say, and SVC-13 counts
   the calls of a channel.
 
@@ -319,7 +321,8 @@ Local source/native declaration matching is defined in the native chapter.
   same graph called
   directly (ERR-7). Giving a function as an argument makes no call of it
   here. A call through a function parameter does not count (FN-17). Nor does
-  a call of a `dispatch`, which GEN-39g judges.
+  a call of a `dispatch`, which GEN-39g judges, or one of a mesh: its members
+  may read one another, and MESH-6 says what a circle of them gives.
 
   Such a call is *always wired* unless it is in the operand of `type`
   (TYPE-18), in an anonymous function's body, in a branch of an ordinary

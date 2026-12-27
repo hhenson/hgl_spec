@@ -885,8 +885,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
      The run matches by key alone. The adaptor's graph matches an
      outside reply to its key. In [`examples.market`](#model) the key
      goes out with each order and comes back with its reply.
-  4. A client in a child that a temporal `if`, a `switch` or a `map`
-     builds (CTRL-2, CTRL-7) joins when the child is built and leaves
+  4. A client in a child that a temporal `if`, a `switch`, a `map` or a
+     mesh builds (CTRL-2, CTRL-7, MESH-2) joins when the child is built and leaves
      when it is removed. Its key leaves `keys` unless another client
      still holds it. Removal cancels all the client's outstanding
      requests for the whole cycle, even one whose time-out is due
@@ -1025,7 +1025,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
      `if`, each case of a temporal `switch`, each candidate, or the block, that
      a call of a `dispatch` can choose (GEN-39c) and each function given to an
      operator that makes children among it, selected or not (FN-3), or in
-     the body of a bound adaptor.
+     the body of a bound adaptor. For a mesh that is called, its
+     implementations are laid out too (MESH-8, condition 3).
   8. Admission fails where two bound adaptors serve one instance: one
      interface with the same generic arguments (SVC-3b) at one path.
   9. The adaptor is named as any declaration of another module is, by
@@ -1817,8 +1818,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
      it, and so too where a channel call in it is all that joins them
      (SVC-40). The `status` and the `error` of that channel are
      connections of the adaptor's graph, and no child gives them.
-     A call that the body makes of a `subscribe` or of a `request` is a
-     step of such a path, from its argument to its result, as a call
+     A call that the body makes of a `subscribe`, of a `request` or of a
+     mesh is a step of such a path, from its argument to its result, as a call
      of a function is.
   2. The outputs judged are all those the adaptor assigns, of the same
      service as the input and of every other it serves: a client can
@@ -2109,6 +2110,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
      call of a `feed`, of a `subscribe` or of a `publish` on it leaves
      the adaptors no ranks, and admission fails, whatever each adaptor does with what
      it reads, and whatever feedbacks stand on the cycle's other calls.
+     Joined meshes count here as one adaptor that serves a `subscribe`
+     (MESH-8, condition 4).
   5. So `request`s may call each other in a cycle, and an adaptor may
      call a `request` it serves itself. Such a cycle runs through the
      two feedbacks of SVC-24, one on the request and one on the
