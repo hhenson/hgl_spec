@@ -10741,11 +10741,11 @@ other opens what follows the `requires`: the body, in
      runtime body rejects (`call.role`). A call is matched against the
      declaration alone: its generic arguments, what it may leave out and
      the type of its result are settled there, whichever candidate the
-     struct takes. An argument of S itself, or of a struct that inherits
-     from it, without the `atomic`, rejects as in any call
-     (`type.mismatch`, EXPR-5). A graph that holds a `Share` gives it
-     on whole by a node,
+     struct takes. A connection of S itself, or of a struct that inherits
+     from it, rejects as in any call (`type.mismatch`, EXPR-5). A graph
+     that holds one of a `Share` gives it on whole by a node,
      `fn whole(held: Share) -> atomic<Share> { when all_valid(held) { return held } }`.
+     An ordinary value is wired whole, as the `atomic` of its type (GEN-5d).
   5. A module or a named test (TST-1) declares it. Its name is bound as
      a function's is, and no other declaration takes that name (UNIT-5).
 
@@ -11189,7 +11189,7 @@ other opens what follows the `requires`: the body, in
   7. A part that is given on is an `atomic` itself. A field declared so is
      one: `on: atomic<Instrument?>`, once `not_null` has taken its `?` off. An
      entry or a position has the type that its collection holds (EXPR-7). So
-     one of `legs: dict<str, atomic<Instrument>>` is given on as it stands,
+     one of `legs: dict<str, atomic<Share>>` is given on as it stands,
      and one of `legs: atomic<dict<str, Instrument>>` is an `Instrument`,
      which the call rejects (`type.mismatch`). A struct holds itself in a
      collection only inside an `atomic` (TYPE-6). A basket that is an
