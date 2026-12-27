@@ -365,14 +365,19 @@ and the `...` of a `value_tuple_member` stand for.
   whose type is an abstract struct holds every struct that inherits from it.
   A field is recursive when it holds its own struct: in `struct A { b: B }`,
   `struct B { c: C }`, `struct C { a: A }` each of the three fields is.
-  Recursive fields stay within their defining module, unless the field
-  names a struct of another module inside an `atomic<...>`. With an
+  Wherever the type of a recursive field names a struct of another module,
+  by which the field holds its own, it names it inside an `atomic<...>`.
+  With an
   abstract struct `Instrument` of a module `lib`,
   `struct Option : lib::Instrument` may have a field
   `on: atomic<lib::Instrument?>`, and `struct Basket : lib::Instrument` a
-  field `legs: dict<str, atomic<lib::Instrument>>`. A cycle through such a
+  field `legs: dict<str, atomic<lib::Instrument>>`. A field that names a
+  struct of its own module, which in turn has such a field, is recursive as
+  within one module: `legs: dict<str, atomic<Leg>>`, where `Leg` has the
+  field `of: atomic<lib::Instrument?>`. A cycle through such a
   field counts for the fields of its own module alone: it makes no field of
-  `lib` recursive. So that the recursion
+  `lib` recursive. Where fields of two modules are such fields of one
+  cycle, it counts for neither. So that the recursion
   can end, a recursive field has a value that holds no struct of its cycle.
   It is optional (TYPE-4), `Node?`, `atomic<Node?>`, or `atomic<Node>?`, and
   may be null; or it holds the struct only as elements of a collection that
@@ -1808,7 +1813,9 @@ which stand outside an `atomic<...>` and whose elements are none;
 `pair: atomic<tuple<Tree, Tree>>` and `pair: list<atomic<Tree>, 2>`, which
 always hold two; `on: lib::Instrument? = null` in a struct that inherits
 from the abstract struct `lib::Instrument` of another module, which it names
-outside an `atomic<...>`;
+outside an `atomic<...>`; in the same struct,
+`pair: tuple<lib::Instrument, atomic<lib::Instrument>>? = null`, whose first
+position names it so;
 `children: atomic<list<Tree>> = [Tree()]`, a default that holds a struct of
 its cycle; `size: i64 = null`, a null default on a field that is not
 optional; and, in a generic `Node<T>`, `next: atomic<Node<list<T>>?> = null`,

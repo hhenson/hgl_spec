@@ -227,10 +227,14 @@ argument for a parameter that takes a function (SVC-3a).
   differs. Read in composition, a field of an `atomic` struct is an
   `atomic` of the type it declares: `what.lead`, declared `lead: Leg`, is
   an `atomic<Leg>`, and a field of an `f64` is an `f64` (TYPE-9). A field
-  whose declared type has an `atomic` in it, and so is no ordinary value
-  type (TYPE-12), already has that type: `what.legs`, declared
+  whose declared type is no ordinary value type (TYPE-12), since an
+  `atomic` stands in it, already has that type: `what.legs`, declared
   `legs: dict<str, atomic<Leg>>`, is that dictionary, whose entries are
-  children. With a `:` in them, brackets take a slice (EXPR-35). An
+  children. Where such a field is optional and is null in the value, the
+  read holds that null, as a connection of a `V?` does (TYPE-9): of
+  `spare: atomic<Leg>?`, `what.spare == null` is then true, and of a
+  `dict<str, atomic<Leg>>?` no child is valid. With a `:` in them, brackets
+  take a slice (EXPR-35). An
   element of a `str` is a `str` of one character, a Unicode scalar
   value, and one of a `bytes` is its octet, an `i64` from 0 to 255. A
   window's elements are those of its list, oldest first (TYPE-11).
@@ -1356,6 +1360,7 @@ struct Held {
     legs: dict<str, atomic<Leg>> = []
     row: list<atomic<Leg>> = []
     book: atomic<dict<str, Leg>> = []
+    spare: atomic<Leg>? = null
 }
 
 fn whole(leg: atomic<Leg>) -> str => leg.id
@@ -1368,6 +1373,8 @@ fn names(what: atomic<Held>) -> dict<str, str> =>
     map(fn(leg: atomic<Leg>) => whole(leg), what.legs)
 
 fn second(what: atomic<Held>) -> str => whole(what.row[1])
+
+fn unspared(what: atomic<Held>) -> bool => what.spare == null
 
 fn lead_by_field(what: atomic<Held>) -> str {
     # expect-error(type, "type.mismatch")
@@ -1383,13 +1390,14 @@ test atomic_fields {
     let a = Leg(id: "a")
     let b = Leg(id: "b")
     let one = Held(lead: a, legs: {"x": a, "y": b})
-    let two = Held(lead: b, legs: {"x": a}, row: [a, b])
+    let two = Held(lead: b, legs: {"x": a}, row: [a, b], spare: a)
     assert eval lead(what: [one, one, two]) == ["a", "a", "b"]
     assert eval names(what: [one, one, two]) == [
         {"x": "a", "y": "b"}, {"x": "a", "y": "b"},
         delta<dict<str, str>>(updated: {"x": "a"}, removed: ["y"])
     ]
     assert eval second(what: [one, one, two]) == [_, _, "b"]
+    assert eval unspared(what: [one, two]) == [true, false]
 }
 ```
 

@@ -11192,15 +11192,18 @@ other opens what follows the `requires`: the body, in
      counts afresh in each layout. Generic arguments that change without end
      reject where the program is compiled (`generic.instance_limit`,
      GEN-13d).
-  7. A part that is given on is an `atomic` itself. A field that holds a
-     struct is read as one (EXPR-7), `on: Share` as well as
-     `on: atomic<Share>`, and `on: atomic<Instrument?>` once `not_null` has
-     taken its `?` off. An entry or a position has the type that its
-     collection holds. So one of `legs: dict<str, atomic<Instrument>>` is
-     given on as it stands, also in a basket that is an instrument itself
-     (TYPE-6), as in `examples.dispatch_basket`. One of
-     `legs: atomic<dict<str, Instrument>>` is an `Instrument`, which the call
-     rejects (`type.mismatch`).
+  7. A part that is given on is an `atomic` itself. Read from an `atomic`,
+     as the selector is, a field that holds a struct is one (EXPR-7),
+     `on: Share` as well as `on: atomic<Share>`, and
+     `on: atomic<Instrument?>` once `not_null` has taken its `?` off. An
+     entry or a position has the type that its collection holds. So one of
+     `legs: dict<str, atomic<Instrument>>` is given on as it stands, also in
+     a basket that is an instrument itself (TYPE-6), as in
+     `examples.options`. One of `legs: atomic<dict<str, Instrument>>` is an
+     `Instrument`, which the call rejects (`type.mismatch`). One of
+     `legs: atomic<dict<str, Leg>>` is a `Leg`, whose fields have the types
+     that they declare: an `of: atomic<Instrument?>` is given on, as in
+     `examples.dispatch_basket`, and an `on: Share` is rejected.
 
   Accepted illustration, complete module. Conformance planned:
 
@@ -11295,7 +11298,18 @@ other opens what follows the `requires`: the body, in
       on: atomic<Instrument?> = null
   }
 
-  struct Basket : Instrument { legs: dict<str, atomic<Instrument>> }
+  struct Leg {
+      qty: f64
+      of: atomic<Instrument?> = null
+  }
+
+  struct Basket : Instrument { legs: atomic<dict<str, Leg>> }
+
+  const fn ids(legs: dict<str, Leg>) -> dict<str, bool> {
+      var held: dict<str, bool> = {:}
+      for key, leg in legs { held[key] = true }
+      return held
+  }
 
   dispatch worth(what: atomic<Instrument>, spot: f64) -> f64 {
       return spot
@@ -11305,7 +11319,11 @@ other opens what follows the `requires`: the body, in
       worth(not_null(what.on), spot) - what.strike
 
   impl fn worth(what: atomic<Basket>, spot: f64) -> f64 {
-      let each = map(fn(leg: atomic<Instrument>) => worth(leg, spot), what.legs)
+      let each = map(
+          fn(key: str, held: bool) =>
+              worth(not_null(what.legs[key].of), spot) * what.legs[key].qty,
+          ids(what.legs)
+      )
       return reduce(add_, each, 0.0)
   }
 
@@ -11314,14 +11332,15 @@ other opens what follows the `requires`: the body, in
   test basket {
       let share = Share(id: "a")
       let option = Option(id: "b", strike: 2.0, on: share)
-      let basket = Basket(id: "c", legs: {"a": share, "b": option})
-      assert eval book(what: [option, basket], spot: [5.0, _]) == [3.0, 8.0]
+      let legs = {"a": Leg(qty: 2.0, of: share), "b": Leg(qty: 1.0, of: option)}
+      let basket = Basket(id: "c", legs: legs)
+      assert eval book(what: [option, basket], spot: [5.0, _]) == [3.0, 13.0]
   }
   ```
 
-  The option is worth 5.0 less its strike. The basket holds the share and
-  that option, 5.0 and 3.0. `what.legs` is the dictionary that the field
-  declares (EXPR-7), and each `leg` that the `map` gives is a part.
+  The option is worth 5.0 less its strike. The basket holds two of the share
+  and one of that option, 10.0 and 3.0. `what.legs[key]` is a `Leg`, as the
+  dictionary holds, and its `of` is a part, whichever key the `map` gives.
 
   Accepted illustration, two complete modules, an application that adds an
   option and a basket of its own to a library's instruments. Conformance
@@ -11379,7 +11398,9 @@ other opens what follows the `requires`: the body, in
   its `book` takes the candidates of `examples.options` too (GEN-39d), and
   they go back into `worth` on a part, whichever module declares the struct
   that the part has. An `Option` may hold a `Basket`, since `on` names their
-  common parent inside an `atomic` (TYPE-6).
+  common parent inside an `atomic` (TYPE-6). `what.legs` is the dictionary
+  that the field declares (EXPR-7), and each `leg` that the `map` gives is a
+  part: the basket is worth 5.0 and 3.0.
 - **GEN-40.** Proposed: a `mesh` is a computation by key whose members can
   ask one another, `mesh price(id: str) -> result<f64, error> { ... }`. It
   is declared with `mesh` in place of `dispatch`, with a default block or
