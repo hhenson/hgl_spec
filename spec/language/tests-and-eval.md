@@ -24,7 +24,7 @@ test_decl = "test", IDENTIFIER, test_block
 test_block = "{", [ NL ], { test_declaration, NL }, { bind_statement, NL },
              [ statement, { NL, statement }, [ NL ] ], "}" ;
 test_declaration = function_decl | constant_decl | struct_decl | enum_decl
-                 | operator_decl | adaptor_decl ;
+                 | operator_decl | dispatch_decl | mesh_decl | adaptor_decl ;
 timeout_annotation = "@", "timeout", "(", TEMPORAL_LITERAL, ")" ;
 test_context = "test", "{", [ NL ],
                [ test_item, { NL, test_item }, [ NL ] ], "}" ;
@@ -39,11 +39,12 @@ error_category = ? a source category of the diagnostic catalog ? ;
 ```
 
 `run_target` is in [program execution](program-execution.md),
-`operator_configuration` in [expressions](expressions-and-bindings.md), and
+`operator_configuration` in [expressions](expressions-and-bindings.md),
+`mesh_decl` in [meshes](meshes.md), and
 `bind_statement` and `adaptor_decl` in
 [services and adaptors](services-and-adaptors.md). The
-target is a call of a function (TST-5), and the configuration, where one
-is written, the run's (RUN-6).
+target is a call of a function, a dispatch, a mesh or a service (TST-5),
+and the configuration, where one is written, the run's (RUN-6).
 `expect_error` gives the characters of one line comment, not a token sequence.
 
 ## Test scope and assertions
@@ -51,8 +52,11 @@ is written, the run's (RUN-6).
 - **TST-1.** A named test sees module-private declarations. It may begin
   with declarations of its own, before its statements: a function, `fn`
   or `const fn`, a constant, a struct, an enum, an operator, a
+  dispatch (GEN-39), a mesh (MESH-1), a
   candidate of an operator, `impl fn` or `impl const fn`, of its own
-  operator or of one the test sees, and an adaptor, which the test
+  operator or of one the test sees, one of a dispatch or of a mesh in the
+  same way, and
+  an adaptor, which the test
   binds as a stub (SVC-10, SVC-28) and which is never a native one.
   They are private to that test:
   nothing outside it names them, another test may declare one of the same
@@ -60,17 +64,18 @@ is written, the run's (RUN-6).
   part of the identity of a type or an operator it declares,
   `(module, test, name)`, so the same name in two tests is two
   declarations with nothing in common (GEN-4, UNIT-4). A candidate a test
-  declares is a candidate of its operator for every test of its module,
-  selected by the ordinary rules (GEN-5), in a call a test writes and in
+  declares is a candidate of its operator, its dispatch or its mesh, for every test of
+  its module,
+  selected by the ordinary rules (GEN-5, GEN-39c), in a call a test writes and in
   a call inside a function or an operator a test calls; the module as
   released, an application's run, and another module do not have it.
   None is exported or native, and a test imports nothing. A test declares
   no error code: the `errors` block is its module's (ERR-16). Unnamed contexts
   contribute private fn/const-fn helpers, unexported struct/enum types, and
   named tests to one module-wide test scope across all parts, independent of
-  order. They create no helper namespace. Nested contexts, imports, operator
-  and native declarations, instantiations, exports, and operator
-  implementations are not admitted here.
+  order. They create no helper namespace. Nested contexts, imports, operator,
+  dispatch, mesh and native declarations, instantiations, exports, and
+  implementations, `impl fn` and `impl const fn`, are not admitted here.
 - **TST-2.** Production cannot refer to test-only declarations. Artifacts omit
   their types, helpers, tests, and test-only lifts. A test-only helper or
   type takes no name of a production declaration or import (UNIT-12).
@@ -183,9 +188,12 @@ declares a candidate of `==` with an option `scale`.
 
 - **TST-5.** Eval takes a call of a module function, or of a helper
   function of the test it stands in (TST-1), written as any call is:
-  `eval target(value: [7, _, 9])`. The call binds its arguments by the
-  function's public positional/named rules, and its generic arguments as
-  any call does. Temporal/value role selection follows FN-4; a
+  `eval target(value: [7, _, 9])`. A dispatch (GEN-39a) and a mesh
+  (MESH-1), the module's or the test's own, and a service (SVC-3a) are
+  targets as a function is, and their declaration gives the traces their
+  types. The call of a mesh is an ask from outside (MESH-3). The call binds
+  its arguments by the function's public positional/named rules, and its
+  generic arguments as any call does. Temporal/value role selection follows FN-4; a
   selected value helper uses ordinary lifting. An operator is no target: a
   function wraps it, and that function's parameters give the traces their
   types. Const parameters receive configuration; temporal
@@ -232,7 +240,11 @@ declares a candidate of `==` with an option `scale`.
   every cell other than `_` requires one, a cell that is a delta naming no
   change included. A cell written as a `delta<T>` is compared with the
   delta its tuple holds, and one written as a T with the value the result
-  holds at the end of that cycle.
+  holds at the end of that cycle. A type that has a plain abstract struct
+  in it (TIME-9a, condition 3), `Shape` or `list<Shape>`, has no such
+  value: a cell expected of one is a `delta<T>`, a `null` where T takes
+  it, or `_`, and any other written as a T rejects (`type.mismatch`). In an
+  input, a cell `Round(...)` of a `Shape` publishes the fields of `Shape`.
 - **TST-7.** A timed trace is an ordered list of (time, value) pairs, written
   `[0s: 7, 2s: 9]` using EXPR-9. A one-entry trace still has one pair. A
   dense trace uses one cell per smallest step (TST-6), as in `[7, _, 9]`.
@@ -286,9 +298,10 @@ declares a candidate of `==` with an option `scale`.
   ordinary data.
 - **TST-17.** An integration test, `integration_test name { ... }`, is a
   named test that may run in real time: beside `eval` it writes
-  `run call` (RUN-3), whose value is the run's output as an eval's
-  is. It is for what a simulation cannot reach: the host clock, native
-  adaptors, and outside events. Every other adaptor runs under `eval`,
+  `run call` (RUN-3), of a target that an `eval` takes (TST-5), whose
+  value is the run's output as an eval's is. It is for what a simulation
+  cannot reach: the host clock, native adaptors, and outside events. Every
+  other adaptor runs under `eval`,
   a channel served by an HGL adaptor included (SVC-28). `run` in a test
   that is no integration test rejects
   (`run.position`). An integration test may inject `run_config`, before
@@ -417,7 +430,8 @@ outside the test sees. Conformance source is planned, not supplied by
 this example.
 
 Deliberate source rejections: `eval add_(lhs: [7], rhs: [9])`, whose
-call is of an operator and of no function (`eval.target`); `eval 7` and
+call is of an operator (`eval.target`, TST-5), and so with `run` in an
+integration test (TST-17); `eval 7` and
 `eval pass_through_i64`, where no call follows the word
 (`syntax.expected_token`); `let seen = eval sink(value: [7])` with
 an outputless `sink` (`eval.no_result`); `[0s: 7, 2s: _]` and a `_` outside
@@ -678,6 +692,57 @@ the dictionary valid, and is recorded. The second is no tick (TIME-7), and
 is not. The dense dictionary trace has a cell at 1us and at 2us, though no
 cycle need run then (TST-6). Conformance source is planned, not supplied by
 this example.
+
+Accepted illustration, complete module, an eval of a dispatch, of a mesh
+and of a service (TST-5). Conformance planned:
+
+```hgl
+module examples.eval_targets
+
+abstract struct Instrument { id: str }
+
+struct Share : Instrument {}
+
+struct Option : Instrument { strike: f64 }
+
+dispatch worth(what: atomic<Instrument>, spot: f64) -> f64 { return spot }
+
+impl fn worth(what: atomic<Option>, spot: f64) -> f64 => spot - what.strike
+
+const fn plus(n: i64, rest: result<i64, error>) -> result<i64, error> => ok(n + rest)
+
+mesh sum_to(n: i64) -> result<i64, error> {
+    return if n < 1 { ok(0) } else { plus(n, sum_to(n - 1)) }
+}
+
+subscribe spot_of(id: str) -> f64
+
+test a_dispatch {
+    assert eval worth(
+        what: [Share(id: "a"), Option(id: "b", strike: 2.0)], spot: [5.0]
+    ) == [5.0, 3.0]
+}
+
+test a_mesh {
+    assert eval sum_to(n: [3]) == [_, ok(6)]
+}
+
+test a_service {
+    adaptor fixed serves spot_of { spot_of = {"a": 5.0} }
+    bind fixed
+    assert eval spot_of(id: ["a"]) == [5.0]
+}
+
+test a_dispatch_of_its_own {
+    dispatch label(what: atomic<Instrument>) -> str { return what.id }
+    impl fn label(what: atomic<Option>) -> str => "option"
+    assert eval label(what: [Option(id: "b", strike: 2.0), Share(id: "a")]) == ["option", "a"]
+}
+```
+
+No function wraps `worth`, `sum_to`, `spot_of` or `label`. The key 3
+reaches the mesh one cycle after the eval asks for it (MESH-3), and the
+members of 3, 2, 1 and 0 then start in one cycle.
 
 Deliberate rejection, complete module, value code in a test (TST-3):
 

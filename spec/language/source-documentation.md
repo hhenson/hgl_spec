@@ -6,8 +6,8 @@ This is source-language documentation, distinct from specification authoring.
 ## Rules
 
 - **SDOC-1.** `/** ... */` immediately before a module, an application
-  (UNIT-14), function/native function, operator, constant, struct, field,
-  enum, enum member, native type, a
+  (UNIT-14), function/native function, operator, dispatch (GEN-39a), mesh
+  (MESH-1), constant, struct, field, enum, enum member, native type, a
   native type's property, a code in a module's `errors` block (ERR-16), an
   interface, an adaptor, a native adaptor (SVC-2, SVC-10, SVC-30), or
   test documents that declaration. Only whitespace may intervene. Ordinary comments remain
@@ -24,7 +24,9 @@ This is source-language documentation, distinct from specification authoring.
   keys must name real parameters, generics, requirements, or properties. A
   `Requires:` key is the requirement's text as written, and a `Properties:`
   key is the declared name of a property the operator's clauses record
-  (GEN-9). A struct field is documented by its own comment only (SDOC-1).
+  (GEN-9). The `Args:` of a dispatch name its selector, its other
+  parameters and its options, and those of a mesh its key and its options.
+  A struct field is documented by its own comment only (SDOC-1).
   Missing descriptions are permitted. Documentation declares no new type,
   capability, property, constraint, or runtime behavior.
 - **SDOC-4.** The public declaration owns public behavior. Selected implementations
@@ -148,6 +150,54 @@ test of the module with two assertions, known as the first example of
 `doubled` (SDOC-9); its fence is of tildes, which Markdown admits as it
 does backticks. Deliberate rejection: `Args:` names a parameter absent
 from that declaration. Conformance planned.
+
+Accepted illustration, complete module, a dispatch and a mesh (SDOC-1).
+Conformance planned:
+
+```hgl
+module examples.documented_choice
+
+export abstract struct Instrument { id: str }
+
+export struct Share : Instrument {}
+
+export struct Option : Instrument { strike: f64 }
+
+/**
+What an instrument is worth.
+
+Args:
+    what: The instrument. Its struct chooses the rule.
+    spot: The price of the share.
+
+Examples:
+    ~~~hgl
+    assert eval worth(what: [Share(id: "a")], spot: [5.0]) == [5.0]
+    ~~~
+*/
+export dispatch worth(what: atomic<Instrument>, spot: f64) -> f64 { return spot }
+
+/** An option is worth what the share costs above the strike. */
+impl fn worth(what: atomic<Option>, spot: f64) -> f64 => spot - what.strike
+
+const fn plus(n: i64, rest: result<i64, error>) -> result<i64, error> => ok(n + rest)
+
+/**
+The sum of the whole numbers from 1 to a last one.
+
+Args:
+    n: The last number. Below 1 the sum is 0.
+*/
+export mesh sum_to(n: i64) -> result<i64, error> {
+    return if n < 1 { ok(0) } else { plus(n, sum_to(n - 1)) }
+}
+```
+
+The module's interface has `worth` and `sum_to`, each with its comment
+(SDOC-10). The comment before the `impl fn` documents that candidate, and
+takes nothing from that of `worth` (SDOC-4). A key `who` in the `Args:` of
+`worth` or of `sum_to` rejects (SDOC-3), as neither has a parameter of that
+name.
 
 Accepted illustration, complete application:
 

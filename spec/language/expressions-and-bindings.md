@@ -4,7 +4,8 @@ Status: agreed expression/binding baseline. EXPR-16, a range, and EXPR-17,
 a list made by a loop, are agreed. EXPR-18, a compound assignment, is
 agreed. EXPR-19, a symbol as the call of its identity, and EXPR-20, the
 Boolean forms and their chains, are agreed. EXPR-21, `x in c`, is agreed.
-EXPR-34, `x is S`, is agreed. EXPR-35, a slice, `x[a:b:c]`, is agreed.
+EXPR-34, `x is S` and `x as S`, is agreed. EXPR-35, a slice, `x[a:b:c]`,
+is agreed.
 EXPR-33, a set and a dictionary written with connections as the calls of
 `make_set_` and `make_dict_`, is agreed.
 EXPR-22, the code of a set's duplicate member, is proposed. EXPR-23,
@@ -29,7 +30,7 @@ equality_expr = comparison_expr,
 comparison_expr = additive_expr,
                   { ( "<" | "<=" | ">" | ">=" | "<=>" | "in" ),
                     [ operator_configuration ], additive_expr
-                  | "is", type } ;
+                  | ( "is" | "as" ), type } ;
 additive_expr = multiplicative_expr,
                 { ( "+" | "-" ), [ operator_configuration ], multiplicative_expr } ;
 multiplicative_expr = unary_expr,
@@ -198,7 +199,9 @@ argument for a parameter that takes a function (SVC-3a).
   field's default: `const fn deep() -> i64 => wrap([wrap([wrap([1])])])`,
   nested far enough, at `deep`.
 - **EXPR-6.** In value/runtime contexts, Boolean connectives short-circuit left
-  to right, a link and a chain alike (EXPR-20). The operands of `&&`, `||`, and `!` are bools.
+  to right, a link and a chain alike. A link that carries a configuration
+  does not: it evaluates both its operands (EXPR-20). The operands of
+  `&&`, `||`, and `!` are bools.
   A valid or tag guard must precede the protected payload read; a nullable
   one is read as ERR-12 says.
   Composition forms describe dependencies and select core identities; they do
@@ -220,8 +223,20 @@ argument for a parameter that takes a function (SVC-3a).
   `ref quote: atomic<Quote>`, reads its payload and rejects (FN-16).
   Brackets read, by an `i64` index, an element of each type whose
   elements stand in an order: a list, a tuple, a `str`, a `bytes` and a
-  window. Of a dictionary they read the value it has for a key. With a
-  `:` in them they take a slice (EXPR-35). An
+  window. Of a dictionary they read the value it has for a key. Of an
+  `atomic` collection or tuple too, an entry or a position has the type
+  that it holds: of an `atomic<dict<str, Leg>>` it is a `Leg`. A field
+  differs. Read in composition, a field of an `atomic` struct is an
+  `atomic` of the type it declares: `what.lead`, declared `lead: Leg`, is
+  an `atomic<Leg>`, and a field of an `f64` is an `f64` (TYPE-9). A field
+  whose declared type is no ordinary value type (TYPE-12), since an
+  `atomic` stands in it, already has that type: `what.legs`, declared
+  `legs: dict<str, atomic<Leg>>`, is that dictionary, whose entries are
+  children. Where such a field is optional and is null in the value, the
+  read holds that null, as a connection of a `V?` does (TYPE-9): of
+  `spare: atomic<Leg>?`, `what.spare == null` is then true, and of a
+  `dict<str, atomic<Leg>>?` no child is valid. With a `:` in them, brackets
+  take a slice (EXPR-35). An
   element of a `str` is a `str` of one character, a Unicode scalar
   value, and one of a `bytes` is its octet, an `i64` from 0 to 255. A
   window's elements are those of its list, oldest first (TYPE-11).
@@ -324,7 +339,8 @@ argument for a parameter that takes a function (SVC-3a).
   have: `[1, 2.5]` is a `list<f64>`, its integer literal an `f64` (EXPR-5),
   and `[1, null]` a `list<i64?>`. Entries of two types reject, and so do
   entries that give no type: `[]`, `[null]`. Of pairs that make a
-  dictionary, two whose keys are the same constant (UNIT-13) reject:
+  dictionary, two whose keys are the same constant (UNIT-13), or constants
+  of one key (TYPE-25), reject:
   `["a": 1, "a": 2]` (`dict.duplicate_key`). Where the compiler does not
   see that two keys are one, the value written last for a key is the one
   held: `[k: 1, "a": 2]`, for a parameter `k` that is `"a"`, holds 2 under
@@ -352,10 +368,11 @@ argument for a parameter that takes a function (SVC-3a).
   value helper's call is (FN-6): its connections are the node's inputs,
   its ordinary entries configuration. Each evaluation, admitted as FN-11
   says, writes the set of the entries' values whole. Two entries of one
-  value are one member. The set is published as its change from what the
-  node holds (TIME-7): an evaluation whose entries make the set already
-  held is no tick. A dictionary written out with a key that is a
-  connection, `{name: bid}`, or brackets where a dictionary is expected,
+  value, or of one key (TYPE-25), are one member. The set is published as
+  its change from what the node holds (TIME-7): an evaluation whose entries
+  make the set already held is no tick. A dictionary written out with a key
+  that is a connection, `{name: bid}`, or brackets where a dictionary is
+  expected,
   is the call of core's `make_dict_` (EXPR-33), lifted the same way, and writes the
   dictionary whole when a key or a value ticks. A dictionary written out
   whose keys are all ordinary values, with a value that is a connection,
@@ -382,7 +399,9 @@ argument for a parameter that takes a function (SVC-3a).
   and ordinary argument checks. An entry finds what it names as a named
   argument does (GEN-8): the candidate's generic value parameter of that
   name, or else its parameter of that name. Configuration changes neither
-  precedence nor associativity and creates no ambient policy. A named-entry
+  precedence nor associativity and creates no ambient policy. A link of `&&`
+  or `||` that has one joins no chain, though, and evaluates both its
+  operands (EXPR-20). A named-entry
   brace in this position is configuration. Parentheses put a keyed literal
   in the right operand, as in `p == ({x: 3})` when the operand type is known.
   `{}` there is
@@ -424,8 +443,9 @@ argument for a parameter that takes a function (SVC-3a).
   requested type, the call rejects (GEN-5, ERR-15).
 - **EXPR-13.** Evaluate a configured binary expression in written order:
   left operand, configuration entries in their written order, then right
-  operand, each once. Unary configuration precedes its operand. Preserve
-  EXPR-6's short-circuiting and reject unsupported configuration under EXPR-10.
+  operand, each once. That holds of `&&` and `||` too, which skip no
+  operand where they carry a configuration (EXPR-20). Unary configuration
+  precedes its operand. Reject unsupported configuration under EXPR-10.
   An escaping error prevents later evaluation steps; an ordinary Err value
   follows its result contract. Lowering must preserve this order. A named call
   instead follows EXPR-2's written argument order, the entries of its
@@ -668,8 +688,8 @@ argument for a parameter that takes a function (SVC-3a).
 
   The core [numeric contract](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md)
   owns default and configured numeric behavior, including full
-  comparison. Harness comparison, null presence checks, `x is S`
-  (EXPR-34), and constraint predicates have their own language rules;
+  comparison. Harness comparison, null presence checks, `x is S` and
+  `x as S` (EXPR-34), and constraint predicates have their own language rules;
   token shape alone does not make them extensible candidate calls.
 - **EXPR-20.** Boolean forms `&&`, `||`, and `!` bind `and_`, `or_`, and
   `not_` respectively (EXPR-19). A chain of three or more operands joined by `&&` alone,
@@ -678,11 +698,106 @@ argument for a parameter that takes a function (SVC-3a).
   joined by `||` alone is one call of `any_`. This is the one exception
   to EXPR-1's left association. The candidate selected for the operands'
   types (GEN-5) takes the chain whole. `(ready && open) && live` is no
-  chain: it is `and_` twice. Written as a symbol, a link or a chain
-  short-circuits where EXPR-6 says, unlike a call by name, which
-  evaluates every argument (EXPR-2): `and_(a, b)` evaluates both. The core
+  chain: it is `and_` twice. A link that carries a configuration (EXPR-10)
+  is a call of its own and joins no chain: `a &&{x: true} b && c` is
+  `and_{x: true}(a, b)`, and then `and_` of that and `c`. Its left operand
+  is all that `&&` joins before it, and with what follows it is one
+  operand. So links without a configuration still make a chain beside it,
+  where they join three or more: `a && b && c &&{x: true} d` is
+  `and_{x: true}` of `all_(a, b, c)` and `d`, and
+  `a &&{x: true} b && c && d` is `all_` of `and_{x: true}(a, b)`, `c` and
+  `d`. The same holds of `||` with `any_`. Written as a symbol without a
+  configuration, a link or a chain short-circuits where EXPR-6 says,
+  unlike a call by name, which evaluates every argument (EXPR-2):
+  `and_(a, b)` evaluates both. A link that carries a configuration
+  evaluates both too, in value code as in a graph, in the order of
+  EXPR-13: only the candidate says what its options make of the left
+  operand. So such a link guards nothing, and neither does a call by
+  name. What its left operand tests is not proved in its right one, and
+  what either tests is proved neither where the link is true nor where it
+  is false (ERR-3, ERR-12, EXPR-34, TIME-4). A guard is written with a
+  plain `&&` or `||`, or with an `if`. The core
   [scalar operator contract](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md)
   owns the default candidates of the five identities.
+
+  Accepted illustration, complete module, with a candidate of its own that
+  takes an option. Conformance planned:
+
+  ```hgl
+  module examples.configured_links
+
+  impl const fn and_{flip: bool}(lhs: bool, rhs: bool) -> bool {
+      if flip { return !(lhs && rhs) }
+      return lhs && rhs
+  }
+
+  fn first(a: bool, b: bool, c: bool) -> bool => a &&{flip: true} b && c
+
+  fn last(a: bool, b: bool, c: bool) -> bool => a && b &&{flip: true} c
+
+  fn both(a: bool, b: bool, c: bool) -> bool => a &&{flip: true} b &&{flip: true} c
+
+  test configured_links {
+      assert eval first(a: [true], b: [true, false, true], c: [true, _, false])
+          == [false, true, false]
+      assert eval last(a: [true, _, false], b: [true], c: [false, true])
+          == [true, false, true]
+      assert eval both(a: [true], b: [true, false, true], c: [true, _, false])
+          == [true, false, true]
+  }
+  ```
+
+  In `both` the second link flips the `&&` of what the first one gives and
+  `c`: with three times `true` the first gives `false`, and so the second
+  gives `true`. The third value of each trace shows the grouping from the
+  left. Grouped from the right, `a &&{flip: true} (b && c)` and its like,
+  each would be the other `bool`.
+
+  Accepted illustration and deliberate rejections, complete module, such a
+  link in value code. Conformance planned:
+
+  ```hgl
+  module examples.configured_values
+
+  impl const fn and_{flip: bool}(lhs: bool, rhs: bool) -> bool {
+      if flip { return !(lhs && rhs) }
+      return lhs && rhs
+  }
+
+  const fn linked(a: bool, d: i64) -> bool => a &&{flip: true} (10 // d > 1)
+
+  const fn guarded(a: bool, d: i64) -> bool => d != 0 && (a &&{flip: true} (10 // d > 1))
+
+  const fn above(r: result<i64, error>) -> bool => is_ok(r) && r.value > 1
+
+  const fn unproved(r: result<i64, error>) -> bool {
+      # expect-error(type, "result.required_variant")
+      return is_ok(r) &&{flip: true} r.value > 1
+  }
+
+  const fn unproved_after(r: result<i64, error>, wanted: bool) -> i64 {
+      if is_ok(r) &&{flip: false} wanted {
+          # expect-error(type, "result.required_variant")
+          return r.value
+      }
+      return 0
+  }
+
+  test configured_values {
+      assert linked(true, 5) == false
+      assert linked(false, 5)
+      assert raises("numeric.division_by_zero") { linked(false, 0) }
+      assert guarded(true, 0) == false
+      assert guarded(false, 5)
+      assert above(ok(2))
+  }
+  ```
+
+  `linked(false, 5)` is true, where a plain `&&` would give false without
+  reading its right operand. So `linked(false, 0)` divides, and fails. In
+  `guarded` the plain `&&` skips the whole link where `d` is 0. In
+  `unproved` the right operand is read whatever `is_ok(r)` gives, and in
+  `unproved_after` the checker follows no option's value, `false` here.
 - **EXPR-21.** `x in c` is whether `c` holds `x`, a `bool`. It is the
   call `in_(x, c)` of a core identity, as a symbol is the call of its
   own, and its candidate is selected as any call's is (GEN-5). It stands
@@ -752,7 +867,8 @@ argument for a parameter that takes a function (SVC-3a).
   value of the type S, or of a struct that inherits from it. `T is S`
   asks the same of a type, which is a type parameter, a struct's name
   with its generic arguments, or a pack's member, `Ps[k]` (GEN-17). Each
-  is a `bool`.
+  is a `bool`. The cast `x as S` gives an `S?`: the value of `x` where
+  `x is S` holds, and else `null`.
 
   Accepted illustration and deliberate rejections, complete module:
 
@@ -767,6 +883,8 @@ argument for a parameter that takes a function (SVC-3a).
 
   struct Square : Flat { side: f64 }
 
+  struct Recent : Shape { prices: rolling_window<i64, 2> }
+
   const fn area(shape: Shape) -> f64 {
       if shape is Round { return 3.0 * shape.radius * shape.radius }
       if shape is Square { return shape.side * shape.side }
@@ -778,6 +896,11 @@ argument for a parameter that takes a function (SVC-3a).
   const fn radius(shape: Shape) -> f64 {
       if !(shape is Round) { return 0.0 }
       return shape.radius
+  }
+
+  const fn cast_radius(shape: Shape) -> f64 {
+      let round: Round? = shape as Round
+      return if round == null { 0.0 } else { round.radius }
   }
 
   const fn sides(shape: Shape) -> i64 {
@@ -807,6 +930,16 @@ argument for a parameter that takes a function (SVC-3a).
 
   fn rounds(shape: atomic<Shape>) -> bool => shape is Round
 
+  fn round_or_null(shape: atomic<Shape>) -> atomic<Round?> => shape as Round
+
+  fn cast_radii(shape: atomic<Shape>) -> f64 {
+      when modified(shape) {
+          let round: Round? = shape as Round
+          if round != null { return round.radius }
+          return 0.0
+      }
+  }
+
   fn radii(shape: atomic<Shape>) -> f64 {
       when {
           if shape is Round { return shape.radius }
@@ -818,19 +951,26 @@ argument for a parameter that takes a function (SVC-3a).
       return n is Shape
   }
 
+  const fn no_round(square: Square) -> Round? {
+      # expect-error(type, "type.mismatch")
+      return square as Round
+  }
+
+  fn no_recent(shape: atomic<Shape>) -> bool {
+      # expect-error(type, "type.not_ordinary")
+      return (shape as Recent) == null
+  }
+
   const fn unproved(shape: Shape) -> f64 {
       if shape is Flat { return 0.0 }
       # expect-error(name, "member.unknown")
       return shape.radius
   }
 
-  fn entry_radius(shapes: list<Shape, 2>) -> f64 {
+  fn round_first(shapes: list<Shape, 2>) -> bool {
       when all_valid(shapes[0]) {
-          let entry = shapes[0]
-          if entry is Round {
-              # expect-error(name, "member.unknown")
-              return entry.radius
-          }
+          # expect-error(type, "type.mismatch")
+          return shapes[0] is Round
       }
   }
 
@@ -843,6 +983,8 @@ argument for a parameter that takes a function (SVC-3a).
       assert large(round)
       assert !large(null)
       assert radius(square) == 0.0
+      assert cast_radius(round) == 2.0
+      assert cast_radius(square) == 0.0
       assert sides(square) == 5
       assert sides(round) == 0
       assert only<Round>(round) != null
@@ -852,6 +994,8 @@ argument for a parameter that takes a function (SVC-3a).
       assert shown(round) == "a"
       assert shown(7) == ""
       assert eval rounds(shape: [round, square]) == [true, false]
+      assert eval round_or_null(shape: [round, square]) == [round, null]
+      assert eval cast_radii(shape: [round, square]) == [2.0, 0.0]
       assert eval radii(shape: [square, round]) == [_, 2.0]
   }
   ```
@@ -867,11 +1011,13 @@ argument for a parameter that takes a function (SVC-3a).
   in the instance (condition 6). With `requires T is Round` on `title`,
   `shown` is still accepted, and `shown(square)` rejects at that call
   (`requires.unmet`). `rounds`, a graph, gives a connection of `bool`;
-  `radii`, a node, reads the radius of each round. No `i64` is a
-  `Shape`, so `counted` rejects. In `unproved` a `Shape` that is no `Flat`
-  may still be no `Round`. In `entry_radius` the `let` holds a child of
-  an input, so the test proves no `Round` (condition 5); with
-  `let entry: Shape = shapes[0]` it does.
+  `radii`, a node, reads the radius of each round, and `cast_radii` casts
+  the value that its input holds. No `i64` is a `Shape`, so `counted`
+  rejects, and no `Square` a `Round`, so `no_round` does. A `Recent` has a
+  window, so there is no `Recent?` for `no_recent` to give (condition 9).
+  In `unproved` a `Shape` that is no `Flat` may still be no `Round`.
+  In `round_first` a node has a plain `Shape`, which is no `Round` there
+  (TIME-9a).
 
   1. **Of a value.** The test holds where `x` holds a value and the type
      of that value is S or inherits from S, as GEN-3e has it of types. A
@@ -907,28 +1053,51 @@ argument for a parameter that takes a function (SVC-3a).
      Whatever S is, a test that holds proves a nullable binding not
      null, where a null test proves that (ERR-12), and that proof is
      followed on its own.
-  5. It proves no struct of these.
-
-     - A binding whose type is a type parameter. Under
-       `requires T is Shape`, `let shape: Shape = x` gives one whose
-       test does
-     - An endpoint of a type with children (TIME-9): an input, `out`, a
-       child of either, or a `let` that holds one (ERR-14). Its children
-       are those its declared type gives it. `let held: Shape = shape`
-       reads it whole
-     - A connection in composition, where the test is an ordinary lifted
-       call (FN-6) and gives a connection of `bool`
-
+  5. It proves no struct of a binding whose type is a type parameter.
+     Under `requires T is Shape`, `let shape: Shape = x` gives one whose
+     test does.
   6. **Of a type.** Where the left side names a type, the test is
      GEN-3e's `T is S`, and a compile-time `bool`. An `if` on it
      composes the branch it selects, and that branch alone is checked,
      for the type the instance has (CTRL-16), what it calls included
      (GEN-7j). What follows the `if` is checked for every type.
-  7. **The form.** It stands at the tier of a comparison (EXPR-1). S is a
-     type written with its generic arguments, `x is Base<i64>`, and may
-     name a generic parameter. The test is the language's own: it names
-     no identity, takes no option, and a program adds no candidate for
-     it. It has no negated form: `!(x is S)`.
+  7. **The form.** The test and the cast stand at the tier of a comparison
+     (EXPR-1). S is a type written with its generic arguments,
+     `x is Base<i64>`, and may name a generic parameter. Both are the
+     language's own: they name no identity, take no option, and a program
+     adds no candidate for them. The test has no negated form:
+     `!(x is S)`.
+  8. **In a graph** a connection whose type is a struct, with no `atomic`
+     and no `?`, has its struct where the graph is built (TIME-9a).
+     Its test is an ordinary `bool`, so an `if` on it composes one branch
+     (CTRL-1), and proves as condition 4 has it. The test of
+     any other connection is a lifted call (FN-6): it gives a connection
+     of `bool` and proves nothing.
+  9. **The cast** of a value or a connection is admitted, and rejects,
+     where its test is and does. A type is not cast. S is an ordinary
+     value type: any other, as a struct with a window in a field (TYPE-12),
+     leaves no `S?` to give (TYPE-14) and rejects (`type.not_ordinary`), in
+     an instance too (GEN-1a). The test takes such an S, and in a graph
+     proves a `Recent` of a plain `shape`.
+
+     | `x` | `x as S` |
+     | --- | --- |
+     | A value: in a value function or a hook, or an ordinary one in a graph | An `S?` |
+     | A connection whose struct the graph has (condition 8) | A connection of `S?`: `x` itself where its struct is an S, and else one that holds a null |
+     | Any other connection | A connection of `atomic<S?>`: at each tick the value where it is an S, and else null |
+
+     A connection of `S?` rejects where one of S is expected, a cast as any
+     other (ERR-12). A null test of a cast in the second row, by itself,
+     `(x as S) == null`, or of a `let` that holds it, asks the
+     struct alone. It is an ordinary `bool`, as the test in condition 8 is,
+     and the `let` is a connection of S where it proves one. A `var` that
+     holds the cast is tested as any connection of `S?`.
+
+     The third row's `atomic` stays whatever type is expected (EXPR-5). With
+     `held: atomic<Shape>` in a graph, `let round: Round? = held as Round`
+     rejects (`type.mismatch`): its type is written `atomic<Round?>`, or
+     not at all. In a node's `when` the same line is accepted, as in
+     `cast_radii`: there `held` is read for its value, the first row.
 
   Conformance planned.
 - **EXPR-35.** `x[a:b:c]` is a slice of `x`: the elements from position
@@ -1061,7 +1230,8 @@ argument for a parameter that takes a function (SVC-3a).
   `xs[a: :b]` and `xs[(a)::b]` are always the slice, and `xs[(a::b)]`
   always the name.
 - **EXPR-22.** Proposed: two entries that make a set and are the same
-  constant reject with the code `set.duplicate_member` (EXPR-9).
+  constant, or constants of one key (TYPE-25), reject with the code
+  `set.duplicate_member` (EXPR-9).
 - **EXPR-23.** Proposed: of a compound assignment whose place has `out`
   as its root (EXPR-18), a place that is no endpoint of its own, a field
   of an `atomic<S>` output, rejects.
@@ -1279,6 +1449,67 @@ tuple of two, -1 is position 1 and -2 position 0, read and assigned, and
 call that gives it none has no such entry. An empty text has no last
 character, and `"abc"[3]` fails though both are written out: the length
 of a `str` is no part of its type.
+
+Accepted illustration and deliberate rejections of a field read from an
+`atomic` struct (EXPR-7), complete module. Conformance planned:
+
+```hgl
+module examples.atomic_fields
+
+struct Leg { id: str }
+
+struct Held {
+    lead: Leg
+    legs: dict<str, atomic<Leg>> = []
+    row: list<atomic<Leg>> = []
+    book: atomic<dict<str, Leg>> = []
+    spare: atomic<Leg>? = null
+}
+
+fn whole(leg: atomic<Leg>) -> str => leg.id
+
+fn by_field(leg: Leg) -> str => leg.id
+
+fn lead(what: atomic<Held>) -> str => whole(what.lead)
+
+fn names(what: atomic<Held>) -> dict<str, str> =>
+    map(fn(leg: atomic<Leg>) => whole(leg), what.legs)
+
+fn second(what: atomic<Held>) -> str => whole(what.row[1])
+
+fn unspared(what: atomic<Held>) -> bool => what.spare == null
+
+fn lead_by_field(what: atomic<Held>) -> str {
+    # expect-error(type, "type.mismatch")
+    return by_field(what.lead)
+}
+
+fn entry(what: atomic<Held>) -> str {
+    # expect-error(type, "type.mismatch")
+    return whole(what.book["x"])
+}
+
+test atomic_fields {
+    let a = Leg(id: "a")
+    let b = Leg(id: "b")
+    let one = Held(lead: a, legs: {"x": a, "y": b})
+    let two = Held(lead: b, legs: {"x": a}, row: [a, b], spare: a)
+    assert eval lead(what: [one, one, two]) == ["a", "a", "b"]
+    assert eval names(what: [one, one, two]) == [
+        {"x": "a", "y": "b"}, {"x": "a", "y": "b"},
+        delta<dict<str, str>>(updated: {"x": "a"}, removed: ["y"])
+    ]
+    assert eval second(what: [one, one, two]) == [_, _, "b"]
+    assert eval unspared(what: [one, two]) == [true, false]
+}
+```
+
+`what.lead` is an `atomic<Leg>`, which `by_field` does not take, and an
+entry of `what.book` is a `Leg`, which `whole` does not take. `what.legs`
+is published whole each time `what` ticks, so each entry ticks again and
+the one it leaves out is removed (TIME-7). `what.row` has no position 1 at
+first. That is no failure: the read is not valid until the list has it
+(GEN-21a, condition 5).
 
 Accepted syntax fragments, with suitable ordinary expressions `a`, `b`, `c`,
 and `d`; use-site admission is checked separately:

@@ -120,8 +120,9 @@ chapter.
   after the one it is published in, a `rolling_window` in it as core's
   CSVC-5 says: for its rank a node does not depend
   on what reaches it through one. No source text writes a feedback
-  (EXPR-4). The run inserts one where a service's timing requires it and
-  nowhere else (SVC-23, SVC-24), and core schedules the cycle that
+  (EXPR-4). The run inserts one where the timing of a service or of a mesh
+  requires it and nowhere else (SVC-23, SVC-24, MESH-3), and core schedules
+  the cycle that
   delivers its value (core's CSVC-5). Input activity controls notification; required validity
   controls admission. Mutation of output and mutation of configuration are
   different effects.
@@ -131,7 +132,8 @@ chapter.
 
   1. *What is a child graph.* A branch of a temporal `if` or a case of a
      temporal `switch` (CTRL-2), and what follows one that returns
-     (CTRL-5); a member of core's `map` and a step of its `reduce`; and
+     (CTRL-5); a member of core's `map` and a step of its `reduce`; a
+     member of a mesh (MESH-2); and
      what a `capture` holds (ERR-7). A graph called in place is none: its
      nodes are nodes of the graph that calls it. So are those of a `map`
      over a list of a fixed size, which is one call for each position
@@ -149,7 +151,8 @@ chapter.
   4. *What depends on its host.* All that reads a result of a child graph,
      or what one sends or publishes (SVC-39).
   5. Between the members of one `map` no order is promised, and they may
-     run at the same time (core's MAP-12).
+     run at the same time (core's MAP-12). MESH-5 says it of the members of a
+     mesh, of which one may read another.
 - **TIME-3.** Function-level `when` conditions are checked in source order,
   after the node's `expect` lines that read an input (FN-20).
   The first satisfied condition runs its body first. If that body completes
@@ -216,6 +219,8 @@ chapter.
   requires `out` and `a`, and no other input. A selector sets subscription or admission
   when it stands alone in the header or appears as a top-level conjunct.
   Selectors under negation or disjunction leave the default in place.
+  An operand of an `&&` that carries a configuration is no conjunct
+  (EXPR-20), so a selector there leaves it in place too.
   A `when` nested in another block is rejected.
 - **TIME-4.** Aggregate subscriptions cover every handler. Node-wide validity
   includes only requirements common to executable handlers; other guards stay
@@ -320,8 +325,7 @@ chapter.
   delta as removed: a set that held 2, losing 2, given 2 and losing it
   again publishes `removed: [2]`. An
   evaluation whose writes so leave nothing to publish and change no
-  validity and no struct (TIME-9a) publishes nothing, is no tick, and
-  wakes no reader. Validity
+  validity publishes nothing, is no tick, and wakes no reader. Validity
   is part of what the result holds: a set that was not valid, given a
   member and then losing it, ends valid and empty, and ticks once. No
   write follows an `invalidate` in one evaluation.
@@ -400,20 +404,16 @@ chapter.
   or an assignment with `=` to `out` or to a place in it passes an
   input on where three things hold. Its expression names a temporal input of the
   node that is not marked `ref`, or a child of one, `quote`, `rows[0]`
-  or `quote.inner`, by its name or by a `let` that holds the endpoint (ERR-14). The type of what
+  or `quote.inner`, by its name, by a `let` that holds the endpoint
+  (ERR-14), or by the name that a `for` binds to a child (TIME-9a,
+  condition 3). The type of what
   it names has children, membership or arrivals: a struct, a tuple, a
   list, a dictionary, a set or the nullable of one (TYPE-9), or a
   window (TYPE-11). And the place written has that type, or the
   nullable of it: `out.quote = q` passes a `Quote` on to a field
   `quote: Quote?`, which publishes the delta a `Quote` does (TYPE-9,
   TYPE-16g). It publishes
-  what `delta_value` of that endpoint gives in the cycle (TYPE-16), and,
-  for an abstract struct at any depth of its type, the change of each
-  field that this delta has no place for too (TIME-9a). Where the
-  endpoint counts as modified by a sample (CTRL-2, CTRL-13, TIME-10),
-  that includes each such field that is valid, with its sample delta
-  (CTRL-2, CTRL-13), and the removal of any that the endpoint held
-  before and holds no more. It
+  what `delta_value` of that endpoint gives in the cycle (TYPE-16). It
   converts nothing: no value is read, so it requires the admission that
   `delta_value` requires and no `all_valid` (TIME-1, TIME-4). Where the
   endpoint has no delta in the cycle it writes nothing and nothing
@@ -479,7 +479,7 @@ chapter.
   a tuple (TYPE-16i) and leaves a child valid ticks. One that leaves no child
   valid invalidates the struct or the tuple and is no tick, as of a
   list. One that has no
-  child, `tuple<>`, a concrete struct with no field or a `list<V, 0>`, is
+  child, `tuple<>`, a struct with no field or a `list<V, 0>`, is
   as an empty collection is: its value given whole, or its delta, makes it valid
   and ticks where it is not valid, and is no tick where it is.
   `delta<tuple<>>` is `tuple<>` (TYPE-16): `()` is the value and its delta
@@ -585,8 +585,7 @@ chapter.
   possible on a partly populated value. It admits no child's read, and
   `all_valid` admits the read of the whole and of every child, but for a
   child read whole as a struct, a tuple or a fixed list, which needs its
-  own `all_valid` (TIME-1). Of an abstract struct, the fields they ask are
-  those of the struct that the endpoint was given (TIME-9a).
+  own `all_valid` (TIME-1).
   A published empty list or dictionary, or one that a delta naming no
   change makes valid (TIME-7), has no element and is valid. So is a
   published struct, tuple or `list<V, N>` that has no child.
@@ -698,19 +697,13 @@ chapter.
   A value function injects no
   capability and has no output or schedule of its own (FN-9).
 
-  TIME-9a. **An endpoint of an abstract struct's type.** An endpoint
-  declared `Shape`, an abstract struct, has a struct: the concrete one it
-  was given. A tick, `valid`, `all_valid` and a whole read are of that
-  struct's fields. The declared type decides only which fields a body can
-  name.
+  TIME-9a. **A connection given as an abstract struct.** A graph passes on
+  the connection that it is given, whatever type it declares for it. A
+  node has the type that it declares. So a `Round` given for a `Shape`
+  stays a `Round` in a graph, and in a node it has the fields of `Shape`
+  alone.
 
-  | Endpoint declared `Shape` | Its struct |
-  | --- | --- |
-  | An input or a child given a connection of `Round`, through a graph that declares it a `Shape` or not | `Round`, from the start |
-  | A node's result, a child of one, what is given either, and what is given an eval's trace | That of the value last published whole, or of the input last passed on (condition 5). None before that, and none while the endpoint is not valid |
-  | One given a `ref` result, or a connection that a branch, an index or a key selects | That of the endpoint it stands for now |
-
-  Accepted illustration, complete module:
+  Accepted illustration and deliberate rejection, complete module:
 
   ```hgl
   module examples.shape_held
@@ -721,176 +714,246 @@ chapter.
 
   struct Square : Shape { side: f64 }
 
-  abstract struct Leg {}
+  abstract struct Mark { name: str }
 
-  struct Low : Leg {}
+  struct Dot : Mark { size: i64 }
 
-  struct High : Leg {}
+  struct Cross : Mark { arms: i64 }
 
-  fn whole(shape: Shape) -> atomic<Shape> {
-      when all_valid(shape) { return shape }
-  }
+  fn by_graph(shape: Shape) -> Shape => shape
 
-  fn states(shape: Shape) -> tuple<bool, bool, bool> {
-      when modified(shape) && valid([]) {
-          return (valid(shape), all_valid(shape), delta_value(shape) == delta<Shape>())
-      }
-  }
-
-  fn passed(shape: Shape) -> Shape {
+  fn by_node(shape: Shape) -> Shape {
       when { return shape }
   }
 
-  fn passed_list(shapes: list<Shape>) -> list<Shape> {
-      when { return shapes }
+  fn complete(shape: Shape) -> bool {
+      when modified(shape) { return all_valid(shape) }
   }
 
-  fn whole_list(shapes: list<Shape>) -> atomic<list<Shape>> {
-      when { return shapes }
+  fn whole(shape: Shape) -> atomic<Shape> {
+      when all_valid(shape) {
+          # expect-error(type, "type.mismatch")
+          return shape
+      }
   }
 
-  fn latest(first: Shape, second: Shape) -> Shape {
-      when modified(first) && valid(first) { return first }
-      when modified(second) && valid(second) { return second }
+  fn count(book: dict<str, Shape>) -> i64 {
+      when { return len(book) }
   }
 
-  fn made(n: i64) -> Shape {
+  fn named(book: dict<str, Shape>, name: str) -> i64 {
       when {
-          if n == 1 { return Round(name: "a", radius: 2.0) }
-          return Square(name: "b", side: 3.0)
+          var found = 0
+          for key, value in book {
+              if value.name == name { found += 1 }
+          }
+          return found
       }
   }
 
-  fn named(name: str) -> Shape {
-      inject out
-      when { out.name = name }
-  }
+  fn held(first: Round, second: Round) -> i64 =>
+      count({"x": first, "y": second})
 
-  fn made_leg(n: i64) -> Leg {
+  fn dots(marks: set<Mark>) -> i64 {
       when {
-          if n == 1 { return Low() }
-          return High()
+          var found = 0
+          for mark in marks {
+              if mark is Dot { found += 1 }
+          }
+          return found
       }
   }
 
-  fn passed_leg(leg: Leg) -> Leg {
-      when { return leg }
+  const fn area(shape: Shape) -> f64 {
+      if shape is Round { return 3.0 * shape.radius * shape.radius }
+      return 0.0
   }
 
-  fn whole_leg(leg: Leg) -> atomic<Leg> {
-      when all_valid(leg) { return leg }
+  fn radius(shape: Shape) -> f64 {
+      let round: Round? = shape as Round
+      if round != null { return round.radius }
+      return 0.0
   }
 
-  fn read(round: Round) -> atomic<Shape> => whole(round)
+  fn seen(round: Round) -> bool => complete(round)
 
-  fn read_passed(round: Round) -> atomic<Shape> => whole(passed(round))
+  fn lifted(round: Round) -> f64 => area(by_graph(round))
 
-  fn round_states(round: Round) -> tuple<bool, bool, bool> => states(round)
+  fn passed(round: Round) -> f64 => radius(by_graph(round))
 
-  fn read_list(round: Round, square: Square) -> atomic<list<Shape>> =>
-      whole_list(passed_list([round, square]))
+  fn other(square: Square) -> f64 => radius(square)
 
-  fn read_latest(round: Round, square: Square) -> atomic<Shape> => whole(latest(round, square))
+  fn lost(round: Round) -> f64 => radius(by_node(round))
 
-  fn read_made(n: i64) -> atomic<Shape> => whole(made(n))
+  fn alike(side: bool, first: Round, second: Round) -> f64 =>
+      radius(if side { first } else { second })
 
-  fn read_leg(n: i64) -> atomic<Leg> => whole_leg(passed_leg(made_leg(n)))
+  fn mixed(side: bool, round: Round, square: Square) -> f64 =>
+      radius(if side { round } else { square })
 
-  fn leg_states(leg: Leg) -> tuple<bool, bool, bool> {
-      when modified(leg) && valid([]) {
-          return (valid(leg), all_valid(leg), delta_value(leg) == delta<Leg>())
-      }
+  fn each(round: Round, square: Square) -> f64 {
+      let shapes: list<Shape, 2> = [round, square]
+      return radius(map(by_graph, shapes)[0])
   }
 
-  fn made_leg_states(n: i64) -> tuple<bool, bool, bool> => leg_states(made_leg(n))
-
-  fn read_late(open: bool, round: Round) -> atomic<Shape> {
-      if open { whole(passed(round)) }
+  fn moved(key: str, round: Round, square: Square) -> f64 {
+      var book: dict<str, Shape> = {"x": round}
+      book[key] = square
+      return radius(book["x"])
   }
 
-  fn read_moved(side: bool, first: Round, second: Round) -> atomic<Shape> =>
-      whole(passed(if side { first } else { second }))
+  fn moved_end(row: list<Shape>, round: Round, square: Square) -> f64 {
+      var xs = row
+      xs[0] = round
+      xs[-1] = square
+      return radius(xs[0])
+  }
 
-  fn name_states(name: str) -> tuple<bool, bool, bool> => states(named(name))
+  fn fixed_end(row: list<Shape, 1>, square: Square) -> f64 {
+      var xs = row
+      xs[-1] = square
+      return radius(xs[0])
+  }
 
   test shape_held {
       let round = Round(name: "a", radius: 2.0)
       let square = Square(name: "b", side: 3.0)
-      assert eval read(round: [delta<Round>(name: "a"), delta<Round>(radius: 2.0)]) == [_, round]
-      assert eval read_passed(round: [delta<Round>(name: "a"), delta<Round>(radius: 2.0)]) == [_, round]
-      assert eval round_states(round: [delta<Round>(radius: 2.0), delta<Round>(name: "a")]) == [
-          (true, false, true), (true, true, false),
-      ]
-      assert eval read_list(round: [round, delta<Round>(radius: 5.0)], square: [square]) == [
-          [round, square], [Round(name: "a", radius: 5.0), square],
-      ]
-      assert eval read_latest(
-          round: [round], square: [_, delta<Square>(name: "b"), delta<Square>(side: 3.0)]
-      ) == [round, _, square]
-      assert eval read_made(n: [1, 2]) == [round, square]
-      assert eval read_leg(n: [1, 2, 2]) == [Low(), High(), _]
-      assert eval made_leg_states(n: [1, 2, 2]) == [(true, true, true), (true, true, true), _]
-      assert eval read_late(open: [false, false, true], round: [round]) == [_, _, round]
-      assert eval read_moved(
+      let book: dict<str, Shape> = {"x": round, "y": square}
+      let marks: set<Mark> = {Dot(name: "a", size: 1), Cross(name: "b", arms: 4)}
+      assert eval by_graph(shape: [round]) == [delta<Shape>(name: "a")]
+      assert eval seen(
+          round: [delta<Round>(radius: 2.0), delta<Round>(name: "a"), delta<Round>(radius: 5.0)]
+      ) == [_, true, _]
+      assert eval count(book: [book]) == [2]
+      assert eval named(book: [book], name: ["b"]) == [1]
+      assert eval held(
+          first: [delta<Round>(radius: 2.0), delta<Round>(name: "a")],
+          second: [delta<Round>(name: "b"), _]
+      ) == [1, 2]
+      assert eval dots(marks: [marks]) == [1]
+      assert eval lifted(round: [round]) == [12.0]
+      assert eval passed(round: [round, delta<Round>(radius: 5.0)]) == [2.0, 5.0]
+      assert eval other(square: [square]) == [0.0]
+      assert raises("struct.unknown") { eval lost(round: [round]) }
+      assert eval alike(
           side: [true, false], first: [round], second: [Round(name: "b", radius: 5.0)]
-      ) == [round, Round(name: "b", radius: 5.0)]
-      assert eval read_moved(
-          side: [true, false], first: [round], second: [delta<Round>(name: "b")]
-      ) == [round, _]
-      assert eval name_states(name: ["x"]) == [(true, false, false)]
+      ) == [2.0, 5.0]
+      assert raises("struct.unknown") {
+          eval mixed(side: [true], round: [round], square: [square])
+      }
+      assert eval each(round: [round], square: [square]) == [2.0]
+      assert raises("struct.unknown") {
+          eval moved(key: ["x"], round: [round], square: [square])
+      }
+      assert raises("struct.unknown") {
+          eval moved_end(row: [[round], [round, round]], round: [round], square: [square])
+      }
+      assert eval fixed_end(row: [[round]], square: [square]) == [0.0]
   }
   ```
 
-  `read` gives nothing while `radius` has no value, and `read_passed`
-  gives the same. In `round_states`, `radius` alone publishes first:
-  `shape` ticks and is valid, and its delta names no change. `read_list`
-  sees the new `radius` of an entry through a node that passes the list
-  on. In `read_latest` the second cycle passes on a `Square` that has a
-  `name` and no `side`: the result has lost its `radius` and is not all
-  valid. In `read_leg` and `made_leg_states` a `High` replaces a `Low`,
-  which ticks with `delta<Leg>()` though neither has a field, and a second
-  `High` does not (TIME-7). In `read_late` the branch starts after
-  `round` published, and in `read_moved` the `if` moves to another
-  `Round`: `passed` receives each by a sample and passes on `radius` as
-  well, or drops it where the new endpoint holds none.
-  `name_states` writes a `name` to a result that has no struct.
+  The trace of `by_graph` is of a `Shape`, so its `Round` publishes the
+  `name` alone, and what is expected is a delta (TST-5). In `seen`,
+  `radius` neither makes `shape` valid nor wakes `complete`. In `held`
+  the entry `"x"` has at first a `radius` and no `name`, so in `count` it
+  is not valid and its key is not counted. A set holds whole values, so in
+  `dots` each member is the `Dot` or the `Cross` that it was.
+  `by_node` gives a `Shape` and no more, so `lost` fails as its graph is
+  built, and so does `mixed`, whose `if` chooses between two structs while
+  the program runs. So does `moved`: the entry `"x"` is `square` while
+  `key` is `"x"`, and `round` while it is another. `moved_end` fails too:
+  `xs[0]` is `square` while `row` has one position, and `round` once it
+  has two. In `fixed_end` it is always `square`, which is no `Round`.
+  `each` reads the `round` that `by_graph` is given for the first
+  position.
 
-  1. **A tick.** Where `radius` alone publishes, or loses its value while
-     `name` keeps its own, `shape` ticks: it is `modified`, and wakes an
-     active reader. Where `radius` alone has a value, `shape` is valid.
-     A change of the struct is a tick too, even where neither struct has a
-     field: `Low()` and then `High()`.
-  2. **`all_valid`.** It asks `radius` too, and a whole read needs it
-     (TIME-1). A read of `shape.name` needs `valid(shape.name)` and no
-     more.
-  3. **No struct.** `valid` asks the fields of the abstract struct that
-     the result declares: of a result `Flat`, where `Flat` inherits from
-     `Shape` and adds `sides`, it asks `sides` too, though the reader
-     declares `Shape`. `all_valid` is false. A `Shape?` that holds a
-     published null is valid and all valid, as any nullable is.
-  4. **The delta.** `delta_value(shape)` is a `delta<Shape>`, which has no
-     place for `radius` (TYPE-16c): where only `radius` changes it is
-     `delta<Shape>()`, and where only the struct changes (`Low()` and then
-     `High()`) it is `delta<Leg>()` (so a recording of a `Leg` has a
-     tuple for that cycle, TST-16). `return shape` publishes the change of
-     `radius` too, and where `shape` counts as modified by a sample
-     (CTRL-2, CTRL-13, TIME-10), each valid field that `delta<Shape>` has
-     no place for, with its sample delta, and the removal of any held
-     before and valid no more (TIME-7); `return delta_value(shape)` does
-     not.
-  5. **What a write does to a result's struct.**
+  1. **The struct of a connection** is settled where the graph is built:
 
-     | Write | The struct the result then has |
+     | Connection | Its struct |
      | --- | --- |
-     | A value published whole, `Square(...)` | The value's. After a `Round`, `radius` loses its value |
-     | An input passed on (TIME-7) that has a struct | The input's. Where the result had another, each field that `Shape` does not have loses its value first, even one that both structs have. `name` stays until it is published again |
-     | A delta, `delta<Shape>(name: "x")`, a write of one field, `out.name = "x"`, or an input passed on that has no struct, which publishes its delta and no more | The one it had. Where it had none, none: `valid(out)` is true and `all_valid(out)` is false |
+     | A graph's parameter or result, by way of a `capture` too (ERR-7), or a binding | That of the connection given |
+     | An ordinary value that is wired as a connection (FN-3) | The value's own. A null has none |
+     | A part of a struct, a tuple, a list or a dictionary that a graph puts together with no node (TYPE-5, EXPR-9), or writes by a member's name or at an index or a key that does not move | That of the connection given for the part |
+     | What the write of a part leaves of the whole, `next` after `next.name = name` (GEN-21c) | The one that it had |
+     | One selected while the program runs: by a temporal `if` or `switch`, by the index or the key of a read, where it moves, or as what core's `map` gives a child graph (CTRL-7) | The one that all it is selected from have, where they have one, and else its declared type. A missing `else` does not count, nor does an arm that is a null |
+     | An entry or a position of what a write at a key or an index that moves leaves, `book["x"]` after `book[key] = shape` (GEN-21g) | As one selected from the connection given and from what the place had there, where it had one |
+     | Any other: what a node gives, by a `ref` result too, a service, an `eval`'s trace, an entry of what a `map` with child graphs gives, a call of a mesh, or a call of a `dispatch`, whose result is settled by its declaration (GEN-39a, condition 4) | Its declared type |
 
-  6. **A recording** holds a `delta<Shape>` for each cycle (TST-16). A
-     replay of it therefore gives `name` and no struct, and is never all
-     valid. An expectation is not affected: a cell written `Round(...)`
-     is compared with the value that the result holds (TST-5). To record
-     the whole struct, publish an `atomic<Shape>`.
+     A key or an index *moves* where it is a connection. So does an ordinary
+     index below zero of a list that grows, as in `xs[-1]`: it counts from
+     the end of the list as it then is (GEN-21a, condition 4; core's IDX-7).
+     After `xs[-1] = square` each position of `xs` is then `square` or what
+     the place had there. An ordinary index below zero of a `list<V, N>` or
+     a tuple is one position always, and does not move.
+
+     A `map` over lists of a fixed size has no child graph. It is one call
+     for each position (TIME-2), and the rows above hold of what each is
+     given and gives: `map(by_graph, shapes)[0]` is `by_graph(shapes[0])`.
+
+     A connection that is a null and no more, an ordinary `null` or a cast
+     that gave one, has no struct: a test of it is false, a cast of it
+     gives a null, and a lifted function is given the null.
+
+  2. **In a graph** `x is S` and `x as S` ask that struct (EXPR-34), and a
+     lifted value function takes the whole value, as `area` takes a
+     `Round`. There is none to take where the struct of the connection, or
+     of a child of it (TIME-9) at any depth, is an abstract one, or one
+     of which a connection holds no ordinary value (TYPE-12), as a struct
+     whose own declaration writes a window: the graph's building fails at
+     that call (`struct.unknown`), but for the calls that condition 3
+     admits, as `len(book)`. It fails so too at a test or a cast whose
+     answer an abstract struct leaves open.
+  3. **In a node** a tick, `valid`, `all_valid` and the delta are of the
+     declared fields, and there is no value to read, since none is of an
+     abstract struct alone (TYPE-3). A place that requires one (ERR-14)
+     rejects (`type.mismatch`), and so does a test or a cast. A
+     `Round(...)` that a node gives as a `Shape` publishes its `name`.
+
+     A type *has a plain abstract struct in it* where it is one, `Shape`
+     or `Shape?`, or where a child of it (TIME-9), at any depth, is one:
+     a field, a position, an element or a dictionary's entry. A
+     `dict<str, Shape>` has one, and so has a `Trade` with a field
+     `what: Shape`. An `atomic`, a set, a window and a `result` have no
+     children, and a dictionary's key is none. Each holds whole values,
+     so there is none in `atomic<Shape>`, `set<Mark>`,
+     `rolling_window<Shape, 2>`, `result<Shape, error>` or
+     `dict<Mark, i64>`, and each is read as any other type is.
+
+     Nor is there a value to read of an endpoint whose type has one, as of
+     `book: dict<str, Shape>` or `trade: Trade`. A place that requires the
+     whole rejects so too: `trade` given to a value function, `book` kept
+     in a `state`, `book == other`. With `dict<str, atomic<Shape>>` and
+     `what: atomic<Shape>` each is accepted.
+
+     What asks for no whole value is admitted, under the guard that it
+     needs of any other type:
+
+     - A dictionary's keys and a list's size: core's `len(book)`,
+       `keys(book)`, `has(book, key)` and `key in book`. They read no
+       entry's value. So an entry that is valid and not all valid neither
+       fails the call (TIME-1) nor holds it back (FN-11) in a graph that
+       has no whole value to take (condition 2). Where there is one, as of
+       a dictionary of `Round`s written out there, `len(book)` is lifted
+       over it, and the call waits as FN-11 has it.
+     - A `for` (CTRL-12) and a loop form (EXPR-17). What the loop binds
+       for an entry, an element or a field is the child itself: in
+       `for key, value in book`, `value` is `book[key]`, as after
+       `let value = book[key]` (ERR-14). So `value.name` is read where it
+       stands, `valid(value.name)` guards it, and `return value` passes
+       the entry on as `return book[key]` does (TIME-7).
+     - Of a nullable one, a `Shape?` or a `Trade?`, a field read through
+       the nullable (TIME-9), and `shape == null`, in a graph too, which
+       asks for the null alone.
+
+     A key whose entry is not valid is left out, as it is from the whole
+     value (TIME-1): `len` does not count it, `has` and `in` are false of
+     it, and a loop has no pass for it. A list's position that has no
+     value is counted, and a loop has a pass for it, as for a field that
+     has none. A graph's `keys(book)` is core's node, and has every key
+     that the dictionary has (core's SET-1).
+  4. An `atomic<Shape>` carries its struct through graphs and nodes alike.
+     A graph that has a `Round` makes it one by a node that declares the
+     `Round`, `fn kept(round: Round) -> atomic<Round>`.
 
   Conformance planned.
 - **TIME-10.** A reference is a temporal value whose payload is a
@@ -1564,7 +1627,7 @@ fn later(a: f64, const after: duration = 1s) -> f64 {
 }
 
 @suppress_warning("node.no_activation")
-fn null_sink(a: f64) {
+fn dormant(a: f64) {
     when modified([]) { }
 }
 ```
@@ -1605,13 +1668,14 @@ runs only at a wake already asked for, and nothing asks for the first.
 With `modified(a) && false` there it is not warned of, though that body
 never runs and the handler is dormant: the header's selectors alone are
 read.
-`null_sink`
+`dormant`
 takes its input and does nothing with it: no input wakes it and it has no
-scheduler, so its handler is dormant, which is what it is for, and it
-acknowledges the warning. Without the annotation it is warned of
-(`node.no_activation`) and still accepted, as `sampled` would be with no
-`start`: its one use of the scheduler is then in the handler the wake
-would run. Deliberate
+scheduler, so its handler is dormant. It is a sink all the same and keeps
+the node that gives `a` in the graph, as core's `null_sink` does (FN-3). That
+is what it is for, and it acknowledges the warning. Without the annotation
+it is warned of (`node.no_activation`) and still accepted, as `sampled`
+would be with no `start`: its one use of the scheduler is then in the handler
+the wake would run. Deliberate
 rejections: in `while_a_valid`, `return a + b`, a read of `b` that neither
 the header requires nor a guard proves (`payload.unguarded`); in
 `first_given`, `return args[1]`, a read of the entry the header does not
@@ -1973,13 +2037,15 @@ inputs publishing these values at the start, `followed` gives true and
   run watch()
   ```
 
-  Both links take their memory from the one pool `FEEDS`. With `pool` left
-  out, each takes it from the run's own. Two more are accepted, as bounded
-  fragments. `const OTHER: BufferPool = FEEDS` in the module is the pool
+  Both links take their memory from the one pool `FEEDS`, which
+  [`examples.pools`](#alarm-and-global-state) declares. With `pool` left out,
+  each takes it from the run's own. Two more are accepted, as bounded
+  fragments. `const OTHER: BufferPool = FEEDS` in that module is the pool
   `FEEDS` under a second name. In an integration test,
   `bind link{host: "a.example", pool: FEEDS} at "a"` gives `link` a pool,
   and where the test has two `run`s, each has its own `FEEDS`. Deliberate
-  source rejections, bounded fragments (`capability.as_value`):
+  source rejections, bounded fragments of the same module
+  (`capability.as_value`):
   `const USED: i64 = FEEDS.used_bytes`;
   `const fn used() -> i64 => FEEDS.used_bytes`;
   `let n = pool.used_bytes` in the body of an
@@ -1987,8 +2053,8 @@ inputs publishing these values at the start, `followed` gives true and
   `let pool = make_buffer_pool()` in
   a hook; `state kept: BufferPool = FEEDS`;
   `fn sized(const pool: BufferPool) -> i64`, a parameter of a node; and
-  `FEEDS == FEEDS`, a pool given to a generic parameter. Conformance
-  planned.
+  in the `when` of `busy`, `let same = FEEDS == FEEDS`, a pool given to a
+  generic parameter. Conformance planned.
 
 Accepted illustration, complete module:
 

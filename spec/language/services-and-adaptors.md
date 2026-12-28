@@ -24,7 +24,7 @@ short reading of that rule and adds none.
 | Pending | Of an arrival: held, on a native adaptor's queue or by the run, and not yet delivered | SVC-16, SVC-20 |
 | Answered | Of a request: it has its one response, its adaptor's or its time-out's | SVC-7 |
 | Atomic | Of an argument: of a type whose connection has no children, `atomic<V>` or a type that is its own `atomic`, so that it is never a part of a value | SVC-42, TYPE-9 |
-| Value type | Of an atomic argument's type: V for `atomic<V>`, and otherwise the type itself | SVC-42 |
+| Value type | Of an atomic argument's type: V for `atomic<V>`, and otherwise the type itself. Of the key `atomic<V> with key {...}`, `V with key {...}` | SVC-42 |
 | Key | Of a request: the tuple of its client's `requestor_id` and its own `request_id` | SVC-9 |
 | Delivered | Of a response: the result of its call ticks with it | SVC-8 |
 | Feedback | An edge whose value is delivered in the cycle after the one it is published in | TIME-2 |
@@ -39,8 +39,10 @@ interface_decl = [ "export" ], ( feed_decl | subscribe_decl | request_decl
 feed_decl = "feed", callable_name, [ generic_parameters ],
             "(", ")", "->", type, [ requires_clause ] ;
 subscribe_decl = "subscribe", callable_name, [ generic_parameters ],
-                 "(", IDENTIFIER, ":", type, ")", "->", type,
+                 "(", IDENTIFIER, ":", key_argument, ")", "->", type,
                  [ requires_clause ] ;
+key_argument = type, [ key_parts ]
+             | "atomic", "<", key_holder, [ "?" ], ">", [ "?" ], [ key_parts ] ;
 request_decl = "request", callable_name, [ generic_parameters ],
                configuration_parameters,
                "(", IDENTIFIER, ":", type, ")", "->", type,
@@ -398,9 +400,11 @@ through the channel bound at that path (SVC-12). Conformance planned.
   1. The key is a temporal input, as a parameter of a temporal function
      is, and one [atomic](#terms) argument (SVC-42): no tick of it is a
      part of a key. A client joins the key its argument holds. When the
-     argument's value changes, the client leaves that key and joins the
-     new one (SVC-9).
-  2. Two keys are equal where a set holds them as one member (TYPE-1).
+     argument comes to hold another key, the client leaves that key and
+     joins the new one (SVC-9).
+  2. Two keys are equal where a set holds them as one member (TYPE-1,
+     TYPE-25). So a client whose argument changes outside the parts of its
+     key stays where it is, and its result does not tick for that.
   3. A client's result is the stream of its key: the entry for that key
      of the dictionary the adaptor assigns (SVC-9), and not valid while
      the dictionary has none.
@@ -621,9 +625,9 @@ through the channel bound at that path (SVC-12). Conformance planned.
      holds no key (core's CSVC-29): it is then counted in no entry of
      `keys` (SVC-9), and its result is not valid.
   2. It leaves its key in the cycle its argument
-     stops being valid, as in the cycle the argument changes (SVC-5),
-     and joins the key the argument holds in the first cycle it is
-     valid again.
+     stops being valid, as in the cycle the argument comes to hold
+     another key (SVC-5), and joins the key the argument holds in the
+     first cycle it is valid again.
   3. When the selection first designates an endpoint or changes to
      one (TIME-10), the client samples that endpoint if it is valid
      in that cycle. This includes a missing key appearing with a
@@ -674,7 +678,19 @@ through the channel bound at that path (SVC-12). Conformance planned.
   2. A key's value type is one that a set is written with: an ordinary
      value type (TYPE-12), with no `?` (TYPE-14), that holds no `f64` at
      any depth (TYPE-1). An adaptor reads the keys of a `subscribe` as
-     a set of it (SVC-9).
+     a set of it (SVC-9). Of an abstract struct in it that is
+     written without its parts, the value that a client gives is asked
+     this: a client that gives a struct with an `f64` fails, or rejects
+     where its argument has that struct's type (TYPE-1). A key may be
+     written with its parts,
+     `atomic<Pair> with key {.a}`: its value type is then
+     `Pair with key {.a}`, and no other field of the `Pair` is asked this
+     (TYPE-25). In a tuple, or another type that TYPE-25's condition 9
+     names, the parts stand inside the `atomic`,
+     `atomic<tuple<str, Pair with key {.a}>>`. The parts say which clients
+     share a stream. What a client gives, and the template that the service
+     fits (SVC-3a), have the type without the key's parts (TYPE-25,
+     condition 7), `atomic<Pair>` or `atomic<tuple<str, Pair>>`.
   3. A request's value type is any ordinary value type (TYPE-12) that
      is no `T?`, an `f64` and a type that holds one among them. A
      request is the value of its entry of `requests` and part of no key
@@ -707,10 +723,19 @@ through the channel bound at that path (SVC-12). Conformance planned.
   has two fields, `a` and `b`, each an `i64`:
   `subscribe held(key: atomic<Pair>) -> i64`, whose adaptor reads
   `held.keys` as a `set<Pair>`,
+  `subscribe first(key: atomic<Pair> with key {.a}) -> i64`, whose adaptor
+  reads `first.keys` as a `set<Pair with key {.a}>` and assigns a
+  `dict<Pair with key {.a}, i64>`,
+  `subscribe at_desk(key: atomic<tuple<str, Pair with key {.a}>>) -> i64`,
+  whose `at_desk.keys` is a `set<tuple<str, Pair with key {.a}>>`,
   `request summed{timeout: duration = 1s}(pair: atomic<Pair>) -> response<atomic<Pair>, i64>`,
   and `request quote{timeout: duration = 1s}(price: f64) -> response<f64, i64>`:
   an `f64` is a request, and so is an `atomic<Order>` whose `Order` has
   an `f64` field.
+  Expected observation, with two clients of `first`: the one gives
+  `Pair(a: 1, b: 2)`, and the other `Pair(a: 1, b: 3)` a cycle later. They
+  share a stream, and `first.keys` has the `Pair(a: 1, b: 2)` alone, also
+  when the first client has gone and the second has not.
   Deliberate rejections: `subscribe split(key: Pair) -> i64` and
   `request parts{timeout: duration = 1s}(pair: Pair) -> response<Pair, i64>`,
   a composite type with no `atomic`;
@@ -842,7 +867,11 @@ through the channel bound at that path (SVC-12). Conformance planned.
   | `channel wire(send: S) -> R`, served in HGL (SVC-28) | What is sent on it, a connection of S | A connection of R: each tick is one arrival (SVC-25), but where no call names the instance (item 7) |
 
   1. A key is in `keys` while one client or more holds it. A key that
-     the dictionary has and `keys` has not reaches no client.
+     the dictionary has and `keys` has not reaches no client. Of a key
+     with parts, `keys` has the value of the client that joined it first,
+     for as long as the key is in it, that client gone or not (TYPE-25,
+     condition 4). Where two join it first in one cycle, it is the value
+     of one of them, and which is not said.
   2. A request is outstanding from when it is sent until it is
      [answered](#terms) (SVC-7) or cancelled (item 4). Core gives the
      cycles in which its entry joins and leaves `requests` (CSVC-6,
@@ -857,8 +886,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
      The run matches by key alone. The adaptor's graph matches an
      outside reply to its key. In [`examples.market`](#model) the key
      goes out with each order and comes back with its reply.
-  4. A client in a child that a temporal `if`, a `switch` or a `map`
-     builds (CTRL-2, CTRL-7) joins when the child is built and leaves
+  4. A client in a child that a temporal `if`, a `switch`, a `map` or a
+     mesh builds (CTRL-2, CTRL-7, MESH-2) joins when the child is built and leaves
      when it is removed. Its key leaves `keys` unless another client
      still holds it. Removal cancels all the client's outstanding
      requests for the whole cycle, even one whose time-out is due
@@ -994,9 +1023,11 @@ through the channel bound at that path (SVC-12). Conformance planned.
   7. [Admission](#terms) fails where an instance that is called is not
      bound. An instance is called where a call that names it stands in
      what wiring lays out for the run's entry, each branch of a temporal
-     `if`, each case of a temporal `switch` and each function given to an
+     `if`, each case of a temporal `switch`, each candidate, or the block, that
+     a call of a `dispatch` can choose (GEN-39c) and each function given to an
      operator that makes children among it, selected or not (FN-3), or in
-     the body of a bound adaptor.
+     the body of a bound adaptor. For a mesh that is called, its
+     implementations are laid out too (MESH-8, condition 3).
   8. Admission fails where two bound adaptors serve one instance: one
      interface with the same generic arguments (SVC-3b) at one path.
   9. The adaptor is named as any declaration of another module is, by
@@ -1133,8 +1164,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
      in the argument (SVC-52, item 5). Until it joins it has no entry.
   2. A client's removal reaches the adaptor as the removal of its
      entry, which names its `requestor_id`, and as nothing else. A
-     client in a child that a temporal `if`, a `switch` or a `map`
-     builds leaves when the child is removed (SVC-9, item 4). No last
+     client in a child that a temporal `if`, a `switch`, a `map` or a
+     mesh builds leaves when the child is removed (SVC-9, item 4). No last
      value is published for it.
   3. An entry that leaves in a cycle does not tick in it. Where the
      argument ticks in the cycle its client is removed, the adaptor
@@ -1788,8 +1819,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
      it, and so too where a channel call in it is all that joins them
      (SVC-40). The `status` and the `error` of that channel are
      connections of the adaptor's graph, and no child gives them.
-     A call that the body makes of a `subscribe` or of a `request` is a
-     step of such a path, from its argument to its result, as a call
+     A call that the body makes of a `subscribe`, of a `request` or of a
+     mesh is a step of such a path, from its argument to its result, as a call
      of a function is.
   2. The outputs judged are all those the adaptor assigns, of the same
      service as the input and of every other it serves: a client can
@@ -2080,6 +2111,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
      call of a `feed`, of a `subscribe` or of a `publish` on it leaves
      the adaptors no ranks, and admission fails, whatever each adaptor does with what
      it reads, and whatever feedbacks stand on the cycle's other calls.
+     Joined meshes count here as one adaptor that serves a `subscribe`
+     (MESH-8, condition 4).
   5. So `request`s may call each other in a cycle, and an adaptor may
      call a `request` it serves itself. Such a cycle runs through the
      two feedbacks of SVC-24, one on the request and one on the

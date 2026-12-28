@@ -25,6 +25,10 @@ rejection of a candidate of `getattr_` or `setattr_` declared outside
 core's mandatory module for a struct, an `error`, a native type, a
 type with date or clock properties (TYPE-2) or `bytes` (TYPE-24), is
 proposed.
+GEN-39, how a `dispatch` chooses while the program runs, GEN-41, that the
+nearer of two parents goes first at an operator too, and GEN-42, the codes
+of GEN-39, are agreed. So is GEN-40, how a `mesh` chooses for a key.
+[Meshes](meshes.md) has the other rules of a mesh.
 GEN-38, the code of the rejection of a candidate of `getitem_` or
 `setitem_` declared outside core's mandatory module for a list, a
 dictionary, a tuple, a `str`, a `bytes` or a window, or of `slice` for
@@ -40,7 +44,9 @@ first uses it.
 | Term | Reading | Rule |
 | --- | --- | --- |
 | Operator | A name that declares the parameters and the result its candidates share. It has no body: a call of it selects a candidate | GEN-4, GEN-6 |
-| Candidate | An `impl fn` or an `impl const fn`: one implementation of an operator, for the parameter types it writes | GEN-4 |
+| Candidate | An `impl fn` or an `impl const fn`: one implementation of an operator, for the parameter types it writes. Of a dispatch, an `impl fn` for the structs that it writes | GEN-4, GEN-39 |
+| Dispatch | A name that declares a signature and may have a body, its default block. A call of it runs the candidate, or the block, that the struct of its selector takes, and changes to another as that struct changes | GEN-39 |
+| Selector | The first parameter of a dispatch, whose type is the `atomic` of an abstract struct | GEN-39 |
 | Value candidate | An `impl const fn`. It computes with ordinary values, as a value function, a `const fn`, does | GEN-4, FN-1 |
 | Temporal candidate | An `impl fn`: a graph or a node, as a temporal `fn` is | GEN-4, FN-2 |
 | Composition | The body of a graph, and the call an `eval` or a `run` takes: a test's target call, and the entry call of an application's run statement. A call there wires connections, and reads no current value of one | FN-2, FN-3, TST-3, UNIT-14 |
@@ -76,7 +82,8 @@ generic_parameter = IDENTIFIER | "...", IDENTIFIER, [ cardinality ]
                   | "const", IDENTIFIER, ":", value_type, [ "=", const_expression ] ;
 cardinality = "{", INTEGER_LITERAL, [ ":", ( INTEGER_LITERAL | "*" ) ], "}" ;
 generic_arguments = "<", generic_argument, { ",", generic_argument }, [ "," ], ">" ;
-generic_argument = type | const_expression | type_expansion ;
+generic_argument = type, [ key_parts ] | key_holder, [ "?" ], [ key_parts ]
+                 | const_expression | type_expansion ;
 type_expansion = "...", type ;
 requires_clause = "requires", constraint_expression ;
 constraint_expression = constraint_or ;
@@ -99,13 +106,17 @@ constraint_argument = [ "var" | "const" ], constraint_operand ;
 operator_decl = [ "export" ], "operator", callable_name, [ generic_parameters ],
                 [ configuration_parameters ], function_signature,
                 [ requires_clause ], { operator_properties } ;
+dispatch_decl = [ "export" ], "dispatch", callable_name, [ generic_parameters ],
+                [ configuration_parameters ], function_signature,
+                [ requires_clause ], [ function_body ] ;
 operator_properties = "properties", "<", value_type, { ",", value_type }, ">",
                       "{", operator_property, { ",", operator_property }, [ "," ], "}" ;
 operator_property = "associative" | "commutative" | "identity", "=", const_expression ;
 instantiate_decl = "instantiate", instantiation, { ",", instantiation }, [ "," ] ;
 instantiation = callable_name, "<", materialization_argument,
                 { ",", materialization_argument }, [ "," ], ">" ;
-materialization_argument = type | const_expression | "_" ;
+materialization_argument = type, [ key_parts ] | key_holder, [ "?" ], [ key_parts ]
+                         | const_expression | "_" ;
 ```
 
 Constraint semantic forms disambiguate type equality, constant equality, and
@@ -303,7 +314,9 @@ other opens what follows the `requires`: the body, in
   2. One later argument or field changes what an earlier one decided: an
      abstract struct that the type decided inherits from
      [widens](#terms) the parameter to it. What the call writes, or
-     its place expects, is not widened (GEN-2).
+     its place expects, is not widened (GEN-2). And where a type without
+     the parts of a key has decided it, a later set or dictionary adds
+     them (GEN-2b, condition 8).
   3. Every other use is checked against what is so decided, as a value
      is against its place (EXPR-5): a literal takes the type, an
      ordinary `T?` or `result` is [read](#terms) for it, and a
@@ -531,6 +544,19 @@ other opens what follows the `requires`: the body, in
      `([], [1])` is not whole, and parts of two arguments do not
      combine: `same(([], [1]), ([2.5], []))` rejects at each `[]`
      (`sequence.context_type`, EXPR-9), and the writer types one.
+     For a parameter `change: delta<T>`, only a delta that is a
+     [type of its own](types-and-values.md#terms) says what T is: a
+     `delta<set<i64>>` decides `set<i64>`, and not itself, though it is
+     its own delta too (TYPE-16b). An argument of any other type, an
+     `f64`, an `i64?`, a list or a struct, leaves T open, since that type
+     does not show whose delta it is: an `f64` is that of an `f64` and of
+     a window of them (TYPE-16a). So for `moved<T>(change: delta<T>)` and
+     an `f64` named `price`, `moved(price)` rejects at the argument
+     (`type.mismatch`), and `moved<f64>(price)` is accepted. Where another
+     argument decides T, or the type the place expects, the delta is
+     checked against that: for `since<T>(change: delta<T>, last: T)`,
+     `since(price, 1.0)` is accepted, and `since(price, true)` rejects at
+     `price`.
   5. An argument that does not fit rejects a function's call
      (`type.mismatch`). At an operator's call, the
      [candidate](#terms) is not [admitted](#terms), and the call rejects
@@ -550,6 +576,20 @@ other opens what follows the `requires`: the body, in
      and `T` is `atomic<Shape>`.
   7. What the call writes, or its place expects, is not widened:
      `same<Round>(round, shape)` rejects at `shape`.
+  8. A type written without the parts of a key, `Option` or
+     `tuple<str, Option>`, from an argument or from the type the place
+     expects, leaves them open where the parameter does not stand there in
+     a key (TYPE-25, condition 9). That is asked at each position of the
+     type: a set's element and a dictionary's key inside it stand in a key,
+     so whether they have parts, and which, is decided. A `list<T>` that is
+     expected as a `list<dict<Option with key {.id}, Option>>` decides the
+     key of that dictionary and leaves the parts of its value open. A set or
+     a dictionary whose type has the parts then decides them, and one whose
+     type has none decides that there are none (TYPE-25, condition 7). So in
+     `let listed: list<Option> = members(held)`, for a `members<T>` that
+     takes a `set<T>` and gives a `list<T>`, T is the key of `held`. Where
+     nothing decides them, there are none. What the call writes leaves
+     nothing open: `members<Option>(held)` rejects.
 
   Accepted illustration and deliberate rejections, complete module:
 
@@ -805,7 +845,7 @@ other opens what follows the `requires`: the body, in
   operator portion<T>(value: T) -> i64
 
   impl const fn portion<const parts: i64, const each_part: i64 = 100 // parts>(value: i64) -> i64
-      requires parts != 0 && each_part != 3 => each_part
+      requires !(parts == 0) && !(each_part == 3) => each_part
   impl const fn portion<const parts: i64>(value: i64) -> i64 requires parts == 0 => value
 
   test defaults {
@@ -854,10 +894,10 @@ other opens what follows the `requires`: the body, in
   parameter, so it rejects once, in its declaration. The places of
   `five` and `wide` say what `size` is before a default does, of a
   function as of an operator. With `parts: 0` the default of the first
-  candidate of `portion` would divide by zero. `parts != 0` does not
+  candidate of `portion` would divide by zero. `!(parts == 0)` does not
   hold, so the answer of its `requires` does not need the default: the
   candidate is not admitted, and the second takes the call. Deliberate
-  rejection, bounded fragment: with `requires each_part != 3` alone on
+  rejection, bounded fragment: with `requires !(each_part == 3)` alone on
   the first, `portion(7, parts: 0)` rejects
   (`generic.argument_constant`), and the second does not take it.
 
@@ -868,14 +908,14 @@ other opens what follows the `requires`: the body, in
   it is declared, and so does `1 // (hour - 9)` in its place, which is no
   `constant.failure`. With
   `const fn shifted<const a: i64, const size: i64 = a + hour>() -> i64 => size`,
-  `shifted<1>()` rejects at the callee's name. With `requires size != 3`
-  on `shifted`, it rejects there with the same code, and not as a
-  `requires` that does not hold (LEX-12). It does so with
-  `requires a == 1 || size != 3` too, whose answer does not need `size`:
+  `shifted<1>()` rejects at the callee's name. With
+  `requires !(size == 3)` on `shifted`, it rejects there with the same
+  code, and not as a `requires` that does not hold (LEX-12). It does so with
+  `requires a == 1 || !(size == 3)` too, whose answer does not need `size`:
   the call of a function always requires it (condition 7). With
-  `const fn cut<const parts: i64, const each_part: i64 = 100 // parts>() -> i64 requires parts != 0 && each_part != 3 => each_part`,
+  `const fn cut<const parts: i64, const each_part: i64 = 100 // parts>() -> i64 requires !(parts == 0) && !(each_part == 3) => each_part`,
   `cut<0>()` rejects at the callee's name with that code alone, though
-  `parts != 0` does not hold.
+  `!(parts == 0)` does not hold.
 
   GEN-2e. **A constructor that writes no arguments.** A constructor
   that writes none infers them: from the type expected, then from its
@@ -898,7 +938,9 @@ other opens what follows the `requires`: the body, in
      the type decided inherits from widens the parameter to that
      struct, so the order of two such fields does not matter. What the
      constructor writes, or its place expects, is not widened:
-     `Pair<Round>(first: round, second: shape)` rejects at `shape`.
+     `Pair<Round>(first: round, second: shape)` rejects at `shape`. The
+     parts of a key come from a field as from an argument (GEN-2b,
+     condition 8).
 
   Accepted illustration and deliberate rejections, complete module:
 
@@ -1609,6 +1651,8 @@ other opens what follows the `requires`: the body, in
   2. No matching operator is a declaration error
      (`impl.unknown_operator`).
   3. A plain fn is not a candidate.
+  4. A `dispatch` or a `mesh` is named in the same way, by an `impl fn` that
+     is then a candidate of it (GEN-39b, GEN-40).
 
   Accepted illustration and deliberate rejections, complete module:
 
@@ -2075,10 +2119,9 @@ other opens what follows the `requires`: the body, in
   connection it is given, and so is invoked only while that list is all
   valid (FN-12).
 
-  A connection of a `Round` given for a `Shape` differs, since no value is
-  only a `Shape`: the node reads it as the `Round` it is. `all_valid` and a
-  read of it whole ask `radius` too, a field that the body cannot name
-  (TIME-9a).
+  So it is with a connection of a `Round` given for a `Shape`: a node has
+  the fields of `Shape` alone, and a graph and a lifted function have the
+  `Round` (TIME-9a).
 
   For a conversion to `str`, a candidate whose operand parameter resolves
   to `delta<V?>` or `delta<atomic<W?>>` is eligible only if the operand
@@ -2538,7 +2581,7 @@ other opens what follows the `requires`: the body, in
   ```hgl
   operator same<L, R>(lhs: L, rhs: R) -> i64
   impl const fn same<T>(lhs: T, rhs: T) -> i64 => 1
-  impl const fn same<L, R>(lhs: L, rhs: R) -> i64 requires L != R => 2
+  impl const fn same<L, R>(lhs: L, rhs: R) -> i64 requires !(L == R) => 2
 
   const fn literals(unsized: list<i64>, short: list<i64, 1>) -> i64 {
       return same(short, [9]) + same([9], short) + same(unsized, short)   # 2 + 2 + 2
@@ -2560,8 +2603,9 @@ other opens what follows the `requires`: the body, in
   takes the literal from a declared type in each candidate, so
   condition 9 does not rank them: R6 selects the sized one.
 
-  Accepted illustration and deliberate rejection, bounded fragment of
-  that module: calls that select a list and warn, and one that crosses.
+  Accepted illustration and deliberate rejections, bounded fragment of
+  [`examples.selection_sequence_reading`](#rules), which declares `choose`
+  and `keyed`: calls that select a list and warn, and two that are ambiguous.
 
   ```hgl
   operator lists<A, B>(a: A, b: B) -> str
@@ -3941,7 +3985,7 @@ other opens what follows the `requires`: the body, in
      is given: the entries D1 to D4.
   2. Each instance, the declaration with the generic arguments a call
      gives (GEN-13), is judged for what those arguments decide, and for
-     that alone: the entries I1 to I13.
+     that alone: the entries I1 to I14.
   3. Both lists are closed for a body: each thing judged of it is judged
      in one of the two places.
   4. What is no body is judged by its own rule and is no entry here: a
@@ -3982,8 +4026,9 @@ other opens what follows the `requires`: the body, in
   | I9 | The delta of a type that names a type parameter (TYPE-16), and each use the body makes of it | `delta.unsupported_shape`; for the window's read, `payload.unguarded`; for a use, the code the body written out would have | GEN-7m |
   | I10 | An application of a generic struct in which an argument is an [expansion](#terms) of a type pack (GEN-10) | `generic.argument_count` | GEN-7n |
   | I11 | A type parameter that the instance binds to `signal`, with `?` or without (TYPE-12, TYPE-14) | `signal.position` | GEN-7o |
-  | I12 | The admission of a value required of an input that the declaration cannot ask `all_valid` of (TIME-1, TIME-9, ERR-14) | `payload.unguarded` | GEN-7q |
+  | I12 | The admission of a value required of an input that the declaration cannot ask `all_valid` of (TIME-1, TIME-9, ERR-14), and that there is one (TIME-9a) | `payload.unguarded`; `type.mismatch` where there is none | GEN-7q |
   | I13 | What the `requires` of a function the body calls, or of a struct it applies, asks of an operator (GEN-16) | `requires.unmet` | GEN-7r |
+  | I14 | A type that a type parameter decides, in a set's element or a dictionary's key, or before `with key` (TYPE-1, TYPE-14, TYPE-25) | `key.unstable`, `nullable.key`, `key.form`, `member.unknown` | GEN-7s |
 
   GEN-7a. **The body where it is declared (D1).** Where it is declared a
   body is checked as any body is, with each generic parameter an
@@ -5092,7 +5137,7 @@ other opens what follows the `requires`: the body, in
   is reported at the call, written outside every generic body, that led
   to that instance, since the declaration itself is sound.
 
-  1. An instance in which an entry of I1 to I6 or I8 to I13 does not
+  1. An instance in which an entry of I1 to I6 or I8 to I14 does not
      hold rejects at the call that makes the instance, with the code its
      entry gives.
   2. The report names the instance and what in the body does not hold:
@@ -5149,18 +5194,23 @@ other opens what follows the `requires`: the body, in
      writes, `valid(a)` or the default admission. It can write no more:
      `all_valid(a)` rejects there (`endpoint.argument`, TIME-9). A read
      that no guard dominates rejects there, as in any body (TIME-4).
-  3. An instance in which that input's type is a struct, a tuple, a
-     fixed list or the nullable of one rejects (`payload.unguarded`):
-     `valid(a)` admits no whole read of one (TIME-1). So `a: T` given a
-     `Quote` rejects, and `a: T?` given a `Quote?`. An instance in which
-     it is any other type is accepted.
+  3. An instance that gives that input a type with a plain abstract
+     struct in it, `Shape` or `dict<str, Shape>`, has no value to read
+     (TIME-9a, condition 3). It rejects whatever its guard
+     (`type.mismatch`), but where that condition admits what the place
+     asks, as a null test or `len(a)`. Of the others, one in which its
+     type is a struct, a tuple, a fixed list or the nullable of one rejects
+     (`payload.unguarded`): `valid(a)` admits no whole read of one
+     (TIME-1). So `a: T` given a `Quote` rejects, and `a: T?` given a
+     `Quote?`. An instance in which it is any other type is accepted.
   4. Where the declared type or the `requires` makes the input a type
      with children, `list<T, 2>`, `requires S in struct`,
      `requires S is Shape` (GEN-3e) or `requires S == Quote`, the body
      can write `all_valid(a)`. D1 judges its guard where it is
      declared, as in a declaration that has no generic parameter, and
-     I12 judges nothing. Under a membership the read must be admitted
-     for every listed type, as a conversion must (D4): with
+     I12 judges the first two sentences of condition 3 alone. Under a
+     membership the read must be admitted for every listed type, as a
+     conversion must (D4): with
      `requires S in {Quote, dict<str, i64>}` a whole read of `a` needs
      `all_valid(a)`, though `valid(a)` would admit that of the
      dictionary (TIME-1).
@@ -5306,6 +5356,39 @@ other opens what follows the `requires`: the body, in
   `add_(T, T) -> T`. `doubled` is an operator, so a body that calls it
   uses it and states it, as `stated` does. `unstated` rejects where it
   is declared (GEN-7b). Conformance planned.
+  GEN-7s. **A key that a type parameter decides (I14).** In a body a type
+  parameter may stand in a set's element or a dictionary's key, `set<T>` or
+  `set<tuple<str, T>>`, and before `with key`, `set<T with key {.id}>`.
+
+  1. I14 asks of the type that the instance gives what is asked of one
+     written out: that a key may hold it (TYPE-1, TYPE-14) and, where the
+     parts of a key follow, that it is a struct with each field they
+     name, of a type that a key may hold (TYPE-25, conditions 3 and 10).
+  2. The report names the instance and the type in the body, or, for
+     `member.unknown` and the `key.unstable` or the `key.form` of a part,
+     that part.
+  3. What the declaration's `requires` says of the parameter is judged
+     where it is declared (D1).
+  4. A key's type that the body writes out is no entry here. Of an `x: T`
+     given to a `set<Instrument>`, the instance does not ask by its type
+     whether it holds an `f64`: one that does fails as the program runs
+     (TYPE-1).
+
+  Accepted fragment, bounded, with the structs of `examples.key_parts`
+  ([TYPE-25](types-and-values.md#agreed-value-rules)). Conformance
+  planned:
+
+  ```hgl
+  const fn first_by<T>(a: T, b: T) -> i64 {
+      let found: set<T with key {.id}> = {a, b}
+      return len(found)
+  }
+  ```
+
+  For two options of one `id`, `first_by(low, high)` is 1.
+  `first_by("a", "b")` rejects at that call (`key.form`), and so does
+  one with two values of a struct that has no `id` (`member.unknown`).
+
 - **GEN-8.** A call may write [generic arguments](#terms) of its callee
   itself, where GEN-2 would otherwise resolve them: types and values
   after the name, `count<i64>(3)` and `window<f64, 5>(x)`, or a generic
@@ -8823,7 +8906,7 @@ other opens what follows the `requires`: the body, in
   | --- | --- |
   | Of an ordinary value, wherever value code runs: a value function, a hook, a test, a constant expression, or a value fixed where a graph is built (FN-3) | The [value candidate](#terms) |
   | An ordinary tuple's position; a field of an `error` | The value candidate, its index or name a constant |
-  | Atomic projection of a connection, an element of a `str`, a `bytes` or a window among them (EXPR-7) | The [lifted](#terms) call of the value candidate (FN-6); of a window it is a list's (TYPE-11) |
+  | Atomic projection of a connection, an element of a `str`, a `bytes` or a window among them (EXPR-7) | The [lifted](#terms) call of the value candidate (FN-6), its result of the type that EXPR-7 gives the read; of a window it is a list's (TYPE-11) |
   | A child of a structural connection by a key or an index that is itself a connection (GEN-21, TIME-10) | The [temporal candidate](#terms), the key its input, or the value candidate lifted (FN-6) where the type declares no temporal one |
   | Structural projection of a connection, in [composition](#terms) (EXPR-7) | The temporal candidate, or the value candidate lifted (FN-6) where the type declares no temporal one; core's selects the child connection and creates no node, but for an index of a list that grows which GEN-21 has followed as a connection is |
 
@@ -10650,6 +10733,867 @@ other opens what follows the `requires`: the body, in
   has the code `impl.index`, in the category `operator`. Its primary
   location is that parameter's type. Core's own candidates for these
   types never have it.
+- **GEN-39.** A `dispatch` is a name with a signature whose
+  implementation is chosen while the program runs, by the struct that
+  the value of its first parameter has. An [operator](#terms) chooses
+  where a call is compiled, by the types that the call is written with.
+  This rule says what a dispatch declares, which
+  [candidates](#terms) it has, how one is chosen, and what a call does.
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.dispatch_worth
+
+  abstract struct Instrument { id: str }
+
+  struct Share : Instrument {}
+
+  abstract struct Derivative : Instrument { strike: f64 }
+
+  struct Option : Derivative {}
+
+  struct Future : Derivative {}
+
+  dispatch worth(what: atomic<Instrument>, spot: f64) -> f64 {
+      return spot
+  }
+
+  impl fn worth(what: atomic<Derivative>, spot: f64) -> f64 => spot - what.strike
+
+  fn book(what: atomic<Instrument>, spot: f64) -> f64 => worth(what, spot)
+
+  test chosen {
+      assert eval book(
+          what: [Share(id: "a"), _, Option(id: "b", strike: 2.0)], spot: [5.0, 6.0, _]
+      ) == [5.0, 6.0, 4.0]
+  }
+  ```
+
+  `book` does not know which instrument it is given. A `Share` has no
+  candidate and takes the block. In the third cycle an `Option` comes,
+  and the candidate for its parent `Derivative` takes the place of the
+  block in that cycle.
+
+  | Case | Rejects or fails with | Sub-rule |
+  | --- | --- | --- |
+  | The declaration, its selector and its block | `dispatch.selector` | GEN-39a |
+  | The candidates | `impl.parameter`, `impl.default`, `impl.role` | GEN-39b |
+  | Which candidate a struct takes | `operator.ambiguous` | GEN-39c |
+  | What must be covered | `impl.missing` | GEN-39d |
+  | What a call does while the program runs | | GEN-39e |
+  | A struct that the program does not know | `impl.unmatched` | GEN-39f |
+  | A call again on a part | `dispatch.recursive`, `graph.instance_limit` | GEN-39g |
+
+  GEN-42 gives these codes, but `operator.ambiguous` (GEN-5) and
+  `impl.parameter`, which GEN-23 proposes.
+
+  GEN-39a. **The declaration.** A dispatch is declared as a graph is,
+  with `dispatch` in place of `fn`, and may leave the body out. It has at
+  least one parameter, and the first is its *selector*.
+
+  1. The selector's type is `atomic<S>`, for an abstract struct S: a whole
+     value carries the struct that it is, and a connection of S itself
+     leaves nothing to choose while the program runs, since its struct is
+     settled where the graph is built (TIME-9a). Any other type rejects
+     at the selector's name (`dispatch.selector`). For S itself the message
+     advises `atomic<S>`. What is to be chosen by any other, the `atomic` of
+     a concrete struct, an `atomic<S?>`, an `i64`, a type parameter or a
+     pack, is an operator. A `const`, a `var` or a `ref` on the selector
+     rejects there with the same code, and so does a dispatch with no
+     parameter, at its own name.
+  2. The body, where it is written, is the *default block*. It is a graph
+     or a node, as a function's body is, and it takes the selector as
+     `atomic<S>`.
+  3. The other parameters, the configuration (FN-18), the generic
+     parameters, the `requires` and the result are those of a graph
+     function. There may be any number of other parameters, and no result.
+  4. A dispatch is private unless it is exported (UNIT-3). It is
+     imported, called and given as a function (FN-17) as a graph function
+     of its signature is. So a call of it in a value function or a
+     runtime body rejects (`call.role`). A call is matched against the
+     declaration alone: its generic arguments, what it may leave out and
+     the type of its result are settled there, whichever candidate the
+     struct takes. A connection of S itself, or of a struct that inherits
+     from it, rejects as in any call (`type.mismatch`, EXPR-5). A graph
+     that holds one of a `Share` gives it on whole by a node,
+     `fn whole(held: Share) -> atomic<Share> { when all_valid(held) { return held } }`.
+     An ordinary value is wired whole, as the `atomic` of its type (GEN-5d).
+  5. A module or a named test (TST-1) declares it. Its name is bound as
+     a function's is, and no other declaration takes that name (UNIT-5).
+
+  Deliberate rejections, bounded fragment, with the structs of
+  `examples.dispatch_worth` ([GEN-39](#rules)), each at the name `what`
+  (`dispatch.selector`): `dispatch a(what: Instrument) -> f64`,
+  `dispatch b(what: atomic<Share>) -> f64`,
+  `dispatch c(what: atomic<Instrument?>) -> f64` and
+  `dispatch d<T>(what: atomic<T>) -> f64`. Conformance planned.
+
+  GEN-39b. **The candidates.** An `impl fn` that names a dispatch
+  (GEN-4a) is a candidate of it. What GEN-4b, GEN-4c and GEN-6 say of an
+  operator's candidate holds of it, but for the selector, and for GEN-6f,
+  since a call is matched against the declaration (GEN-39a, condition 4).
+
+  1. A candidate takes the selector as the `atomic` of a struct that
+     inherits from S, concrete or abstract: `atomic<Option>`,
+     `atomic<Derivative>`.
+  2. Or as `atomic<T>`, for a type parameter T that its `requires` bounds: by
+     `T is Derivative` (GEN-3e), with one such struct written out, its
+     generic arguments with it, or by `T in {Share, Option}`, with such
+     structs alone. That stands alone, or as one of the parts that `&&`
+     joins, beside a requirement of an operator on T, say. In an `||` or
+     under a `!` it bounds nothing: in place of
+     `T is Derivative || T is Share` one writes two candidates.
+  3. S itself is the default block's. A candidate that takes the
+     selector as `atomic<S>`, or as `atomic<T>` where nothing so bounds T,
+     rejects (`impl.default`), beside a block and without one. One with
+     `T is S` is such a candidate, also with `!(T == S)` beside it, since
+     no value is of the type S itself. It would cover every
+     struct, and so switch off what GEN-39d asks for, from any module.
+  4. Any other type rejects (`impl.parameter`): `any`, a type with a
+     `?`, the `atomic` of a struct that does not inherit from S, and each
+     type without the `atomic`, a plain `Option` or T.
+  5. An `impl const fn` rejects (`impl.role`), whatever it takes the
+     selector as. A value function asks `what is Option` (EXPR-34).
+  6. Its options are those that the dispatch declares, since a call does not
+     know which candidate it gets. One that declares another rejects
+     (`impl.parameter`). An option that is a generic value parameter chooses,
+     by the `requires` of the candidates (GEN-6e), and no other does. A
+     candidate that leaves such an option out is for every value of it. The
+     default of an option that chooses is the dispatch's. A candidate that
+     writes one rejects (`impl.parameter`).
+  7. For the same reason it asks no more of any other parameter than the
+     dispatch does. One that states a `const` which the dispatch does not, or
+     takes a nullable parameter as required, rejects (`impl.parameter`). So
+     does one whose `requires` reads a function that it is given,
+     `associative(f)` (GEN-18), unless the `requires` of the dispatch states
+     the same. To choose by a law, the dispatch declares an option whose
+     default reads it (GEN-18a).
+  8. Each of these rejects where the candidate is declared, whether or not
+     anything calls the dispatch.
+
+  Accepted declaration fragment, and deliberate rejections, bounded, with
+  the structs of `examples.dispatch_worth` ([GEN-39](#rules)). Conformance
+  planned:
+
+  ```hgl
+  dispatch label(what: atomic<Instrument>) -> str { return what.id }
+
+  impl fn label(what: atomic<Derivative>) -> str => "derivative"
+
+  impl fn label<T>(what: atomic<T>) -> str requires T in {Share, Future} => "listed"
+
+  # expect-error(operator, "impl.default")
+  impl fn label(what: atomic<Instrument>) -> str => "all"
+
+  # expect-error(operator, "impl.default")
+  impl fn label<T>(what: atomic<T>) -> str requires T is Instrument => "all"
+
+  # expect-error(operator, "impl.default")
+  impl fn label<T>(what: atomic<T>) -> str requires T is Instrument && !(T == Instrument) => "all"
+
+  # expect-error(operator, "impl.default")
+  impl fn label<T>(what: atomic<T>) -> str requires T is Derivative || T is Share => "either"
+
+  # expect-error(operator, "impl.parameter")
+  impl fn label(what: any) -> str => "any"
+
+  # expect-error(operator, "impl.parameter")
+  impl fn label(what: Option) -> str => "by child"
+
+  # expect-error(operator, "impl.role")
+  impl const fn label(what: Option) -> str => "value"
+
+  dispatch quoted<const live: bool = true>(
+      what: atomic<Instrument>, spot: f64, floor: f64? = null
+  ) -> f64? {
+      return spot
+  }
+
+  impl fn quoted<const live: bool>(what: atomic<Option>, spot: f64, floor: f64?) -> f64
+      requires live => spot
+
+  # expect-error(operator, "impl.parameter")
+  impl fn quoted<const live: bool = false>(what: atomic<Share>, spot: f64, floor: f64?) -> f64
+      requires live => spot
+
+  # expect-error(operator, "impl.parameter")
+  impl fn quoted(what: atomic<Future>, spot: f64, floor: f64?, digits: i64 = 2) -> f64 => spot
+
+  # expect-error(operator, "impl.parameter")
+  impl fn quoted(what: atomic<Future>, const spot: f64, floor: f64?) -> f64 => spot
+
+  # expect-error(operator, "impl.parameter")
+  impl fn quoted(what: atomic<Future>, spot: f64, floor: f64) -> f64 => floor
+  ```
+
+  The candidate of `quoted` for an `Option` gives an `f64`, and a call still
+  gives the `f64?` that the dispatch declares. The last four write a default
+  for an option that chooses, declare an option of their own, and ask for a
+  constant and for a floor, which a call need not give.
+
+  GEN-39c. **Which candidate a struct takes.** The struct is a concrete
+  one, C. The choice is made for C, and for the generic arguments of the
+  call.
+
+  1. A candidate takes C where the type inside the `atomic` that it writes is
+     C or a parent of C at any depth, or a type parameter that C may be, and
+     where it is for the generic arguments of the call: those that it writes
+     in place of the dispatch's generic parameters (GEN-6b), and those that
+     its `requires` admits.
+  2. One that takes C as its own type goes before one that takes it as a
+     parent: C itself before a type parameter, and a type parameter
+     before each parent.
+  3. Of two parents the nearer goes first: the one that inherits from the
+     other. Of two that write the same generic struct, the one that writes an
+     argument goes before one that has a type parameter there (GEN-5n).
+  4. Where no candidate takes C, the default block does.
+  5. Only the selector's type ranks. A `requires`, or a type written for
+     another generic parameter, says only whether the candidate takes C.
+  6. Where two candidates are left, the choice is ambiguous
+     (`operator.ambiguous`): two parents of which neither inherits from
+     the other, one generic struct where each writes an argument that the
+     other does not, or one type, or a type parameter, written twice, where
+     both are for the generic arguments of the call. It rejects where GEN-39d
+     judges the dispatch, beside a block too.
+  7. What a call *can choose* is settled where the program is compiled.
+     Where its argument is the `atomic` of a concrete struct, that is what
+     this struct takes. Where it is that of an abstract one, it is each
+     candidate that a struct of the program (GEN-39d, condition 1) inheriting
+     from it takes, and the block, where there is one. The block is among them
+     also where each of these structs has a candidate, since it takes a struct
+     that the program does not know (GEN-39f).
+
+  Of the `label` that [GEN-39b](#rules) declares, a `Share` and a `Future`
+  take the candidate with a list, a `Future` though another takes its
+  parent. An `Option` takes the candidate for `Derivative`. Any other
+  instrument takes the block. With a `struct Listed<A> : Instrument`, a
+  candidate for `Listed<i64>` goes before one for `Listed<A>`.
+
+  GEN-39d. **What must be covered.** A dispatch without a default block
+  covers every struct that the program could give it. Where one has no
+  candidate, the program is rejected where it is compiled.
+
+  1. The structs are the concrete ones that inherit from S in the modules
+     of the program, exported or not: the module that is run or tested, and
+     those it imports, at any depth. A generic one counts with each set of
+     generic arguments that the program uses. Whether a value of one is ever
+     made does not matter.
+  2. Each takes a candidate by GEN-39c. The program rejects for those that
+     take none (`impl.missing`), in one report that names the dispatch, the
+     generic arguments that it is judged for, where it has any, and each of
+     these structs. So a struct that some module adds later rejects the
+     program until a candidate takes it.
+  3. With a block none is missing.
+  4. A dispatch is judged where the program calls it, for each set of
+     generic arguments by itself, an option that is a generic value parameter
+     among them. What a call gives to a `const` parameter, in the
+     configuration or as a function makes no difference: a `requires` names
+     no `const` parameter, and reads of a function only what the dispatch
+     itself states (GEN-39b, condition 7).
+  5. The program calls what is called, at any depth, by the function that
+     its run statement takes (UNIT-14), or that an `eval` or a `run` of a
+     test takes, and in the body of each adaptor that is bound for it
+     (SVC-11, item 7). A function given as an argument (FN-17) counts as
+     called where it is given, a dispatch among them, and so does a dispatch
+     that the `eval` or the `run` takes itself. A call counts in all that a
+     call of a dispatch can choose (GEN-39c, condition 7), and in each
+     branch that is checked, that of an ordinary `if` too which wiring would
+     leave out. A branch that CTRL-16 does not compose is not checked.
+     The report is at the name of that function or dispatch, or of the
+     adaptor in its `bind`.
+  6. So a library can leave the candidates to an application, and still run
+     the tests that do not call the dispatch.
+  7. A struct that a named test declares is one of that test's programs
+     alone. A candidate that a test declares counts in every test of its
+     module (TST-1).
+
+  Accepted illustration and deliberate rejection, complete module.
+  Conformance planned:
+
+  ```hgl
+  module examples.dispatch_covered
+
+  abstract struct Instrument { id: str }
+
+  struct Share : Instrument {}
+
+  dispatch fee(what: atomic<Instrument>, spot: f64) -> f64
+
+  impl fn fee(what: atomic<Share>, spot: f64) -> f64 => spot / 100.0
+
+  dispatch uncalled(what: atomic<Instrument>) -> str
+
+  fn charged(what: atomic<Instrument>, spot: f64) -> f64 => fee(what, spot)
+
+  fn charged_if(what: atomic<Instrument>, spot: f64, const on: bool) -> f64 {
+      if on { return fee(what, spot) }
+      return spot
+  }
+
+  fn charged_all(whats: dict<str, atomic<Instrument>>, spots: dict<str, f64>) -> dict<str, f64> =>
+      map(charged, whats, spots)
+
+  test covered {
+      assert eval charged(what: [Share(id: "a")], spot: [100.0]) == [1.0]
+  }
+
+  test one_more {
+      struct Bond : Instrument { rate: f64 }
+      # expect-error(operator, "impl.missing")
+      assert eval charged(what: [Share(id: "a")], spot: [100.0]) == [1.0]
+      # expect-error(operator, "impl.missing")
+      assert eval charged_if{on: false}(what: [Share(id: "a")], spot: [100.0]) == [100.0]
+      # expect-error(operator, "impl.missing")
+      assert eval charged_all(whats: [{"x": Share(id: "a")}], spots: [{"x": 100.0}]) == [{"x": 1.0}]
+  }
+  ```
+
+  In `covered` the only instrument is a `Share`. `one_more` declares a
+  `Bond`, which no candidate of `fee` takes. Nothing calls `uncalled`, so
+  it is not judged. `charged_if` rejects with `on: false` too: wiring would
+  leave the call of `fee` out, but its branch is checked. `charged_all` gives
+  `charged` to `map`, which counts as a call of it.
+
+  Accepted illustration and deliberate rejection, complete module, a
+  dispatch with a generic parameter of its own. Conformance planned:
+
+  ```hgl
+  module examples.dispatch_generic
+
+  abstract struct Instrument { id: str }
+
+  struct Share : Instrument {}
+
+  dispatch quote<T>(what: atomic<Instrument>) -> T
+
+  impl fn quote(what: atomic<Share>) -> f64 => 1.0
+
+  impl fn quote(what: atomic<Share>) -> i64 => 1
+
+  fn number(what: atomic<Instrument>) -> f64 => quote(what)
+
+  fn count(what: atomic<Instrument>) -> i64 => quote(what)
+
+  fn text(what: atomic<Instrument>) -> str => quote(what)
+
+  test quoted {
+      assert eval number(what: [Share(id: "a")]) == [1.0]
+      assert eval count(what: [Share(id: "a")]) == [1]
+  }
+
+  test no_text {
+      # expect-error(operator, "impl.missing")
+      assert eval text(what: [Share(id: "a")]) == ["1"]
+  }
+  ```
+
+  Both candidates take a `Share`, each for a T of its own, so no call is
+  ambiguous. None is for a `str`: the report names `quote`, that T and
+  `Share`. Bounded fragment, with the structs of
+  `examples.dispatch_generic` ([GEN-39d](#rules)): for
+  `dispatch pair<T>(what: atomic<Instrument>, v: T) -> str`, the candidates
+  `pair(what: atomic<Share>, v: i64)` and
+  `pair<T>(what: atomic<Share>, v: T)` are both for an `i64`, and a call with
+  one is ambiguous (`operator.ambiguous`), where an operator selects the first
+  (GEN-5n). A `requires !(T == i64)` on the second parts them.
+
+  GEN-39e. **What a call does.** Where the selector's argument is the
+  `atomic` of an abstract struct, the call is a temporal `switch` (CTRL-2,
+  CTRL-13) whose selector is the candidate, or the block, that the struct of
+  the argument's value takes. Where the argument is the `atomic` of a
+  concrete struct, the call is a plain one.
+
+  1. While the choice stays the same, the graph that it started goes on
+     with its state: when the value changes, and also when its struct does,
+     as from an `Option` to a `Future` that both take the candidate for
+     `Derivative`. A candidate with a type parameter is another choice for
+     each struct.
+  2. Another choice stops that graph and starts its own fresh, in the same
+     cycle, with its inputs as they stand (CTRL-2). The result is that of
+     the new graph, and is not valid until it gives one (CTRL-13).
+  3. While the selector has no value, no graph runs, and the result is not
+     valid. When the value returns, the graph starts fresh.
+  4. The graph has the selector as the type that its candidate writes: the
+     same connection, no copy.
+  5. A plain call, one on a round aside (GEN-39g), is of the candidate, or
+     the block, that the concrete struct takes. Nothing is chosen while the
+     program runs: its graph starts with the graph that calls it, before the
+     selector has a value, and keeps its state when the value is lost.
+  6. Two calls that choose while the program runs have a graph each, equal
+     ones too, as two `switch`es have (FN-3).
+  7. Wiring evaluates the graphs that a call can choose (GEN-39c, condition
+     7) once for each call, before the run, as the cases of a `switch` (FN-3),
+     but for a call on a round (GEN-39g, condition 6). The order among them is
+     not defined, since they may stand in several modules. Where two of them
+     put a value under one key of `global_state` there (FN-9), either may be
+     the one that stays.
+
+  Accepted illustration, complete module. Conformance planned:
+
+  ```hgl
+  module examples.dispatch_state
+
+  abstract struct Instrument { id: str }
+
+  struct Share : Instrument {}
+
+  abstract struct Derivative : Instrument { strike: f64 }
+
+  struct Option : Derivative {}
+
+  struct Future : Derivative {}
+
+  dispatch runs(what: atomic<Instrument>, spot: f64) -> i64 {
+      state count: i64 = 0
+      when valid(spot) {
+          count += 1
+          return count
+      }
+  }
+
+  impl fn runs(what: atomic<Derivative>, spot: f64) -> i64 {
+      state count: i64 = 10
+      when valid(spot) {
+          count += 1
+          return count
+      }
+  }
+
+  fn any_kind(what: atomic<Instrument>, spot: f64) -> i64 => runs(what, spot)
+
+  fn a_share(what: atomic<Share>, spot: f64) -> i64 => runs(what, spot)
+
+  test state_goes_on {
+      let a = Share(id: "a")
+      let b = Share(id: "b")
+      let c = Option(id: "c", strike: 1.0)
+      let d = Future(id: "d", strike: 2.0)
+      assert eval any_kind(what: [a, _, b, c, d, a], spot: [1.0, 2.0, _, _, _, _]) == [
+          1, 2, 3, 11, 12, 1,
+      ]
+  }
+
+  test before_a_value {
+      let a = Share(id: "a")
+      assert eval any_kind(what: [_, a], spot: [1.0, 2.0]) == [_, 1]
+      assert eval a_share(what: [_, a], spot: [1.0, 2.0]) == [1, 2]
+  }
+  ```
+
+  In `state_goes_on` the block counts on from `a` to `b`. The `Option`
+  starts the candidate, which counts on when a `Future` follows. The last
+  `Share` starts the block again, from nothing. In `before_a_value`
+  nothing runs for `any_kind` until there is an instrument, and `a_share`
+  counts from the first cycle.
+
+  GEN-39f. **A struct that the program does not know.** GEN-39d leaves out
+  only a struct that the program does not know, as a value from another
+  process may have one: no module of the program declares it, or it is a
+  generic one with generic arguments that the program does not use (GEN-13c).
+
+  1. With a block, the block takes it.
+  2. Without one, the call fails in that cycle (`impl.unmatched`), and the
+     message names the dispatch and the struct. It is a failure as any
+     other: it ends the run, or the part that a `capture` holds (ERR-7).
+  3. An author who wants a failure while the program runs for a struct
+     that it does know, in place of a rejection, writes a block that
+     raises.
+
+  Accepted declaration fragment, bounded, with the structs of
+  `examples.dispatch_worth` ([GEN-39](#rules)): a block that raises. The
+  node reads an `err` as its `f64` (ERR-5). Conformance planned:
+
+  ```hgl
+  errors { "priced.no_price" }
+
+  const fn no_price(id: str) -> result<f64, error> =>
+      err(error(message: "no price for this kind", code: "priced.no_price"))
+
+  dispatch priced(what: atomic<Instrument>, spot: f64) -> f64 {
+      when valid(what) { return no_price(what.id) }
+  }
+  ```
+
+  GEN-39g. **A call again on a part.** A candidate may call its own
+  dispatch on a part of its selector: an option on the instrument under
+  it, a basket on each of its legs. A value is finite, so this ends.
+  Any other way back rejects.
+
+  1. A part of the selector is a field, an entry or a position of it, at
+     any depth, also through a `let`, a null test or `not_null`, as the
+     value that a `for` over the selector or over a part gives (CTRL-15), or
+     as the child of a part that core's `map` gives its function (CTRL-7). A
+     key or an index may be a connection.
+  2. Calls lead from a graph, a candidate or a block to those that it
+     calls, and a call of a dispatch to all that it can choose (GEN-39c,
+     condition 7), so to the block too, which a struct that the program does
+     not know takes. A call counts in the branches that GEN-39d, condition 5,
+     counts. A function given as an argument counts as called where it is
+     given.
+  3. A call of a dispatch that leads back to where it stands is *on a
+     round*. It stands in the body of a candidate or a block, a branch, a
+     loop, a `capture` and an anonymous function there among it, and its
+     selector is a part of that one's own. Any other on a round rejects
+     where the program is compiled, at the call (`dispatch.recursive`): it
+     could go round for ever within one cycle. So does one in an ordinary
+     `if` that would end it, `worth{depth: depth - 1}(what, spot)`: the same
+     selector takes the same candidate, and nothing but the condition ends
+     that. A dispatch given as a function shows no selector there, so on a
+     round it rejects too. An anonymous function that calls it on a part, as
+     that of the `map` in `examples.dispatch_basket`, shows one.
+  4. A call on a round is always a `switch` of GEN-39e, with a concrete
+     struct too.
+  5. A call of a dispatch is none of those that FN-3 counts to find a graph
+     that always calls itself.
+  6. For each call that leads into a round from outside it, wiring lays out
+     all that this call and those on the round can choose, a block among it,
+     once for each set of generic arguments, ordinary arguments and functions
+     that they give. Two calls from outside share no layout. A call on a part
+     that gives on what it was given adds nothing to lay out. One that changes
+     them on the way, `worth{depth: depth - 1}(what.on)`, adds a layout each
+     time. An implementation bounds their number, and wiring fails where they
+     pass the bound, at the call that passes it (`graph.instance_limit`). An
+     ordinary `if` can end them (CTRL-1). So the bound is for calls on a
+     part, and for a `mesh` (GEN-40): any other call on a round has rejected
+     by condition 3. The bound of FN-3 on graph calls inside one another
+     counts afresh in each layout. Generic arguments that change without end
+     reject where the program is compiled (`generic.instance_limit`,
+     GEN-13d).
+  7. A part that is given on is an `atomic` itself. Read from an `atomic`,
+     as the selector is, `on: Share` is an `atomic<Share>` (EXPR-7), as
+     `on: atomic<Share>` is, and `on: atomic<Instrument?>` is an `atomic`
+     once `not_null` has taken its `?` off. An entry or a position has the
+     type that its collection holds. So one of
+     `legs: dict<str, atomic<Instrument>>` is given on as it stands, also in
+     a basket that is an instrument itself (TYPE-6), as in
+     `examples.options`. One of `legs: atomic<dict<str, Instrument>>` is an
+     `Instrument`, which the call rejects (`type.mismatch`). One of
+     `legs: atomic<dict<str, Leg>>` is a `Leg`, whose fields have the types
+     that they declare: an `of: atomic<Instrument?>` is given on, as in
+     `examples.dispatch_basket`, and an `on: Share` is rejected.
+
+  Accepted illustration, complete module. Conformance planned:
+
+  ```hgl
+  module examples.dispatch_parts
+
+  abstract struct Instrument { id: str }
+
+  struct Share : Instrument {}
+
+  struct Option : Instrument {
+      strike: f64
+      on: atomic<Instrument?> = null
+  }
+
+  struct Warrant : Instrument { on: atomic<Share> }
+
+  dispatch worth(what: atomic<Instrument>, spot: f64) -> f64 {
+      return spot
+  }
+
+  fn share_worth(leg: atomic<Share>, spot: f64) -> f64 => worth(leg, spot)
+
+  impl fn worth(what: atomic<Option>, spot: f64) -> f64 =>
+      worth(not_null(what.on), spot) - what.strike
+
+  impl fn worth(what: atomic<Warrant>, spot: f64) -> f64 => share_worth(what.on, spot) / 10.0
+
+  fn book(what: atomic<Instrument>, spot: f64) -> f64 => worth(what, spot)
+
+  test parts {
+      let share = Share(id: "a")
+      let option = Option(id: "b", strike: 2.0, on: share)
+      let on_option = Option(id: "c", strike: 1.0, on: option)
+      let warrant = Warrant(id: "d", on: share)
+      assert eval book(what: [on_option], spot: [5.0, 6.0]) == [2.0, 3.0]
+      assert eval book(what: [warrant], spot: [5.0]) == [0.5]
+  }
+  ```
+
+  `on_option` is worth what the option under it is, 5.0 less 2.0, less its
+  own strike. The call of `worth` in `share_worth` stands in no candidate and
+  is accepted: a `Share` takes the block, which calls nothing, so no round
+  leads through it.
+
+  Deliberate rejection, bounded fragment, a named test in the module
+  `examples.dispatch_parts` ([GEN-39g](#rules)). Conformance planned:
+
+  ```hgl
+  test by_helper {
+      struct Future : Instrument { on: atomic<Instrument?> = null }
+      # expect-error(operator, "dispatch.recursive")
+      fn leg_worth(leg: atomic<Instrument>, spot: f64) -> f64 => worth(leg, spot)
+      impl fn worth(what: atomic<Future>, spot: f64) -> f64 => leg_worth(not_null(what.on), spot)
+      assert eval book(what: [Future(id: "e", on: Share(id: "a"))], spot: [5.0]) == [5.0]
+  }
+  ```
+
+  The call of `worth` in `leg_worth` is on a round and stands in no
+  candidate: somebody could give `leg_worth` the future itself.
+
+  Deliberate rejection, bounded fragment, a named test in the module
+  `examples.dispatch_covered` ([GEN-39d](#rules)), whose one instrument is a
+  `Share`. Conformance planned:
+
+  ```hgl
+  test by_block {
+      # expect-error(operator, "dispatch.recursive")
+      dispatch named(what: atomic<Instrument>) -> str => named(what)
+      impl fn named(what: atomic<Share>) -> str => what.id
+      fn shown(what: atomic<Instrument>) -> str => named(what)
+      assert eval shown(what: [Share(id: "a")]) == ["a"]
+  }
+  ```
+
+  Each struct of the program has a candidate, and the block is on a round
+  still: one that the program does not know takes the block, which would call
+  itself without end.
+
+  Accepted illustration, complete module, a basket of instruments that is one
+  itself. Conformance planned:
+
+  ```hgl
+  module examples.dispatch_basket
+
+  abstract struct Instrument { id: str }
+
+  struct Share : Instrument {}
+
+  struct Option : Instrument {
+      strike: f64
+      on: atomic<Instrument?> = null
+  }
+
+  struct Leg {
+      qty: f64
+      of: atomic<Instrument?> = null
+  }
+
+  struct Basket : Instrument { legs: atomic<dict<str, Leg>> }
+
+  const fn ids(legs: dict<str, Leg>) -> dict<str, bool> {
+      var held: dict<str, bool> = {:}
+      for key, leg in legs { held[key] = true }
+      return held
+  }
+
+  dispatch worth(what: atomic<Instrument>, spot: f64) -> f64 {
+      return spot
+  }
+
+  impl fn worth(what: atomic<Option>, spot: f64) -> f64 =>
+      worth(not_null(what.on), spot) - what.strike
+
+  impl fn worth(what: atomic<Basket>, spot: f64) -> f64 {
+      let each = map(
+          fn(key: str, held: bool) =>
+              worth(not_null(what.legs[key].of), spot) * what.legs[key].qty,
+          ids(what.legs)
+      )
+      return reduce(add_, each, 0.0)
+  }
+
+  fn book(what: atomic<Instrument>, spot: f64) -> f64 => worth(what, spot)
+
+  test basket {
+      let share = Share(id: "a")
+      let option = Option(id: "b", strike: 2.0, on: share)
+      let legs = {"a": Leg(qty: 2.0, of: share), "b": Leg(qty: 1.0, of: option)}
+      let basket = Basket(id: "c", legs: legs)
+      assert eval book(what: [option, basket], spot: [5.0, _]) == [3.0, 13.0]
+  }
+  ```
+
+  The option is worth 5.0 less its strike. The basket holds two of the share
+  and one of that option, 10.0 and 3.0. `what.legs[key]` is a `Leg`, as the
+  dictionary holds, and its `of` is a part, whichever key the `map` gives.
+
+  Accepted illustration, two complete modules, an application that adds an
+  option and a basket of its own to a library's instruments. Conformance
+  planned:
+
+  ```hgl
+  module examples.instruments
+
+  export abstract struct Instrument { id: str }
+
+  export struct Share : Instrument {}
+
+  export dispatch worth(what: atomic<Instrument>, spot: f64) -> f64
+
+  impl fn worth(what: atomic<Share>, spot: f64) -> f64 => spot
+
+  export fn book(what: atomic<Instrument>, spot: f64) -> f64 => worth(what, spot)
+
+  test shares {
+      assert eval book(what: [Share(id: "a")], spot: [5.0]) == [5.0]
+  }
+  ```
+
+  ```hgl
+  module examples.options
+
+  use examples.instruments as lib
+  use examples.instruments::{worth}
+
+  struct Option : lib::Instrument {
+      strike: f64
+      on: atomic<lib::Instrument?> = null
+  }
+
+  struct Basket : lib::Instrument { legs: dict<str, atomic<lib::Instrument>> }
+
+  impl fn worth(what: atomic<Option>, spot: f64) -> f64 =>
+      worth(not_null(what.on), spot) - what.strike
+
+  impl fn worth(what: atomic<Basket>, spot: f64) -> f64 {
+      let each = map(fn(leg: atomic<lib::Instrument>) => worth(leg, spot), what.legs)
+      return reduce(add_, each, 0.0)
+  }
+
+  test from_outside {
+      let share = lib::Share(id: "a")
+      let option = Option(id: "b", strike: 2.0, on: share)
+      let basket = Basket(id: "c", legs: {"a": share, "b": option})
+      assert eval lib::book(what: [option, basket], spot: [5.0, _]) == [3.0, 8.0]
+  }
+  ```
+
+  `examples.instruments` knows of no option and no basket: to it an
+  `atomic<Instrument>` is one whole value. In the program of `from_outside`
+  its `book` takes the candidates of `examples.options` too (GEN-39d), and
+  they go back into `worth` on a part, whichever module declares the struct
+  that the part has. An `Option` may hold a `Basket`, since `on` names their
+  common parent inside an `atomic` (TYPE-6). `what.legs` is the dictionary
+  that the field declares (EXPR-7), and each `leg` that the `map` gives is a
+  part: the basket is worth 5.0 and 3.0.
+- **GEN-40.** A `mesh` (MESH-1) chooses an implementation for the
+  key of each member as a `dispatch` does for the struct of its selector. It
+  has a default block or none, and an `impl fn` that names it is a candidate
+  of it. The parameter of a candidate has `key_parts` only in a set's element
+  or a dictionary's key, and that of a dispatch has none. GEN-39b, GEN-39c,
+  GEN-39d and GEN-39f hold of a mesh, its key in place of the selector, but
+  for what the table says.
+
+  | | `dispatch` | `mesh` |
+  | --- | --- | --- |
+  | Chosen by | The first of its parameters | Its one parameter, the key |
+  | Of a type | The `atomic` of an abstract struct | Of any key: one atomic argument with no `?`, whose value type is one that a set is written with (SVC-42), with the parts of a key or without, `atomic<Instrument> with key {type, .id}` (TYPE-25) |
+  | Chosen when | The struct of the selector changes | The member is made: a key never changes |
+  | Where the key is not the `atomic` of an abstract struct | Rejects | Its type chooses nothing, and generic arguments still do, by the conditions of this rule |
+  | A struct that the program does not know, and no block | The call fails | The member fails as it is made. No `capture` in it holds that, and the run ends |
+  | A call again | GEN-39g | An implementation may ask by any key (MESH-3). A call of a mesh ends the search of GEN-39g, condition 2 |
+
+  Its instances, by generic arguments, options and path (MESH-9), have the
+  bound of GEN-39g, condition 6, and the same code.
+
+  Two values of one key ask for one member. The member has the value that
+  asked first, for as long as it lives (TYPE-25, condition 4), and that
+  value's struct chooses its candidate. Where two ask first in one cycle,
+  as two members of a `map` may, one of them counts, and which is not
+  said. A candidate writes the key as an `atomic` alone, and does not
+  repeat the parts. With no `type` among them, a `Share` and an `Option`
+  of one `id` are one member, priced as the one that asked first. So a
+  mesh whose key names parts but not `type`, and that has a candidate for
+  a struct below its key's, is warned of (`mesh.key_struct`), at the key.
+
+  Where the key is not the `atomic` of an abstract struct, each candidate takes
+  it as the mesh declares it, without the key's parts (TYPE-25, condition
+  7), and is for the generic arguments that it writes or that its `requires`
+  admits: of `mesh quote<T>(id: str) -> result<T, error>` there may be one
+  for `f64` and one for `i64`. An option in braces, as `rate` of
+  `mesh price{rate: f64 = 0.01}(id: str) -> result<f64, error>`, makes
+  instances and chooses nothing (GEN-39b, condition 6).
+
+  1. One candidate at most is for each set of generic arguments that the
+     program calls the mesh with. A set that two are for rejects
+     (`operator.ambiguous`), beside a block too, as one for `f64` and one with
+     `T in {f64, i64}` do for the `f64`.
+  2. Without a block, a set that has none, as a `str` for the T of `quote`,
+     rejects (`impl.missing`), and the report names it. So a library can leave
+     a set to an application. Both are judged as in GEN-39d.
+  3. A block takes each set that has none. A candidate beside it that
+     restricts nothing is the block's, and rejects where it is declared
+     (`impl.default`), at its name.
+
+  But for `dispatch.selector` and `dispatch.recursive`, the codes of GEN-42
+  hold of a mesh too, each at the same place.
+
+  Accepted illustration, bounded fragment, with the structs of
+  `examples.dispatch_worth` ([GEN-39](#rules)), whose `strike` is an `f64`
+  and so no part of a key (TYPE-1), and a
+  `subscribe spot_of(id: str) -> f64`:
+
+  ```hgl
+  mesh price(what: atomic<Instrument> with key {type, .id}) -> result<f64, error> {
+      return ok(spot_of(what.id))
+  }
+
+  impl fn price(what: atomic<Derivative>) -> result<f64, error> =>
+      ok(spot_of(what.id) - what.strike)
+  ```
+
+  The member for a `Share` runs the block, and the member for an `Option`
+  the candidate. Conformance planned.
+- **GEN-41.** Of two candidates of an operator that take an
+  argument as a parent of its struct, R6 (GEN-5n) prefers the nearer: the
+  struct that inherits from the other is the more specific, alone and
+  inside a type, as in `atomic<Flat>` and `atomic<Shape>`. Two parents of
+  which neither inherits from the other stay equal. R5 goes first, so a
+  candidate for the struct itself still wins. A call that another
+  parameter would decide if the two parents were equal can change too.
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.nearest_parent
+
+  abstract struct Shape { name: str }
+
+  abstract struct Flat : Shape { sides: i64 }
+
+  struct Square : Flat {}
+
+  struct Round : Shape {}
+
+  operator kind<T>(value: T) -> str
+
+  impl const fn kind(value: Shape) -> str => "shape"
+  impl const fn kind(value: Flat) -> str => "flat"
+
+  test nearest {
+      assert kind(Round(name: "a")) == "shape"
+      assert kind(Square(name: "b", sides: 4)) == "flat"
+  }
+  ```
+
+  Both candidates take a `Square` as a parent of it, and `Flat` inherits
+  from `Shape`.
+
+  A parent written out goes before one with a generic parameter in it
+  (GEN-5n, condition 1), also where that one is the nearer. Bounded
+  fragment, with the `Shape` of `examples.nearest_parent`
+  ([GEN-41](#rules)): with `abstract struct Sided<A> : Shape { sides: A }`
+  and `struct Tile : Sided<i64> {}`, a `Tile` selects a candidate for
+  `Shape` before one for `Sided<A>`. GEN-39c orders two parents in the same
+  way but for that: a dispatch takes the nearer there too.
+- **GEN-42.** The codes of GEN-39, each of category
+  `operator` but the last two, which are execution codes.
+
+  | Code | Where |
+  | --- | --- |
+  | `dispatch.selector` | GEN-39a, condition 1; the selector's name, or the dispatch's where it has no parameter |
+  | `impl.default` | GEN-39b, condition 3; the candidate parameter's name |
+  | `impl.role` | GEN-39b, condition 5; the candidate's name |
+  | `impl.missing` | GEN-39d, condition 2; the name of the function or the dispatch that the run statement, the `eval` or the `run` takes, or of the adaptor in its `bind` |
+  | `dispatch.recursive` | GEN-39g, condition 3; the call's name |
+  | `impl.unmatched` | GEN-39f, condition 2 |
+  | `graph.instance_limit` | GEN-39g, condition 6; the call that passes the bound, as the graph is built |
+
+  GEN-39b, conditions 4, 6 and 7, have the code that GEN-23 proposes,
+  `impl.parameter`.
 
 A symbol is the call of a core identity, and a chain of `&&` or of `||`
 one call: EXPR-19 and EXPR-20 say which. GEN-19 to GEN-21 say which
@@ -10750,6 +11694,7 @@ declarations of one row stand together.
 | I11 | `second_of`, below, with `bid` a connection of `f64` and `tick` a `signal` | `second_of` is accepted where declared, and so is `second_of(bid, bid)`. `second_of(tick, bid)` rejects at that call (`signal.position`), the report naming the instance and the entry `x`: `tuple<signal, f64>` is no type (EXPR-8) |
 | I12 | `twice` and `entire`, below, with `const fn double<V>(x: V) -> V => x`, `count` a connection of `i64` and `q` one of a struct `Quote` | `twice` is accepted where declared, and so is `twice(count)`. `twice(q)` rejects at that call (`payload.unguarded`), the report naming the instance and the read `double(a)`. With `when all_valid(a)`, `twice` rejects where it is declared (`endpoint.argument`). `entire` is judged where it is declared (D1), since its `requires` makes `S` a struct: it is accepted as written, and with `when valid(a)` it rejects there (`payload.unguarded`), with no call |
 | I13 | `const fn total<T>(a: T, b: T) -> T requires add_(T, T) -> T => a + b` and `const fn twice<T>(a: T) -> T => total(a, a)` | `twice` is accepted where declared, and so is `twice(2)`. `twice(true)` rejects at that call (`requires.unmet`), the report naming the instance, `total` and the requirement `add_(T, T) -> T` |
+| I14 | `const fn distinct<T>(a: T, b: T) -> i64 { let found: set<T> = {a, b} return len(found) }`, each statement on a line of its own | Accepted where declared, and `distinct(1, 2)` is 2. `distinct(1.5, 2.5)` rejects at that call (`key.unstable`), the report naming the instance and `set<T>` |
 
 ```hgl
 const fn pick<const K: i64>(v: i64) -> str {
@@ -11421,7 +12366,8 @@ nothing, as `scaled(quote)` does not (`argument.missing`);
 hold (`operator.no_candidate`, GEN-3, condition 3).
 
 `each_key` leaves the parameter its `key` names out of the matching.
-Given `fn handled(key: str, order: Order) -> f64` and `orders` a
+Given `struct Order { qty: i64 }`,
+`fn handled(key: str, order: Order) -> f64` and `orders` a
 connection of `dict<str, Order>`, `each_key<str>(handled, orders)`
 matches `orders` to `order`, the first parameter the matching has: `As`
 is `order: dict<str, Order>`, which the second alternative of the
@@ -11429,9 +12375,11 @@ is `order: dict<str, Order>`, which the second alternative of the
 given by the call's place, `let prices: dict<str, f64> =
 each_key(handled, orders)`: it stands only in the result and under the
 `||` of the `requires`, which tests what is resolved and resolves
-nothing (GEN-3), so a call that gives it neither way rejects
-(`generic.unresolved`). `each_key<str>{key: "id"}(tracked, orders)`
-leaves out the parameter `id` of `tracked` instead (EXPR-10).
+nothing (GEN-3c, condition 2), so a call that gives it neither way, with
+no candidate that fixes K, rejects (`operator.no_candidate`, GEN-3c). Given
+`fn tracked(id: str, order: Order) -> f64`,
+`each_key<str>{key: "id"}(tracked, orders)` leaves out the parameter `id`
+of `tracked` instead (EXPR-10), and matches `orders` to `order` as before.
 
 Accepted declaration fragments, `any` (GEN-10) and a law predicate
 (GEN-18):
@@ -11574,15 +12522,19 @@ operator each_wanted<K, R, ...Ps, ...As, const key: str = "key">{
     }
 ```
 
-`each_wanted{keys: wanted}(handled, orders)` gives `keys`, with `wanted`
-a connection of `set<str>`, which also resolves K as `str` (GEN-2): no
-type is written. `key` is a generic value parameter, since the pack's
-`without` reads it when the call is compiled; `strict` is read by the
-operator's implementation alone, so it is a configuration parameter,
-`const` since it is fixed when the graph is built. A call gives all
-three in its braces alike: `each_wanted{key: "id", strict: false, keys:
-wanted}(tracked, orders)`. Everything in the parentheses after `handled` is
-`handled`'s own. Given `fn found(order: Order, keys: set<str>) -> f64`,
+Given `struct Order { qty: i64 }`,
+`fn handled(key: str, order: Order) -> f64`,
+`fn tracked(id: str, order: Order) -> f64`, `orders` a connection of
+`dict<str, Order>`, and `wanted` and `allowed` connections of `set<str>`,
+`each_wanted{keys: wanted}(handled, orders)` gives `keys`, which also
+resolves K as `str` (GEN-2): no type is written. `key` is a generic value
+parameter, since the pack's `without` reads it when the call is compiled;
+`strict` is read by the operator's implementation alone, so it is a
+configuration parameter, `const` since it is fixed when the graph is
+built. A call gives all three in its braces alike:
+`each_wanted{key: "id", strict: false, keys: wanted}(tracked, orders)`.
+Everything in the parentheses after `handled` is `handled`'s own.
+Given `fn found(order: Order, keys: set<str>) -> f64`,
 `each_wanted{keys: wanted}(found, orders, keys: allowed)` gives the
 operator its `keys` in the braces and `found` its parameter `keys` in
 the parentheses: the two do not meet. Deliberate rejection:
@@ -11605,7 +12557,9 @@ operator each_given<R, ...Ps, ...As, const given: set<str> = ["key", "index"]>(
 ```
 
 Both leave out the parameters named `key` and `index` where the function
-has them. Given `fn placed(index: i64, key: str, order: Order) -> f64`,
+has them. Given `struct Order { qty: i64 }`,
+`fn placed(index: i64, key: str, order: Order) -> f64`, `orders` a
+connection of `dict<str, Order>` and `slots` one of `i64`,
 `each_slot(placed, orders)` and `each_given(placed, orders)` match
 `orders` to `order`. `each_given{given: ["key"]}(placed, slots, orders)`
 leaves out `key` alone, and so matches `slots` to `index`.

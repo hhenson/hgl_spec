@@ -60,8 +60,9 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   the conditional keep their own lifetime. Selecting between pre-existing
   outputs is a different operation from controlling child execution.
   A branch started while the program runs is the child a temporal `if`
-  or `switch` selects. So is one core's mapping operators make for a
-  member (CTRL-7), and a captured part that starts after a failure
+  or `switch` selects, or a call of a `dispatch` (GEN-39e). So is one core's
+  mapping operators make for a
+  member (CTRL-7), a member of a mesh (MESH-2), and a captured part that starts after a failure
   (ERR-8). An input of a node in such a branch, bound to an endpoint that
   is already valid, counts as modified in the
   cycle the branch starts, published in that cycle or not (TIME-3), and
@@ -80,10 +81,7 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   endpoint that is valid and has no value to read whole (TIME-1), as a
   struct one of whose fields holds none, has there the delta of the
   children that hold one. A node that starts
-  in a branch has seen no earlier delta, so its first holds everything;
-  for an abstract struct at any depth, `delta_value` holds only the valid
-  fields of the declared type (TYPE-16c), and passing the input on passes
-  on each valid field of its concrete struct too (TIME-7, TIME-9a).
+  in a branch has seen no earlier delta, so its first holds everything.
   A window is the exception, its delta being one V, which cannot hold it
   whole (TYPE-11): as its branch starts a window counts as modified and
   has no delta, a value arriving in that cycle or not, as where a value
@@ -119,6 +117,24 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   `switch.unmatched`, in composition as in a value function or a hook.
   Coverage of an enum, or of a `bool` by `true` and `false`, can establish
   exhaustiveness; partial coverage is admitted.
+  `case` and `default` can name values too (LEX-10), so what follows a
+  `return` on its line can read in two ways where a label stands there.
+  Where it reads as a value and then a label, the `return` takes the
+  value: `return case default:` returns the value named `case` and begins
+  the default, and `return case case -1:` returns it and begins the label
+  of -1. Where it reads as a label alone, as in `return case 2:` and
+  `return default:`, the `return` has no value. In parentheses a name is
+  always a value: `return (case) default:`. A line break between `return`
+  and a label ends the `return` (LEX-5). A label on a line of its own
+  leaves no such question, and a formatter puts it there.
+  Without the value, `return case case -1:` would be a `return` and the
+  label of `case - 1`, and `return case default:` one and the label of a
+  constant named `default`. Where the program would be accepted so too, as
+  in a hook, whose `return` needs no value (FN-7), the `return` that takes
+  the value is warned of (`switch.return_value`). The warning says that it
+  returns `case`, and suggests that name in parentheses, with the label as
+  it stands: `return (case) case -1:` for the first of these, and
+  `return (case) default:` for the second.
 - **CTRL-7.** A composition loop is unrolled where the graph is built
   (CTRL-15). Over an ordinary value it receives values; over a
   connection of a fixed-size list, child connections; over a struct, the
@@ -178,8 +194,10 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   each element of a list, in index order, or of a set, and
   `for key, value in entries` for each key and value of a dictionary. A
   set and a dictionary promise no order. What the loop iterates is read
-  once, and an assignment in the body changes no pass (CTRL-17). Over a
-  struct it runs its body
+  once, and an assignment in the body changes no pass (CTRL-17). Over an
+  endpoint whose type has a plain abstract struct in it, so that there is
+  no value to read, the loop binds the children (TIME-9a, condition 3).
+  Over a struct it runs its body
   for each field, as in composition (CTRL-15), in a hook as in a value
   function: `for name in quote`, or `for name, value in quote`. In a
   `when` or in `stop`, over an input or a child of one, the form with one
@@ -191,11 +209,12 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   `getattr_(quote, name)`, is the read of that field (GEN-19): where
   `name` is `"bid"` it needs what `quote.bid` needs (TIME-1, TIME-4). The
   form with two names binds every field's value, so it reads the struct
-  whole: it needs `all_valid(quote)` (TIME-1), or `valid(quote)` where
-  `quote` is an `atomic<Quote>`, and over a `ref` parameter
-  it rejects (FN-16). In `start` both forms reject over an input or a
-  child of one (`input.lifecycle`): `start` runs before any input has a
-  value (TIME-5). One
+  whole, or binds every field's child where the struct has a plain
+  abstract one in it (above). Either way it needs `all_valid(quote)`
+  (TIME-1), or `valid(quote)` where `quote` is an `atomic<Quote>`, and
+  over a `ref` parameter it rejects (FN-16). In `start` both forms
+  reject over an input or a child of one (`input.lifecycle`): `start`
+  runs before any input has a value (TIME-5). One
   name over a dictionary, two over a list, a set, or a range (EXPR-16),
   and any other type after
   `in` reject with `type.mismatch`; a nullable list, set, or dictionary there is read, and a
@@ -354,14 +373,15 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   The body reads the field by that name with the operation that member
   projection is, `getattr_` in the operator table of
   [generics](generics-and-operators.md): where `name` is `"bid"` the read
-  is `quote.bid`. With the name a constant, the read has that field's own
-  type, so the fields need not share one. That read is written
+  is `quote.bid`. With the name a constant, the read is of that field
+  alone, so the fields need not share a type. That read is written
   `getattr_(quote, name)` (GEN-19). `for name, value in quote` binds the field
   itself as well: `value` is that field of the struct value or the
   connection the loop holds from before its first pass (CTRL-17),
   projected as that read projects, a
-  connection of the field's type over a connection, and an ordinary value
-  over an ordinary struct. A read the body writes, `getattr_(quote, name)`
+  connection of the type that the read has (EXPR-7) over a connection, and
+  an ordinary value over an ordinary struct. A read the body writes,
+  `getattr_(quote, name)`
   or `quote.bid`, reads `quote` as it is at that point of the body, and
   can differ from `value` once a pass has assigned the field or rebound
   `quote`.
@@ -1121,6 +1141,64 @@ so a path reaches the end. `open_end` rejects though `wide` is fixed
 where the graph is built: its path is judged as a value function's is,
 and with `wide` false it has no value. `no_value` rejects: a value
 function that declares a result returns a value. Conformance planned.
+
+Accepted illustration, complete module, a `return` before a label on one
+line, where `case` and `default` name constants as well (CTRL-6):
+
+```hgl
+module examples.return_labels
+
+const case: i64 = 7
+
+const default: i64 = 3
+
+const fn named(x: i64) -> i64 {
+    switch x { case 1: return case default: return 0 }
+}
+
+const fn grouped(x: i64) -> i64 {
+    switch x { case 1: return (case) case default: return 5 default: return 0 }
+}
+
+fn chosen(x: i64) -> i64 {
+    when {
+        switch x { case 1: return case case -1: return 5 default: return 0 }
+    }
+}
+
+fn silent(x: i64) -> i64 {
+    when {
+        switch x { case 1: return case 2: return 5 default: return 0 }
+    }
+}
+
+fn broken(x: i64) -> i64 {
+    when {
+        switch x {
+            case 1: return
+            case default: return 5
+            default: return 0
+        }
+    }
+}
+
+test return_labels {
+    assert named(1) == 7
+    assert named(3) == 0
+    assert grouped(1) == 7
+    assert grouped(3) == 5
+    assert eval chosen(x: [1, -1, 6]) == [7, 5, 0]
+    assert eval silent(x: [1, 2, 9]) == [_, 5, 0]
+    assert eval broken(x: [1, 3, 9]) == [_, 5, 0]
+}
+```
+
+In `named` the `default` after `return case` begins the default, so a 3
+takes it. The `return` in `chosen` is warned of (`switch.return_value`):
+without its value the 1 would give no tick, and the second label would be
+that of 6. `named` is not, since a `const fn` with a result returns a
+value. In `broken` the line break ends the first `return`, and
+`case default:` is the label of 3. Conformance planned.
 
 Accepted illustration, complete module, loops whose bodies assign to
 what they iterate (CTRL-17):
