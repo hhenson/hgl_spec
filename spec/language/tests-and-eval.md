@@ -246,7 +246,8 @@ declares a candidate of `==` with an option `scale`.
   it, or `_`, and any other written as a T rejects (`type.mismatch`). In an
   input, a cell `Round(...)` of a `Shape` publishes the fields of `Shape`.
 - **TST-7.** A timed trace is an ordered list of (time, value) pairs, written
-  `[0s: 7, 2s: 9]` using EXPR-9. A one-entry trace still has one pair. A
+  `[0s: 7, 2s: 9]` as any list of pairs is (EXPR-9). It is no dictionary,
+  whose entries have no order. A one-entry trace still has one pair. A
   dense trace uses one cell per smallest step (TST-6), as in `[7, _, 9]`.
   Timed entries use duration offsets from run start or absolute datetime
   keys. Keys strictly increase; no `_` occurs in timed traces. Within one eval all inputs and expectation use the same

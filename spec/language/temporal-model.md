@@ -101,9 +101,9 @@ chapter.
   read fails (`value.unset_read`), or gives an `err` where its place takes
   a `result`, as a child's read checked when it runs does (ERR-14).
   `valid` of the position tells a value published there from none: a
-  published NaN from a gap. So `updated: [3: 5.0]` on a `list<f64>` that
+  published NaN from a gap. So `updated: {3: 5.0}` on a `list<f64>` that
   holds `[1.0, 2.0]` leaves one read whole as `[1.0, 2.0, NaN, 5.0]`, and
-  `updated: [3: 5]` on a `list<i64>` that holds `[1, 2]` leaves one whose
+  `updated: {3: 5}` on a `list<i64>` that holds `[1, 2]` leaves one whose
   whole read fails.
 
   | Element type | A position that holds no value reads as |
@@ -303,10 +303,10 @@ chapter.
   ends valid is in the parent's delta as set, with its own delta,
   where that delta names a change or makes the child valid. These rules
   apply at each level. Writing 7 and then null to key 0 of a `dict<i64, i64?>`
-  gives `updated: [0: delta<i64?>()]`. A null written last to an
+  gives `updated: {0: delta<i64?>()}`. A null written last to an
   `atomic<list<i64>?>` gives `delta<atomic<list<i64>?>>()` (TYPE-16g).
   A key whose `Pair` has `a` set to 1 and loses a valid `b` carries
-  `delta<Pair>(a: 1, removed: ["b"])` (TYPE-16c).
+  `delta<Pair>(a: 1, removed: {"b",})` (TYPE-16c).
   A new key 1 given an empty `set<i64>` is in `updated` as
   `1: delta<set<i64>>()` even in a dictionary that was already valid.
   Giving that key the empty set again changes nothing. A key, a
@@ -317,13 +317,13 @@ chapter.
   else not at all. So what was not held before, and one write adds and
   a later one removes, is not in the delta. Added again after that, it
   is: a valid empty set given 2, losing 2 and given 2 again publishes
-  `added: [2]`. What one write removes and a later one sets again is no
+  `added: {2,}`. What one write removes and a later one sets again is no
   error. Where it is still held when the evaluation ends, a
   dictionary's key, a list's or a tuple's position and a field are in
   the delta as set, and a set's member that was held before is in it
   neither as added nor as removed. Removed once more, it is in the
   delta as removed: a set that held 2, losing 2, given 2 and losing it
-  again publishes `removed: [2]`. An
+  again publishes `removed: {2,}`. An
   evaluation whose writes so leave nothing to publish and change no
   validity publishes nothing, is no tick, and wakes no reader. Validity
   is part of what the result holds: a set that was not valid, given a
@@ -348,10 +348,10 @@ chapter.
   `x` designates and whatever the endpoint designated holds.
   For a struct result with the fields `bid` and `ask`: after
   `invalidate(out.bid)`, `out.ask = 1.0` and
-  `out = delta<Quote>(ask: 1.0, removed: ["bid"])` are written, and
+  `out = delta<Quote>(ask: 1.0, removed: {"bid",})` are written, and
   `out.bid = 2.0`, `out = Quote(bid: 2.0, ask: 1.0)` and
   `out = delta<Quote>(bid: 2.0)` are the error. After `invalidate(out)`
-  of a `set<i64>` result, `out = delta<set<i64>>(removed: [1])` is the
+  of a `set<i64>` result, `out = delta<set<i64>>(removed: {1,})` is the
   error; of that struct result, `out = delta<Quote>()` is written.
   The compiler rejects an assignment or a `return`
   (`out.write_after_invalidate`) where it and the `invalidate` stand in
@@ -393,7 +393,7 @@ chapter.
   `list<i64>` result publishes the empty list, and `return null` for an
   `i64?` result a null, as `return delta<i64?>()` does. A value that is no
   T is taken as where a `delta<T>` is expected (EXPR-5), and is
-  published as that change: `return delta<list<i64>>(updated: [0: 5])`,
+  published as that change: `return delta<list<i64>>(updated: {0: 5})`,
   and, for a `tuple<f64, i64>` result, a `tuple<f64?, i64?>`, written
   out as `(1.0, null)` or held, which is that delta's `updated`
   (TYPE-16d). Where TYPE-16 gives
@@ -452,13 +452,13 @@ chapter.
   list, sized or not, with a position and with none that is valid
   invalidates it and is no tick: it satisfies no `modified` of it
   (TIME-3), so an input is still not modified without being valid
-  (TIME-4). After `[10, 20]`, `delta<list<i64>>(removed: [0, 1])` runs no
+  (TIME-4). After `[10, 20]`, `delta<list<i64>>(removed: {0, 1})` runs no
   `when modified(xs)`, and `valid(xs)` is false from then; so it is where
   a reduction of the size drops the last valid position and leaves a
   position, `size_modified: 1` on a list of two whose second position
   alone is valid. One that gives a position a value leaves the list
   valid, and ticks. So does one that reduces a `list<V>` that has a
-  position to none, `delta<list<i64>>(removed: [0, 1], size_modified: 0)`
+  position to none, `delta<list<i64>>(removed: {0, 1}, size_modified: 0)`
   after `[10, 20]` or `size_modified: 0` after `[10]`: it publishes a
   valid empty list. One that names no change on a valid empty list
   leaves it as it is, and is no tick, as below. A growing list whose
@@ -486,7 +486,7 @@ chapter.
   alike. A delta whose every
   entry is ignored, the removal of a key, a member or a position that is
   not held or of a field that is not valid (TYPE-16), names no change too, and ticks only where it makes
-  the value valid: `delta<set<i64>>(removed: [9])` on a valid set that
+  the value valid: `delta<set<i64>>(removed: {9,})` on a valid set that
   does not hold 9 is no tick. A collection published whole is published
   as its change from what the result holds. Each entry of a dictionary and
   each position of a list that it gives is published, the same value again
@@ -1156,7 +1156,7 @@ leaves the whole value as it was, and `noted` publishes true: `valid` of
 the child tells the null from none. A dictionary or an unsized list would
 need only `valid` to be read whole: a `dict<str, i64>` whose entry for
 `"a"` holds 1 and whose entry for `"b"` is not valid reads whole as
-`["a": 1]`. Deliberate rejections: `labelled` with
+`{"a": 1}`. Deliberate rejections: `labelled` with
 `when { return label(order) }`, and a function of an `atomic<Quote>`
 result with `when { return quote }`: whole reads that the default
 admission, `valid` alone, does not admit (`payload.unguarded`). A
@@ -1317,8 +1317,8 @@ fn publish_members(step: i64) -> set<i64> {
     inject out
     when {
         if step == 0 { return delta<set<i64>>() }
-        if step == 1 { return [] }
-        if step == 2 { return delta<set<i64>>(added: [1]) }
+        if step == 1 { return {,} }
+        if step == 2 { return delta<set<i64>>(added: {1,}) }
         invalidate(out)
     }
 }
@@ -1337,9 +1337,9 @@ fn watched(step: i64) -> bool => woken(publish_members(step))
 | --- | --- | --- | --- | --- | --- |
 | 1 | 0 | `delta<set<i64>>()`, where it is not valid | Valid and empty | Yes: it is made valid | true |
 | 2 | 0 | `delta<set<i64>>()`, where it is valid | Empty | No: nothing changes | `_` |
-| 3 | 1 | `[]`, a whole value, where it is valid and empty | Empty | No: nothing changes | `_` |
-| 4 | 2 | `delta<set<i64>>(added: [1])` | `[1]` | Yes | true |
-| 5 | 0 | `delta<set<i64>>()`, where it is valid | `[1]` | No | `_` |
+| 3 | 1 | `{,}`, a whole value, where it is valid and empty | Empty | No: nothing changes | `_` |
+| 4 | 2 | `delta<set<i64>>(added: {1,})` | `{1,}` | Yes | true |
+| 5 | 0 | `delta<set<i64>>()`, where it is valid | `{1,}` | No | `_` |
 | 6 | 3 | An invalidation, which wakes `woken` (TIME-3) | Not valid | No | false |
 | 7 | 0 | `delta<set<i64>>()`, where it is not valid | Valid and empty | Yes | true |
 
@@ -1347,7 +1347,7 @@ So `eval watched(step: [0, 0, 1, 2, 0, 3, 0])` is
 `[true, _, _, true, _, false, true]`. A `list<i64>` written
 `delta<list<i64>>()`, and a `dict<str, i64>` written
 `delta<dict<str, i64>>()`, tick alike after whole invalidation. A list
-published as `[10, 20]` and then given `removed: [0, 1]` still has two
+published as `[10, 20]` and then given `removed: {0, 1}` still has two
 positions. A subsequent empty delta is silent. Publishing `[]` then drops
 both positions and wakes a subscriber with a valid empty list.
 The `Quote` above written
@@ -1389,27 +1389,27 @@ fn gated(step: i64, clear: bool) -> i64 {
 fn replaced(step: i64) -> dict<str, i64> {
     inject out
     when {
-        if step == 1 { return ["a": 9, "b": 9] }
-        return ["a": 1]
+        if step == 1 { return {"a": 9, "b": 9} }
+        return {"a": 1}
     }
 }
 
 fn churned(step: i64) -> set<i64> {
     inject out
     when {
-        if step == 1 { return [1] }
-        out = delta<set<i64>>(added: [2, 3])
-        out = delta<set<i64>>(removed: [1, 2])
+        if step == 1 { return {1,} }
+        out = delta<set<i64>>(added: {2, 3})
+        out = delta<set<i64>>(removed: {1, 2})
     }
 }
 
 fn regained(step: i64) -> set<i64> {
     inject out
     when {
-        if step == 1 { return [] }
-        out = delta<set<i64>>(added: [2])
-        out = delta<set<i64>>(removed: [2])
-        out = delta<set<i64>>(added: [2])
+        if step == 1 { return {,} }
+        out = delta<set<i64>>(added: {2,})
+        out = delta<set<i64>>(removed: {2,})
+        out = delta<set<i64>>(added: {2,})
     }
 }
 
@@ -1418,9 +1418,9 @@ test write_after_invalidate {
     assert raises("value.write_after_invalidate") {
         let got = eval gated(step: [1], clear: [true])
     }
-    assert eval replaced(step: [1, 2]) == [["a": 9, "b": 9], delta<dict<str, i64>>(updated: ["a": 1], removed: ["b"])]
-    assert eval churned(step: [1, 2, 3]) == [[1], delta<set<i64>>(added: [3], removed: [1]), _]
-    assert eval regained(step: [1, 2]) == [[], delta<set<i64>>(added: [2])]
+    assert eval replaced(step: [1, 2]) == [{"a": 9, "b": 9}, delta<dict<str, i64>>(updated: {"a": 1}, removed: {"b",})]
+    assert eval churned(step: [1, 2, 3]) == [{1,}, delta<set<i64>>(added: {3,}, removed: {1,}), _]
+    assert eval regained(step: [1, 2]) == [{,}, delta<set<i64>>(added: {2,})]
 }
 ```
 
@@ -1434,8 +1434,8 @@ the result holds. `churned` writes twice in a cycle:
 
 | Cycle | The set before | The two writes | The set after | The cycle's delta |
 | --- | --- | --- | --- | --- |
-| 2 | `[1]` | 2 and 3 added; 1 and 2 removed | `[3]` | 3 added and 1 removed. Nothing of 2 |
-| 3 | `[3]` | 2 added, 3 held; 2 removed, 1 not held | `[3]` | None: no tick |
+| 2 | `{1,}` | 2 and 3 added; 1 and 2 removed | `{3,}` | 3 added and 1 removed. Nothing of 2 |
+| 3 | `{3,}` | 2 added, 3 held; 2 removed, 1 not held | `{3,}` | None: no tick |
 
 `regained` writes three times in cycle 2: the empty set is given 2,
 loses it and is given it again. The set did not hold 2 before and holds
@@ -1452,16 +1452,16 @@ module examples.own_tick
 fn book(step: i64) -> dict<i64, i64> {
     inject out
     when {
-        out = delta<dict<i64, i64>>(updated: [8: step])
+        out = delta<dict<i64, i64>>(updated: {8: step})
         # expect-error(phase, "out.tick_read")
-        if modified(out) { out = delta<dict<i64, i64>>(removed: [8]) }
+        if modified(out) { out = delta<dict<i64, i64>>(removed: {8,}) }
     }
 }
 
 fn changed(step: i64) -> dict<i64, i64> {
     inject out
     when {
-        out = delta<dict<i64, i64>>(updated: [8: step])
+        out = delta<dict<i64, i64>>(updated: {8: step})
         # expect-error(phase, "out.tick_read")
         return delta_value(out)
     }
@@ -1760,9 +1760,9 @@ fn in_a_loop(quote: f64, tries: list<i64>) -> f64 {
 
 test guards_where_paths_meet {
     assert eval priced(quote: [_, _, 5.0], retail: [true, false, _]) == [0.0, -1.0, 5.0]
-    assert eval second(parts: [delta<list<f64, 2>>(updated: [0: 1.0]), delta<list<f64, 2>>(updated: [1: 2.0])], strict: [true, _]) == [0.0, 2.0]
-    assert eval second(parts: [delta<list<f64, 2>>(updated: [0: 1.0]), delta<list<f64, 2>>(updated: [1: 2.0])], strict: [false, _]) == [-1.0, 2.0]
-    assert eval held(parts: [delta<list<f64, 2>>(updated: [0: 1.0]), delta<list<f64, 2>>(updated: [1: 2.0])]) == [1.0, 2.0]
+    assert eval second(parts: [delta<list<f64, 2>>(updated: {0: 1.0}), delta<list<f64, 2>>(updated: {1: 2.0})], strict: [true, _]) == [0.0, 2.0]
+    assert eval second(parts: [delta<list<f64, 2>>(updated: {0: 1.0}), delta<list<f64, 2>>(updated: {1: 2.0})], strict: [false, _]) == [-1.0, 2.0]
+    assert eval held(parts: [delta<list<f64, 2>>(updated: {0: 1.0}), delta<list<f64, 2>>(updated: {1: 2.0})]) == [1.0, 2.0]
 }
 ```
 

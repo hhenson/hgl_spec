@@ -292,64 +292,74 @@ argument for a parameter that takes a function (SVC-3a).
   position, it rejects as a value of another type does
   (`type.mismatch`). A tuple with no entry that is a connection is an
   ordinary value there, as anywhere.
-- **EXPR-9.** Brackets always delimit a sequence. Entries are either all values
-  or all colon-separated pairs; mixing these forms is a source error. `[a]`
-  has one value entry; `[a: b]` has one pair entry, not a standalone pair value.
-  Ordinary set and dictionary literals may specify their kind with braces.
-  `{a, b}` and `{a,}` are sets. Where the expected type determines a
-  concrete struct schema, `{field: value}` constructs that struct (TYPE-5).
-  In a dictionary literal, both sides of each colon are expressions.
-  Element and entry admission for sets and dictionaries follows the same type
-  and duplicate rules as for a sequence in the corresponding set or
-  dictionary context. `{,}` is an empty set and `{:}` is an empty
-  dictionary. Their element or key and value types come from context, as in
-  `let members: set<i64> = {,}` and `let prices: dict<str, f64> = {:}`.
-  `{}` and `{a}` are blocks (CTRL-10).
-  In an ordinary expression, brackets default to a list. When they form a
-  list, `[a: b, c: d]` is shorthand for `[(a, b), (c, d)]` and follows
-  the same typing rules. Each entry contributes one tuple in written order,
-  including entries whose first elements compare equal. Empty brackets
-  `[]` supply no element type of their own: `let xs: list<tuple<str, i64>> = []`
-  is an empty list of pairs.
-  The use site and expected type constrain
-  element types, keys, ordering, uniqueness, and placeholder admission; syntax
-  alone does not select a dictionary, timed trace, or sparse delta. `_` is not
-  an ordinary value and remains restricted by EXPR-8 and the trace profile.
-  Both `let xs: list<i64> = [8, 13]` and `let ys: set<i64> = [8, 13]`
-  use the same sequence syntax. The annotation selects the collection type.
-  So does the type of a parameter or a field, whether or not its element
-  types are bound: given to `values: set<T>`, `[8, 13]` is a set, and
-  given to `values: dict<K, V>`, `["a": 1]` is a dictionary. The entries
-  say what `T`, `K` and `V` are, as a list's do (GEN-2). Entries that
-  give no type say nothing of them. Where something else resolves them
-  (GEN-2), `[]` there is the empty set or dictionary: the other argument
-  does in `set_then([], 0)`, for
+- **EXPR-9.** Brackets write a list, and braces a set or a dictionary.
+  What is written says which of the three it is, and no place makes one
+  of another: a set or a dictionary is written in braces also where one
+  is expected.
+
+  `[a, b]`, `[a]` and `[]` are lists. `{a, b}` and `{a,}` are sets, and
+  `{,}` is the empty set. `{a: b}` is a dictionary, and `{:}` the empty
+  one. `{}` and `{a}` are blocks (CTRL-10). Where the expected type
+  determines a concrete struct schema, `{field: value}` constructs that
+  struct (TYPE-5). In a dictionary literal, both sides of each colon are
+  expressions.
+
+  Entries are either all values or all colon-separated pairs; mixing
+  these forms is a source error. In brackets a pair is a tuple:
+  `[a: b, c: d]` is shorthand for the list `[(a, b), (c, d)]` and follows
+  the same typing rules. Each entry contributes one tuple in written
+  order, including entries whose first elements compare equal.
+
+  A trace is written in brackets too, as the list of its cells (TST-5)
+  or, timed, of its (time, value) pairs (TST-7). What a cell holds is
+  written as anywhere else: a set or a dictionary stands in braces, and
+  so does a delta's property that is one (TYPE-16c). A trace of a
+  `set<i64>` is `[{1, 2}, delta<set<i64>>(added: {3,})]`.
+
+  A literal rejects where its place expects another of the three
+  (`type.mismatch`), an empty one too: `let s: set<i64> = [8, 13]`,
+  `let s: set<i64> = []`, `let d: dict<str, i64> = ["a": 1]` and
+  `let xs: list<i64> = {8, 13}`. So does `[8, 13]` given to a parameter
+  or a field `values: set<T>`, whether or not `T` is bound. A candidate
+  of an operator that has such a parameter does not fit (GEN-5, A5). A
+  type variable that nothing has resolved, `values: C`, and an `any`
+  take each literal as what it is.
+
+  The expected type and the use site constrain element types, keys,
+  ordering, uniqueness, and placeholder admission. `_` is not an ordinary
+  value and remains restricted by EXPR-8 and the trace profile.
+
+  The entries say what the type variables of a parameter or a field are
+  (GEN-2): `{8, 13}` given to `values: set<T>` makes `T` an `i64`, and
+  `{"a": 1}` given to `values: dict<K, V>` makes `K` a `str` and `V` an
+  `i64`. Entries that give no type say nothing of them, and an empty
+  literal has no entry. Its types come from its place, as in
+  `let xs: list<tuple<str, i64>> = []`, `let members: set<i64> = {,}` and
+  `let prices: dict<str, f64> = {:}`, or from another argument (GEN-2),
+  as in `set_then({,}, 0)`, for
   `const fn set_then<T>(values: set<T>, fallback: T)`. Where nothing
-  does, a function's call or a constructor rejects as with no expected
-  type (`sequence.context_type`), and an operator's candidate does not
-  fit (GEN-5, A5). A parameter or a field whose type is a type variable
-  that nothing has resolved, `values: C`, expects no collection: brackets
-  given to it are a list. Pairs make a list or a dictionary and no set:
-  `let s: set<tuple<str, i64>> = ["a": 1]` rejects (`type.mismatch`).
-  Where operator candidates supply more than one of these contexts,
-  GEN-5's R2 decides: a list reading ranks before a set or a dictionary
-  reading, as the default here. R2 says where the call then selects one
-  candidate and warns, and where its readings cross and it is ambiguous.
-  With no expected type, value entries make a list of the one type they
-  have: `[1, 2.5]` is a `list<f64>`, its integer literal an `f64` (EXPR-5),
-  and `[1, null]` a `list<i64?>`. Entries of two types reject, and so do
-  entries that give no type: `[]`, `[null]`. Of pairs that make a
-  dictionary, two whose keys are the same constant (UNIT-13), or constants
-  of one key (TYPE-25), reject:
-  `["a": 1, "a": 2]` (`dict.duplicate_key`). Where the compiler does not
-  see that two keys are one, the value written last for a key is the one
-  held: `[k: 1, "a": 2]`, for a parameter `k` that is `"a"`, holds 2 under
-  `"a"`. Of entries that make a set, two that are the same constant
-  (UNIT-13) reject too, as what a slip of the hand writes: `[1, 2, 1]`
-  (EXPR-22, proposed: `set.duplicate_member`); an entry read from a
-  local or a parameter is never one, whatever its type, a `Type`
-  included (TYPE-18). Where the compiler does not see that two are one,
-  the set holds the member once.
+  gives them, a function's call or a constructor rejects as with no
+  expected type (`sequence.context_type`), and an operator's candidate
+  does not fit (GEN-5, A5).
+
+  With no expected type, the entries of a list have one type:
+  `[1, 2.5]` is a `list<f64>`, its integer literal an `f64` (EXPR-5),
+  and `[1, null]` a `list<i64?>`. So have a set's entries, a dictionary's
+  keys and its values. Entries of two types reject, and so do entries
+  that give no type: `[]`, `[null]`.
+
+  Two keys of a dictionary that are the same constant (UNIT-13), or
+  constants of one key (TYPE-25), reject: `{"a": 1, "a": 2}`
+  (`dict.duplicate_key`). Where the compiler does not see that two keys
+  are one, the value written last for a key is the one held:
+  `{k: 1, "a": 2}`, for a parameter `k` that is `"a"`, holds 2 under
+  `"a"`. Two entries of a set that are the same constant (UNIT-13)
+  reject too, as what a slip of the hand writes: `{1, 2, 1}` (EXPR-22,
+  proposed: `set.duplicate_member`); an entry read from a local or a
+  parameter is never one, whatever its type, a `Type` included
+  (TYPE-18). Where the compiler does not see that two are one, the set
+  holds the member once.
+
   In composition a list written out with an entry that is a connection,
   `[bid, ask]`, is a connection of `list<T, N>`, N the number of its
   entries, by the rule of a struct's constructor so given (TYPE-5), as a
@@ -363,23 +373,21 @@ argument for a parameter that takes a function (SVC-3a).
   `signal` or of `signal?` rejects as a tuple's does: `[tick, tick]`
   (`signal.position`).
   In composition a set written out with an entry that is a connection,
-  `{bid, ask}`, or brackets where a set is expected, is the call of
-  core's `make_set_` (EXPR-33). Core's candidate is lifted, as a
-  value helper's call is (FN-6): its connections are the node's inputs,
+  `{bid, ask}`, is the call of core's `make_set_` (EXPR-33). Core's
+  candidate is lifted, as a value helper's call is (FN-6): its connections are the node's inputs,
   its ordinary entries configuration. Each evaluation, admitted as FN-11
   says, writes the set of the entries' values whole. Two entries of one
   value, or of one key (TYPE-25), are one member. The set is published as
   its change from what the node holds (TIME-7): an evaluation whose entries
   make the set already held is no tick. A dictionary written out with a key
-  that is a connection, `{name: bid}`, or brackets where a dictionary is
-  expected,
-  is the call of core's `make_dict_` (EXPR-33), lifted the same way, and writes the
+  that is a connection, `{name: bid}`, is the call of core's
+  `make_dict_` (EXPR-33), lifted the same way, and writes the
   dictionary whole when a key or a value ticks. A dictionary written out
   whose keys are all ordinary values, with a value that is a connection,
   is a connection of its dictionary by the rule of a struct's constructor
   so given (TYPE-5): no node is made. Its keys are constants,
-  `["bid": bid, "ask": ask]`, or values evaluated where the graph is
-  built, as an all-scalar call is (FN-3), `[feed_name(): bid]`. Each key
+  `{"bid": bid, "ask": ask}`, or values evaluated where the graph is
+  built, as an all-scalar call is (FN-3), `{feed_name(): bid}`. Each key
   is present from when the graph starts, and its child is the connection
   given, valid and ticking as it does, or the constant an ordinary value
   is (FN-3). In either dictionary two keys of one value hold the value
@@ -388,7 +396,7 @@ argument for a parameter that takes a function (SVC-3a).
   structural dictionary is expected it rejects (`type.mismatch`,
   EXPR-5). In each of these an entry, a key or a value that is a
   connection of `signal` or of `signal?` rejects as a list's entry does:
-  `{tick, tick}`, `["a": tick]` (`signal.position`). A set or a
+  `{tick, tick}`, `{"a": tick}` (`signal.position`). A set or a
   dictionary with no entry that is a connection is an ordinary value
   there, as anywhere.
 - **EXPR-10.** A symbol operator may carry named configuration immediately
@@ -811,11 +819,10 @@ argument for a parameter that takes a function (SVC-3a).
   value by `==`. `(k, v) in d`, for `k: K` and `v: V`, and `pair in d`,
   for `pair: tuple<K, V>`, are this form; GEN-5 decides from the operand
   types whether a tuple is an entry or itself a key. A candidate of `in_`
-  gives the form to another type. Brackets on its right are read as any
-  argument's are (EXPR-9; GEN-5, R2): `n in [1, 2]` searches a list and
-  warns that a set fits (`operator.sequence_reading`), and
-  `name in ["a": 1]`, for a `str`, reads a dictionary, as a list of
-  pairs holds no `str`. A brace after `in` is read as one after a
+  gives the form to another type. Brackets on its right are a list, as
+  anywhere (EXPR-9): `n in [1, 2]` searches a list, and
+  `name in ["a": 1]`, for a `str`, finds no candidate
+  (`operator.no_candidate`), as a list of pairs holds no `str`. A brace after `in` is read as one after a
   symbol is (EXPR-10): `n in {1, 2}` is a set and `name in {"a": 1}` a
   dictionary. A named-entry brace there is configuration, so a keyed
   literal whose keys are names stands in parentheses,
@@ -853,10 +860,10 @@ argument for a parameter that takes a function (SVC-3a).
   ```
 
   `small(2)` is true and `small(7)` false. `n in [1, 2, 3]` there gives
-  the same and warns. `known(["a": 1], "a")` is true and
-  `known(["a": 1], "b")` false: a key is tested, and no value.
-  `has_limit(["a": 1], "a", 1)` is true, while
-  `has_limit(["a": 1], "a", 2)` and `has_limit(["a": 1], "b", 1)` are
+  the same, of a list. `known({"a": 1}, "a")` is true and
+  `known({"a": 1}, "b")` false: a key is tested, and no value.
+  `has_limit({"a": 1}, "a", 1)` is true, while
+  `has_limit({"a": 1}, "a", 2)` and `has_limit({"a": 1}, "b", 1)` are
   false: the key and value are tested together. In
   `open_today`, a graph, the candidate is lifted (FN-6): it is evaluated
   when `day` or `closed` ticks. Deliberate source rejections: `n in 7`,
@@ -1253,10 +1260,8 @@ argument for a parameter that takes a function (SVC-3a).
   ```
 
   A set written out with an entry that is a connection, `{bid, ask}`,
-  or brackets where a set is expected, is `make_set_(bid, ask)`: each
-  entry is one argument, in written order. A dictionary written out
-  with a key that is a connection, `{name: bid}`, or brackets where a
-  dictionary is expected, `[name: bid]`, is
+  is `make_set_(bid, ask)`: each entry is one argument, in written
+  order. A dictionary written out with a key that is a connection, `{name: bid}`, is
   `make_dict_((name, bid))`: each pair is one argument, the tuple of its
   key and its value, as a pair in a list is (EXPR-9), in written order.
   Its candidate is selected as any call's is, the type its place
@@ -1294,13 +1299,12 @@ fn mixed(name: str, bid: f64, ask: f64) -> dict<str, f64> =>
 ```
 
 `members` is `{bid, ask}`, `named` is `{name: bid}` and `mixed` is
-`{"bid": bid, name: ask}`; brackets give the same in each, since the result
-is a set or a dictionary. The types chapter has the first two's
+`{"bid": bid, name: ask}`. The types chapter has the first two's
 traces. `eval mixed(name: ["a", _, "bid"], bid: [1.0, _, _], ask: [_, 2.0, _])`
-is `[_, ["bid": 1.0, "a": 2.0], ["bid": 2.0]]`: nothing until `ask` is
+is `[_, {"bid": 1.0, "a": 2.0}, {"bid": 2.0}]`: nothing until `ask` is
 valid, and in the third cycle two pairs with one key, the later held.
 Called with values, `make_dict_(("a", 2.0), ("a", 1.0))` holds 1.0
-under `"a"`, where `["a": 2.0, "a": 1.0]` rejects
+under `"a"`, where `{"a": 2.0, "a": 1.0}` rejects
 (`dict.duplicate_key`). Conformance planned.
 
 Accepted declaration fragment, bounded (EXPR-33), a pair whose value is
@@ -1312,11 +1316,11 @@ struct Quote {
     ask: f64
 }
 
-fn quoted(key: str, quote: Quote) -> dict<str, Quote> => [key: quote]
+fn quoted(key: str, quote: Quote) -> dict<str, Quote> => {key: quote}
 ```
 
 `eval quoted(key: ["a"], quote: [delta<Quote>(bid: 1.0), delta<Quote>(ask: 3.0)])`
-is `[_, ["a": Quote(bid: 1.0, ask: 3.0)]]`. In the first cycle `quote`
+is `[_, {"a": Quote(bid: 1.0, ask: 3.0)}]`. In the first cycle `quote`
 is valid and not all valid, so nothing is written, as a lifted helper
 given `key` and `quote` as two arguments writes nothing (FN-11). The
 tuple of the two is all valid in that cycle, its two elements being
@@ -1361,7 +1365,7 @@ const fn moved(origin: Point, by: f64) -> Point {
 }
 
 const fn counted(words: list<str>) -> dict<str, i64> {
-    var counts: dict<str, i64> = []
+    var counts: dict<str, i64> = {:}
     for word in words {
         counts[word] = 1
     }
@@ -1460,9 +1464,9 @@ struct Leg { id: str }
 
 struct Held {
     lead: Leg
-    legs: dict<str, atomic<Leg>> = []
+    legs: dict<str, atomic<Leg>> = {:}
     row: list<atomic<Leg>> = []
-    book: atomic<dict<str, Leg>> = []
+    book: atomic<dict<str, Leg>> = {:}
     spare: atomic<Leg>? = null
 }
 
@@ -1497,7 +1501,7 @@ test atomic_fields {
     assert eval lead(what: [one, one, two]) == ["a", "a", "b"]
     assert eval names(what: [one, one, two]) == [
         {"x": "a", "y": "b"}, {"x": "a", "y": "b"},
-        delta<dict<str, str>>(updated: {"x": "a"}, removed: ["y"])
+        delta<dict<str, str>>(updated: {"x": "a"}, removed: {"y",})
     ]
     assert eval second(what: [one, one, two]) == [_, _, "b"]
     assert eval unspared(what: [one, two]) == [true, false]
@@ -1520,6 +1524,11 @@ and `d`; use-site admission is checked separately:
 [a]
 [1s: 7]
 []
+{a, b}
+{a,}
+{a: b}
+{,}
+{:}
 ```
 
 The fourth fragment is ordinarily a list containing the tuple `(1s, 7)`.
@@ -1618,8 +1627,9 @@ delta_arguments = delta_argument, { ",", delta_argument }, [ "," ] ;
 delta_argument = member_name, ":", expression ;
 ```
 
-- **EXPR-25.** Proposed: sparse fields use the shared sequence-of-pairs
-  syntax, including empty brackets.
+- **EXPR-25.** Proposed: a sparse field is written as a value of its type
+  is (TYPE-16c): a dictionary `updated: {0: 5}`, a set `removed: {3,}`, an
+  empty one `{:}` or `{,}`.
 - **EXPR-26.** Proposed: in a sparse field (EXPR-25), a key, a member or
   a position is any expression of its type.
 - **EXPR-27.** Proposed: the entries of a sparse field (EXPR-25) retain
