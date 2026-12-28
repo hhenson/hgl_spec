@@ -1998,6 +1998,15 @@ other opens what follows the `requires`: the body, in
      guarantees its T (GEN-6), the candidate meets a request for the
      complete result: the call gives a success containing the
      candidate's value.
+  5. Where the call is given for a parameter of a value function or of a
+     value candidate, and the candidate's call gives a connection,
+     condition 3 is asked of the value that lifting passes (FN-12): of
+     an `atomic<S>` as its S and of a window as its `list<V>`, each at
+     any depth but inside the argument of a `delta`. That is of an
+     `atomic` or a window that the operator's declaration writes for its
+     result, or the call in a generic argument. A type parameter of
+     which neither says so is the type the place expects (GEN-11a), so
+     it is none of the two.
 
   Accepted illustration and deliberate rejection, complete module:
 
@@ -2084,6 +2093,62 @@ other opens what follows the `requires`: the body, in
   request for a `result<i64?, error>`: 4 gives a success holding 2, and 3
   one holding null. It meets none for a `result<i64, error>`, whose
   payload cannot be null. Conformance planned.
+
+  Accepted illustration and deliberate rejection, complete module, a
+  result that is lifted (condition 5):
+
+  ```hgl
+  module examples.selection_lifted_output
+
+  operator recent<V>(value: V) -> rolling_window<V, 3>
+
+  impl fn recent<V>(value: V) -> rolling_window<V, 3> {
+      when { return value }
+  }
+
+  operator turned<T, V, O>(value: V) -> O
+      requires O in {T, result<T, error>}
+
+  impl fn turned<V, Max, Min>(value: V) -> rolling_window<V, Max, Min> {
+      when { return value }
+  }
+
+  operator same<T>(value: T) -> T
+
+  impl fn same<T>(value: T) -> T => value
+
+  const fn total(prices: list<f64>) -> f64 => prices[0] + prices[1] + prices[2]
+
+  fn declared(price: f64) -> f64 => total(recent(price))
+
+  fn written(price: f64) -> f64 => total(turned<rolling_window<f64, 3>>(price))
+
+  fn bound(price: f64) -> f64 {
+      let window = turned<rolling_window<f64, 3>>(price)
+      return total(window)
+  }
+
+  fn unsaid(window: rolling_window<f64, 3>) -> f64 {
+      # expect-error(operator, "operator.no_candidate")
+      return total(same(window))
+  }
+
+  test lifted_output {
+      assert eval declared(price: [1.0, 2.0, 3.0, 7.0]) == [_, _, 6.0, 12.0]
+      assert eval written(price: [1.0, 2.0, 3.0, 7.0]) == [_, _, 6.0, 12.0]
+      assert eval bound(price: [1.0, 2.0, 3.0, 7.0]) == [_, _, 6.0, 12.0]
+  }
+  ```
+
+  `total` takes a `list<f64>`. The signature of `recent` writes the
+  window, and in `written` the call does: each gives a connection whose
+  value is that list. In `bound` the place of `window` expects no type,
+  and the call asks a `rolling_window<f64, 3>` or a `result` of it by
+  what it writes: V is `f64`, and Max and Min are 3. In `unsaid` nothing
+  says that the T of `same` is a window. The place makes it a
+  `list<f64>`, which `window` does not fit. Written
+  `same<rolling_window<f64, 3>>(window)` it is accepted. Conformance
+  planned.
 
   GEN-5d. **How an argument fits (A5).** An argument fits its parameter
   as the rule that owns its form says; this step adds no form. The forms
@@ -6433,7 +6498,10 @@ other opens what follows the `requires`: the body, in
      the call writes for it binds it whole, nullable included:
      `head<i64?>(values)` makes `T` an `i64?`.
   2. Where the call writes none, a place that is not nullable binds `T`
-     to the type it expects.
+     to the type it expects. It binds nothing where a `requires` lists
+     what `T` can be, as `O in {T, result<T, error>}` does for O, the
+     call writes an `atomic` or a window as a type so listed, and the
+     place takes its value (GEN-5c, condition 5).
   3. Where the call writes none, a nullable place `U?` binds nothing
      before the arguments. The arguments decide `T`, in declared
      parameter order, or a `requires` binds it, by an equality or a
