@@ -207,6 +207,11 @@ other opens what follows the `requires`: the body, in
   | A temporal position | Admits the temporal shapes, each where its rule places it (TYPE-9 to TYPE-12). A `signal` is the whole type of a temporal parameter or of its positional [pack](#terms), and stands nowhere else (GEN-7, I11). A `ref` mark rejects on a `signal` parameter, and on a parameter or a result whose own type is a window (FN-16) | `signal.position`, `ref.position` |
   | Delta formation, `delta<T>` | Its own admitted domain (TYPE-16) | `delta.unsupported_shape` |
 
+  3. An alternative of a [membership](#terms) that is no type with the
+     types bound does not hold, and asks nothing of a parameter. A
+     `result` holds an ordinary value (TYPE-13): with T a window,
+     `O in {T, result<T, error>}` lets O be T alone.
+
   Accepted illustration and deliberate rejection, complete module:
 
   ```hgl
@@ -1998,6 +2003,30 @@ other opens what follows the `requires`: the body, in
      guarantees its T (GEN-6), the candidate meets a request for the
      complete result: the call gives a success containing the
      candidate's value.
+  5. Where the operator's result is a type parameter that the call does
+     not write, and a `requires` lists what it can be by types that the
+     call writes, as `O in {T, result<T, error>}` does, the call asks for
+     one of the types so listed (GEN-1a). A candidate's result that is
+     not a type parameter alone is matched with them in the order written,
+     and the first that it can be, that type itself, binds its generic
+     parameters: `rolling_window<V, Max, Min>` asked for a
+     `rolling_window<f64, 3>` has 3 for Max and for Min (TYPE-11), and
+     `result<X, error>` asked for an `i64?` or a `result<i64?, error>` has
+     `i64?` for X. One that can be none of them is not admitted. A type
+     parameter alone is what the arguments make it, and where they say
+     nothing of it, the first type listed with which the candidate's
+     `requires` holds. The call's result is the one the candidate gives:
+     to ask for a T reads no `result<T, error>`.
+  6. Where the call is given for a parameter of a value function or of a
+     value candidate, and the candidate's call gives a connection, what
+     the place expects is asked, as condition 3 has it, of the value that
+     lifting passes (FN-12): of an `atomic<S>` as its S and of a window as
+     its `list<V>`, each at any depth but inside the argument of a
+     `delta`. What the call writes is asked of the connection itself. A
+     type parameter that the place binds (GEN-2b, GEN-11a) is the type so
+     bound, and a candidate that gives an `atomic` or a window for it does
+     not meet the request. One that the place does not bind is what the
+     call, its arguments or the candidate's result makes it.
 
   Accepted illustration and deliberate rejection, complete module:
 
@@ -2084,6 +2113,87 @@ other opens what follows the `requires`: the body, in
   request for a `result<i64?, error>`: 4 gives a success holding 2, and 3
   one holding null. It meets none for a `result<i64, error>`, whose
   payload cannot be null. Conformance planned.
+
+  Accepted illustration and deliberate rejection, complete module, a
+  result that a `requires` lists and one that is lifted (conditions 5
+  and 6):
+
+  ```hgl
+  module examples.selection_lifted_output
+
+  operator recent<V>(value: V) -> rolling_window<V, 3>
+
+  impl fn recent<V>(value: V) -> rolling_window<V, 3> {
+      when { return value }
+  }
+
+  operator turned<T, V, O>(value: V) -> O
+      requires O in {T, result<T, error>}
+
+  impl fn turned<V, Max, Min>(value: V) -> rolling_window<V, Max, Min> {
+      when { return value }
+  }
+
+  operator kept<T, V, O>(value: V) -> O
+      requires O in {T, result<T, error>}
+
+  impl fn kept<V>(value: V) -> V => value
+
+  operator same<T>(value: T) -> T
+
+  impl fn same<T>(value: T) -> T => value
+
+  const fn total(prices: list<f64>) -> f64 => prices[0] + prices[1] + prices[2]
+
+  const fn size(prices: list<f64>?) -> i64 => if prices == null { 0 } else { len(prices) }
+
+  const fn entries(book: dict<str, list<f64>>) -> i64 => len(book)
+
+  fn declared(price: f64) -> f64 => total(recent(price))
+
+  fn written(price: f64) -> f64 => total(turned<rolling_window<f64, 3>>(price))
+
+  fn bound(price: f64) -> f64 {
+      let window = turned<rolling_window<f64, 3>>(price)
+      return total(window)
+  }
+
+  fn outcome(count: result<i64, error>) -> result<i64, error> {
+      let whole = kept<i64>(count)
+      return whole
+  }
+
+  fn stated(window: rolling_window<f64, 3>) -> f64 => total(same<rolling_window<f64, 3>>(window))
+
+  fn inside(book: dict<str, atomic<list<f64>>>) -> i64 =>
+      entries(kept<dict<str, atomic<list<f64>>>>(book))
+
+  fn nullable(window: rolling_window<f64, 3>) -> i64 => size(same(window))
+
+  fn unsaid(window: rolling_window<f64, 3>) -> f64 {
+      # expect-error(operator, "operator.no_candidate")
+      return total(same(window))
+  }
+
+  test lifted_output {
+      assert eval declared(price: [1.0, 2.0, 3.0, 7.0]) == [_, _, 6.0, 12.0]
+      assert eval written(price: [1.0, 2.0, 3.0, 7.0]) == [_, _, 6.0, 12.0]
+      assert eval bound(price: [1.0, 2.0, 3.0, 7.0]) == [_, _, 6.0, 12.0]
+      assert eval outcome(count: [ok(1), ok(2)]) == [ok(1), ok(2)]
+  }
+  ```
+
+  `total` takes a `list<f64>`. The signature of `recent` writes the
+  window, and in `written` the call does: each gives a connection whose
+  value is that list (condition 6). In `bound` the place of `window`
+  expects no type, and what the call writes says the candidate's V, Max
+  and Min (condition 5). In `outcome` the candidate gives its V, which
+  the argument decides: `whole` is a `result<i64, error>`, the second
+  type listed. In `stated` the call writes the T of `same`, and in
+  `inside` that of `kept`, whose value `entries` takes (condition 6). In
+  `nullable` the argument decides it, since a nullable place does not
+  (GEN-11a), and T is the window. In `unsaid` the place makes T a
+  `list<f64>`, which `window` does not fit. Conformance planned.
 
   GEN-5d. **How an argument fits (A5).** An argument fits its parameter
   as the rule that owns its form says; this step adds no form. The forms
@@ -6433,7 +6543,13 @@ other opens what follows the `requires`: the body, in
      the call writes for it binds it whole, nullable included:
      `head<i64?>(values)` makes `T` an `i64?`.
   2. Where the call writes none, a place that is not nullable binds `T`
-     to the type it expects.
+     to the type it expects. It binds nothing where a `requires` lists
+     what `T` can be, as `O in {T, result<T, error>}` does for O, the type
+     that the place expects is not one so listed, the call writes a type
+     that is, and lifting passes a connection of it to the place as
+     another type (FN-12): a `rolling_window<f64, 3>` as a `list<f64>`, a
+     `dict<str, atomic<Order>>` as a `dict<str, Order>`. The place then
+     asks as GEN-5c has it (condition 6).
   3. Where the call writes none, a nullable place `U?` binds nothing
      before the arguments. The arguments decide `T`, in declared
      parameter order, or a `requires` binds it, by an equality or a
