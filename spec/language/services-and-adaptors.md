@@ -659,7 +659,7 @@ through the channel bound at that path (SVC-12). Conformance planned.
   from 0us. Its result is a `rolling_window<i64, 3>`. In both
   cases 4 and 5 arrive at 1us and 2us. Conformance planned.
 
-  - The adaptor assigns `[1: w, 2: other]`, where `w` and `other`
+  - The adaptor assigns `{1: w, 2: other}`, where `w` and `other`
     are connections of `rolling_window<i64, 3>`. At 0us `other`
     is valid and `w` has never published. Both keys are present.
     The client already follows `w` and gets deltas 4 and 5.
@@ -1354,9 +1354,9 @@ through the channel bound at that path (SVC-12). Conformance planned.
 
   Expected observation, deltas: for `channel book() -> dict<str, i64>`
   with a native adaptor bound, the adaptor offers
-  `delta<dict<str, i64>>(updated: ["a": 1])`, then
-  `delta<dict<str, i64>>(updated: ["b": 2])`, then
-  `delta<dict<str, i64>>(updated: ["a": 3])`, each accepted before a
+  `delta<dict<str, i64>>(updated: {"a": 1})`, then
+  `delta<dict<str, i64>>(updated: {"b": 2})`, then
+  `delta<dict<str, i64>>(updated: {"a": 3})`, each accepted before a
   cycle begins, with nothing pending before them. Under the call
   alone and under `burst` the second collapses into the first, and
   the third names `"a"` again: two arrivals are pending. Under
@@ -1365,7 +1365,7 @@ through the channel bound at that path (SVC-12). Conformance planned.
   | Use | That cycle | The next |
   | --- | --- | --- |
   | `book()` | The first arrival: `"a"` and `"b"` are modified | The second: `"a"` is modified |
-  | `burst(book())` | `[delta<dict<str, i64>>(updated: ["a": 1, "b": 2]), delta<dict<str, i64>>(updated: ["a": 3])]` | No tick |
+  | `burst(book())` | `[delta<dict<str, i64>>(updated: {"a": 1, "b": 2}), delta<dict<str, i64>>(updated: {"a": 3})]` | No tick |
   | `conflate(book())` | One arrival, the three merged, the later `"a"` winning: `"a"` and `"b"` are modified | No tick |
 
   The list is the same in every implementation. Bound with
@@ -1400,7 +1400,7 @@ through the channel bound at that path (SVC-12). Conformance planned.
   Two arrivals are pending when the call is next selected, the
   deltas that set `"a"` and that set `"b"`, and they do not
   collapse. `burst(book())` then gives
-  `[delta<dict<str, i64>>(updated: ["a": 1]), delta<dict<str, i64>>(updated: ["b": 1])]`
+  `[delta<dict<str, i64>>(updated: {"a": 1}), delta<dict<str, i64>>(updated: {"b": 1})]`
   in that cycle, and `book()` the first in it and the second in the
   next. Both readers are given the same deltas, and a graph that
   applies the list's members holds what the result of `book()`

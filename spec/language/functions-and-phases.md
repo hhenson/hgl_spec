@@ -790,7 +790,7 @@ Local source/native declaration matching is defined in the native chapter.
       assert rest(labelled, "a", 2.5) == "price weight "
       assert rest{skip: "price"}(labelled, "a") == "key "
       assert rest{skip: "other"}(labelled, "a", 2.5) == "key price "
-      assert fewer{skip: ["key", "weight"]}(labelled, 2.5) == "price "
+      assert fewer{skip: {"key", "weight"}}(labelled, 2.5) == "price "
       assert pair{one: "key", two: "price"}(labelled, 3.0) == "weight "
   }
   ```
@@ -2347,7 +2347,7 @@ it was. For `var rows: list<i64> = []`, `fill(rows, 0)` fails at its second
 had added stays. `push` is an operator whose candidates each take a place: the
 operator's declaration marks none, `push(entries, 3)` resolves by the types
 of its arguments to the candidate for a list, and that candidate's mark makes
-`entries` a place. For `var counts: dict<str, i64> = ["a": 1]`,
+`entries` a place. For `var counts: dict<str, i64> = {"a": 1}`,
 `bump(counts["a"], 2)` leaves `counts["a"]` 3, and `bump(counts["b"], 2)`
 fails with `value.missing_key`, where `counts["b"] = 2` adds the key
 (EXPR-3). Deliberate source rejections: `bump(1, 2)`, whose first
@@ -2830,7 +2830,7 @@ Each row is an `eval` of one of them, a cell to a cycle:
 | --- | --- | --- |
 | `direct` | `key: ["a"]`, `quote: [delta<Quote>(bid: 1.0), delta<Quote>(ask: 3.0)]` | `[_, 2.0]` |
 | `paired` | `entry: [("a", delta<Quote>(bid: 1.0)), (null, delta<Quote>(ask: 3.0))]` | `[_, 2.0]` |
-| `keyed` | `quotes`, a `delta<dict<str, Quote>>` a cycle, with `updated` in turn `["a": delta<Quote>(bid: 1.0, ask: 3.0)]`, `["a": delta<Quote>(ask: 5.0), "b": delta<Quote>(bid: 7.0)]` and `["b": delta<Quote>(ask: 8.0)]` | `[2.0, _, 4.0]` |
+| `keyed` | `quotes`, a `delta<dict<str, Quote>>` a cycle, with `updated` in turn `{"a": delta<Quote>(bid: 1.0, ask: 3.0)}`, `{"a": delta<Quote>(ask: 5.0), "b": delta<Quote>(bid: 7.0)}` and `{"b": delta<Quote>(ask: 8.0)}` | `[2.0, _, 4.0]` |
 | `early` | `entry: [("a", delta<Sided>(ask: 3.0)), (null, delta<Sided>(bid: 1.0))]` | `[-1.0, 1.0]` |
 
 In its first cycle `direct` is given a `Quote` that is valid and not all
@@ -2882,8 +2882,8 @@ Each row is an `eval` of one of them, a cell to a cycle:
 
 | Program | Given | Publishes |
 | --- | --- | --- |
-| `first`, and `through` | `book`, a `delta<dict<str, atomic<Order>>>` a cycle, with `updated` in turn `["a": Order(id: 1, qty: 5)]` and `["b": Order(id: 2, qty: 7)]` | `[5, 5]` |
-| `latest` | `recent`, a `delta<dict<str, rolling_window<f64, 2>>>` a cycle, with `updated` in turn `["a": 1.0]`, `["a": 2.0]` and `["a": 3.0]` | `[_, 2.0, 3.0]` |
+| `first`, and `through` | `book`, a `delta<dict<str, atomic<Order>>>` a cycle, with `updated` in turn `{"a": Order(id: 1, qty: 5)}` and `{"b": Order(id: 2, qty: 7)}` | `[5, 5]` |
+| `latest` | `recent`, a `delta<dict<str, rolling_window<f64, 2>>>` a cycle, with `updated` in turn `{"a": 1.0}`, `{"a": 2.0}` and `{"a": 3.0}` | `[_, 2.0, 3.0]` |
 
 `qty_a` takes a `dict<str, Order>`, and `first` gives it a connection
 of `dict<str, atomic<Order>>`: each entry is passed as its `Order`. So

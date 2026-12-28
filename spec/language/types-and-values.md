@@ -16,7 +16,7 @@ first uses it.
 | Ordinary value type | A type written with no `rolling_window`, `atomic` or `signal` at any depth, but inside the argument of a `delta`, which is any type: `delta<atomic<list<i64>?>>` is an ordinary value type. A dictionary's value is any type too, and the dictionary is an ordinary value type only where its value is one. A struct is one by its fields | TYPE-12 |
 | Type of its own | Of a delta: a type the language has for that T alone, read by its properties, as a set's delta is. Other deltas are a type the language already has, as a scalar's, which is the scalar | TYPE-16 |
 | Optional | Of a delta: the delta of a nullable ordinary value type or of an `atomic<W?>`. It is a type of its own with the one property `value`, which holds what was published, a null among them | TYPE-16 |
-| Constant | Of an entry written in a property's sequence in a delta's constructor, a position, a key, a member or a field's name: given as a compile-time constant, whose value the compiler sees, `updated: [0: 5]` | TYPE-16 |
+| Constant | Of an entry written for a property in a delta's constructor, a position, a key, a member or a field's name: given as a compile-time constant, whose value the compiler sees, `updated: {0: 5}` | TYPE-16 |
 | Malformed | Of a delta: it names one member, key, position or field both as added or updated and as removed | TYPE-16 |
 | Parts of a key | What stands in the braces of `Option with key {type, .id}`: by what two values are one member of a set, one key of a dictionary, or one key by which a stream is asked for | TYPE-25 |
 
@@ -767,7 +767,8 @@ the `...` of a `value_tuple_member` stand for.
   an unsized list or a dictionary whose elements are each an `atomic<...>`:
   `dict<str, atomic<Folder>>`. A list of any other size and a tuple do not
   end it. A recursive field's default, its own
-  or a descendant's, is such a value: `null`, or the empty collection `[]`.
+  or a descendant's, is such a value: `null`, or the empty collection,
+  `[]`, `{,}` or `{:}`.
   Descendants cannot remove a null default it has, not for an empty
   collection either. It gives a struct of its cycle each generic parameter
   whole, `Node<T>`, and no type built from one, `Node<list<T>>`. Cycles
@@ -1101,7 +1102,7 @@ the `...` of a `value_tuple_member` stand for.
 
   const fn arrived(change: delta<set<str>>) -> set<str> => change.added
 
-  const fn joined(name: str) -> delta<set<str>> => delta<set<str>>(added: [name])
+  const fn joined(name: str) -> delta<set<str>> => delta<set<str>>(added: {name,})
 
   fn arrivals(members: set<str>) -> atomic<set<str>> {
       when { return arrived(delta_value(members)) }
@@ -1112,9 +1113,9 @@ the `...` of a `value_tuple_member` stand for.
   }
 
   test deltas {
-      let ann: set<str> = ["ann"]
+      let ann: set<str> = {"ann",}
       assert arrived(joined("ann")) == ann
-      assert eval relayed(members: [["ann"], delta<set<str>>(added: ["bob"])]) == [["ann"], ["ann", "bob"]]
+      assert eval relayed(members: [{"ann",}, delta<set<str>>(added: {"bob",})]) == [{"ann",}, {"ann", "bob"}]
   }
   ```
 
@@ -1228,13 +1229,13 @@ the `...` of a `value_tuple_member` stand for.
   const fn assigned(change: delta<set<str>>) -> delta<set<str>> {
       var next = change
       # expect-error(name, "binding.immutable")
-      next.added = []
+      next.added = {,}
       return next
   }
 
   test delta_own_types {
-      let ann: set<str> = ["ann"]
-      assert added(same(delta<set<str>>(added: ["ann"]))) == ann
+      let ann: set<str> = {"ann",}
+      assert added(same(delta<set<str>>(added: {"ann",}))) == ann
   }
   ```
 
@@ -1301,13 +1302,13 @@ the `...` of a `value_tuple_member` stand for.
   }
 
   test delta_properties {
-      let listed = delta<list<i64>>(updated: [0: 4], removed: [1])
-      let gone: set<i64> = [1]
-      assert listed.updated == [0: 4]
+      let listed = delta<list<i64>>(updated: {0: 4}, removed: {1,})
+      let gone: set<i64> = {1,}
+      assert listed.updated == {0: 4}
       assert listed.removed == gone
       assert listed.size_modified == null
-      let keyed = delta<dict<str, i64>>(updated: ["a": 10], removed: ["b"])
-      assert keyed.updated == ["a": 10]
+      let keyed = delta<dict<str, i64>>(updated: {"a": 10}, removed: {"b",})
+      assert keyed.updated == {"a": 10}
       let quoted = delta<Quote>(bid: 1.0)
       assert quoted.bid == 1.0
       assert quoted.ask == null
@@ -1343,11 +1344,11 @@ the `...` of a `value_tuple_member` stand for.
   fn changes(x: i64) -> tuple<i64?, bool, bool> => observe(box(x))
 
   fn boxes(x: i64) -> list<Box> {
-      when { return delta<list<Box>>(updated: [0: delta<Box>(readings: x)]) }
+      when { return delta<list<Box>>(updated: {0: delta<Box>(readings: x)}) }
   }
 
   fn no_update(bs: list<Box>) -> tuple<bool, bool> {
-      when modified(bs) { return (delta_value(bs).updated == [], valid(bs[0])) }
+      when modified(bs) { return (delta_value(bs).updated == {:}, valid(bs[0])) }
   }
 
   fn list_changes(x: i64) -> tuple<bool, bool> => no_update(boxes(x))
@@ -1358,7 +1359,7 @@ the `...` of a `value_tuple_member` stand for.
   }
 
   fn empty_update(bs: list<Box>) -> bool {
-      when modified(bs) { return delta_value(bs).updated == [0: delta<Box>()] }
+      when modified(bs) { return delta_value(bs).updated == {0: delta<Box>()} }
   }
 
   fn sampled_list(open: bool, x: i64) -> bool {
@@ -1418,11 +1419,11 @@ the `...` of a `value_tuple_member` stand for.
   written as that type's values are, and has no constructor.
 
   1. One that is a type of its own is constructed by its properties, by
-     name: `delta<set<i64>>(added: [1, 2], removed: [3])`,
-     `delta<list<i64>>(updated: [0: 4], removed: [1])`,
-     `delta<dict<i64, i64>>(updated: [7: 10], removed: [9])`,
-     `delta<Quote>(bid: 1.0)`, `delta<Quote>(bid: 1.0, removed: ["ask"])`,
-     `delta<tuple<f64, i64>>(updated: (1.0, null), removed: [1])`,
+     name: `delta<set<i64>>(added: {1, 2}, removed: {3,})`,
+     `delta<list<i64>>(updated: {0: 4}, removed: {1,})`,
+     `delta<dict<i64, i64>>(updated: {7: 10}, removed: {9,})`,
+     `delta<Quote>(bid: 1.0)`, `delta<Quote>(bid: 1.0, removed: {"ask",})`,
+     `delta<tuple<f64, i64>>(updated: (1.0, null), removed: {1,})`,
      `delta<i64?>(value: 7)`,
      `delta<atomic<list<i64>?>>(value: [1, 2])`.
   2. An argument that names no property of the delta rejects
@@ -1469,7 +1470,7 @@ the `...` of a `value_tuple_member` stand for.
 
   const fn twice() -> delta<set<str>> {
       # expect-error(name, "delta.duplicate_argument")
-      return delta<set<str>>(added: ["a"], added: ["b"])
+      return delta<set<str>>(added: {"a",}, added: {"b",})
   }
 
   const fn scalar() -> delta<i64> {
@@ -1492,9 +1493,9 @@ the `...` of a `value_tuple_member` stand for.
   const fn arrived() -> delta<rolling_window<f64?, 2>> => delta<f64?>(value: 3.0)
 
   test delta_constructors {
-      let none: set<i64> = []
-      assert delta<set<i64>>(added: [1, 2]).removed == none
-      assert delta<list<i64>>(removed: [1]).size_modified == null
+      let none: set<i64> = {,}
+      assert delta<set<i64>>(added: {1, 2}).removed == none
+      assert delta<list<i64>>(removed: {1,}).size_modified == null
       assert delta<Quote>(bid: 1.0).ask == null
       assert delta<i64?>().value == null
       assert written() == 3
@@ -1527,7 +1528,7 @@ the `...` of a `value_tuple_member` stand for.
      last, with no `size_modified`, extends the list to hold it.
   5. One written further past it extends the list as well, and the
      positions between hold no value and are not valid (TIME-9, TIME-1):
-     `updated: [3: 5]` on `[1, 2]` gives four positions, the third not
+     `updated: {3: 5}` on `[1, 2]` gives four positions, the third not
      valid.
   6. The delta read gives the new size where it moves, never a negative
      one, and on a shrink names the tail positions it drops in
@@ -1545,11 +1546,11 @@ the `...` of a `value_tuple_member` stand for.
   }
 
   test delta_list_size {
-      assert eval held(values: [[1, 2], delta<list<i64>>(updated: [2: 5])]) == [[1, 2], [1, 2, 5]]
+      assert eval held(values: [[1, 2], delta<list<i64>>(updated: {2: 5})]) == [[1, 2], [1, 2, 5]]
       assert eval held(values: [[1, 2, 3], delta<list<i64>>(size_modified: 1)]) == [[1, 2, 3], [1]]
       assert eval held(values: [[1, 2, 3], delta<list<i64>>(size_modified: -1)]) == [[1, 2, 3], [1, 2]]
       assert eval held(values: [[1, 2], delta<list<i64>>(size_modified: -5)]) == [[1, 2], []]
-      assert eval resized(values: [[1, 2, 3], delta<list<i64>>(updated: [0: 9]), delta<list<i64>>(size_modified: -1)]) == [3, null, 2]
+      assert eval resized(values: [[1, 2, 3], delta<list<i64>>(updated: {0: 9}), delta<list<i64>>(size_modified: -1)]) == [3, null, 2]
   }
   ```
 
@@ -1564,11 +1565,11 @@ the `...` of a `value_tuple_member` stand for.
   compiler sees that, the delta rejects; otherwise the write that
   publishes it fails.
 
-  1. A position is [constant](#terms) where the sequence written for the
+  1. A position is [constant](#terms) where what is written for the
      property in the delta's constructor gives it as a compile-time
      constant (GEN-8, UNIT-13), whose value the compiler sees,
-     `updated: [0: 5]`. Any other is made as the program runs,
-     `updated: [slot: reading]`.
+     `updated: {0: 5}`. Any other is made as the program runs,
+     `updated: {slot: reading}`.
   2. A `list<V, N>` keeps its bounds: a constant entry past them rejects
      (`delta.index_bounds`), and one in a delta made as the program runs
      fails the write that publishes it, as an index outside a list does
@@ -1597,20 +1598,20 @@ the `...` of a `value_tuple_member` stand for.
 
   const fn past() -> delta<list<i64, 2>> {
       # expect-error(type, "delta.index_bounds")
-      return delta<list<i64, 2>>(updated: [2: 5])
+      return delta<list<i64, 2>>(updated: {2: 5})
   }
 
   const fn below() -> delta<list<i64>> {
       # expect-error(type, "delta.index_bounds")
-      return delta<list<i64>>(removed: [-1])
+      return delta<list<i64>>(removed: {-1,})
   }
 
   fn placed(slot: i64, reading: i64) -> list<i64, 2> {
-      when modified(reading) { return delta<list<i64, 2>>(updated: [slot: reading]) }
+      when modified(reading) { return delta<list<i64, 2>>(updated: {slot: reading}) }
   }
 
   test delta_list_positions {
-      assert eval placed(slot: [1], reading: [5]) == [delta<list<i64, 2>>(updated: [1: 5])]
+      assert eval placed(slot: [1], reading: [5]) == [delta<list<i64, 2>>(updated: {1: 5})]
       assert raises("value.index_out_of_range") {
           let got = eval placed(slot: [2], reading: [5])
       }
@@ -1644,7 +1645,7 @@ the `...` of a `value_tuple_member` stand for.
      `delta<atomic<W?>>` is expected: `lines: [1, 2]` is
      `delta<atomic<list<i64>?>>(value: [1, 2])`, and a list's or a
      dictionary's `updated` entry takes it bare, the list's
-     `[0: [1, 2]]`, where null is no value of the delta as `[0: null]`
+     `{0: [1, 2]}`, where null is no value of the delta as `{0: null}`
      is none of a `delta<i64?>`.
   5. An atomic's delta is the same type wherever it stands, a
      `delta_value` read of the atomic alone included.
@@ -1672,7 +1673,7 @@ the `...` of a `value_tuple_member` stand for.
 
   const fn unset() -> delta<list<i64?>> {
       # expect-error(type, "type.mismatch")
-      return delta<list<i64?>>(updated: [0: null])
+      return delta<list<i64?>>(updated: {0: null})
   }
 
   fn rows(row: Row) -> Row => row
@@ -1693,7 +1694,7 @@ the `...` of a `value_tuple_member` stand for.
   `delta<Page>(lines: delta<atomic<list<i64>?>>())` publishes a null,
   and `delta<Page>(lines: [1, 2])` publishes `[1, 2]`; a list of them
   publishes a null at a position,
-  `delta<list<atomic<list<i64>?>>>(updated: [0: delta<atomic<list<i64>?>>()])`.
+  `delta<list<atomic<list<i64>?>>>(updated: {0: delta<atomic<list<i64>?>>()})`.
   `unset` rejects (`type.mismatch`, EXPR-5).
 
   For a `str` field, `delta<str>` resolves to `str` (TYPE-16a), so its
@@ -1740,12 +1741,12 @@ the `...` of a `value_tuple_member` stand for.
 
   const fn both() -> delta<set<str>> {
       # expect-error(type, "delta.overlap")
-      return delta<set<str>>(added: ["a"], removed: ["a"])
+      return delta<set<str>>(added: {"a",}, removed: {"a",})
   }
 
   const fn position() -> delta<list<i64>> {
       # expect-error(type, "delta.overlap")
-      return delta<list<i64>>(updated: [0: 5], removed: [0])
+      return delta<list<i64>>(updated: {0: 5}, removed: {0,})
   }
 
   fn members(names: set<str>) -> set<str> => names
@@ -1753,9 +1754,9 @@ the `...` of a `value_tuple_member` stand for.
   fn held(values: list<i64>) -> list<i64> => values
 
   test delta_malformed {
-      assert eval members(names: [["a"], delta<set<str>>(removed: ["z"])]) == [["a"], _]
-      assert eval members(names: [delta<set<str>>(), delta<set<str>>()]) == [[], _]
-      assert eval held(values: [[1, 2], delta<list<i64>>(removed: [1]), delta<list<i64>>(removed: [1])]) == [[1, 2], delta<list<i64>>(removed: [1]), _]
+      assert eval members(names: [{"a",}, delta<set<str>>(removed: {"z",})]) == [{"a",}, _]
+      assert eval members(names: [delta<set<str>>(), delta<set<str>>()]) == [{,}, _]
+      assert eval held(values: [[1, 2], delta<list<i64>>(removed: {1,}), delta<list<i64>>(removed: {1,})]) == [[1, 2], delta<list<i64>>(removed: {1,}), _]
   }
   ```
 
@@ -1807,16 +1808,16 @@ the `...` of a `value_tuple_member` stand for.
   const fn lost(change: delta<Pair>) -> set<str> => change.removed
 
   const fn remove_b(change: i64?) -> delta<Pair> =>
-      delta<Pair>(b: change, removed: ["b"])
+      delta<Pair>(b: change, removed: {"b",})
 
   const fn both() -> delta<Pair> {
       # expect-error(type, "delta.overlap")
-      return delta<Pair>(b: 2, removed: ["b"])
+      return delta<Pair>(b: 2, removed: {"b",})
   }
 
   const fn stranger() -> delta<Pair> {
       # expect-error(name, "member.unknown")
-      return delta<Pair>(removed: ["c"])
+      return delta<Pair>(removed: {"c",})
   }
 
   fn src(tick: i64) -> Pair {
@@ -1838,15 +1839,15 @@ the `...` of a `value_tuple_member` stand for.
   fn b_trace(tick: i64) -> bool => b_valid(src(tick))
 
   fn dropped(name: str) -> Pair {
-      when modified(name) { return delta<Pair>(removed: [name]) }
+      when modified(name) { return delta<Pair>(removed: {name,}) }
   }
 
   test delta_struct_removed {
-      let gone: set<str> = ["b"]
+      let gone: set<str> = {"b",}
       assert lost(remove_b(null)) == gone
-      assert lost(delta<Pair>(a: 1, removed: ["b"])) == gone
-      assert delta<Pair>(a: 1, removed: ["b"]).b == null
-      assert eval src(tick: [1, 2]) == [Pair(a: 9, b: 9), delta<Pair>(a: 1, removed: ["b"])]
+      assert lost(delta<Pair>(a: 1, removed: {"b",})) == gone
+      assert delta<Pair>(a: 1, removed: {"b",}).b == null
+      assert eval src(tick: [1, 2]) == [Pair(a: 9, b: 9), delta<Pair>(a: 1, removed: {"b",})]
       assert eval b_trace(tick: [1, 2]) == [true, false]
       assert raises("value.no_field") {
           let got = eval dropped(name: ["c"])
@@ -1878,12 +1879,12 @@ the `...` of a `value_tuple_member` stand for.
 
   const fn both() -> delta<tuple<f64, i64>> {
       # expect-error(type, "delta.overlap")
-      return delta<tuple<f64, i64>>(updated: (1.0, 2), removed: [1])
+      return delta<tuple<f64, i64>>(updated: (1.0, 2), removed: {1,})
   }
 
   const fn outside() -> delta<tuple<f64, i64>> {
       # expect-error(type, "delta.index_bounds")
-      return delta<tuple<f64, i64>>(removed: [2])
+      return delta<tuple<f64, i64>>(removed: {2,})
   }
 
   fn src(tick: i64) -> tuple<f64, i64> {
@@ -1913,17 +1914,17 @@ the `...` of a `value_tuple_member` stand for.
   }
 
   fn dropped(slot: i64) -> tuple<f64, i64> {
-      when modified(slot) { return delta<tuple<f64, i64>>(removed: [slot]) }
+      when modified(slot) { return delta<tuple<f64, i64>>(removed: {slot,}) }
   }
 
   test delta_tuple_removed {
-      let gone: set<i64> = [1]
-      let none: set<i64> = []
-      assert lost(delta<tuple<f64, i64>>(updated: (1.0, null), removed: [1])) == gone
+      let gone: set<i64> = {1,}
+      let none: set<i64> = {,}
+      assert lost(delta<tuple<f64, i64>>(updated: (1.0, null), removed: {1,})) == gone
       assert lost((1.0, null)) == none
       assert lost((1.0, 2)) == none
       assert first((1.0, null)) == 1.0
-      assert eval src(tick: [1, 2]) == [(9.0, 9), delta<tuple<f64, i64>>(updated: (1.0, null), removed: [1])]
+      assert eval src(tick: [1, 2]) == [(9.0, 9), delta<tuple<f64, i64>>(updated: (1.0, null), removed: {1,})]
       assert eval second_trace(tick: [1, 2]) == [true, false]
       assert eval partial(tick: [1, 2]) == [(9.0, 9), (1.0, null)]
       assert raises("value.index_out_of_range") {
@@ -1992,12 +1993,12 @@ const fn both_sizes(rows: list<list<i64, 2>, 3>) -> i64 {
 
 test given_list_sizes {
     assert eval lifted(pair: [
-        delta<list<f64, 2>>(updated: [0: 1.0]),
-        delta<list<f64, 2>>(updated: [1: 2.0]),
+        delta<list<f64, 2>>(updated: {0: 1.0}),
+        delta<list<f64, 2>>(updated: {1: 2.0}),
     ]) == [_, 1.0]
     assert eval observed(pair: [
-        delta<list<f64, 2>>(updated: [0: 1.0]),
-        delta<list<f64, 2>>(updated: [1: 2.0]),
+        delta<list<f64, 2>>(updated: {0: 1.0}),
+        delta<list<f64, 2>>(updated: {1: 2.0}),
     ]) == [1.0, 1.0]
     assert outer_size([[1, 2], [3, 4], [5, 6]]) == 1
 }
@@ -2171,7 +2172,7 @@ struct Tree {
 }
 
 struct Index {
-    entries: atomic<dict<str, Index>> = []
+    entries: atomic<dict<str, Index>> = {:}
 }
 
 struct Link {
@@ -2210,7 +2211,7 @@ module examples.recursive_entries
 
 struct Folder {
     size: i64
-    folders: dict<str, atomic<Folder>> = []
+    folders: dict<str, atomic<Folder>> = {:}
 }
 
 const fn total(folder: Folder) -> i64 {
@@ -2466,20 +2467,20 @@ made of connections (EXPR-9, EXPR-33, TYPE-7):
 enum Side { buy, sell }
 
 fn members(bid: i64, ask: i64) -> set<i64> => {bid, ask}
-fn keyed(bid: f64, ask: f64) -> dict<str, f64> => ["bid": bid, "ask": ask]
-fn named(name: str, bid: f64) -> dict<str, f64> => [name: bid]
+fn keyed(bid: f64, ask: f64) -> dict<str, f64> => {"bid": bid, "ask": ask}
+fn named(name: str, bid: f64) -> dict<str, f64> => {name: bid}
 fn side_of(n: i64) -> Side => Side(n)
 
 const fn feed_name() -> str => "bid"
 
-fn fed(bid: f64) -> dict<str, f64> => [feed_name(): bid]
+fn fed(bid: f64) -> dict<str, f64> => {feed_name(): bid}
 ```
 
 `members` is the call `make_set_(bid, ask)` (EXPR-33), lifted (FN-6):
 `eval members(bid: [1, _, 2], ask: [_, 1])`
-is `[_, [1], [1, 2]]`, nothing until both inputs are valid (FN-11), and
+is `[_, {1,}, {1, 2}]`, nothing until both inputs are valid (FN-11), and
 in the second cycle one member for two entries of one value.
-`eval members(bid: [1, 2, 3], ask: [2, 1, _])` is `[[1, 2], _, [1, 3]]`:
+`eval members(bid: [1, 2, 3], ask: [2, 1, _])` is `[{1, 2}, _, {1, 3}]`:
 in the second cycle both entries tick and the set is the one held, so
 its write is no tick (TIME-7). `keyed`
 makes no node: both keys are present from when the graph starts, and
@@ -2487,13 +2488,13 @@ makes no node: both keys are present from when the graph starts, and
 evaluated where the graph is built (FN-3): `"bid"` is present from
 when the graph starts. `named` is `make_dict_((name, bid))`, lifted:
 `eval named(name: ["a", _, "b"], bid: [1.0, 2.0, _])` is
-`[["a": 1.0], ["a": 2.0], ["b": 2.0]]`. `side_of` is lifted:
+`[{"a": 1.0}, {"a": 2.0}, {"b": 2.0}]`. `side_of` is lifted:
 `eval side_of(n: [0, 1, 2])` publishes `Side.buy`, then `Side.sell`,
 and fails in the third cycle (`enum.no_member`).
 Deliberate source rejections:
-`fn held_keys(bid: f64, ask: f64) -> atomic<dict<str, f64>> => ["bid": bid, "ask": ask]`,
+`fn held_keys(bid: f64, ask: f64) -> atomic<dict<str, f64>> => {"bid": bid, "ask": ask}`,
 a structural connection where an atomic one is expected
-(`type.mismatch`); and `{tick, tick}` and `["a": tick]` for a `tick`
+(`type.mismatch`); and `{tick, tick}` and `{"a": tick}` for a `tick`
 that is a `signal` or a `signal?` (`signal.position`). Conformance is
 planned.
 
@@ -2564,8 +2565,8 @@ test type_text {
     assert convert<str>(type(Paired<("bid", 1)>(value: 1))) == "Paired<(\"bid\", 1)>"
 
     let integer: Type = type(1)
-    let keys: set<Type> = [integer, type(2), type(1.0)]
-    assert keys == [type(1), type(1.0)]
+    let keys: set<Type> = {integer, type(2), type(1.0)}
+    assert keys == {type(1), type(1.0)}
 }
 ```
 

@@ -750,31 +750,31 @@ fn ids(side: bool, a: set<i64>, b: set<i64>) -> set<i64> =>
 test a_lost_field_is_removed {
     let both = Quote(bid: 1, ask: 9)
     let bid_alone = delta<Quote>(bid: 2)
-    let moved = delta<Quote>(bid: 2, removed: ["ask"])
+    let moved = delta<Quote>(bid: 2, removed: {"ask",})
     assert eval by_branch(side: [true, false], a: [both], b: [bid_alone]) == [both, moved]
     assert eval by_reference(side: [true, false], a: [both], b: [bid_alone]) == [both, moved]
     assert eval by_key(
-        key: ["a", "b"], book: [delta<dict<str, Quote>>(updated: ["a": delta<Quote>(bid: 1, ask: 9), "b": bid_alone])],
+        key: ["a", "b"], book: [delta<dict<str, Quote>>(updated: {"a": delta<Quote>(bid: 1, ask: 9), "b": bid_alone})],
     ) == [both, moved]
     assert eval book(
-        side: [true, false], a: [["x": both, "y": both]],
-        b: [delta<dict<str, Quote>>(updated: ["x": bid_alone])],
-    ) == [["x": both, "y": both], delta<dict<str, Quote>>(updated: ["x": moved], removed: ["y"])]
+        side: [true, false], a: [{"x": both, "y": both}],
+        b: [delta<dict<str, Quote>>(updated: {"x": bid_alone})],
+    ) == [{"x": both, "y": both}, delta<dict<str, Quote>>(updated: {"x": moved}, removed: {"y",})]
 }
 
 test a_lost_position_or_member_is_removed {
     assert eval sizes(side: [true, false], a: [[1, 9, 8]], b: [[2]]) == [
-        [1, 9, 8], delta<list<i64>>(updated: [0: 2], removed: [1, 2], size_modified: 1),
+        [1, 9, 8], delta<list<i64>>(updated: {0: 2}, removed: {1, 2}, size_modified: 1),
     ]
-    assert eval ids(side: [true, false], a: [[1, 2]], b: [[2, 3]]) == [
-        [1, 2], delta<set<i64>>(added: [3], removed: [1]),
+    assert eval ids(side: [true, false], a: [{1, 2}], b: [{2, 3}]) == [
+        {1, 2}, delta<set<i64>>(added: {3,}, removed: {1,}),
     ]
 }
 
 test what_was_never_held_is_not_removed {
     assert eval by_branch(
         side: [true, false], a: [delta<Quote>(bid: 1)],
-        b: [Quote(bid: 2, ask: 9), delta<Quote>(removed: ["ask"])],
+        b: [Quote(bid: 2, ask: 9), delta<Quote>(removed: {"ask",})],
     ) == [delta<Quote>(bid: 1), delta<Quote>(bid: 2)]
 }
 ```
@@ -786,7 +786,7 @@ last test `b` loses its `ask` in the very cycle it is selected. The reader
 never held it, so nothing is removed.
 
 With `a: [[1, 9]]` and `b: [[2, 9]]` in `sizes`, the delta is
-`delta<list<i64>>(updated: [0: 2, 1: 9])`: the equal 9 is an update, and the
+`delta<list<i64>>(updated: {0: 2, 1: 9})`: the equal 9 is an update, and the
 size did not change. With the same members in both inputs of `ids`, the
 reader ticks with `delta<set<i64>>()`, which names no change, and so
 `copied_ids` publishes nothing (TIME-7). Conformance planned.
@@ -946,12 +946,12 @@ fn changes_while(open: bool, values: list<i64>) -> list<i64> {
 ```
 
 `values` publishes `[10, 20]`, then
-`delta<list<i64>>(updated: [1: 21])`, then nothing, and `open` publishes
+`delta<list<i64>>(updated: {1: 21})`, then nothing, and `open` publishes
 false, nothing, true. The branch starts in the third cycle, where
 `values` publishes nothing: it counts as modified, and its delta there is
 the list it holds, whole, both positions in `updated` and its size, 2,
 in `size_modified`. So
-`eval changes_while(open: [false, _, true], values: [[10, 20], delta<list<i64>>(updated: [1: 21]), _])`
+`eval changes_while(open: [false, _, true], values: [[10, 20], delta<list<i64>>(updated: {1: 21}), _])`
 is `[_, _, [10, 21]]`. Where the branch starts in the cycle of the change,
 `open: [false, true]`, the delta is the whole list too, and not the one
 position published then: the eval is `[_, [10, 21]]`. A struct, a

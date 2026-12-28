@@ -55,8 +55,9 @@ A lone `_` is classified as a placeholder token, not an identifier.
 - **LEX-5.** A newline separates declarations or statements only where one
   can end. Ignore it inside parentheses, brackets, and angle-bracketed lists,
   and inside braces that hold a list rather than statements or members:
-  import sets, constraint sets and `each` constraints, operator property
-  lists, pack types, operator configuration (EXPR-10), and the option of a
+  set and dictionary literals and struct values (EXPR-9), import sets,
+  constraint sets and `each` constraints, operator property lists, pack
+  types, operator configuration (EXPR-10), and the option of a
   `capture` (ERR-8). Elsewhere, ignore
   the one line break between two tokens where the declaration or statement
   before it is incomplete, or where the token after it cannot begin a

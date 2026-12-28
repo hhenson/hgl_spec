@@ -62,7 +62,7 @@ first uses it.
 | Read | Of an ordinary `T?` given where a T is expected, or an ordinary `result<T, error>` given where a T or a `T?` is: its value is taken. A null fails the read; a failure is raised or, as a `T?`, is null. R1 counts with the reads a connection of `result<T, error>` or `result<T?, error>` given as a `T?`, though no payload is read where the graph is built | ERR-12, ERR-15 |
 | Whole | Of a `T?` or a `result<T, error>` operand: given as it is, and not read | ERR-12, ERR-15 |
 | Integer literal | `1`: an `i64`, or an `f64` where its place expects one. Taking it as an `f64` is no widening: that word is for the five widenings above | EXPR-5 |
-| Inline sequence literal | Brackets written where the value is used, `[8, 13]`: a list, or a set or a dictionary where the place expects one | EXPR-9 |
+| Inline sequence literal | Brackets written where the value is used, `[8, 13]`: a list, whatever the place expects | EXPR-9 |
 | Generic parameter | A name a declaration writes in `<...>`: a type parameter; a value parameter, `const N: i64`, which is a constant; or a type pack, `...Ts` | GEN-1, GEN-13 |
 | Generic argument | What a generic parameter is in a call or an application: written after the name, `count<i64>(3)`; given by name, as an option is, `div_(a, b, zero: .error)`; resolved from the place and the arguments; bound by a `requires`; or the default of a value parameter the call leaves out | GEN-2, GEN-3, GEN-8 |
 | Instance | A generic declaration with the generic arguments a call gives it: `less(1, 2)` makes the instance of `less` whose `T` is `i64` | GEN-7, GEN-13 |
@@ -1857,7 +1857,7 @@ other opens what follows the `requires`: the body, in
   | Step | A candidate outranks another where | Detail |
   | --- | --- | --- |
   | R1 | It takes the T of fewer `result` operands (ERR-15) | GEN-5f |
-  | R2 | It reads an [inline sequence](#terms) as a list where the other reads a set or a dictionary, or as the list its entries make where the other re-reads it as the fixed-size list a type parameter another argument decided gives it | GEN-5g |
+  | R2 | It reads an [inline sequence](#terms) as the list its entries make where the other re-reads it as the fixed-size list a type parameter another argument decided gives it | GEN-5g |
   | R3 | It takes every [integer literal](#terms) as an `i64` where the other takes one as an `f64` | GEN-5h, GEN-5i, GEN-5j |
   | R4 | It takes every `T?` operand [whole](#terms) where the other [reads](#terms) the T of one (ERR-12) | GEN-5k |
   | R5 | It takes an argument as the type it is where the other widens it, makes it a success or wires it into an `atomic`, or widens a connection of T to a `T?` where the other makes it a success, or widens an ordinary value where the other wires it into an `atomic` | GEN-5l, GEN-5m |
@@ -2317,7 +2317,7 @@ other opens what follows the `requires`: the body, in
   returned by `atomic_text([1, 2])` contain
   `delta<atomic<list<i64>?>>(value: [1, 2])` as text. Both the `lines` field
   of `delta<Page>` in TYPE-16g and the `updated` entry in
-  `delta<list<atomic<list<i64>?>>>(updated: [0: [1, 2]])` widen the list
+  `delta<list<atomic<list<i64>?>>>(updated: {0: [1, 2]})` widen the list
   to the same delta. The numeric and list text rows use their ordinary
   candidates.
 
@@ -2352,7 +2352,7 @@ other opens what follows the `requires`: the body, in
      widens a connection of T to a `T?` and one that makes it a success
      are ranked at R5 (GEN-5l).
   6. Every other rank step compares the call whole, as it says. Where R2
-     leaves more than one combination, the call is ambiguous there in
+     leaves two candidates that cross, the call is ambiguous there in
      the same way (GEN-5g).
 
   Accepted illustration and deliberate rejection, complete module:
@@ -2460,59 +2460,32 @@ other opens what follows the `requires`: the body, in
   result whole, and its read of `p` fails for a null. Conformance
   planned.
 
-  GEN-5g. **A list before a set or a dictionary (R2).** Brackets written
-  in a call are an inline sequence literal (EXPR-9). A list parameter
-  takes one, and so does a set parameter for values, `[8, 13]`, and a
-  dictionary parameter for pairs, `["a": 1]`. Where the candidates
-  supply more than one reading, a list reading is preferred. Where that
-  selects one candidate the call warns, and where the readings cross it
-  is ambiguous.
+  GEN-5g. **A list as its entries make it (R2).** Brackets written in a
+  call are an inline sequence literal. It is a list whatever the
+  candidates are (EXPR-9), so a set or a dictionary parameter takes
+  none (A5), and a type variable alone, `value: T`, or an `any` takes the
+  list its entries make. What R2 compares is whether another argument
+  gives that list its size.
 
-  1. When candidates supply more than one of a list, a set and a
-     dictionary context for an inline sequence literal, compare the
-     otherwise admitted combinations of readings across all such
-     literals together. The combinations compared are those of the candidates
-     that A1 to A6 admit and R1 left, each taking the call's integer
-     literals as its own parameters do.
-  2. One combination outranks another if it takes a list where the other
-     takes a set or a dictionary at one or more literals and takes
-     neither where the other takes a list. Discard outranked
-     combinations.
-  3. If different combinations remain after conditions 2 and 9, the
-     call is ambiguous (`operator.ambiguous`).
-  4. Within the sole remaining combination, R3 to R8 apply.
-  5. If exactly one candidate wins, warn at each literal it takes as a
-     list for which another admitted combination took a set or a
-     dictionary (`operator.sequence_reading`). Each warning identifies
-     the list reading and shows an explicitly typed binding for the
-     alternative.
-  6. A set or a dictionary supplied by its expected type or by a typed
-     binding needs no choice.
-  7. Values are read as a list or a set, pairs as a list of pairs or a
-     dictionary and never as a set of pairs, and empty brackets as any
-     of the three (EXPR-9). Nothing orders a set and a dictionary.
-  8. A parameter supplies its context whether or not its element types
-     are bound (EXPR-9): a generic candidate is compared and warned of
-     as any other. A parameter that expects no collection, a type
-     variable alone, `value: T`, or an `any`, takes the brackets as the
-     list their entries make (EXPR-9), and that is a list reading as a
-     declared list's is.
-  9. This condition applies where the candidates supply list contexts
-     alone: the gate of condition 1 does not bound it. A candidate
-     re-reads a literal when a type parameter that another argument
-     decided gives it that argument's fixed-size list (GEN-2b): `rhs: T`
-     with `T` a `list<i64, 1>`. Among the combinations condition 2
-     leaves, one outranks another if it takes a literal as the list its
-     entries make (EXPR-9) where the other re-reads it, and re-reads no
-     literal where the other takes it as the list its entries make.
-     Combinations that take every literal alike outrank neither, and two
-     that cross leave both (condition 3). No warning is given.
-  10. A literal that a declared pattern types, `list<T, N>`,
+  1. A candidate re-reads a literal when a type parameter that another
+     argument decided gives it that argument's fixed-size list
+     (GEN-2b): `rhs: T` with `T` a `list<i64, 1>`.
+  2. Among the candidates that A1 to A6 admit and R1 left, each taking
+     the call's integer literals as its own parameters do, one outranks
+     another if it takes a literal as the list its entries make (EXPR-9)
+     where the other re-reads it, and re-reads no literal where the
+     other takes it as the list its entries make. All such literals of
+     the call are compared together.
+  3. Candidates that take every literal alike outrank neither, and R3 to
+     R8 rank them. Two that cross are both left, and the call is
+     ambiguous (`operator.ambiguous`).
+  4. A literal that a declared pattern types, `list<T, N>`,
      `list<i64, 2>` or `list<T>`, is no re-reading: it is R6's
-     (GEN-5n), and a declared sized and a declared unsized reading are
-     one reading for conditions 2, 3 and 9.
+     (GEN-5n), and a declared sized and a declared unsized list are
+     one reading for conditions 2 and 3.
 
-  Accepted illustration and deliberate rejection, complete module:
+  Accepted illustration and deliberate rejections of what a literal is,
+  complete module:
 
   ```hgl
   module examples.selection_sequence_reading
@@ -2532,50 +2505,65 @@ other opens what follows the `requires`: the body, in
   impl const fn keyed(items: list<tuple<str, i64>>) -> str => "list"
   impl const fn keyed(items: dict<str, i64>) -> str => "dictionary"
 
-  test no_choice {
-      assert choose([8, 13, 21]) == "set"
-      let members: set<i64> = [8, 13]
-      assert choose(members) == "set"
-      let book: dict<str, i64> = ["a": 1]
-      assert keyed(book) == "dictionary"
-  }
+  operator size<C>(items: C) -> str
 
-  test crossed_readings {
-      # expect-error(operator, "operator.ambiguous")
-      assert cross([1], [2]) == "list, set"
-  }
-  ```
+  impl const fn size<T>(items: list<T>) -> str => "list"
+  impl const fn size<T>(items: set<T>) -> str => "set"
+  impl const fn size<K, V>(items: dict<K, V>) -> str => "dictionary"
 
-  Accepted declaration fragment, bounded (condition 8), a parameter
-  that expects no collection:
+  operator empty<A, C>(a: A, items: C) -> str
 
-  ```hgl
+  impl const fn empty(a: i64, items: set<i64>) -> str => "set"
+  impl const fn empty(a: f64, items: dict<str, i64>) -> str => "dictionary"
+
   operator held<T>(items: T) -> str
 
   impl const fn held(items: any) -> str => "any"
   impl const fn held(items: set<i64>) -> str => "set"
 
-  operator kept<T>(items: T) -> str
+  test brackets {
+      assert choose([8, 13]) == "list"
+      assert keyed(["a": 1]) == "list"
+      assert size([8, 13]) == "list"
+      assert size(["a": 1]) == "list"
+      assert held([8, 13]) == "any"
+  }
 
-  impl const fn kept<T>(items: T) -> str => "T"
-  impl const fn kept(items: set<i64>) -> str => "set"
+  test braces {
+      assert choose({8, 13}) == "set"
+      assert choose({8, 13, 21}) == "set"
+      assert cross([1], {2,}) == "list, set"
+      assert cross({1,}, [2]) == "set, list"
+      assert keyed({"a": 1}) == "dictionary"
+      assert size({8, 13}) == "set"
+      assert size({"a": 1}) == "dictionary"
+      assert empty(1, {,}) == "set"
+      assert empty(1.0, {:}) == "dictionary"
+      assert held({8, 13}) == "set"
+  }
+
+  test three_values_are_no_list_of_two {
+      # expect-error(operator, "operator.no_candidate")
+      assert choose([8, 13, 21]) == "set"
+  }
+
+  test two_lists {
+      # expect-error(operator, "operator.no_candidate")
+      assert cross([1], [2]) == "list, set"
+  }
+
+  test an_empty_list {
+      # expect-error(operator, "operator.no_candidate")
+      assert empty(1, []) == "set"
+  }
   ```
 
-  `held([1, 2])` is "any" and `kept([1, 2])` is "T": each first
-  candidate takes the brackets as a `list<i64>`, a list reading, which
-  is preferred to the set, and each call warns
-  (`operator.sequence_reading`). For a `members` that is a `set<i64>`,
-  `held(members)` and `kept(members)` are "set": a typed binding needs
-  no choice (condition 6). Conformance planned.
+  No call of `brackets` or `braces` has more than one reading. The three
+  rejections each give a list where every candidate that would fit
+  otherwise takes a set or a dictionary. Conformance of the rejections
+  planned.
 
-  `choose([8, 13, 21])` fits no `list<i64, 2>` and selects the set, as
-  `choose(members)` does by condition 6, and `keyed(book)` the
-  dictionary; none warns.
-  `cross([1], [2])` is ambiguous in either declaration order: each
-  combination takes a list where the other takes a set, though R6 would
-  rank the second candidate above the generic first.
-
-  Accepted illustration of condition 9, a fragment. Conformance
+  Accepted illustration of conditions 1 to 4, a fragment. Conformance
   planned:
 
   ```hgl
@@ -2591,7 +2579,7 @@ other opens what follows the `requires`: the body, in
   impl const fn shaped(items: list<i64>) -> str => "unsized"
   impl const fn shaped(items: list<i64, 2>) -> str => "sized"
 
-  const fn declared() -> str => shaped([1, 2])   # "sized", by R6 (condition 10)
+  const fn declared() -> str => shaped([1, 2])   # "sized", by R6 (condition 4)
   ```
 
   In `same(short, [9])` the first candidate reads `[9]` as the
@@ -2599,71 +2587,11 @@ other opens what follows the `requires`: the body, in
   `list<i64>` its entries make: the second outranks it. In
   `same([9], short)` and `same(unsized, short)` the first argument
   decides `T` and `short` is another type (GEN-2b), so only the second
-  is admitted. `same(short, unsized)` gives 2 as well. `shaped([1, 2])`
+  is admitted. `same(short, unsized)` gives 2 as well. So does
+  `same(members, [9])` for a `members` that is a `set<i64>`: `[9]` is a
+  list, which the first candidate does not take. `shaped([1, 2])`
   takes the literal from a declared type in each candidate, so
-  condition 9 does not rank them: R6 selects the sized one.
-
-  Accepted illustration and deliberate rejections, bounded fragment of
-  [`examples.selection_sequence_reading`](#rules), which declares `choose`
-  and `keyed`: calls that select a list and warn, and two that are ambiguous.
-
-  ```hgl
-  operator lists<A, B>(a: A, b: B) -> str
-
-  impl const fn lists(a: list<i64>, b: set<i64>) -> str => "list, set"
-  impl const fn lists(a: set<i64>, b: list<i64>) -> str => "set, list"
-  impl const fn lists(a: list<i64>, b: list<i64>) -> str => "list, list"
-
-  operator mixed<A, B>(a: A, b: B) -> str
-
-  impl const fn mixed(a: set<i64>, b: i64) -> str => "set, i64"
-  impl const fn mixed(a: list<i64>, b: f64) -> str => "list, f64"
-
-  operator size<C>(items: C) -> str
-
-  impl const fn size<T>(items: list<T>) -> str => "list"
-  impl const fn size<T>(items: set<T>) -> str => "set"
-  impl const fn size<K, V>(items: dict<K, V>) -> str => "dictionary"
-
-  operator split<A, B>(a: A, b: B) -> str
-
-  impl const fn split(a: list<i64>, b: dict<str, i64>) -> str => "list, dictionary"
-  impl const fn split(a: set<i64>, b: list<tuple<str, i64>>) -> str => "set, list"
-
-  operator empty<A, C>(a: A, items: C) -> str
-
-  impl const fn empty(a: i64, items: set<i64>) -> str => "set"
-  impl const fn empty(a: f64, items: dict<str, i64>) -> str => "dictionary"
-
-  test list_readings {
-      assert choose([8, 13]) == "list"
-      assert lists([1], [2]) == "list, list"
-      assert mixed([8, 13], 1) == "list, f64"
-      assert keyed(["a": 1]) == "list"
-      assert size([8, 13]) == "list"
-      assert size(["a": 1]) == "list"
-  }
-
-  test crossed_with_pairs {
-      # expect-error(operator, "operator.ambiguous")
-      assert split([1, 2], ["a": 1]) == "list, dictionary"
-  }
-
-  test set_or_dictionary {
-      # expect-error(operator, "operator.ambiguous")
-      assert empty(1, []) == "set"
-  }
-  ```
-
-  `choose([8, 13])` selects the list and warns. The third candidate of
-  `lists` outranks the two that cross, and the call warns at both
-  literals. `mixed([8, 13], 1)` selects the second candidate, with `1`
-  an `f64`, and warns (condition 4). `keyed(["a": 1])` selects the list
-  of one pair and warns that a dictionary fits. Each call of `size`
-  selects the list and warns (condition 8). `split([1, 2], ["a": 1])`
-  is ambiguous: each candidate takes a list where the other does not.
-  So is `empty(1, [])`, with no list among its readings (condition 7),
-  though R3 would rank the first candidate.
+  R2 does not rank them: R6 selects the sized one.
 
   GEN-5h. **Integer literals (R3, R7).** The integer literals of a call
   stay the `i64` they are where a candidate takes every one of them so,
@@ -2794,9 +2722,9 @@ other opens what follows the `requires`: the body, in
 
   1. A candidate that A6 alone excludes is still compared at R3, but
      only where it stands with the candidates R1 and R2 left: it takes
-     the T of no more `result` operands than they do (R1), and it reads
-     each inline sequence literal of the call, as a list, a set or a
-     dictionary, as they do (R2), whether R2 compared any combinations
+     the T of no more `result` operands than they do (R1), and it takes
+     each inline sequence literal of the call as they do (R2), as the
+     list its entries make or re-read, whether R2 discarded any candidate
      or not.
   2. Where such a candidate takes every integer literal as an `i64` it
      outranks each candidate that takes one as an `f64`, and no other
@@ -9045,7 +8973,7 @@ other opens what follows the `requires`: the body, in
   test reads_without_a_call {
       assert moved([5, 6]) == [0, 7]
       assert is_buy(buy_side())
-      let prices: dict<str, f64> = ["a": 2.0]
+      let prices: dict<str, f64> = {"a": 2.0}
       assert price(prices, "a") == 2.0
       assert eval mid(quote: [Quote(bid: 1.0, ask: 3.0)]) == [2.0]
   }
@@ -9476,7 +9404,7 @@ other opens what follows the `requires`: the body, in
 
   test value_candidates {
       assert changed([1, 2, 3]) == [7, 8]
-      let d: dict<str, i64> = ["a": 1]
+      let d: dict<str, i64> = {"a": 1}
       assert keyed(d)["b"] == 2
       assert paired((1, "a"))[0] == 5
   }
@@ -9941,7 +9869,7 @@ other opens what follows the `requires`: the body, in
 
   test reads {
       assert eval bid_of(quote: [Quote(bid: 1.0, ask: 3.0)]) == [1.0]
-      assert eval price_of(prices: [["a": 1.0, "b": 2.0]], symbol: ["a", "b"]) == [1.0, 2.0]
+      assert eval price_of(prices: [{"a": 1.0, "b": 2.0}], symbol: ["a", "b"]) == [1.0, 2.0]
       assert eval second(xs: [[1.0, 2.0, 3.0]]) == [2.0]
       assert eval at(xs: [[1.0, 2.0, 3.0]], i: [0, 2]) == [1.0, 3.0]
       assert eval at(xs: [[1.0, 2.0, 3.0]], i: [0, -3, 2, 2]) == [1.0, _, 3.0, _]
@@ -10446,7 +10374,7 @@ other opens what follows the `requires`: the body, in
   fn nothing(xs: list<i64>) -> list<i64> => xs[:0]
 
   test slices {
-      assert eval last_two(xs: [[1, 2, 3], delta<list<i64, 3>>(updated: [0: 9])]) == [[2, 3], _]
+      assert eval last_two(xs: [[1, 2, 3], delta<list<i64, 3>>(updated: {0: 9})]) == [[2, 3], _]
       assert eval turned(price: [1.0], name: ["a"]) == [("a", 1.0)]
       assert eval before(xs: [[1, 2, 3], _, _], n: [_, _, 2]) == [_, _, [1, 2]]
       assert eval every(xs: [[1, 2, 3], _], by: [_, 2]) == [_, [1, 3]]
@@ -12550,7 +12478,7 @@ operator each_slot<R, ...Ps, ...As, const key: str = "key", const index: str = "
     args: ...{As for f without key, index},
 ) -> list<R>
 
-operator each_given<R, ...Ps, ...As, const given: set<str> = ["key", "index"]>(
+operator each_given<R, ...Ps, ...As, const given: set<str> = {"key", "index"}>(
     f: fn(...{Ps}) -> R,
     args: ...{As for f without given},
 ) -> list<R>
@@ -12561,7 +12489,7 @@ has them. Given `struct Order { qty: i64 }`,
 `fn placed(index: i64, key: str, order: Order) -> f64`, `orders` a
 connection of `dict<str, Order>` and `slots` one of `i64`,
 `each_slot(placed, orders)` and `each_given(placed, orders)` match
-`orders` to `order`. `each_given{given: ["key"]}(placed, slots, orders)`
+`orders` to `order`. `each_given{given: {"key",}}(placed, slots, orders)`
 leaves out `key` alone, and so matches `slots` to `index`.
 
 Accepted declaration fragment, a value candidate and a temporal candidate of
