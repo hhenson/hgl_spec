@@ -2008,13 +2008,15 @@ other opens what follows the `requires`: the body, in
      call writes, as `O in {T, result<T, error>}` does, the call asks for
      one of the types so listed (GEN-1a). A candidate's result that is
      not a type parameter alone is matched with them in the order written,
-     and the first it meets binds its generic parameters:
-     `rolling_window<V, Max, Min>` asked for a `rolling_window<f64, 3>`
-     has 3 for Max and for Min (TYPE-11). One that meets none is not
-     admitted. A type parameter alone is what the arguments make it, and
-     where they say nothing of it, the first type listed. The call's
-     result is the one the candidate gives: to ask for a T reads no
-     `result<T, error>`.
+     and the first that it can be, that type itself, binds its generic
+     parameters: `rolling_window<V, Max, Min>` asked for a
+     `rolling_window<f64, 3>` has 3 for Max and for Min (TYPE-11), and
+     `result<X, error>` asked for an `i64?` or a `result<i64?, error>` has
+     `i64?` for X. One that can be none of them is not admitted. A type
+     parameter alone is what the arguments make it, and where they say
+     nothing of it, the first type listed with which the candidate's
+     `requires` holds. The call's result is the one the candidate gives:
+     to ask for a T reads no `result<T, error>`.
   6. Where the call is given for a parameter of a value function or of a
      value candidate, and the candidate's call gives a connection, what
      the place expects is asked, as condition 3 has it, of the value that
@@ -6542,11 +6544,12 @@ other opens what follows the `requires`: the body, in
      `head<i64?>(values)` makes `T` an `i64?`.
   2. Where the call writes none, a place that is not nullable binds `T`
      to the type it expects. It binds nothing where a `requires` lists
-     what `T` can be, as `O in {T, result<T, error>}` does for O, the
-     call writes a type so listed, and lifting passes a connection of it
-     to the place as another type (FN-12): a `rolling_window<f64, 3>` as
-     a `list<f64>`, a `dict<str, atomic<Order>>` as a `dict<str, Order>`.
-     The place then asks as GEN-5c has it (condition 6).
+     what `T` can be, as `O in {T, result<T, error>}` does for O, the type
+     that the place expects is not one so listed, the call writes a type
+     that is, and lifting passes a connection of it to the place as
+     another type (FN-12): a `rolling_window<f64, 3>` as a `list<f64>`, a
+     `dict<str, atomic<Order>>` as a `dict<str, Order>`. The place then
+     asks as GEN-5c has it (condition 6).
   3. Where the call writes none, a nullable place `U?` binds nothing
      before the arguments. The arguments decide `T`, in declared
      parameter order, or a `requires` binds it, by an equality or a
