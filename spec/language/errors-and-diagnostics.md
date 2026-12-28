@@ -812,10 +812,10 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | type | `enum.duplicate_value` | Two members of an enum share a number (TYPE-7); later member |
 | type | `enum.overflow` | Unnumbered member follows the largest `i64` (TYPE-7); member |
 | type | `enum.duplicate_member` | Two members of an enum share a name (TYPE-7); later name |
-| type | `type.mismatch` | Value's type is not the type its place expects, nor a `T?` the place reads (ERR-12) or a result whose form it takes (ERR-5, ERR-15); a connection that ERR-15's table rejects, its T not nullable, where no operator's candidates are selected among (GEN-5), a `result<T, error>` given to a `result<T, error>?` being taken whole and no such one: an annotation, a `var`, a result, an operand, an element, an argument (EXPR-5); `null` written where the type has no `?` (TYPE-14), but as the default of a `signal` input, which is admitted (TYPE-12, UNIT-8), and as the argument of an optional `signal` input, which is omission (UNIT-8); a `return` that does not fit its function (FN-7), a value among them where a `ref` result takes an endpoint (FN-16); a list of another length than the size expected (TYPE-10); in the trace given to a parameter or a pack entry of `signal`, a cell that is not `true` or `_`, and the trace itself where it is not written out (TST-5); a `for` or loop form with the wrong number of names, two names over a range included, or a value after `in` of no iterable type (CTRL-12, EXPR-16, EXPR-17); a test `x is S` or a cast `x as S` that can never hold (EXPR-34); a value required, a test or a cast of a node's endpoint whose type has a plain abstract struct in it (TIME-9a), and a cell written as a value, `null` aside, where a result of such a type is expected (TST-5); value |
+| type | `type.mismatch` | Value's type is not the type its place expects, nor a `T?` the place reads (ERR-12) or a result whose form it takes (ERR-5, ERR-15); a connection that ERR-15's table rejects, its T not nullable, where no operator's candidates are selected among (GEN-5), a `result<T, error>` given to a `result<T, error>?` being taken whole and no such one: an annotation, a `var`, a result, an operand, an element, an argument (EXPR-5); `null` written where the type has no `?` (TYPE-14), but as the default of a `signal` input, which is admitted (TYPE-12, UNIT-8), and as the argument of an optional `signal` input, which is omission (UNIT-8); a `return` that does not fit its function (FN-7), a value among them where a `ref` result takes an endpoint (FN-16); a list of another length than the size expected (TYPE-10); a list, a set or a dictionary written out where another of the three is expected, an empty one too (EXPR-9); in the trace given to a parameter or a pack entry of `signal`, a cell that is not `true` or `_`, and the trace itself where it is not written out (TST-5); a `for` or loop form with the wrong number of names, two names over a range included, or a value after `in` of no iterable type (CTRL-12, EXPR-16, EXPR-17); a test `x is S` or a cast `x as S` that can never hold (EXPR-34); a value required, a test or a cast of a node's endpoint whose type has a plain abstract struct in it (TIME-9a), and a cell written as a value, `null` aside, where a result of such a type is expected (TST-5); value |
 | type | `null.context_type` | `null` where nothing gives it a type (TYPE-14); the literal |
-| type | `sequence.context_type` | Sequence whose entries give no type, where none is expected (EXPR-9), among them a part of an argument that decides no generic parameter (GEN-2b); the sequence |
-| type | `dict.duplicate_key` | Two keys of a dictionary written as pairs are the same constant (EXPR-9), or constants of one key (TYPE-25); the later key |
+| type | `sequence.context_type` | List, set or dictionary written out whose entries give no type, `[]`, `{,}` and `{:}` among them, where none is expected (EXPR-9), a part of an argument that decides no generic parameter among them (GEN-2b); the literal |
+| type | `dict.duplicate_key` | Two keys of a dictionary written out are the same constant (EXPR-9), or constants of one key (TYPE-25); the later key |
 | type | `set.duplicate_member` | Proposed: two entries of a set written out are the same constant, or constants of one key (EXPR-9, EXPR-22, TYPE-25); the later entry |
 | type | `format.syntax` | Proposed: a format string of core's in which a brace opens no place and closes none (core's FMT-3); the brace |
 | type | `format.argument` | Proposed: a place of a format string of core's that has no argument: one that takes the next positional argument where none is left, or one that names no named argument (core's FMT-3), the evaluation time asked for in value code among them (core's FMT-9); the place |
@@ -1012,7 +1012,6 @@ warning_annotation = "@", "suppress_warning", "(", STRING_LITERAL, ")" ;
 | `name.hides_declaration` | A local, declared by `let`, `var`, `state`, `cache` or `inject`, that takes the name of a module declaration, one of the test scope among them, of a `use` of its file, or of the prelude, which it hides in its scope, where `name.hides_function` is not its warning (UNIT-12); the binding |
 | `node.no_activation` | The dormant-handler warning: `modified([])` in a node that injects neither `scheduler` nor `alarm`, or that uses the one it injects neither in `start` nor in a handler whose header subscribes to an input and has no `scheduled()` alone or as a top-level conjunct (TIME-3); the selector |
 | `operator.candidates_tie` | Two candidates of an operator that some call would match equally, with no other candidate the more specific for it (GEN-6); each of the two candidates |
-| `operator.sequence_reading` | An operator call selects one candidate after comparing the list reading of an inline sequence with its set or dictionary reading (GEN-5, EXPR-9); each literal taken as a list where an admitted combination took a set or a dictionary |
 | `requires.excluded` | Type or value that a membership of a `requires` lists and that every call rejects: what a function called or a struct applied in the body, or in the body of a function called there, requires of an operator does not hold of it (GEN-16i); the type or the value in the list |
 | `requires.incomplete` | Use of an operator in a body whose `requires` states the use and leaves out an option it gives, or names one it does not give, or gives an option another type or constant (GEN-16i); the operator's symbol or name |
 | `requires.unused` | Named operator requirement of a declaration that is no candidate: one that states no use of its operator in the body, or names the options of no use that it states, where another names those of each (GEN-16i); the requirement |
@@ -1065,8 +1064,8 @@ fn entry(d: dict<str, i64?>) -> i64? {
 }
 
 test child_reads {
-    assert eval keyed(book: [["b": 1.0], ["a": 2.0]]) == [null, 2.0]
-    assert eval entry(d: [["a": 1], ["b": null], ["b": 2]]) == [_, null, 2]
+    assert eval keyed(book: [{"b": 1.0}, {"a": 2.0}]) == [null, 2.0]
+    assert eval entry(d: [{"a": 1}, {"b": null}, {"b": 2}]) == [_, null, 2]
 }
 ```
 
@@ -1126,7 +1125,7 @@ fn ticked(tick: signal, a: i64) -> bool {
 
 test held_endpoints {
     assert eval guarded(a: [_, 5]) == [_, 5]
-    assert eval entry(book: [["b": 1.0], ["a": 2.0]]) == [_, 2.0]
+    assert eval entry(book: [{"b": 1.0}, {"a": 2.0}]) == [_, 2.0]
     assert eval ticked(tick: [true, _], a: [1, 2]) == [true, false]
 }
 ```
@@ -1818,7 +1817,7 @@ Each eval starts with an empty store, `n` is `[7, 8]`, and `b` is
 | `chosen`, `d` 0, `b` false throughout | Fails at startup (`numeric.division_by_zero`) |
 | `chosen`, `d` 0 | Fails at startup, before the first cycle |
 | `chosen`, `d` 1 | `[7, 16]` |
-| `shares(ds: [["a": 2], ["b": 0]])` | Publishes 3 for `"a"`. In the second cycle the child of `"b"` divides by zero, and the run fails in evaluation (`numeric.division_by_zero`). `share` is lifted: with no entry it is never evaluated |
+| `shares(ds: [{"a": 2}, {"b": 0}])` | Publishes 3 for `"a"`. In the second cycle the child of `"b"` divides by zero, and the run fails in evaluation (`numeric.division_by_zero`). `share` is lifted: with no entry it is never evaluated |
 | `scaled_all(ns: [_, _], d: 0)` | Fails at startup (`numeric.division_by_zero`), though no child is ever made: `share(d)` stands in the body of a graph |
 
 Conformance planned.
