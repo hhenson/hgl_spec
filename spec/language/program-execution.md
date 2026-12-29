@@ -210,7 +210,7 @@ statement; and the two store statements in a module
 Deliberate rejections: `run heartbeat(every: 1)`, an entry given an `i64`
 for a `duration`; in an application that declares
 `fn scaled(price: f64) -> f64 => price * 2.0`, the run statement
-`run scaled(price: [1.0])`, a call of a function with a temporal input,
+`run scaled(price: 1.0)`, a call of a function with a temporal input,
 which is no entry (`run.entry`); `RunConfig(length: 3s)`,
 a call of a capability's type, which no call constructs
 (`call.not_callable`); `inject run_config{until: 3s}`, an entry that names
