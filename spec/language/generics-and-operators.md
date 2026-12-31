@@ -1849,8 +1849,9 @@ other opens what follows the `requires`: the body, in
      [outranks](#terms) (GEN-5e).
   3. Exactly one candidate is selected. Where the steps leave none the
      call rejects (`operator.no_candidate`), but where A2 gives it
-     another code (GEN-5b), or the order test does (GEN-44b). Where they
-     leave more than one it is ambiguous (`operator.ambiguous`).
+     another code (GEN-5b), or the order test does, which goes first
+     (GEN-44b). Where they leave more than one it is ambiguous
+     (`operator.ambiguous`).
   4. Library membership and registration order grant no priority. No
      other rule orders candidates: each cites a step here.
 
@@ -11658,8 +11659,10 @@ other opens what follows the `requires`: the body, in
      (EXPR-19) or by name, given where a function is expected (FN-17), and
      named in a `requires` (GEN-16).
 
-  Accepted illustration, complete module; [EXPR-11](expressions-and-bindings.md#rules)
-  names `CmpResult`. Conformance planned:
+  Accepted illustration, complete module; `CmpResult`
+  is core's, whose
+  [numeric contract](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md)
+  defines its outcomes (EXPR-11). Conformance planned:
 
   ```hgl
   module examples.closed_comparisons
@@ -11721,10 +11724,14 @@ other opens what follows the `requires`: the body, in
   `ge_` is tested on its own at A6 (GEN-5), for a call and for a
   requirement alike.
 
-  1. L and R are the types that the candidate gives its two operands, its
-     generic parameters bound: what it reads, widens or lifts is so settled
-     before (GEN-5d), and an operand that it reads as a T counts as a T. An
-     `atomic<S>` counts as its S.
+  1. L and R are the types of the two operands before the candidate widens
+     them, makes them a success or wires them into an `atomic` (GEN-5d): two
+     `Firm`s stay `Firm`s at a candidate for their parent. An operand that
+     the candidate reads as a T counts as a T, and an `atomic<S>` as its S.
+     One with no type of its own, a number or a `.member`, has the
+     parameter's type; a constructor has the struct that it names, and what
+     is written as a conversion the type converted to. A requirement gives the types it writes, and an
+     operator given as a function those of the function type's parameters.
   2. The candidates of `compare_` that answer the requirement
      `compare_(L, R)` are taken, as GEN-16c takes the types and with no
      option given. Temporal and value candidates are taken together,
@@ -11748,19 +11755,81 @@ other opens what follows the `requires`: the body, in
   proposes the code.
 
   1. A call of one of the four, or one given as a function (FN-17d), that
-     is left with no candidate has that code where a candidate passes A1 to
-     A5 and every condition of A6 but the order test.
-  2. Where none does, for an option that no candidate declares or an
-     argument that does not fit, it has the code it would have without this
-     rule, `operator.no_candidate`.
-  3. In a generic body, operands whose types name no generic parameter are
-     judged where the body is declared, with the code of condition 1
-     (GEN-7, D1). A use that a call of the declaration decides is D2's:
-     where the `requires` makes no candidate known,
-     `T in {Account}` for an `Account` with no order among them, the code
-     is `operator.no_candidate`.
+     is left with no candidate has that code where at least one candidate
+     passes A1 to A5 and every condition of A6 but the order test, whatever
+     excludes the others, A2 among it.
+  2. Where none does, it has the code that GEN-5, condition 3, gives:
+     GEN-5b's where A2 gives one, and else `operator.no_candidate`, as for
+     an option that no candidate declares.
+  3. In a generic body, a use whose candidate a call of the declaration
+     decides is D2's (GEN-7b, condition 1), also where its operands name no
+     generic parameter and an option does. Where the `requires` makes no
+     candidate known, the order test among the reasons, the code is
+     `operator.no_candidate`. Every other use is judged where the body is
+     declared, as outside a generic body (GEN-7, D1).
   4. A requirement that fails for the order test is one that does not hold,
      and has no code of its own (GEN-16, condition 3).
+
+  Proposed illustration, complete module, in the form of GEN-45; `CmpResult`
+  is core's, whose
+  [numeric contract](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md)
+  defines its outcomes (EXPR-11).
+  Conformance planned:
+
+  ```hgl
+  module examples.order_test
+
+  abstract struct Party { id: i64 }
+
+  struct Person : Party {}
+
+  struct Firm : Party {}
+
+  impl const fn compare_(a: Party, b: Party) -> CmpResult => a.id <=> b.id
+
+  impl const fn compare_{ordered: false}(a: Firm, b: Firm) -> CmpResult =>
+      if a.id == b.id { .equivalent } else { .unordered }
+
+  struct Lot { size: i64 }
+
+  impl const fn compare_(a: Lot, b: Lot) -> CmpResult => a.size <=> b.size
+
+  impl fn compare_{ordered: false}(a: Lot, b: Lot) -> CmpResult => a.size <=> b.size
+
+  abstract struct Sized { size: i64 }
+
+  struct Ring<T> : Sized { item: T }
+
+  impl const fn compare_(a: Sized, b: Sized) -> CmpResult => a.size <=> b.size
+
+  impl const fn compare_<T>(a: Ring<T>, b: Ring<T>) -> CmpResult
+      requires T in {str} && lt_(Ring<T>, Ring<T>) -> bool => a.size <=> b.size
+
+  test order_test {
+      assert Person(id: 1) < Person(id: 2)
+      let low: Party = Firm(id: 1)
+      let high: Party = Firm(id: 2)
+      assert low < high
+      assert Lot(size: 1) != Lot(size: 2)
+      assert Ring(size: 1, item: 5) < Ring(size: 2, item: 5)
+  }
+  ```
+
+  A `Person` has the order of its parent. `low` and `high` are of the type
+  `Party`, which the `let` writes, and have it too. For a `Ring<i64>` the
+  `T in {str}` does not hold, so the answer does not need the repeat, and
+  the candidate for a `Sized` alone answers (GEN-15b, condition 2).
+  Deliberate rejections, each put in `examples.order_test`
+  ([GEN-44b](#rules)), an expression in its test:
+
+  | Written | Rejects with |
+  | --- | --- |
+  | `Firm(id: 1) < Firm(id: 2)` | The code GEN-46 proposes, `operator.unordered`: the candidate for a `Firm` is the most specific, also where a candidate of `<` would take both as a `Party` |
+  | `Lot(size: 1) < Lot(size: 2)` | The same: the temporal candidate states it, though value code never selects that one |
+  | `fn lower(a: Lot, b: Lot) -> bool => a < b` | The same |
+  | `const fn firms<T>(a: T, b: T) -> bool requires T in {Firm} => a < b` | `operator.no_candidate`, where it is declared (condition 3) |
+  | `const fn firm<T>(a: Firm, b: Firm, c: T) -> bool => a < b` | The code GEN-46 proposes, `operator.unordered`, where it is declared (condition 3) |
+  | `Ring(size: 1, item: "a") < Ring(size: 2, item: "a")` | The code GEN-24 proposes, `requires.cycle`: the candidate for a `Ring<str>` requires the `<` that is being tested, and the answer needs it |
 - **GEN-45.** Proposed: a candidate of `compare_` states that its type has
   no order (GEN-44) with `{ordered: false}` after its name and generic
   parameters.
@@ -11785,8 +11854,10 @@ other opens what follows the `requires`: the body, in
      none (`native.signature`, NATIVE-2). The language reads the
      declaration's.
 
-  Proposed illustration, complete module; [EXPR-11](expressions-and-bindings.md#rules)
-  names `CmpResult`. Conformance planned:
+  Proposed illustration, complete module; `CmpResult`
+  is core's, whose
+  [numeric contract](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md)
+  defines its outcomes (EXPR-11). Conformance planned:
 
   ```hgl
   module examples.no_order
@@ -11856,7 +11927,7 @@ other opens what follows the `requires`: the body, in
   | Code | Category | Where |
   | --- | --- | --- |
   | `impl.closed` | `operator` | GEN-43, condition 1; the candidate's name. It goes before any other fault of the candidate against its operator (GEN-6) |
-  | `operator.unordered` | `operator` | GEN-44b, condition 1; the operator's symbol or name, where it is called or given. The report names the candidate of `compare_` that states it |
+  | `operator.unordered` | `operator` | GEN-44b, condition 1; the operator's symbol or name, where it is called or given. The report names, once each, every candidate of `compare_` that states it and that GEN-44a, condition 3, leaves for a candidate that GEN-44b, condition 1, counts |
   | `parameter.configuration` | `function-kind` | GEN-45, conditions 3 and 4; the `ordered` |
 
 A symbol is the call of a core identity, and a chain of `&&` or of `||`
