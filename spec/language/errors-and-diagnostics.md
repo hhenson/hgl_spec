@@ -5,7 +5,7 @@ nullable-read (ERR-12), capture, structured-error, error-code registry
 (ERR-16), and failure-report (ERR-17) contracts. A catalog
 row whose condition begins "Proposed:" is a proposed code for an agreed
 rejection, and a sentence that begins so is proposed. Codes for proposed features apply only within those proposed
-profiles.
+profiles. ERR-18 and ERR-19 propose diagnostic codes.
 
 ## Grammar
 
@@ -648,6 +648,13 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   begins this block where it begins a top-level item and `{` follows,
   and is an ordinary identifier everywhere else.
 
+- **ERR-18.** Proposed: a change to a fixed list's size (TYPE-16e)
+  has source code `delta.size_mismatch` in category `type` at the
+  `size_modified` argument where constant, and execution code
+  `value.size_mismatch` where the write fails.
+- **ERR-19.** Proposed: an eval input before the resolved start (TST-7)
+  has execution code `trace.before_start`.
+
 ## Diagnostic catalog
 
 Source categories: `parse`, `name`, `type`, `shape`, `constraint`,
@@ -974,7 +981,9 @@ warning_annotation = "@", "suppress_warning", "(", STRING_LITERAL, ")" ;
   are checked against the warning catalog: a string that is no code of
   the table below rejects, at the string (`warning.unknown`):
   `@suppress_warning("node.no_activations")`. Suppression
-  cannot hide source errors. `node.no_activation` is not an expected source/execution error code.
+  cannot hide source errors. A warning never satisfies `assert raises`.
+  A program error with the same code can, where a registry declares
+  it (ERR-16, TST-10).
   `@suppress_warning("date_time.offset_chosen")` acknowledges that warning for
   the literals of that function, in the run's log too (LEX-12). Elsewhere,
   writing the offset ends the warning, or for a skipped time, writing the
@@ -1826,6 +1835,26 @@ Each eval starts with an empty store, `n` is `[7, 8]`, and `b` is
 Conformance planned.
 
 ## Error-code registry
+
+Accepted illustration, complete module (ERR-10, ERR-16, TST-10).
+The return raises the declared error (ERR-5). Without the registry,
+the literal and the expectation reject at source checking
+(`error_code.unknown`, `test.raises_code`). Conformance planned.
+
+```hgl
+module examples.warning_spelling
+
+errors { "node.no_activation" }
+
+const fn refused() -> result<i64, error> =>
+    err(error(message: "refused", code: "node.no_activation"))
+
+const fn checked() -> i64 => refused()
+
+test declared_code {
+    assert raises("node.no_activation") { let value = checked() }
+}
+```
 
 Accepted illustration, two complete modules (ERR-16, ERR-4, TST-10):
 

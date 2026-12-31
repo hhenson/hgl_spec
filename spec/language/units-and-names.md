@@ -268,7 +268,7 @@ admits one as a member name.
   adaptors there too, each with a `bind` (SVC-11). Each is evaluated
   once, in the order written, before the run's graph is built, and its
   value is read as a constant's is (UNIT-13), with no parameter in scope,
-  but that a value given to `put` may read `run_config` where the
+  but a value given to `put` or a `bind` option may read `run_config` where the
   application has injected it before that statement (RUN-6).
   Any other statement there rejects (`application.statement`). A module
   holds none of these. Those statements, the defaults among them, and the

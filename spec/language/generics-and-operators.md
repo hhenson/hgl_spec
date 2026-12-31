@@ -1287,8 +1287,8 @@ other opens what follows the `requires`: the body, in
      (`generic.unresolved`, GEN-2).
   3. The call takes the bindings with which every conjunct of the
      `requires` holds, solved to a fixed point. Where the `requires`
-     binds more than one generic, a binding is one type for each of
-     them, taken together. A binding that one conjunct offers and with
+     binds more than one generic, a binding gives one type or value
+     for each of them, taken together. A binding that one conjunct offers and with
      which another does not hold is not taken, and the next that
      conjunct offers is tried. So exchanging the
      operands of an `&&` changes neither whether a call is accepted nor
@@ -1297,11 +1297,13 @@ other opens what follows the `requires`: the body, in
        `requires` does not hold, with the outcomes of GEN-3,
        condition 3.
      - Where every conjunct holds with more than one binding, the call
-       takes the one that is first for every `any`, each by its own
-       order (GEN-10b, condition 5). Where no binding is first for
+       takes the unique binding that is first for every `any`, each
+       by its own order (GEN-10b, condition 5). Where no binding is first for
        every `any`, the generics the `any`s bind are left unresolved,
        no order of conjuncts deciding between them, and a call that
-       writes the generic settles it.
+       writes the generic settles it. If distinct bindings (GEN-13c)
+       still tie, including where only equalities offer them, each
+       parameter on which they differ stays unresolved.
      - A generic the call needs that is still unresolved at the fixed
        point, nothing having bound it, rejects (`generic.unresolved`,
        GEN-2).
@@ -1331,6 +1333,12 @@ other opens what follows the `requires`: the body, in
   const fn same<A, B>() -> i64 requires A == B => 7
 
   const fn zero<const k: f64>() -> bool requires k == 0.0 => true
+
+  const fn reciprocal<const k: f64>() -> f64
+      requires k == 0.0 && k == -0.0 => 1.0 / k
+
+  # expect-error(type, "generic.unresolved")
+  const fn f() -> f64 => reciprocal()
 
   const fn whole_key<K, ...Ts>(items: ...Ts) -> list<K>
       requires any T in types(Ts) { T == list<K> } && K == i64 => []
@@ -1407,7 +1415,11 @@ other opens what follows the `requires`: the body, in
   left to the `requires` neither is resolved. In `same()` neither `A`
   nor `B` is known, so the equality binds neither. In `clash` one
   equality offers `i64` and the other `f64`, and with neither do both
-  hold. `zero<-0.0>()` holds: `-0.0 == 0.0`. In `whole_key` the `any`
+  hold. `zero<-0.0>()` holds: `-0.0 == 0.0`. Both zeros satisfy both
+  equalities in `reciprocal` but give distinct instances. In either
+  order the call in `f` rejects at type checking. Conformance planned.
+
+  In `whole_key` the `any`
   offers `K` as `str`, from the `list<str>`, and then as `i64`:
   `K == i64` does not hold with the first, so the second is taken, and
   `key_whole`, the same conjuncts exchanged, resolves the same
@@ -5646,6 +5658,10 @@ other opens what follows the `requires`: the body, in
      request that no candidate admits rejects
      (`operator.no_candidate`), each at the request. A request that
      leaves one open, with `_` or by writing fewer, is not judged.
+     A law of a function parameter (GEN-18) is judged only at a call
+     that supplies the function. The request checks what its generic
+     arguments settle, leaving any condition that still depends on
+     that law to the call.
 
   Accepted illustration and deliberate rejections, complete module:
 
@@ -5662,6 +5678,13 @@ other opens what follows the `requires`: the body, in
 
   const fn id<T>(x: T) -> T requires T in {i64, f64} => x
 
+  const fn twice<T>(f: const fn(T, T) -> T, x: T) -> T
+      requires associative(f) => f(x, x)
+
+  const fn add_pair(x: i64, y: i64) -> i64 => x + y
+
+  instantiate twice<i64>
+
   instantiate recast<str, i64>, window<f64, _>
 
   instantiate id<i64>, id<_>, recast<str>
@@ -5674,8 +5697,15 @@ other opens what follows the `requires`: the body, in
 
   test requests {
       assert recast<str>(2) == "n"
+      # expect-error(constraint, "requires.unmet")
+      assert twice<i64>(add_pair, 2) == 4
   }
   ```
+
+  `instantiate twice<i64>` is accepted. It supplies no `f` and promises
+  no law for a later caller. The call with `add_pair` rejects at
+  constraint checking because a plain function declares no law
+  (GEN-18). Conformance planned.
 
   `recast<str, i64>` writes both generic arguments. `window<f64, _>`
   writes `T` and retains `size`. Neither is a call: the test's own call

@@ -1519,11 +1519,13 @@ the `...` of a `value_tuple_member` stand for.
      new size where it changed. So a fixed list can say a position became
      invalid, and a reader can tell a change of size from the loss of a
      position's value alone.
-  2. A delta written with a smaller `size_modified` and no `removed`
-     shrinks the list.
+  2. For `list<V, N>`, a `size_modified` that would change N rejects
+     where the argument is a compile-time constant (GEN-8c). Otherwise such a
+     change fails the write that publishes the delta, even with no
+     positions named. For `list<V>`, a smaller size alone shrinks the list.
   3. A negative `size_modified` written reduces the list by that count:
      `size_modified: -1` drops its last position, and a count more than
-     the list holds leaves it empty, which is no failure.
+     the list holds leaves it empty. Item 2 applies to the resulting size.
   4. An `updated` entry written at the position after a `list<V>`'s
      last, with no `size_modified`, extends the list to hold it.
   5. One written further past it extends the list as well, and the
@@ -1558,6 +1560,18 @@ the `...` of a `value_tuple_member` stand for.
   position, drop its last and empty it. `resized` reads each cycle's
   delta: a size of 3 as the list arrives, null where one position
   changes, and 2, not -1, where the last is dropped.
+
+  Deliberate execution failure (item 2), bounded declarations.
+  The input 1 fails at publication in the first evaluation. Writing
+  `size_modified: 1` instead rejects at type checking. ERR-18 proposes
+  the codes. Conformance planned.
+
+  ```hgl
+  fn resize(n: i64) -> list<i64, 2> {
+      when { return delta<list<i64, 2>>(size_modified: n) }
+  }
+  test fixed_size { eval resize([1]) }
+  ```
 
   TYPE-16f. **A list's delta: its positions.** Positions count from
   the start. One is outside the list below zero, past a fixed list's

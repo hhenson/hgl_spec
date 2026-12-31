@@ -941,7 +941,9 @@ Local source/native declaration matching is defined in the native chapter.
   keys, are evaluated in written order with the call's other arguments
   (EXPR-2), and an index outside its list, a key its dictionary has not
   and a `getitem_` candidate that fails each fail the call after every
-  argument. A function that fails leaves the place
+  argument. For a list, write back at the position resolved at that
+  lookup, even if an earlier write changes the end from which a
+  negative index counted (EXPR-7). A function that fails leaves the place
   holding what its parameter held when it failed: no change it had made is
   undone. A place that a program's candidate reads, `track[0]` for a
   type that declares `getitem_`, is given as a temporary that the
@@ -2366,6 +2368,17 @@ Accepted declaration fragments, bounded (FN-15, EXPR-7), a place looked
 up after every argument:
 
 ```hgl
+const fn grow(var xs: list<i64>, var elem: i64) {
+    append(xs, 99)
+    elem = 42
+}
+
+test position {
+    var xs: list<i64> = [1, 2]
+    grow(xs, xs[-1])
+    assert xs == [1, 42, 99]
+}
+
 const fn set_flag_with(var flag: bool, value: bool) {
     flag = value
 }
@@ -2383,6 +2396,7 @@ test place_after_arguments {
 }
 ```
 
+In `grow`, `-1` selects position 1 before the append.
 The index `5` is evaluated in its turn, and `short[5]` is looked up
 once the second argument has run: the call fails there, and `seen` is
 1. Conformance planned.
