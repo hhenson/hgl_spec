@@ -62,7 +62,7 @@ admits one as a member name.
   and is reached only through
   it: it takes no `export` of its own, and is seen wherever its operator
   is, but that one an application declares is seen in that application
-  alone (UNIT-14).
+  alone (UNIT-14). GEN-4d says which library or project may declare it.
   Exported signatures are closed over reachable types and required
   defining metadata; private dependencies do not become source-importable.
   Import cycles are rejected, a module that imports itself included.
@@ -434,8 +434,8 @@ last, and reading `Right` before `Left` in `RightLeft` leaves `1` last. A
 parent is read whole, with the default it has, however it came by it.
 Conformance is planned.
 
-Accepted illustration, a module and two applications compiled together,
-each with its own candidate (UNIT-14, GEN-4b):
+Accepted illustration, a module and two applications of one project
+(GEN-4d), compiled together, each with its own candidate (UNIT-14, GEN-4b):
 
 ```hgl
 module examples.charges

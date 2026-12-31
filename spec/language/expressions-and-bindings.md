@@ -728,14 +728,16 @@ argument for a parameter that takes a function (SVC-3a).
   is false (ERR-3, ERR-12, EXPR-34, TIME-4). A guard is written with a
   plain `&&` or `||`, or with an `if`. The core
   [scalar operator contract](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md)
-  owns the default candidates of the five identities.
+  owns the default candidates of the five identities. The operands are
+  bools (EXPR-6), so a candidate of `and_` or `or_` names no type of a
+  program's, and only core can give a link an option (GEN-4d).
 
-  Accepted illustration, complete module, with a candidate of its own that
-  takes an option. Conformance planned:
+  Accepted illustration and deliberate rejections, a fragment as it would
+  stand in core, with an option `flip` that is supposed here and that core
+  need not have: the grouping, and such a link in value code. Declared
+  outside core, its candidate rejects (GEN-4d). Conformance planned:
 
   ```hgl
-  module examples.configured_links
-
   impl const fn and_{flip: bool}(lhs: bool, rhs: bool) -> bool {
       if flip { return !(lhs && rhs) }
       return lhs && rhs
@@ -754,24 +756,6 @@ argument for a parameter that takes a function (SVC-3a).
           == [true, false, true]
       assert eval both(a: [true], b: [true, false, true], c: [true, _, false])
           == [true, false, true]
-  }
-  ```
-
-  In `both` the second link flips the `&&` of what the first one gives and
-  `c`: with three times `true` the first gives `false`, and so the second
-  gives `true`. The third value of each trace shows the grouping from the
-  left. Grouped from the right, `a &&{flip: true} (b && c)` and its like,
-  each would be the other `bool`.
-
-  Accepted illustration and deliberate rejections, complete module, such a
-  link in value code. Conformance planned:
-
-  ```hgl
-  module examples.configured_values
-
-  impl const fn and_{flip: bool}(lhs: bool, rhs: bool) -> bool {
-      if flip { return !(lhs && rhs) }
-      return lhs && rhs
   }
 
   const fn linked(a: bool, d: i64) -> bool => a &&{flip: true} (10 // d > 1)
@@ -802,6 +786,12 @@ argument for a parameter that takes a function (SVC-3a).
       assert above(ok(2))
   }
   ```
+
+  In `both` the second link flips the `&&` of what the first one gives and
+  `c`: with three times `true` the first gives `false`, and so the second
+  gives `true`. The third value of each trace shows the grouping from the
+  left. Grouped from the right, `a &&{flip: true} (b && c)` and its like,
+  each would be the other `bool`.
 
   `linked(false, 5)` is true, where a plain `&&` would give false without
   reading its right operand. So `linked(false, 0)` divides, and fails. In
@@ -1328,9 +1318,10 @@ given `key` and `quote` as two arguments writes nothing (FN-11). The
 tuple of the two is all valid in that cycle, its two elements being
 valid (TIME-9), and is not supplied while `quote`, its child, is not
 all valid (FN-11). Where a program
-adds a candidate of `make_set_` for `i64` entries and GEN-5 selects
-it, `{bid, ask}` over two `i64` connections is that candidate's call,
-and `{name, other}` over two of `str` is still core's, lifted.
+adds a candidate of `make_set_` for entries of a struct `Tag` of its own
+(GEN-4d) and GEN-5 selects it, `{bid, ask}` over two connections of `Tag`
+is that candidate's call, and `{name, other}` over two of `str` is still
+core's, lifted.
 Conformance planned.
 
 Accepted illustration, complete module:
