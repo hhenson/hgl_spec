@@ -11723,26 +11723,44 @@ other opens what follows the `requires`: the body, in
   `ge_` is tested on its own at A6 (GEN-5), for a call and for a
   requirement alike.
 
-  1. L and R are the types of the two operands as the candidate is given
-     them, before it widens them, makes them a success or wires them into an
-     `atomic` (GEN-5d): two `Firm`s stay `Firm`s at a candidate for their
-     parent. The table says what each operand counts as.
+  1. L and R are the types of the two operands, each found in three steps,
+     in this order, for a value and for a temporal candidate alike. The
+     candidate's widenings, its making a success and its wiring into an
+     `atomic` (GEN-5d) are no part of them: two `Firm`s stay `Firm`s at a
+     candidate for their parent.
 
-     | Operand | Counts as |
+     - *Own type.* The table gives it, whether the operand is a connection
+       or not.
+     - *Read.* Where the candidate reads a T of that type, it is T.
+     - *Plain form.* In what is then left, each `atomic<S>` is its S and
+       each window the list it reads as, at the depths at which GEN-5d has
+       lifting pass them. A type with neither stays as it is.
+
+     | Operand | Own type |
      | --- | --- |
-     | One that the candidate reads as a T | T |
-     | A connection, given to a value or to a temporal candidate | The value that lifting passes of it, each `atomic<S>` in it as its S and each window as the list it reads as, at the depths that GEN-5d gives: a `dict<str, atomic<Firm>>` is a `dict<str, Firm>` |
-     | A constructor, or a tuple or a collection written out | The type it resolves to at the candidate, with its generic arguments: `Ring(size: 1, item: 5)` is a `Ring<i64>` |
+     | A constructor | The struct that it names, with the generic arguments it resolves to at the candidate: `Ring(size: 1, item: 5)` is a `Ring<i64>` |
+     | A tuple or a collection written out | The type that its entries' own types give it, and the parameter's where they give none: `(a,)` is a `tuple<atomic<Firm>>` for a connection `a` of an `atomic<Firm>`, and its plain form a `tuple<Firm>` |
      | A number or a `.member`, which has no type of its own | The parameter's type |
      | What is written as a conversion | The type converted to |
-     | In a requirement, or of an operator given as a function | The type that the requirement writes, or that the function type gives the parameter, in the form of a connection's row |
+     | Any other expression | Its type |
+     | In a requirement, or of an operator given as a function | The type that the requirement writes, or that the function type gives the parameter |
 
-  2. The candidates of `compare_` that answer the requirement
-     `compare_(L, R)` are taken, as GEN-16c takes the types and with no
-     option given, their own parameters in the form of a connection's row
-     too. Temporal and value candidates are taken together, wherever the
-     comparison stands, GEN-16b aside. Of these, R5 and R6
-     leave the most specific, and no other step ranks them.
+  2. The candidates of `compare_` that take L and R are found, temporal and
+     value candidates together, wherever the comparison stands, GEN-16b
+     aside. For each, in this order:
+
+     - The types of its two parameters are put in the plain form as they are
+       declared, before any generic parameter is bound: `dict<str, atomic<T>>`
+       is `dict<str, T>`.
+     - L and R are taken by these, as a requirement `compare_(L, R)` with no
+       option takes types (GEN-16c), and bind its generic parameters
+       (GEN-11): T is `Firm` for a `dict<str, Firm>`.
+     - Its `requires` is tested with these generic arguments, and with no
+       others. A repeat (GEN-16d) is the same candidate with the same types
+       in the plain form.
+
+     Of those that take them and whose `requires` holds, R5 and R6, on the
+     same plain forms, leave the most specific, and no other step ranks them.
   3. The test fails where one of those left states that its type has no
      order. So a type with a value and a temporal candidate has no order
      where either states it. Where none answers, the test holds, and
@@ -11804,6 +11822,14 @@ other opens what follows the `requires`: the body, in
   impl const fn compare_{ordered: false}(a: dict<str, Firm>, b: dict<str, Firm>) -> CmpResult =>
       if len(a) == len(b) { .equivalent } else { .unordered }
 
+  impl const fn compare_{ordered: false}(a: tuple<Firm>, b: tuple<Firm>) -> CmpResult => a[0] <=> b[0]
+
+  impl const fn compare_<T>(a: dict<str, T>, b: dict<str, T>) -> CmpResult
+      requires T in {Lot} => len(a) <=> len(b)
+
+  impl fn compare_<T>{ordered: false}(a: dict<str, atomic<T>>, b: dict<str, atomic<T>>) -> CmpResult
+      requires T in {Lot} => len(a) <=> len(b)
+
   struct Ring<T> {
       size: i64
       item: T
@@ -11840,6 +11866,8 @@ other opens what follows the `requires`: the body, in
   | `fn lower(a: Lot, b: Lot) -> bool => a < b` | The same |
   | `fn later(a: atomic<Firm>, b: atomic<Firm>) -> bool => a < b` | The same, for a `Firm` |
   | `fn books(a: dict<str, atomic<Firm>>, b: dict<str, atomic<Firm>>) -> bool => a < b` | The same, for a `dict<str, Firm>` |
+  | `fn pairs(a: atomic<Firm>, b: atomic<Firm>) -> bool => (a,) < (b,)` | The same, for a `tuple<Firm>` |
+  | `fn lots(a: dict<str, atomic<Lot>>, b: dict<str, atomic<Lot>>) -> bool => a < b` | The same, for a `dict<str, Lot>`: both generic candidates take it with T a `Lot`, neither is the more specific, and the temporal one states it |
   | `const fn firms<T>(a: T, b: T) -> bool requires T in {Firm} => a < b` | `operator.no_candidate`, where it is declared (condition 3) |
   | `const fn firm<T>(a: Firm, b: Firm, c: T) -> bool => a < b` | The code GEN-46 proposes, `operator.unordered`, where it is declared (condition 3) |
   | `Ring(size: 1, item: "a") < Ring(size: 2, item: "a")` | The code GEN-24 proposes, `requires.cycle`: the candidate for a `Ring<str>` requires the `<` that is being tested, and the answer needs it |
