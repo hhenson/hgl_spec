@@ -2966,6 +2966,7 @@ other opens what follows the `requires`: the body, in
   In `run`, `fill(1)` asks for `list<f64, 3>`. That fixes N at 3
   before the inputs are matched (GEN-5c.1). `N == 2` excludes the
   first candidate, so `1` is an `f64` and `run()` gives `[1.0, 1.0, 1.0]`.
+  Conformance planned.
 
   GEN-5k. **A `T?` taken whole (R4).** A candidate that takes every
   nullable operand of the call as it is is preferred to one that reads
