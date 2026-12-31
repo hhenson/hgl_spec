@@ -546,7 +546,8 @@ argument for a parameter that takes a function (SVC-3a).
   ordinary iterable has a count known only when the graph is built, among
   them a range with a bound that is no compile-time constant, a `const`
   parameter of `list<T>`, `set<T>`, or `dict<K, V>` and a call of a value
-  function that gives one: the connected result is
+  function that gives one but is no compile-time constant (GEN-8c,
+  condition 3). The connected result is
   a connection of `list<T>` with no size: the loop works, and a consumer
   that requires a fixed size when compiling (`list<T, N>`) rejects
   (`type.mismatch`). Where the iterable
@@ -559,6 +560,15 @@ argument for a parameter that takes a function (SVC-3a).
   parameter takes it (FN-1). What it iterates
   is what a `for` statement iterates in that phase (CTRL-12, CTRL-15),
   evaluated once and held as a statement's is (CTRL-17).
+
+  Accepted illustration, bounded declarations. The call is constant,
+  so the graph has two passes even though `items` declares no size.
+  Conformance planned.
+
+  ```hgl
+  const fn items() -> list<i64> => [1, 2]
+  fn plus(x: i64) -> list<i64, 2> => [for n in items(): x + n]
+  ```
 - **EXPR-18.** A compound assignment binds a core identity of its own, as
   a symbol binds one (EXPR-19): the place on its left is given to that
   identity's first parameter, a `var` (FN-15), and the expression on its

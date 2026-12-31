@@ -564,6 +564,8 @@ chapter.
   One at the evaluation time is asked for in `start` alone, where it asks
   for a wake at the start, the node's first evaluation, as `0s` does.
   Outside `start` it is dropped with that warning, as an earlier one is.
+  Apply these checks against evaluation time even for
+  `on_wall_clock: true`, before deciding whether a wake is due (CAP-4).
   A node is warned of once each time it starts, at its first dropped
   wake, and the warning names the node and the time the wake was asked
   for; where it had more, their count is logged when the node stops.
@@ -1527,6 +1529,20 @@ of a guard (TIME-1).
 publishes `step + 1` once. In `stamp` the write does not move
 `last_modified(out)`, so the two reads are equal in each cycle.
 Conformance planned.
+
+Accepted illustration (TIME-8), bounded node in a real-time run with
+one input tick and time for another cycle. The run logs the dropped wake
+and `again` stays silent. Conformance planned.
+
+```hgl
+fn again(x: i64) -> bool {
+    inject scheduler, clock
+    when scheduled() { return true }
+    when modified(x) {
+        schedule(scheduler, clock.evaluation_time, on_wall_clock: true)
+    }
+}
+```
 
 Accepted illustration, complete module, a wake that lands with an input's
 tick (TIME-9):

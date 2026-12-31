@@ -5,7 +5,7 @@ nullable-read (ERR-12), capture, structured-error, error-code registry
 (ERR-16), and failure-report (ERR-17) contracts. A catalog
 row whose condition begins "Proposed:" is a proposed code for an agreed
 rejection, and a sentence that begins so is proposed. Codes for proposed features apply only within those proposed
-profiles.
+profiles. ERR-18 and ERR-19 propose diagnostic codes.
 
 ## Grammar
 
@@ -648,6 +648,13 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   begins this block where it begins a top-level item and `{` follows,
   and is an ordinary identifier everywhere else.
 
+- **ERR-18.** Proposed: a change to a fixed list's size (TYPE-16e)
+  has source code `delta.size_mismatch` in category `type` at the
+  `size_modified` argument where constant, and execution code
+  `value.size_mismatch` where the write fails.
+- **ERR-19.** Proposed: an eval input before the resolved start (TST-7)
+  has execution code `trace.before_start`.
+
 ## Diagnostic catalog
 
 Source categories: `parse`, `name`, `type`, `shape`, `constraint`,
@@ -875,6 +882,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | type | `delta.entry_type` | Wrong entry key/index/member type; entry |
 | type | `delta.duplicate_entry` | Known equal entries; later entry |
 | type | `delta.index_bounds` | A position below zero, in `updated` or `removed`, or one outside a fixed list, or in a tuple's `removed` outside the tuple, or an `updated` index at or past the size a `size_modified` of the same delta gives (TYPE-16); index |
+| type | `delta.size_mismatch` | Proposed: fixed list size change (ERR-18, TYPE-16e, item 2); `size_modified` argument |
 | type | `delta.overlap` | Known overlapping addition/removal, a struct's field given a delta and named in `removed` and a tuple's position alike (TYPE-16); later entry |
 | phase | `test.statement_phase` | Node/lifecycle/return statement in test; keyword |
 | phase | `yield.in_value` | A `yield` inside a block or an `if` whose value is used, under SOURCE-4, which is a proposed rule: the rejection is proposed with it, and so is this code; the `yield` |
@@ -886,6 +894,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | `key.unstable` | An `any` that holds an `f64`, or a value of a type that holds one, is given to a set or as a dictionary's key (TYPE-1), or is a field that the key names as a part (TYPE-25). Or the key goes by the whole of an abstract struct, and the struct so given for that holds one (TYPE-1) |
 | `value.null` | An ordinary `T?` that holds null is read where a T is expected (ERR-12) or is assigned through (GEN-20g), and the nullable of a type with children by a read of a child of it (TIME-9) |
 | `value.index_out_of_range` | An index outside a list, a `str`, a `bytes` or the values of a window, at or past its size or, counted from the end, before its first position, where a read or an assignment evaluates it (EXPR-7). In a graph, of a structural list that grows, only a write before its first position: a write past its end extends it and a read outside it is not valid; a write into an atomic list is of its ordinary payload, and fails outside it (GEN-21). No write under the option of `setitem_` that makes such a write nothing has this code (GEN-20). Each write that TYPE-16 fails for a position of a list's delta or of a tuple's `removed`, where the delta is published: a position made as the program runs that is below zero or outside a fixed list or a tuple, and, where the compiler rejects none (`delta.index_bounds`), an `updated` position, constant or not, at or past the size a `size_modified` of the same delta gives |
+| `value.size_mismatch` | Proposed: failed publication of a fixed list size change (ERR-18, TYPE-16e, item 2) |
 | `value.unset_read` | Executed operation requires an unset ordinary payload, a child of a type with children that is not valid, one that TIME-9 reads as null aside, or a struct, a tuple or a fixed list read whole that is not all valid, read where that is checked when it runs among them (TIME-1, ERR-14), an unsized list read whole with a position that holds no value, where its element type has no value for that (TIME-1), a window's value read before it is `all_valid` (TYPE-11), or a `delta_value` read whose place is no `result` where its endpoint has no delta in the cycle (ERR-14) |
 | `value.write_after_invalidate` | A write that gives a value to `out`, or to a place in it, that the same evaluation has invalidated, or to a part of that place, where the compiler rejects none (`out.write_after_invalidate`). This includes a write after an `invalidate` on only some paths or in an earlier handler, a write whose overlap depends on a run-time key, index or delta, and one by a call that takes the place as a `var` endpoint. Any designation given to `out` of a `ref` result counts as a value (TIME-7, core's END-4) |
 | `value.no_field` | A struct's delta made as the program runs names in `removed` what is no field of the struct, where the delta is published (TYPE-16) |
@@ -909,6 +918,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | `graph.instance_limit` | The layouts of the candidates and the block of a `dispatch` for the arguments that its calls give pass the implementation's bound; wiring fails at the call that passes it (GEN-39g, GEN-42). Or the instances of a `mesh` do, at the ask that passes it (GEN-40, MESH-9) |
 | `run.end_and_length` | A run's configuration gives both an `end` and a `length`; refused before the run's graph is built. See the [core execution contract](https://github.com/hhenson/hgl_core/blob/main/spec/execution.md) (CRUN-2) |
 | `run.bounds` | A run's start or end is outside the instants a run may have: a start before the earliest start, or an end after the latest end. See the [core execution contract](https://github.com/hhenson/hgl_core/blob/main/spec/execution.md) (CRUN-3) |
+| `trace.before_start` | Proposed: eval input before the resolved start (ERR-19, TST-7) |
 
 Where a primary location is the later of two, order a module's files with its
 unnamed file first and its parts by part name, and each file by source order.
@@ -974,7 +984,9 @@ warning_annotation = "@", "suppress_warning", "(", STRING_LITERAL, ")" ;
   are checked against the warning catalog: a string that is no code of
   the table below rejects, at the string (`warning.unknown`):
   `@suppress_warning("node.no_activations")`. Suppression
-  cannot hide source errors. `node.no_activation` is not an expected source/execution error code.
+  cannot hide source errors. A warning never satisfies `assert raises`.
+  A program error with the same code can, where a registry declares
+  it (ERR-16, TST-10).
   `@suppress_warning("date_time.offset_chosen")` acknowledges that warning for
   the literals of that function, in the run's log too (LEX-12). Elsewhere,
   writing the offset ends the warning, or for a skipped time, writing the
@@ -1826,6 +1838,26 @@ Each eval starts with an empty store, `n` is `[7, 8]`, and `b` is
 Conformance planned.
 
 ## Error-code registry
+
+Accepted illustration, complete module (ERR-10, ERR-16, TST-10).
+The return raises the declared error (ERR-5). Without the registry,
+the literal and the expectation reject at source checking
+(`error_code.unknown`, `test.raises_code`). Conformance planned.
+
+```hgl
+module examples.warning_spelling
+
+errors { "node.no_activation" }
+
+const fn refused() -> result<i64, error> =>
+    err(error(message: "refused", code: "node.no_activation"))
+
+const fn checked() -> i64 => refused()
+
+test declared_code {
+    assert raises("node.no_activation") { let value = checked() }
+}
+```
 
 Accepted illustration, two complete modules (ERR-16, ERR-4, TST-10):
 
