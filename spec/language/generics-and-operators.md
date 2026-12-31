@@ -2906,8 +2906,11 @@ other opens what follows the `requires`: the body, in
   | A condition | At R3 |
   | --- | --- |
   | On a type: a relation between types (`T == U`, `T != U`, `T is S`), a membership, a named operator requirement (GEN-3, GEN-16) or the order test (GEN-44a) | Is counted with the types: a candidate whose condition on a type forbids the `i64` does not take the literal as one, and is not compared |
-  | On a generic value parameter that a parameter's type writes, a list's size, `N == 2` for `xs: list<i64, N>`, or a struct's value argument, `K == 2` for `x: Grid<K>`: it is part of the type (TYPE-10, GEN-13c), and the argument's type decides it | Is counted with the types too: a candidate whose condition forbids the size, or the value argument, of the type given does not take the call's literals at all, and is not compared |
+  | On a generic value parameter that a parameter's type writes or that the result type writes where the call states the result type. A list's size (`N == 2` for `xs: list<i64, N>` or `-> list<f64, N>`) or a struct's value argument (`K == 2` for `x: Grid<K>`) is part of the type (TYPE-10, GEN-13c). The argument's type or the requested result type fixes it (GEN-5c.1) | Is counted with the types too: a candidate whose condition forbids the size, or the value argument, of the type given does not take the call's literals at all, and is not compared |
   | On an option (GEN-6), or quantified over a pack or over a struct's fields (GEN-10) | Is not counted with them: GEN-5i applies |
+
+  Where only the result type writes the size and the call states no
+  result type, nothing fixes the size (GEN-5c).
 
   Accepted illustration, complete module:
 
@@ -2931,6 +2934,14 @@ other opens what follows the `requires`: the body, in
   impl const fn grid<const K: i64>(x: Grid<K>, n: i64) -> str requires K == 2 => "two"
   impl const fn grid<const K: i64>(x: Grid<K>, n: f64) -> str => "real"
 
+  operator fill<T, R>(x: T) -> R
+
+  impl const fn fill<const N: i64>(x: i64) -> list<f64, N>
+      requires N == 2 => [0.0, 0.0]
+  impl const fn fill(x: f64) -> list<f64, 3> => [x, x, x]
+
+  const fn run() -> list<f64, 3> => fill(1)
+
   test type_condition {
       assert dbl(1) == 2.0
       assert dbl("a") == "a"
@@ -2938,6 +2949,7 @@ other opens what follows the `requires`: the body, in
       assert sized([1, 2, 3]) == "reals"
       assert grid(Grid<2>(cell: 0), 1) == "two"
       assert grid(Grid<3>(cell: 0), 1) == "real"
+      assert run() == [1.0, 1.0, 1.0]
   }
   ```
 
@@ -2950,6 +2962,10 @@ other opens what follows the `requires`: the body, in
   `xs: list<i64, 2>`. `K == 2` is on the value argument of `x`'s type:
   for a `Grid<3>` the first candidate of `grid` is not compared, and
   `1` is an `f64`.
+
+  In `run`, `fill(1)` asks for `list<f64, 3>`. That fixes N at 3
+  before the inputs are matched (GEN-5c.1). `N == 2` excludes the
+  first candidate, so `1` is an `f64` and `run()` gives `[1.0, 1.0, 1.0]`.
 
   GEN-5k. **A `T?` taken whole (R4).** A candidate that takes every
   nullable operand of the call as it is is preferred to one that reads
