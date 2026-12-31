@@ -712,6 +712,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | module | `test.export` | Exported declaration in a test context (TST-1); `export` |
 | operator | `test.implementation` | Candidate of an operator, of a `dispatch` or of a `mesh` in an unnamed test context (TST-1); its name |
 | operator | `impl.unknown_operator` | Candidate names no operator, no `dispatch` and no `mesh` (GEN-4); the name |
+| operator | `impl.foreign` | Proposed: a candidate declared in a library or project that declares neither its operator, `dispatch` or `mesh` nor a type of its signature that counts (GEN-4d, GEN-49); its place, its report and its precedence are GEN-50's |
 | operator | `impl.pack` | Proposed: a candidate declares a fixed parameter where its operator declares a pack (GEN-6, GEN-22); the parameter's name |
 | operator | `impl.parameter` | Proposed: a candidate writes for a parameter a type that is not the one its operator declares, or leaves out a `const` or a `var` its operator states (GEN-6, GEN-23), or takes the selector of a `dispatch`, or the key of a `mesh`, as a type that GEN-39b does not admit, declares an option that they do not, writes a default for an option that chooses, or asks more of another parameter than they do (GEN-39b); the parameter's name |
 | operator | `impl.member` | Proposed: a candidate of `getattr_` or of `setattr_` declared outside core's mandatory module writes a type in GEN-19 condition 6 or a native type, or the `T?` or the `result` of one, as its first parameter's type (GEN-19, GEN-20, GEN-37); that parameter's type |
