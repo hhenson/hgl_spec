@@ -35,7 +35,8 @@ This is source-language documentation, distinct from specification authoring.
   text across checking and documentation extraction; overloads remain distinct.
   A declaration's `expect` lines (FN-20) are kept with its signature.
 - **SDOC-5.** A formatting change preserves parsed meaning, attachment, literal
-  content, and comments. Separate definitions by one blank line; keep imports
+  content, and comments. Separate definitions by one blank line. One-line
+  definitions without a documentation comment may stand together. Keep imports
   together. Requires/properties/expect clauses stay attached to their declaration,
   each indented four spaces without intervening blank lines. Keep each line
   break in its written form (LEX-15); an added line break takes the form of
@@ -198,6 +199,25 @@ The module's interface has `worth` and `sum_to`, each with its comment
 takes nothing from that of `worth` (SDOC-4). A key `who` in the `Args:` of
 `worth` or of `sum_to` rejects (SDOC-3), as neither has a parameter of that
 name.
+
+Accepted illustration, complete module, the spacing of one-line definitions
+(SDOC-5). Conformance planned:
+
+```hgl
+module examples.one_line_definitions
+
+const fn doubled(value: i64) -> i64 => value * 2
+const fn tripled(value: i64) -> i64 => value * 3
+
+/** Add one to a value. */
+const fn add_one(value: i64) -> i64 => value + 1
+
+const fn squared(value: i64) -> i64 => value * value
+```
+
+`doubled` and `tripled` may stand together, or have one blank line between
+them. `add_one` has a documentation comment, so one blank line separates it
+from the definition on each side.
 
 Accepted illustration, complete application:
 
