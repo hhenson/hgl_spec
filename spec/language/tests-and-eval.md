@@ -127,7 +127,9 @@ and the configuration, where one is written, the run's (RUN-6).
   is intrinsic. No candidate a program declares changes it, even for a
   field of a recorded value. Two traces are equal when their lengths,
   times, presence at each time and present data agree. Drop trailing
-  placeholders first (TST-6). A mismatch identifies the first differing
+  placeholders first (TST-6). Two recordings compare the instants
+  in their tuples (TST-16), without subtracting either run's start.
+  A mismatch identifies the first differing
   cycle or time and the expected and observed data.
 
   Trace `==` and `!=` admit only the options `abs` and `rel`. Any other
@@ -168,6 +170,21 @@ Deliberate rejection, in place of the last assertion:
 `assert seen =={scale: 2.0} [1.0]`, whose `scale` is neither `abs` nor
 `rel` (`argument.unknown`). It rejects the same way in a module that
 declares a candidate of `compare_` with an option `scale`.
+
+Accepted illustration (TST-4), bounded declarations. Each recording
+matches the dense expectation at its own start. Their first ticks are
+a day apart. Conformance planned.
+
+```hgl
+fn pass(x: i64) -> i64 => x
+test different_starts {
+    let a = eval{start: @2026-01-01T00:00:00Z} pass([7])
+    let b = eval{start: @2026-01-02T00:00:00Z} pass([7])
+    assert a == [7]
+    assert b == [7]
+    assert a != b
+}
+```
 
 ## Dense trace extent
 
@@ -250,7 +267,10 @@ declares a candidate of `compare_` with an option `scale`.
   whose entries have no order. A one-entry trace still has one pair. A
   dense trace uses one cell per smallest step (TST-6), as in `[7, _, 9]`.
   Timed entries use duration offsets from run start or absolute datetime
-  keys. Keys strictly increase; no `_` occurs in timed traces. Within one eval all inputs and expectation use the same
+  keys. Keys strictly increase. No `_` occurs in timed traces.
+  An input time before the resolved start (CEVAL-2) fails the eval
+  during construction, even for literal times (RUN-4, TST-9).
+  Within one eval all inputs and expectation use the same
   dense/timed style. A timed expectation has one entry for each tuple that
   the recording holds (TST-16), at its time, a tuple whose delta names no
   change included, and no other entry.
@@ -815,6 +835,17 @@ stands (RUN-3); consuming or discarding the trace does not admit it. The
 eval belongs among `outer`'s own statements, where
 `let seen = eval pass(value: [7])` is written and `helper` may take `seen`
 as an argument (TST-16).
+
+Deliberate execution failure (TST-7), bounded declarations. The one
+key is ordered but precedes the start by one second. No cycle runs.
+ERR-19 proposes the code. Conformance planned.
+
+```hgl
+fn pass(x: i64) -> i64 => x
+test early_input {
+    eval{start: @2026-01-01T00:00:01Z} pass([@2026-01-01T00:00:00Z: 7])
+}
+```
 
 ## Execution-error expectations
 
