@@ -38,9 +38,10 @@ function_decl = { warning_annotation, NL },
                 [ configuration_parameters ], function_signature,
                 [ requires_clause ], { expect_clause }, function_body ;
 expect_clause = "expect", expression, "raises", STRING_LITERAL ;
-configuration_parameters = "{", configuration_parameter,
-                           { ",", configuration_parameter }, [ "," ], "}"
-                         | "{", "ordered", ":", "false", [ "," ], "}" ;
+configuration_parameters = "{", configuration_entry,
+                           { ",", configuration_entry }, [ "," ], "}" ;
+configuration_entry = configuration_parameter | order_statement ;
+order_statement = "ordered", ":", ( "false" | requires_clause ) ;
 configuration_parameter = [ "const" ], IDENTIFIER, ":", type,
                           [ "=", const_expression ] ;
 function_signature = "(", [ parameters ], ")", [ "->", [ "ref" ], type ] ;
@@ -66,7 +67,7 @@ lambda_parameters = lambda_parameter, { ",", lambda_parameter }, [ "," ] ;
 lambda_parameter = IDENTIFIER, [ ":", type ] ;
 ```
 
-GEN-45, proposed, has the form `{ordered: false}`.
+GEN-45, proposed, has `order_statement`.
 Parameter role is checked from the containing declaration. The production
 admits `const` and a default on a pack, which FN-8 rejects. A `var`
 parameter has no default, and is neither `const` nor a pack, and FN-15

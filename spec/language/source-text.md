@@ -132,7 +132,8 @@ endpoint delta error
   `associative`, `commutative`, `identity`, `suppress_warning`, and
   `timeout`;
   `restart`, as the name in the option of a `capture` (ERR-8);
-  `ordered`, in the braces of GEN-45 (proposed);
+  `ordered`, before `: false` or `: requires` in the braces of GEN-45
+  (proposed);
   `with` and `key`, together and before a `{`, after a type that stands in
   a key (TYPE-25, condition 9), after the type of the key of a `subscribe`
   or of a `mesh` (MESH-1), or in a generic argument;
