@@ -732,10 +732,10 @@ argument for a parameter that takes a function (SVC-3a).
   bools (EXPR-6), so a candidate of `and_` or `or_` names no type of a
   program's, and only core can give a link an option (GEN-4d).
 
-  Accepted illustration of the grouping, a fragment as it would stand in core's
-  mandatory module, with an option `flip` that is supposed here and that
-  core need not have. In any other module its candidate rejects where it is
-  declared (GEN-4d):
+  Accepted illustration and deliberate rejections, a fragment as it would
+  stand in core, with an option `flip` that is supposed here and that core
+  need not have: the grouping, and such a link in value code. Declared
+  outside core, its candidate rejects (GEN-4d). Conformance planned:
 
   ```hgl
   impl const fn and_{flip: bool}(lhs: bool, rhs: bool) -> bool {
@@ -757,18 +757,7 @@ argument for a parameter that takes a function (SVC-3a).
       assert eval both(a: [true], b: [true, false, true], c: [true, _, false])
           == [true, false, true]
   }
-  ```
 
-  In `both` the second link flips the `&&` of what the first one gives and
-  `c`: with three times `true` the first gives `false`, and so the second
-  gives `true`. The third value of each trace shows the grouping from the
-  left. Grouped from the right, `a &&{flip: true} (b && c)` and its like,
-  each would be the other `bool`.
-
-  Accepted illustration and deliberate rejections, a fragment that follows the
-  candidate above, such a link in value code:
-
-  ```hgl
   const fn linked(a: bool, d: i64) -> bool => a &&{flip: true} (10 // d > 1)
 
   const fn guarded(a: bool, d: i64) -> bool => d != 0 && (a &&{flip: true} (10 // d > 1))
@@ -797,6 +786,12 @@ argument for a parameter that takes a function (SVC-3a).
       assert above(ok(2))
   }
   ```
+
+  In `both` the second link flips the `&&` of what the first one gives and
+  `c`: with three times `true` the first gives `false`, and so the second
+  gives `true`. The third value of each trace shows the grouping from the
+  left. Grouped from the right, `a &&{flip: true} (b && c)` and its like,
+  each would be the other `bool`.
 
   `linked(false, 5)` is true, where a plain `&&` would give false without
   reading its right operand. So `linked(false, 0)` divides, and fails. In

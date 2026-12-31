@@ -1820,18 +1820,21 @@ other opens what follows the `requires`: the body, in
      GEN-49 proposes which types of a signature count, and GEN-50 the code.
   2. What counts is the library or the project, and not the module: one
      module may declare the operator, a second the type and a third the
-     candidate. Which modules a library or a project holds is build
-     metadata, and no source states it.
+     candidate. A module of a library counts with that library alone. Where
+     one project holds two libraries, neither declares for the other: their
+     common project does not suffice. A module of no library counts with
+     its project, and with none of the libraries there. Which modules a
+     library or a project holds is build metadata, and no source states it.
   3. An application (UNIT-14), or a file given alone, counts with the
-     project it belongs to. One that belongs to none is a project of its
-     own.
+     library or the project it belongs to, as a module does. One that
+     belongs to none is a project of its own.
   4. The language's own types are core's: the scalars, the collections,
      the tuples, the windows, `any`, `atomic`, `delta`, `result`, `error`
      and the like. So are the operators and the types of the prelude
      (UNIT-11).
   5. This holds of every candidate: of an operator, a `dispatch` and a
      `mesh`, value and temporal, a native one, and one that a test declares
-     (TST-1). What a test declares is declared in its module's project.
+     (TST-1). What a test declares counts with its module.
 
   Accepted illustration, three complete modules of one project. Conformance
   planned:
@@ -1865,21 +1868,50 @@ other opens what follows the `requires`: the body, in
   declares both. In a project that declares neither, it rejects at its
   candidate.
 
-  Deliberate rejections, bounded fragment, in a module of another project
-  that imports `price` and `Bond` of `examples.price_rule` and
-  `examples.price_bond` ([GEN-4d](#rules)), each where it is declared.
+  Accepted illustration, two complete modules, each of a library of its
+  own, and neither of that of `examples.price_rule` ([GEN-4d](#rules)).
   Conformance planned:
+
+  ```hgl
+  module examples.loans
+
+  export struct Loan { due: f64 }
+  ```
+
+  ```hgl
+  module examples.loan_prices
+
+  use examples.price_rule::{price}
+  use examples.loans::{Loan}
+
+  struct HeldLoan { loan: Loan }
+
+  impl const fn price(what: HeldLoan) -> f64 => what.loan.due
+
+  test wrapped {
+      assert price(HeldLoan(loan: Loan(due: 7.0))) == 7.0
+  }
+  ```
+
+  The operator is of one library and the `Loan` of a second. The third
+  puts a type of its own around the `Loan`, and may price that. The same
+  holds where one project has all three libraries.
+
+  Deliberate rejections, bounded fragment, in the module
+  `examples.loan_prices` ([GEN-4d](#rules)), each where it is declared;
+  core's
+  [OPS-3](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md#contract)
+  declares `CmpResult` and its members. Conformance planned:
 
   ```hgl
   impl const fn compare_(lhs: f64, rhs: f64) -> CmpResult => .less
   impl const fn and_{flip: bool}(lhs: bool, rhs: bool) -> bool => (lhs && rhs) != flip
-  impl const fn price(what: Bond) -> f64 => what.face
+  impl const fn price(what: Loan) -> f64 => what.due
   ```
 
   The first two are of core's operators for core's types, and an option
-  changes nothing of that. The third joins the operator and the type of
-  another project. A type of one's own around the `Bond` does it: the
-  `HeldBond` of `examples.fund_prices` ([GEN-49](#rules)).
+  changes nothing of that. The third joins the operator of one library and
+  the type of another, and `HeldLoan` is the way to do it.
 - **GEN-5.** A call of an [operator](#terms) selects exactly one of its
   [candidates](#terms). The steps below drop each candidate the call
   cannot use and rank the rest; the call selects the one that is left
@@ -9185,7 +9217,8 @@ other opens what follows the `requires`: the body, in
   (`member.unknown`), and so does `getattr_(handle, "other")`, with
   `enum Side { buy, sell }` and
   `impl const fn getattr_<C>(value: C, const name: str) -> Side => .buy`
-  declared or not. Deliberate rejection, a declaration made outside
+  declared or not, a candidate that may be declared for its result as
+  GEN-49 proposes. Deliberate rejection, a declaration made outside
   core's mandatory module:
   `impl const fn getattr_(value: Handle, const name: str) -> i64 => 0`
   rejects where it is declared, whether or not any read follows
@@ -9233,11 +9266,12 @@ other opens what follows the `requires`: the body, in
   | A type in GEN-19 condition 7, with a key core's candidate takes | `impl const fn getitem_(container: list<Row>, key: i64) -> Row`, `impl const fn getitem_(container: str, key: i64) -> str` | Rejects where declared |
   | The same, with a key core's does not take | `impl const fn getitem_(container: list<Row>, key: str) -> Row` | Rejects where declared |
   | The same, generic in its element, key or size | `impl const fn getitem_<T>(container: list<T>, key: i64) -> T` | Rejects where declared |
-  | A type parameter alone | `impl const fn getitem_<C>(container: C, key: i64) -> Row` | Accepted, for its own `Row` (GEN-4d); none for a type in GEN-19 condition 7 |
+  | A type parameter alone | `impl const fn getitem_<C>(container: C, key: i64) -> Row` | Proposed: accepted for its result, its own `Row` (GEN-49); none for a type in GEN-19 condition 7 |
   | A type a program declares | `impl const fn getitem_(container: Track, key: i64) -> f64` | Gives `Track` the brackets (GEN-19, condition 5) |
 
   Accepted illustration and deliberate rejections, a fragment, with
-  `Track` and its candidate above. Conformance planned:
+  `Track` and its candidate above. That the generic candidate is accepted,
+  for its result, is proposed (GEN-49). Conformance planned:
 
   ```hgl
   struct Row { qty: i64 }
@@ -9246,7 +9280,7 @@ other opens what follows the `requires`: the body, in
   impl const fn getitem_(container: list<Row>, key: str) -> Row => Row(qty: 0)   # rejects where declared
   impl const fn getitem_<T>(container: list<T>, key: i64) -> T => container[0]   # rejects where declared
 
-  impl const fn getitem_<C>(container: C, key: i64) -> Row => Row(qty: 0)        # accepted
+  impl const fn getitem_<C>(container: C, key: i64) -> Row => Row(qty: 0)        # proposed: accepted
 
   const fn first(rows: list<Row>) -> Row => rows[0]                # core's candidate
   const fn named(rows: list<Row>) -> Row => getitem_(rows, 0)      # core's candidate
@@ -9298,7 +9332,8 @@ other opens what follows the `requires`: the body, in
      type in GEN-19 condition 7 (GEN-38 proposes the code). This
      detail rejects neither for the other's types.
 
-  Accepted illustration, complete module:
+  Accepted illustration, complete module. That its two generic candidates
+  are accepted, for their result, is proposed (GEN-49):
 
   ```hgl
   module examples.reads_through
@@ -12142,27 +12177,30 @@ other opens what follows the `requires`: the body, in
      `list<Bond>`, `atomic<Bond>`. The result counts so that a type can have
      its own `convert`.
   2. A type parameter in such a place counts where the candidate's
-     `requires` holds it to own types: by `T is Instrument`, or by
-     `T in {Bond, list<Bond>}` with an own type in each that is listed. That
-     stands alone or as one of the parts that `&&` joins, and in an `||` or
-     under a `!` it holds T to nothing.
+     `requires` holds it to own types: by `T == Bond`, by
+     `T is Instrument`, or by `T in {Bond, list<Bond>}`, with an own type in
+     each type written there. That stands alone or as one of the parts that
+     `&&` joins. In an `||` or under a `!` it holds T to nothing: in place of
+     `T == Bond || T == Fund` one writes `T in {Bond, Fund}`.
   3. Nothing else counts: no other type parameter and no type pack, no
      constant, and no [option](#terms), also where the type of the option is
      an own type.
 
   Proposed illustration, complete module, of another project than
-  `examples.price_rule` and `examples.price_bond` ([GEN-4d](#rules)).
-  Conformance planned:
+  `examples.price_rule` ([GEN-4d](#rules)). Conformance planned:
 
   ```hgl
   module examples.fund_prices
 
   use examples.price_rule::{price}
-  use examples.price_bond::{Bond}
 
   struct Fund { units: f64 }
 
-  struct HeldBond { bond: Bond }
+  struct Cash { face: f64 }
+
+  struct Coin { face: f64 }
+
+  struct Note { face: f64 }
 
   abstract struct Contract { strike: f64 }
 
@@ -12180,7 +12218,9 @@ other opens what follows the `requires`: the body, in
       return total
   }
 
-  impl const fn price(what: HeldBond) -> f64 => what.bond.face
+  impl const fn price<T>(what: T) -> f64 requires T == Cash => 1.0
+
+  impl const fn price<T>(what: T) -> f64 requires T in {Coin, Note} => 2.0
 
   impl const fn price<T>(what: T) -> f64 requires T is Contract => what.strike
 
@@ -12189,7 +12229,8 @@ other opens what follows the `requires`: the body, in
   test own_types {
       assert price(Fund(units: 2.0)) == 2.0
       assert price([Fund(units: 2.0), Fund(units: 3.0)]) == 5.0
-      assert price(HeldBond(bond: Bond(face: 100.0))) == 100.0
+      assert price(Cash(face: 9.0)) == 1.0
+      assert price(Note(face: 9.0)) == 2.0
       assert price(Future(strike: 4.0)) == 4.0
       assert convert<Isin>("a").code == "a"
   }
@@ -12201,12 +12242,14 @@ other opens what follows the `requires`: the body, in
   ```hgl
   impl const fn price<T>(what: T) -> f64 => 0.0
   impl const fn price<T>(what: T) -> f64 requires T is Contract || T == f64 => 0.0
+  impl const fn price<T>(what: T) -> f64 requires T in {Fund, f64} => 0.0
   impl const fn add_{as_of: Rating = .high}(lhs: f64, rhs: f64) -> f64 => lhs
   ```
 
   The first holds T to nothing, and the second does not hold it to a
-  `Contract`. The third names `Rating` in an option alone: it would
-  still be a candidate for the `+` of two `f64`.
+  `Contract`. The third lists an `f64`, which is core's. The fourth names
+  `Rating` in an option alone: it would still be a candidate for the `+` of
+  two `f64`.
 - **GEN-50.** Proposed: the rejection of a candidate that GEN-4d does not
   let its library or project declare has the code `impl.foreign`, in the
   category `operator`. Its primary location is the candidate's name.
