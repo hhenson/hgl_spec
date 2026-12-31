@@ -11659,10 +11659,9 @@ other opens what follows the `requires`: the body, in
      (EXPR-19) or by name, given where a function is expected (FN-17), and
      named in a `requires` (GEN-16).
 
-  Accepted illustration, complete module; `CmpResult`
-  is core's, whose
-  [numeric contract](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md)
-  defines its outcomes (EXPR-11). Conformance planned:
+  Accepted illustration, complete module; core's
+  [OPS-3](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md#contract)
+  declares `CmpResult` and its members. Conformance planned:
 
   ```hgl
   module examples.closed_comparisons
@@ -11724,18 +11723,25 @@ other opens what follows the `requires`: the body, in
   `ge_` is tested on its own at A6 (GEN-5), for a call and for a
   requirement alike.
 
-  1. L and R are the types of the two operands before the candidate widens
-     them, makes them a success or wires them into an `atomic` (GEN-5d): two
-     `Firm`s stay `Firm`s at a candidate for their parent. An operand that
-     the candidate reads as a T counts as a T, and an `atomic<S>` as its S.
-     One with no type of its own, a number or a `.member`, has the
-     parameter's type; a constructor has the struct that it names, and what
-     is written as a conversion the type converted to. A requirement gives the types it writes, and an
-     operator given as a function those of the function type's parameters.
+  1. L and R are the types of the two operands as the candidate is given
+     them, before it widens them, makes them a success or wires them into an
+     `atomic` (GEN-5d): two `Firm`s stay `Firm`s at a candidate for their
+     parent. The table says what each operand counts as.
+
+     | Operand | Counts as |
+     | --- | --- |
+     | One that the candidate reads as a T | T |
+     | A connection, given to a value or to a temporal candidate | The value that lifting passes of it, each `atomic<S>` in it as its S and each window as the list it reads as, at the depths that GEN-5d gives: a `dict<str, atomic<Firm>>` is a `dict<str, Firm>` |
+     | A constructor, or a tuple or a collection written out | The type it resolves to at the candidate, with its generic arguments: `Ring(size: 1, item: 5)` is a `Ring<i64>` |
+     | A number or a `.member`, which has no type of its own | The parameter's type |
+     | What is written as a conversion | The type converted to |
+     | In a requirement, or of an operator given as a function | The type that the requirement writes, or that the function type gives the parameter, in the form of a connection's row |
+
   2. The candidates of `compare_` that answer the requirement
      `compare_(L, R)` are taken, as GEN-16c takes the types and with no
-     option given. Temporal and value candidates are taken together,
-     wherever the comparison stands, GEN-16b aside. Of these, R5 and R6
+     option given, their own parameters in the form of a connection's row
+     too. Temporal and value candidates are taken together, wherever the
+     comparison stands, GEN-16b aside. Of these, R5 and R6
      leave the most specific, and no other step ranks them.
   3. The test fails where one of those left states that its type has no
      order. So a type with a value and a temporal candidate has no order
@@ -11770,10 +11776,9 @@ other opens what follows the `requires`: the body, in
   4. A requirement that fails for the order test is one that does not hold,
      and has no code of its own (GEN-16, condition 3).
 
-  Proposed illustration, complete module, in the form of GEN-45; `CmpResult`
-  is core's, whose
-  [numeric contract](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md)
-  defines its outcomes (EXPR-11).
+  Proposed illustration, complete module, in the form of GEN-45; core's
+  [OPS-3](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md#contract)
+  declares `CmpResult` and its members.
   Conformance planned:
 
   ```hgl
@@ -11796,11 +11801,13 @@ other opens what follows the `requires`: the body, in
 
   impl fn compare_{ordered: false}(a: Lot, b: Lot) -> CmpResult => a.size <=> b.size
 
-  abstract struct Sized { size: i64 }
+  impl const fn compare_{ordered: false}(a: dict<str, Firm>, b: dict<str, Firm>) -> CmpResult =>
+      if len(a) == len(b) { .equivalent } else { .unordered }
 
-  struct Ring<T> : Sized { item: T }
-
-  impl const fn compare_(a: Sized, b: Sized) -> CmpResult => a.size <=> b.size
+  struct Ring<T> {
+      size: i64
+      item: T
+  }
 
   impl const fn compare_<T>(a: Ring<T>, b: Ring<T>) -> CmpResult
       requires T in {str} && lt_(Ring<T>, Ring<T>) -> bool => a.size <=> b.size
@@ -11815,18 +11822,24 @@ other opens what follows the `requires`: the body, in
   }
   ```
 
-  A `Person` has the order of its parent. `low` and `high` are of the type
-  `Party`, which the `let` writes, and have it too. For a `Ring<i64>` the
-  `T in {str}` does not hold, so the answer does not need the repeat, and
-  the candidate for a `Sized` alone answers (GEN-15b, condition 2).
-  Deliberate rejections, each put in `examples.order_test`
-  ([GEN-44b](#rules)), an expression in its test:
+  Core's candidate for a struct by its fields
+  ([OPS-14](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md#contract))
+  takes a `Person` as the type it is, so R5 leaves it before the one for a
+  `Party`, and it states nothing. `low` and `high` are of the type `Party`,
+  which the `let` writes, and the candidate for a `Party` states nothing
+  either. For a `Ring<i64>` the `T in {str}` does not hold, so the answer
+  does not need the repeat (GEN-15b, condition 2), and core's candidate
+  answers alone. Deliberate rejections with `examples.order_test`
+  ([GEN-44b](#rules)): each function is a declaration put in the module
+  before its test, and each other row an expression put in the test.
 
   | Written | Rejects with |
   | --- | --- |
   | `Firm(id: 1) < Firm(id: 2)` | The code GEN-46 proposes, `operator.unordered`: the candidate for a `Firm` is the most specific, also where a candidate of `<` would take both as a `Party` |
   | `Lot(size: 1) < Lot(size: 2)` | The same: the temporal candidate states it, though value code never selects that one |
   | `fn lower(a: Lot, b: Lot) -> bool => a < b` | The same |
+  | `fn later(a: atomic<Firm>, b: atomic<Firm>) -> bool => a < b` | The same, for a `Firm` |
+  | `fn books(a: dict<str, atomic<Firm>>, b: dict<str, atomic<Firm>>) -> bool => a < b` | The same, for a `dict<str, Firm>` |
   | `const fn firms<T>(a: T, b: T) -> bool requires T in {Firm} => a < b` | `operator.no_candidate`, where it is declared (condition 3) |
   | `const fn firm<T>(a: Firm, b: Firm, c: T) -> bool => a < b` | The code GEN-46 proposes, `operator.unordered`, where it is declared (condition 3) |
   | `Ring(size: 1, item: "a") < Ring(size: 2, item: "a")` | The code GEN-24 proposes, `requires.cycle`: the candidate for a `Ring<str>` requires the `<` that is being tested, and the answer needs it |
@@ -11854,10 +11867,9 @@ other opens what follows the `requires`: the body, in
      none (`native.signature`, NATIVE-2). The language reads the
      declaration's.
 
-  Proposed illustration, complete module; `CmpResult`
-  is core's, whose
-  [numeric contract](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md)
-  defines its outcomes (EXPR-11). Conformance planned:
+  Proposed illustration, complete module; core's
+  [OPS-3](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md#contract)
+  declares `CmpResult` and its members. Conformance planned:
 
   ```hgl
   module examples.no_order
