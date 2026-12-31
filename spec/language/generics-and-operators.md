@@ -1820,14 +1820,14 @@ other opens what follows the `requires`: the body, in
      GEN-49 proposes which types of a signature count, and GEN-50 the code.
   2. What counts is the library or the project, and not the module: one
      module may declare the operator, a second the type and a third the
-     candidate. A module of a library counts with that library alone. Where
-     one project holds two libraries, neither declares for the other: their
-     common project does not suffice. A module of no library counts with
-     its project, and with none of the libraries there. Which modules a
-     library or a project holds is build metadata, and no source states it.
-  3. An application (UNIT-14), or a file given alone, counts with the
-     project it belongs to. One that belongs to none is a project of its
-     own.
+     candidate. In a project that holds libraries, a module of a library
+     counts with that library alone: neither another library there nor the
+     project declares for it. Every other module counts with the whole
+     project, its libraries included. Which modules a library or a project
+     holds is build metadata, and no source states it.
+  3. An application (UNIT-14) counts with the whole project it belongs to.
+     A file given alone counts as it does in its project. Either is a
+     project of its own where it belongs to none.
   4. The language's own types are core's: the scalars, the collections,
      the tuples, the windows, `any`, `atomic`, `delta`, `result`, `error`
      and the like. So are the operators and the types of the prelude
@@ -1896,6 +1896,27 @@ other opens what follows the `requires`: the body, in
   The operator is of one library and the `Loan` of a second. The third
   puts a type of its own around the `Loan`, and may price that. The same
   holds where one project has all three libraries.
+
+  Accepted illustration, complete module, of no library, in a project that
+  holds the libraries of `examples.price_rule` and `examples.loans`
+  ([GEN-4d](#rules)). Conformance planned:
+
+  ```hgl
+  module examples.desk_prices
+
+  use examples.price_rule::{price}
+  use examples.loans::{Loan}
+
+  impl const fn price(what: Loan) -> f64 => what.due
+
+  test whole_project {
+      assert price(Loan(due: 7.0)) == 7.0
+  }
+  ```
+
+  The module counts with the whole project, which declares both `price` and
+  `Loan` in its libraries. An application of that project may declare the
+  same candidate.
 
   Deliberate rejections, bounded fragment, in the module
   `examples.loan_prices` ([GEN-4d](#rules)), each where it is declared;
@@ -12170,7 +12191,8 @@ other opens what follows the `requires`: the body, in
   ([GEN-44b](#rules)).
 - **GEN-49.** Proposed: which types of a candidate's signature let its
   library or project declare it (GEN-4d). An *own type* here is a struct, an
-  enum or a native type that this library or project declares.
+  enum or a native type that this library declares, or this project, its
+  libraries included.
 
   1. An own type counts wherever it stands in the type of a parameter that
      its operator declares, or in the candidate's result: `Bond`,
