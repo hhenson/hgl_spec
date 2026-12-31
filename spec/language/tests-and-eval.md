@@ -55,7 +55,7 @@ and the configuration, where one is written, the run's (RUN-6).
   dispatch (GEN-39), a mesh (MESH-1), a
   candidate of an operator, `impl fn` or `impl const fn`, of its own
   operator or of one the test sees, one of a dispatch or of a mesh in the
-  same way, each where GEN-4d lets the module's project declare it, and
+  same way, each where GEN-4d lets the test declare it, and
   an adaptor, which the test
   binds as a stub (SVC-10, SVC-28) and which is never a native one.
   They are private to that test:

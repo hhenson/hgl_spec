@@ -1826,8 +1826,8 @@ other opens what follows the `requires`: the body, in
      its project, and with none of the libraries there. Which modules a
      library or a project holds is build metadata, and no source states it.
   3. An application (UNIT-14), or a file given alone, counts with the
-     library or the project it belongs to, as a module does. One that
-     belongs to none is a project of its own.
+     project it belongs to. One that belongs to none is a project of its
+     own.
   4. The language's own types are core's: the scalars, the collections,
      the tuples, the windows, `any`, `atomic`, `delta`, `result`, `error`
      and the like. So are the operators and the types of the prelude
@@ -9270,8 +9270,8 @@ other opens what follows the `requires`: the body, in
   | A type a program declares | `impl const fn getitem_(container: Track, key: i64) -> f64` | Gives `Track` the brackets (GEN-19, condition 5) |
 
   Accepted illustration and deliberate rejections, a fragment, with
-  `Track` and its candidate above. That the generic candidate is accepted,
-  for its result, is proposed (GEN-49). Conformance planned:
+  the `Track` of [GEN-19](#rules) and its candidate. That the generic
+  candidate is accepted, for its result, is proposed (GEN-49). Conformance planned:
 
   ```hgl
   struct Row { qty: i64 }
