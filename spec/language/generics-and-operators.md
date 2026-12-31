@@ -1849,8 +1849,8 @@ other opens what follows the `requires`: the body, in
      [outranks](#terms) (GEN-5e).
   3. Exactly one candidate is selected. Where the steps leave none the
      call rejects (`operator.no_candidate`), but where A2 gives it
-     another code (GEN-5b), or the operands have no order (GEN-44). Where they leave more than one it is
-     ambiguous (`operator.ambiguous`).
+     another code (GEN-5b), or the order test does (GEN-44b). Where they
+     leave more than one it is ambiguous (`operator.ambiguous`).
   4. Library membership and registration order grant no priority. No
      other rule orders candidates: each cites a step here.
 
@@ -1861,7 +1861,7 @@ other opens what follows the `requires`: the body, in
   | A3 | The call's arguments, [options](#terms) and omissions bind its parameters | GEN-6; FN-17 for a parameter of function type |
   | A4 | It gives the [requested output](#terms) | GEN-5c |
   | A5 | Each argument fits its parameter | GEN-5d |
-  | A6 | Its [conditions](#terms) hold: the operator's `requires` and the candidate's own. For `lt_`, `le_`, `gt_` and `ge_`, the operands are not of a type stated to have no order | GEN-3, GEN-6, GEN-16; GEN-44 for the order |
+  | A6 | Its [conditions](#terms) hold: the operator's `requires` and the candidate's own. One of `lt_`, `le_`, `gt_` or `ge_` passes the order test too | GEN-3, GEN-6, GEN-16; GEN-44a for the order test |
 
   | Step | A candidate outranks another where | Detail |
   | --- | --- | --- |
@@ -2903,7 +2903,7 @@ other opens what follows the `requires`: the body, in
 
   | A condition | At R3 |
   | --- | --- |
-  | On a type: a relation between types (`T == U`, `T != U`, `T is S`), a membership or a named operator requirement (GEN-3, GEN-16) | Is counted with the types: a candidate whose condition on a type forbids the `i64` does not take the literal as one, and is not compared |
+  | On a type: a relation between types (`T == U`, `T != U`, `T is S`), a membership, a named operator requirement (GEN-3, GEN-16) or the order test (GEN-44a) | Is counted with the types: a candidate whose condition on a type forbids the `i64` does not take the literal as one, and is not compared |
   | On a generic value parameter that a parameter's type writes, a list's size, `N == 2` for `xs: list<i64, N>`, or a struct's value argument, `K == 2` for `x: Grid<K>`: it is part of the type (TYPE-10, GEN-13c), and the argument's type decides it | Is counted with the types too: a candidate whose condition forbids the size, or the value argument, of the type given does not take the call's literals at all, and is not compared |
   | On an option (GEN-6), or quantified over a pack or over a struct's fields (GEN-10) | Is not counted with them: GEN-5i applies |
 
@@ -11658,7 +11658,8 @@ other opens what follows the `requires`: the body, in
      (EXPR-19) or by name, given where a function is expected (FN-17), and
      named in a `requires` (GEN-16).
 
-  Accepted illustration, complete module. Conformance planned:
+  Accepted illustration, complete module; [EXPR-11](expressions-and-bindings.md#rules)
+  names `CmpResult`. Conformance planned:
 
   ```hgl
   module examples.closed_comparisons
@@ -11688,47 +11689,104 @@ other opens what follows the `requires`: the body, in
   ```
 
   The one candidate gives a `Version` all seven comparisons. Deliberate
-  rejections, bounded fragment of that module, each where it is declared
-  (condition 1; GEN-46 proposes the code):
+  rejections, bounded fragment with the `Version` of
+  `examples.closed_comparisons` ([GEN-43](#rules)), each where it is
+  declared (condition 1; GEN-46 proposes the code):
 
   ```hgl
   impl const fn lt_(lhs: Version, rhs: Version) -> bool => lhs.major < rhs.major
   impl fn eq_(lhs: Version, rhs: Version) -> bool => lhs.major == rhs.major
   impl const fn ne_<T>(lhs: list<T>, rhs: list<T>) -> bool => true
+  native impl const fn gt_(lhs: Version, rhs: Version) -> bool
   ```
 - **GEN-44.** A candidate of `compare_` can state in its declaration that
-  its type has no order. GEN-45 proposes how it is written.
+  its type has no order. GEN-45 proposes how it is written. Then `<`, `<=`,
+  `>` and `>=` of that type reject, by sign, by name and as a function
+  given; `==`, `!=` and `<=>` are not affected.
 
-  1. Where the `<=>` of two operands, written with no configuration,
-     selects a candidate that states it, no candidate of `lt_`, `le_`,
-     `gt_` or `ge_` is admitted for these operands at that place (GEN-5,
-     A6), whatever options the call gives. So `<`, `<=`, `>` and `>=` of
-     them reject, by sign, by name and as a function given. GEN-46 proposes
-     the code. `==`, `!=` and `<=>` are not affected.
-  2. The statement is read from the declaration alone. The body of a
+  1. The statement is read from the declaration alone. The body of a
      candidate, one that gives `.unordered` for some values among them,
      never says that its type has no order.
-  3. Of a generic candidate it holds for every instance. A type that has an
+  2. Of a generic candidate it holds for every instance. A type that has an
      order for some generic arguments alone has two candidates, whose
      `requires` tell them apart.
+  3. It is of the type, and not of a call: neither the options that a
+     comparison gives nor the place where it stands changes it.
   4. A `requires` asks for an order with `lt_(T, T) -> bool`, or with
      another of the four that the body uses. It does not hold of a type
      with no order (GEN-16). `eq_(T, T) -> bool` and
      `compare_(T, T) -> CmpResult` ask for none.
+
+  GEN-44a. **The order test.** Each candidate of `lt_`, `le_`, `gt_` and
+  `ge_` is tested on its own at A6 (GEN-5), for a call and for a
+  requirement alike.
+
+  1. L and R are the types that the candidate gives its two operands, its
+     generic parameters bound: what it reads, widens or lifts is so settled
+     before (GEN-5d), and an operand that it reads as a T counts as a T. An
+     `atomic<S>` counts as its S.
+  2. The candidates of `compare_` that answer the requirement
+     `compare_(L, R)` are taken, as GEN-16c takes the types and with no
+     option given. Temporal and value candidates are taken together,
+     wherever the comparison stands, GEN-16b aside. Of these, R5 and R6
+     leave the most specific, and no other step ranks them.
+  3. The test fails where one of those left states that its type has no
+     order. So a type with a value and a temporal candidate has no order
+     where either states it. Where none answers, the test holds, and
+     whether the comparison has a candidate is for its other conditions.
+  4. The test stands in A6 as a term `!(...)` beside the operator's
+     `requires` and the candidate's own, joined to them by `&&`
+     (GEN-15b, condition 5). So where a candidate of `compare_` requires
+     one of the four for the same types, the repeat has a negation on the
+     way (GEN-16e): where the answer needs it the program rejects (GEN-24),
+     and where another condition of the candidate does not hold it needs
+     none (GEN-15b, condition 2).
+  5. It is a condition on a type: at R3 a candidate that fails it is not
+     compared (GEN-5j).
+
+  GEN-44b. **What a comparison with no order rejects with.** GEN-46
+  proposes the code.
+
+  1. A call of one of the four, or one given as a function (FN-17d), that
+     is left with no candidate has that code where a candidate passes A1 to
+     A5 and every condition of A6 but the order test.
+  2. Where none does, for an option that no candidate declares or an
+     argument that does not fit, it has the code it would have without this
+     rule, `operator.no_candidate`.
+  3. In a generic body, operands whose types name no generic parameter are
+     judged where the body is declared, with the code of condition 1
+     (GEN-7, D1). A use that a call of the declaration decides is D2's:
+     where the `requires` makes no candidate known,
+     `T in {Account}` for an `Account` with no order among them, the code
+     is `operator.no_candidate`.
+  4. A requirement that fails for the order test is one that does not hold,
+     and has no code of its own (GEN-16, condition 3).
 - **GEN-45.** Proposed: a candidate of `compare_` states that its type has
-  no order (GEN-44) with `ordered: false` in the braces after its name and
-  generic parameters, alone or among its configuration parameters (FN-18).
+  no order (GEN-44) with `{ordered: false}` after its name and generic
+  parameters.
 
   1. It declares no parameter and no option: the body reads no `ordered`
      by it, and neither a call nor a requirement gives one.
-  2. `false` is written as that literal. A candidate whose type has an
-     order writes nothing: `ordered: true` is no form of the grammar.
+  2. `false` is written as that literal, once and alone in the braces. A
+     candidate whose type has an order writes nothing. `{ordered: true}`,
+     and a second entry in the braces, are no form of the grammar
+     (`syntax.expected_token`).
   3. It stands in a candidate of `compare_`, value or temporal, native
-     too, and once. In any other declaration, or a second time, it rejects
-     (GEN-46). It is no general way to fix a configuration parameter: no
-     other operator reads one from a declaration.
+     too. In any other declaration it rejects (GEN-46). It is no general
+     way to fix a configuration parameter: no other operator reads one from
+     a declaration.
+  4. A candidate that writes it declares no option (GEN-6e): no parameter
+     beside its two operands, and no generic parameter that their types do
+     not decide. One that does rejects (GEN-46). So a call with an option
+     never selects a candidate that states it, and none is hidden from the
+     order test, which gives no option (GEN-44a, condition 2).
+  5. A native candidate's implementation repeats it, as it does the rest of
+     the signature. One that differs from its declaration in it matches
+     none (`native.signature`, NATIVE-2). The language reads the
+     declaration's.
 
-  Proposed illustration, complete module. Conformance planned:
+  Proposed illustration, complete module; [EXPR-11](expressions-and-bindings.md#rules)
+  names `CmpResult`. Conformance planned:
 
   ```hgl
   module examples.no_order
@@ -11754,6 +11812,8 @@ other opens what follows the `requires`: the body, in
 
   const fn same<T>(a: T, b: T) -> bool requires eq_(T, T) -> bool => a == b
 
+  const fn holds<T>(f: const fn(T, T) -> bool, a: T, b: T) -> bool => f(a, b)
+
   test no_order {
       let first = Account(number: 1, owner: "a")
       let again = Account(number: 1, owner: "b")
@@ -11762,27 +11822,42 @@ other opens what follows the `requires`: the body, in
       assert first != other
       assert (first <=> other) == CmpResult.unordered
       assert same(first, again)
+      assert holds(eq_, first, again)
       assert same(Box(item: first), Box(item: again))
       assert Box(item: 1) < Box(item: 2)
       assert least(2, 1) == 1
   }
   ```
 
-  Deliberate rejections, bounded fragment, in that test: `first < other`,
-  `ge_(first, other)` and `Box(item: first) < Box(item: other)` (GEN-44,
-  condition 1; GEN-46 proposes the code), and `least(first, other)`, whose
-  requirement does not hold (`requires.unmet`, GEN-16). A body of the first
-  candidate that gives `.less` for some values changes none of them.
+  Deliberate rejections, each an expression put in the test of
+  `examples.no_order` ([GEN-45](#rules)), with its `first` and `other`:
+
+  | Expression | Rejects with |
+  | --- | --- |
+  | `first < other`, `ge_(first, other)` | The code GEN-46 proposes: `operator.unordered` |
+  | `holds(lt_, first, other)` | The same, at `lt_` |
+  | `Box(item: first) < Box(item: other)` | The same |
+  | `first <{exact: true} other` | `operator.no_candidate`: no candidate declares `exact` (GEN-44b, condition 2) |
+  | `least(first, other)` | `requires.unmet` (GEN-16) |
+
+  A body of the first candidate that gives `.less` for some values changes
+  none of them. Deliberate rejections, each a declaration put in
+  `examples.no_order` ([GEN-45](#rules)), in place of the candidate for an
+  `Account` where it is one:
+
+  | Declaration | Rejects with |
+  | --- | --- |
+  | `impl const fn add_{ordered: false}(a: Account, b: Account) -> Account => a` | The code GEN-46 proposes: `parameter.configuration` |
+  | `const fn plain{ordered: false}(a: i64) -> i64 => a` | The same |
+  | `impl const fn compare_{ordered: false}(a: Account, b: Account, exact: bool = false) -> CmpResult => .unordered` | The same (condition 4) |
+  | `impl const fn compare_{ordered: false, ordered: false}(a: Account, b: Account) -> CmpResult => .unordered` | `syntax.expected_token` |
 - **GEN-46.** Proposed: the codes of GEN-43 to GEN-45.
 
   | Code | Category | Where |
   | --- | --- | --- |
   | `impl.closed` | `operator` | GEN-43, condition 1; the candidate's name. It goes before any other fault of the candidate against its operator (GEN-6) |
-  | `operator.unordered` | `operator` | GEN-44, condition 1, where the types of the operands are known; the operator's symbol or name. The report names the candidate of `compare_` |
-  | `parameter.configuration` | `function-kind` | GEN-45, condition 3; the `ordered` |
-
-  In a generic body whose `requires` makes no candidate of the four known,
-  the code stays `operator.no_candidate` (GEN-7, D2).
+  | `operator.unordered` | `operator` | GEN-44b, condition 1; the operator's symbol or name, where it is called or given. The report names the candidate of `compare_` that states it |
+  | `parameter.configuration` | `function-kind` | GEN-45, conditions 3 and 4; the `ordered` |
 
 A symbol is the call of a core identity, and a chain of `&&` or of `||`
 one call: EXPR-19 and EXPR-20 say which. GEN-19 to GEN-21 say which

@@ -47,8 +47,7 @@ is in [services and adaptors](services-and-adaptors.md).
 - **NATIVE-2.** A selected implementation part completes exactly one shared
   declaration. Match name, public parameters/order and their `var` and
   `ref` marks (FN-15, FN-16), roles, generics, complete result type and its
-  `ref` mark, constraints, a statement that a type has no order (GEN-44),
-  and admitted failures. Native implicit conversions
+  `ref` mark, constraints, and admitted failures. Native implicit conversions
   cannot satisfy an incompatible contract. Duplicate declarations or selected
   implementations are errors, not overloads. An implementation with no
   native declaration of its name and role in its module rejects, selected

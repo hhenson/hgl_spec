@@ -39,10 +39,10 @@ function_decl = { warning_annotation, NL },
                 [ requires_clause ], { expect_clause }, function_body ;
 expect_clause = "expect", expression, "raises", STRING_LITERAL ;
 configuration_parameters = "{", configuration_parameter,
-                           { ",", configuration_parameter }, [ "," ], "}" ;
+                           { ",", configuration_parameter }, [ "," ], "}"
+                         | "{", "ordered", ":", "false", [ "," ], "}" ;
 configuration_parameter = [ "const" ], IDENTIFIER, ":", type,
-                          [ "=", const_expression ]
-                        | "ordered", ":", "false" ;
+                          [ "=", const_expression ] ;
 function_signature = "(", [ parameters ], ")", [ "->", [ "ref" ], type ] ;
 parameters = parameter, { ",", parameter }, [ "," ] ;
 parameter = [ "ref" ], IDENTIFIER, ":", type, [ "=", const_expression ]
@@ -66,8 +66,7 @@ lambda_parameters = lambda_parameter, { ",", lambda_parameter }, [ "," ] ;
 lambda_parameter = IDENTIFIER, [ ":", type ] ;
 ```
 
-`ordered: false` is proposed (GEN-45): it declares no parameter, and only a
-candidate of `compare_` writes it.
+GEN-45, proposed, has the form `{ordered: false}`.
 Parameter role is checked from the containing declaration. The production
 admits `const` and a default on a pack, which FN-8 rejects. A `var`
 parameter has no default, and is neither `const` nor a pack, and FN-15
