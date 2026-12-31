@@ -132,7 +132,7 @@ and the configuration, where one is written, the run's (RUN-6).
 
   Trace `==` and `!=` admit only the options `abs` and `rel`. Any other
   name rejects there (`argument.unknown`), whatever a candidate of either
-  operator declares. With neither option, data compare exactly. Evaluate
+  operator or of `compare_` declares. With neither option, data compare exactly. Evaluate
   each supplied option once in
   written order (EXPR-10, EXPR-13) and check it even for empty traces.
   Use the [Core numeric contract](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md)
@@ -167,7 +167,7 @@ record in the second cycle, where `seen` has none.
 Deliberate rejection, in place of the last assertion:
 `assert seen =={scale: 2.0} [1.0]`, whose `scale` is neither `abs` nor
 `rel` (`argument.unknown`). It rejects the same way in a module that
-declares a candidate of `==` with an option `scale`.
+declares a candidate of `compare_` with an option `scale`.
 
 ## Dense trace extent
 

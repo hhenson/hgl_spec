@@ -28,6 +28,10 @@ proposed.
 GEN-39, how a `dispatch` chooses while the program runs, GEN-41, that the
 nearer of two parents goes first at an operator too, and GEN-42, the codes
 of GEN-39, are agreed. So is GEN-40, how a `mesh` chooses for a key.
+GEN-43, that a program defines a comparison with `compare_` alone, and
+GEN-44, that a candidate of it can state that its type has no order, are
+agreed. GEN-45, how that is written, and GEN-46, the codes of the three,
+are proposed.
 [Meshes](meshes.md) has the other rules of a mesh.
 GEN-38, the code of the rejection of a candidate of `getitem_` or
 `setitem_` declared outside core's mandatory module for a list, a
@@ -1845,7 +1849,7 @@ other opens what follows the `requires`: the body, in
      [outranks](#terms) (GEN-5e).
   3. Exactly one candidate is selected. Where the steps leave none the
      call rejects (`operator.no_candidate`), but where A2 gives it
-     another code (GEN-5b). Where they leave more than one it is
+     another code (GEN-5b), or the operands have no order (GEN-44). Where they leave more than one it is
      ambiguous (`operator.ambiguous`).
   4. Library membership and registration order grant no priority. No
      other rule orders candidates: each cites a step here.
@@ -1857,7 +1861,7 @@ other opens what follows the `requires`: the body, in
   | A3 | The call's arguments, [options](#terms) and omissions bind its parameters | GEN-6; FN-17 for a parameter of function type |
   | A4 | It gives the [requested output](#terms) | GEN-5c |
   | A5 | Each argument fits its parameter | GEN-5d |
-  | A6 | Its [conditions](#terms) hold: the operator's `requires` and the candidate's own | GEN-3, GEN-6, GEN-16 |
+  | A6 | Its [conditions](#terms) hold: the operator's `requires` and the candidate's own. For `lt_`, `le_`, `gt_` and `ge_`, the operands are not of a type stated to have no order | GEN-3, GEN-6, GEN-16; GEN-44 for the order |
 
   | Step | A candidate outranks another where | Detail |
   | --- | --- | --- |
@@ -11638,6 +11642,147 @@ other opens what follows the `requires`: the body, in
 
   GEN-39b, conditions 4, 6 and 7, have the code that GEN-23 proposes,
   `impl.parameter`.
+- **GEN-43.** A program defines the comparison of its type with a
+  candidate of `compare_`, the call that `<=>` is (EXPR-11), and with
+  nothing else. `eq_`, `ne_`, `lt_`, `le_`, `gt_` and `ge_` are closed:
+  their candidates are core's.
+
+  1. An `impl` of one of the six, declared outside core's mandatory module
+     (UNIT-11), rejects where it is declared: a value and a temporal
+     candidate, a native one and one of a test too, whatever its parameter
+     types and options are, a generic one included. The report names
+     `compare_`. GEN-46 proposes the code.
+  2. No other operator is closed so. GEN-19 and GEN-20 close `getattr_`,
+     `setattr_`, `getitem_`, `setitem_` and `slice` for some types alone.
+  3. The six are ordinary operators otherwise: called by their signs
+     (EXPR-19) or by name, given where a function is expected (FN-17), and
+     named in a `requires` (GEN-16).
+
+  Accepted illustration, complete module. Conformance planned:
+
+  ```hgl
+  module examples.closed_comparisons
+
+  struct Version {
+      major: i64
+      minor: i64
+  }
+
+  impl const fn compare_(lhs: Version, rhs: Version) -> CmpResult =>
+      if lhs.major == rhs.major { lhs.minor <=> rhs.minor } else { lhs.major <=> rhs.major }
+
+  const fn least<T>(a: T, b: T) -> T requires lt_(T, T) -> bool =>
+      if b < a { b } else { a }
+
+  const fn holds<T>(f: const fn(T, T) -> bool, a: T, b: T) -> bool => f(a, b)
+
+  test closed_comparisons {
+      let old = Version(major: 1, minor: 9)
+      let new = Version(major: 2, minor: 0)
+      assert old < new
+      assert old != new
+      assert ge_(new, old)
+      assert holds(lt_, old, new)
+      assert least(new, old) == old
+  }
+  ```
+
+  The one candidate gives a `Version` all seven comparisons. Deliberate
+  rejections, bounded fragment of that module, each where it is declared
+  (condition 1; GEN-46 proposes the code):
+
+  ```hgl
+  impl const fn lt_(lhs: Version, rhs: Version) -> bool => lhs.major < rhs.major
+  impl fn eq_(lhs: Version, rhs: Version) -> bool => lhs.major == rhs.major
+  impl const fn ne_<T>(lhs: list<T>, rhs: list<T>) -> bool => true
+  ```
+- **GEN-44.** A candidate of `compare_` can state in its declaration that
+  its type has no order. GEN-45 proposes how it is written.
+
+  1. Where the `<=>` of two operands, written with no configuration,
+     selects a candidate that states it, no candidate of `lt_`, `le_`,
+     `gt_` or `ge_` is admitted for these operands at that place (GEN-5,
+     A6), whatever options the call gives. So `<`, `<=`, `>` and `>=` of
+     them reject, by sign, by name and as a function given. GEN-46 proposes
+     the code. `==`, `!=` and `<=>` are not affected.
+  2. The statement is read from the declaration alone. The body of a
+     candidate, one that gives `.unordered` for some values among them,
+     never says that its type has no order.
+  3. Of a generic candidate it holds for every instance. A type that has an
+     order for some generic arguments alone has two candidates, whose
+     `requires` tell them apart.
+  4. A `requires` asks for an order with `lt_(T, T) -> bool`, or with
+     another of the four that the body uses. It does not hold of a type
+     with no order (GEN-16). `eq_(T, T) -> bool` and
+     `compare_(T, T) -> CmpResult` ask for none.
+- **GEN-45.** Proposed: a candidate of `compare_` states that its type has
+  no order (GEN-44) with `ordered: false` in the braces after its name and
+  generic parameters, alone or among its configuration parameters (FN-18).
+
+  1. It declares no parameter and no option: the body reads no `ordered`
+     by it, and neither a call nor a requirement gives one.
+  2. `false` is written as that literal. A candidate whose type has an
+     order writes nothing: `ordered: true` is no form of the grammar.
+  3. It stands in a candidate of `compare_`, value or temporal, native
+     too, and once. In any other declaration, or a second time, it rejects
+     (GEN-46). It is no general way to fix a configuration parameter: no
+     other operator reads one from a declaration.
+
+  Proposed illustration, complete module. Conformance planned:
+
+  ```hgl
+  module examples.no_order
+
+  struct Account {
+      number: i64
+      owner: str
+  }
+
+  impl const fn compare_{ordered: false}(a: Account, b: Account) -> CmpResult =>
+      if a.number == b.number { .equivalent } else { .unordered }
+
+  struct Box<T> { item: T }
+
+  impl const fn compare_<T>(a: Box<T>, b: Box<T>) -> CmpResult
+      requires compare_(T, T) -> CmpResult && lt_(T, T) -> bool => a.item <=> b.item
+
+  impl const fn compare_<T>{ordered: false}(a: Box<T>, b: Box<T>) -> CmpResult
+      requires compare_(T, T) -> CmpResult && !(lt_(T, T) -> bool) => a.item <=> b.item
+
+  const fn least<T>(a: T, b: T) -> T requires lt_(T, T) -> bool =>
+      if b < a { b } else { a }
+
+  const fn same<T>(a: T, b: T) -> bool requires eq_(T, T) -> bool => a == b
+
+  test no_order {
+      let first = Account(number: 1, owner: "a")
+      let again = Account(number: 1, owner: "b")
+      let other = Account(number: 2, owner: "a")
+      assert first == again
+      assert first != other
+      assert (first <=> other) == CmpResult.unordered
+      assert same(first, again)
+      assert same(Box(item: first), Box(item: again))
+      assert Box(item: 1) < Box(item: 2)
+      assert least(2, 1) == 1
+  }
+  ```
+
+  Deliberate rejections, bounded fragment, in that test: `first < other`,
+  `ge_(first, other)` and `Box(item: first) < Box(item: other)` (GEN-44,
+  condition 1; GEN-46 proposes the code), and `least(first, other)`, whose
+  requirement does not hold (`requires.unmet`, GEN-16). A body of the first
+  candidate that gives `.less` for some values changes none of them.
+- **GEN-46.** Proposed: the codes of GEN-43 to GEN-45.
+
+  | Code | Category | Where |
+  | --- | --- | --- |
+  | `impl.closed` | `operator` | GEN-43, condition 1; the candidate's name. It goes before any other fault of the candidate against its operator (GEN-6) |
+  | `operator.unordered` | `operator` | GEN-44, condition 1, where the types of the operands are known; the operator's symbol or name. The report names the candidate of `compare_` |
+  | `parameter.configuration` | `function-kind` | GEN-45, condition 3; the `ordered` |
+
+  In a generic body whose `requires` makes no candidate of the four known,
+  the code stays `operator.no_candidate` (GEN-7, D2).
 
 A symbol is the call of a core identity, and a chain of `&&` or of `||`
 one call: EXPR-19 and EXPR-20 say which. GEN-19 to GEN-21 say which
