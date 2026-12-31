@@ -5697,6 +5697,9 @@ other opens what follows the `requires`: the body, in
 
   test requests {
       assert recast<str>(2) == "n"
+  }
+
+  test missing_law {
       # expect-error(constraint, "requires.unmet")
       assert twice<i64>(add_pair, 2) == 4
   }
@@ -6125,15 +6128,11 @@ other opens what follows the `requires`: the body, in
   4. Where the generic is resolved already, by what the call writes, its
      place, or an argument before (GEN-2), the `any` tests with it and
      binds nothing.
-  5. Where the `requires` binds more than one generic, a binding is one
-     type for each of them together (GEN-3c, condition 3). An `any`
-     ranks the bindings with which every conjunct holds by the first
-     element, and then the first alternative, that fits with each.
-     Those that differ only in a generic its body does not name are
-     level, and can be first together. The call takes the binding that
-     is first for every `any`. Where there is none, the `any`s take
-     different ones, and the generics they bind are left unresolved,
-     though the body of each names another generic.
+  5. Each `any` ranks the offers that satisfy every conjunct by the
+     first matching element, then the first matching alternative.
+     Offers that differ only in a generic its body does not name
+     rank together. GEN-3c, condition 3, determines the joint binding
+     and which parameters stay unresolved on a tie.
 
   Accepted illustration, complete module:
 

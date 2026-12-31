@@ -1522,7 +1522,9 @@ the `...` of a `value_tuple_member` stand for.
   2. For `list<V, N>`, a `size_modified` that would change N rejects
      where the argument is a compile-time constant (GEN-8c). Otherwise such a
      change fails the write that publishes the delta, even with no
-     positions named. For `list<V>`, a smaller size alone shrinks the list.
+     positions named. Where both checks fail in the same phase,
+     report the position error (TYPE-16f) alone.
+     For `list<V>`, a smaller size alone shrinks the list.
   3. A negative `size_modified` written reduces the list by that count:
      `size_modified: -1` drops its last position, and a count more than
      the list holds leaves it empty. Item 2 applies to the resulting size.
@@ -1564,7 +1566,9 @@ the `...` of a `value_tuple_member` stand for.
   Deliberate execution failure (item 2), bounded declarations.
   The input 1 fails at publication in the first evaluation. Writing
   `size_modified: 1` instead rejects at type checking. ERR-18 proposes
-  the codes. Conformance planned.
+  the size codes. With `updated: {1: 7}` added to the same delta,
+  input 1 fails at publication with `value.index_out_of_range`
+  (TYPE-16f, items 3 and 7). Conformance planned.
 
   ```hgl
   fn resize(n: i64) -> list<i64, 2> {
