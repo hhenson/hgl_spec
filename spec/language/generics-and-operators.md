@@ -2909,8 +2909,8 @@ other opens what follows the `requires`: the body, in
   | On a generic value parameter that a parameter's type writes or that the result type writes where the call states the result type. A list's size (`N == 2` for `xs: list<i64, N>` or `-> list<f64, N>`) or a struct's value argument (`K == 2` for `x: Grid<K>`) is part of the type (TYPE-10, GEN-13c). The argument's type or the requested result type fixes it (GEN-5c.1) | Is counted with the types too: a candidate whose condition forbids the size, or the value argument, of the type given does not take the call's literals at all, and is not compared |
   | On an option (GEN-6), or quantified over a pack or over a struct's fields (GEN-10) | Is not counted with them: GEN-5i applies |
 
-  Where only the result type writes the size and the call states no
-  result type, nothing fixes the size (GEN-5c).
+  Where the call asks for no result type, the request fixes no size
+  (GEN-5c). GEN-2 says how the size is resolved.
 
   Accepted illustration, complete module:
 
