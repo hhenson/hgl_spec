@@ -433,7 +433,9 @@ argument for a parameter that takes a function (SVC-3a).
   `{` there opens the body (CTRL-9).
 - **EXPR-11.** `<=>` is full comparison at the comparison precedence tier.
   It returns core's `CmpResult`, an ordinary enum, rather than a bool; `==`,
-  `!=`, `<`, `<=`, `>`, and `>=` return a bool. The core
+  `!=`, `<`, `<=`, `>`, and `>=` return a bool. A program defines all seven
+  for its type with a candidate of `compare_` alone (GEN-43), which can
+  state that the type has no order (GEN-44). The core
   [numeric contract](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md)
   defines outcomes, numeric policies, and their relationship to Boolean
   comparisons. Source checking and required-constant failures follow ERR-9;
