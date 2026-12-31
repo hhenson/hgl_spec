@@ -115,7 +115,7 @@ the `...` of a `value_tuple_member` stand for.
   of these places: of `ok(low)`, `ok(high)` and `err(low)`, where `low` and
   `high` have one `id`, a
   `set<result<Option with key {.id}, Option with key {.id}>>` has two. A
-  `compare_` or an `eq_` that a program gives its struct decides what `==`
+  `compare_` that a program gives its struct (GEN-43) decides what `==`
   says of the two (core's OPS-12), and not this.
 
   A key may go by the whole of an abstract struct, as its type or in it,
@@ -437,7 +437,7 @@ the `...` of a `value_tuple_member` stand for.
      the two values does not change. Core's `==` of two sets is true where
      they have the same keys, and that of two dictionaries where their
      entries are equal too, whatever the fields left out hold. A test's
-     trace goes by the same (TST-4). An `eq_` or a `compare_` that a program
+     trace goes by the same (TST-4). A `compare_` that a program
      declares for such a collection says what it says.
   3. Before `with key` stands a struct, abstract or not, that is an
      ordinary value type (TYPE-12) with no `?` (TYPE-14) but as
