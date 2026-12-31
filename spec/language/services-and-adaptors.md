@@ -184,23 +184,31 @@ export fn strategy() -> i64 { /* an entry that calls the services; body left out
 ```
 
 Accepted illustration, an application over [`examples.market`](#model),
-which binds the adaptor
-and its channel twice, once at the default instance and once at a path.
-The default socket uses host `"a"` if the start is omitted and `"b"` if
-supplied (RUN-6). Conformance planned.
+which binds the adaptor and its channel twice, once at the default
+instance and once at a path:
 
 ```hgl
 application examples.market.live
 
 use examples.market as market
 
-inject run_config
 bind market::fix
-bind{max_pending: 10_000} market::fix_socket{host: if run_config.start == null { "a" } else { "b" }, port: 9876}
+bind{max_pending: 10_000} market::fix_socket{host: "fix.example", port: 9876}
 bind market::fix at "venue.b"
 bind market::fix_socket{host: "fix-b.example", port: 9876} at "venue.b"
 
 run market::strategy()
+```
+
+Accepted illustration, bounded fragment replacing the default socket
+binding in [`examples.market.live`](#model). After injection the option
+reads the supplied configuration (UNIT-14, RUN-6, SVC-11, item 4).
+The host is `"a"` if the start is omitted and `"b"` if supplied.
+Conformance planned.
+
+```hgl
+inject run_config
+bind market::fix_socket{host: if run_config.start == null { "a" } else { "b" }, port: 9876}
 ```
 
 Accepted illustration, a fragment of a graph of [`examples.market`](#model),

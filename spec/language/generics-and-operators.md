@@ -5699,9 +5699,9 @@ other opens what follows the `requires`: the body, in
       assert recast<str>(2) == "n"
   }
 
-  test missing_law {
+  const fn missing_law() -> i64 {
       # expect-error(constraint, "requires.unmet")
-      assert twice<i64>(add_pair, 2) == 4
+      return twice<i64>(add_pair, 2)
   }
   ```
 
