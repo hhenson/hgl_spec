@@ -1333,6 +1333,12 @@ parameter (TYPE-26b).
      - `R["price"] == f64` proves the field and its type.
      - `"price" in field_names(R)` proves the field, of the type `R["price"]`.
      - `R is Shape` proves the fields of `Shape` (GEN-3e).
+     - `R has struct{price: f64}` proves each field it lists, for reads, with
+       the type it gives (GEN-59, condition 6).
+
+     Where several state one field, the read has the type that GEN-59,
+     condition 6, has for them; `"price" in field_names(R)` beside another
+     gives none.
 
      What is proved of R holds of a struct whose body has `...R`, itself or
      by way of a `...S`: under the first, `row.price` of a `Scored<R>` is an
@@ -1353,7 +1359,8 @@ parameter (TYPE-26b).
        `name in field_names(R)` selects, `name` being any constant name, a
        generic value parameter among them. The type of x is R, a type
        parameter or a struct, or one whose body has `...R` as in condition 2.
-       The read has the type `R[name]`.
+       The read has the type `R[name]`, also where an `R has S` states the
+       field with another (GEN-59, condition 6).
 
      So `if K in field_names(Trade) { getattr_(trade, K) }` is accepted for a
      `const K: str`, and reads nothing where a Trade has no K. None of this
@@ -1409,7 +1416,7 @@ parameter (TYPE-26b).
   ```
 
   Without the `requires`, `doubled` rejects where it is declared: nothing
-  states that an R has a `price` (GEN-7a). Conformance planned.
+  states that an R has a `price` (`member.unknown`, GEN-7a). Conformance planned.
 - **TYPE-27.** `struct{price: f64, size: i64}` is a struct type without a
   name. It is a type wherever a type stands, and its body is that of
   TYPE-26: `struct{...L, ...R}`.
@@ -1500,8 +1507,9 @@ parameter (TYPE-26b).
      `struct{...L, x: T}`, L is decided elsewhere, and the argument is then
      checked against the whole.
   6. **How it is read.** Directly after the `in` of a `requires`, `struct` is
-     the category (GEN-3a), and a `{` after it opens what follows. In every
-     other place where a type may stand, `struct` and `{` begin this type.
+     the category (GEN-3a), and a `{` after it opens what follows. Directly
+     after a `has`, `struct` and `{` open the fields that the relation asks
+     for, separated by commas (GEN-59). In every other place where a type may stand, `struct` and `{` begin this type.
      In its braces a line break separates fields as in a declared struct's,
      also where the type stands in parentheses or angle brackets.
 - **TYPE-28.** Where a concrete struct is expected, its value may be written
