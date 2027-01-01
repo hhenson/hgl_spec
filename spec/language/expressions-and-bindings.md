@@ -128,9 +128,7 @@ argument for a parameter that takes a function (SVC-3a).
   Codes, each with its primary location:
 
   - `argument.order`: an argument with no name after a named one; the
-    argument. Where no parameter is left to take it, or it would give one a
-    second value, as in `f(x: 1, 2)` for an `f` of one parameter `x`, ERR-24
-    proposes this code.
+    argument.
   - `argument.unexpected`: a positional argument that no parameter is left to
     take, any given to a struct's constructor (TYPE-5), or a second given to
     an enum's (TYPE-7); the argument.
@@ -179,8 +177,9 @@ argument for a parameter that takes a function (SVC-3a).
   - `binding.unassigned`: a `var` read on a path that gives it no value; the
     read.
   - `binding.immutable`: an assignment to what is read-only, or one given to a
-    `var` parameter, a temporal input given to a `var` endpoint parameter
-    among them (FN-15); the target. Read-only are a `let`, a parameter that is
+    `var` parameter, a temporal input given to a `var` endpoint parameter and
+    a read-only list of a fixed size given to a `list<T>` among them (FN-15,
+    FN-15a); the target. Read-only are a `let`, a parameter that is
     not `var`, an iteration binding, and a field or an element of one; a date
     or clock property (TYPE-2); `is_contiguous` of a `bytes` (TYPE-24); an
     element of a `str`, of a `bytes` or, in composition, of a window
@@ -1774,10 +1773,12 @@ delta_argument = member_name, ":", expression ;
     `delta<list<i64>>(updated: {0: 4})` the key `0` is an `i64` and fits. An
     entry's value is no part of this: it is `type.mismatch` (EXPR-5).
   - `delta.duplicate_entry`: two entries of one sparse field that are the same
-    constant, or constants of one key (TYPE-25); the later entry. It is the
-    narrower condition (ERR-1), so once agreed it is given in a sparse field
-    in place of `dict.duplicate_key` (EXPR-9), which is the code until then,
-    and of `set.duplicate_member` (EXPR-22).
+    constant, or constants of one key (TYPE-25); the later entry. Part
+    of this proposal is which code goes first. For a repeated key of a
+    written `updated`, this code is given and not `dict.duplicate_key`
+    (EXPR-9), which it has until this is agreed. For a repeated member of a
+    written `added` or `removed`, this code is given and not
+    `set.duplicate_member`, which EXPR-22 proposes.
 
 - **EXPR-30.** Proposed: in a delta's constructor, construction and
   payload evaluation follow written order.

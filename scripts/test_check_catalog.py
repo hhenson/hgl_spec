@@ -87,6 +87,10 @@ class CatalogTest(unittest.TestCase):
         self.one("no table of the catalog", more=(
             "\nCode | Condition\n--- | ---\n`name.other` | A name\n"))
 
+    def test_a_second_delimiter_is_a_row(self):
+        self.one("no code: ---", execution=f"{EXECUTION}\n| --- | --- | --- |")
+        self.one("no code: ---", source=f"| --- | --- | --- | --- |\n{SOURCE}")
+
     def test_a_row_outside_a_table_is_refused(self):
         self.one("a row outside a table", more="\n| `name.other` | AA-3 | agreed |\n")
 
@@ -114,18 +118,30 @@ class CatalogTest(unittest.TestCase):
     def test_a_core_rule_names_the_code_where_core_is_given(self):
         row = f"| `value.null` | core [NUM-3]({CORE}) | agreed |"
         name = "numeric-operators.md"
+        head = "\n\n## Table\n\n| A | B |\n| --- | --- |\n"
         for text in ("- **NUM-3.** Fails with `value.null`.\n",
-                     "- **NUM-3.** Fails.\n\n## Table\n\n| Null (NUM-3) | `value.null` |\n"):
+                     f"- **NUM-3.** Fails.{head}| Null (NUM-3) | `value.null` |\n"):
             with self.subTest(text):
                 self.assertEqual(self.problems(core={name: text}, execution=row), [])
         for text, expected in (
                 ("- **NUM-3.** Fails.\n", "NUM-3 does not name the code"),
-                ("- **NUM-3.** Fails.\n\n## Table\n\n| Null (NUM-30) | `value.null` |\n",
+                (f"- **NUM-3.** Fails.{head}| Null (NUM-30) | `value.null` |\n",
                  "NUM-3 does not name the code"),
                 ("- **NUM-4.** Fails with `value.null`.\n", "NUM-3 has no head in core")):
             with self.subTest(text):
                 self.one(expected, core={name: text}, execution=row)
         self.one("core has no chapter", core={"other.md": ""}, execution=row)
+
+    def test_only_a_row_of_a_table_in_core_names_the_code_for_a_rule(self):
+        row = f"| `value.null` | core [NUM-3]({CORE}) | agreed |"
+        line = "| Null (NUM-3) | `value.null` |"
+        table = f"| A | B |\n| --- | --- |\n{line}"
+        for more in (f"```text\n{table}\n```", f"```text\n{line}\n```", line,
+                     f"{line}\n| --- | --- |\n| A | B |"):
+            with self.subTest(more):
+                text = f"- **NUM-3.** Fails.\n\n## Values\n\n{more}\n"
+                self.one("NUM-3 does not name the code",
+                         core={"numeric-operators.md": text}, execution=row)
 
     def test_a_table_with_conditions_is_refused(self):
         self.one("no table of the catalog", more=(

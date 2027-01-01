@@ -84,7 +84,10 @@ and the configuration, where one is written, the run's (RUN-6).
   This rule does not say it of a module's defaults, nor of a const
   expression given to a parameter: TST-26 proposes what holds of those.
   A constant or a size that needs a candidate which only a test declares
-  rejects as it does with no test (`operator.no_candidate`). What a test
+  rejects as it does with no test: a call of the operator as GEN-5,
+  condition 3, has it, and a call of a function whose requirement does
+  not hold without that candidate with `requires.unmet`, at that call
+  (GEN-3, condition 3). What a test
   itself declares is worked out with the candidates of tests.
   None is exported or native, and a test imports nothing. A test declares
   no error code: the `errors` block is its module's (ERR-16). Unnamed contexts
@@ -561,30 +564,58 @@ a call of `getitem_` (GEN-19), is 1 where the test writes it, and as the size
 in the type of `values` it stays 2: with a size of 1 the list of two would
 reject.
 
+Accepted illustration and deliberate rejections, complete module, constants
+that need a test's candidate (TST-1, GEN-3). Conformance planned:
+
+```hgl
+module examples.lots_of_a_test
+
+operator lot<T>(item: T) -> i64
+
+const fn price<T>(item: T) -> i64 requires lot(T) -> i64 => lot(item)
+
+# expect-error(operator, "operator.no_candidate")
+const DIRECT: i64 = lot(7)
+
+# expect-error(constraint, "requires.unmet")
+const THROUGH: i64 = price(7)
+
+test own_candidate {
+    impl const fn lot(item: i64) -> i64 => 1
+    assert lot(7) == 1
+}
+```
+
+Neither constant has the test's candidate. `DIRECT` calls the operator, which
+has no other, and `THROUGH` a function whose requirement does not hold.
+
 Proposed illustration, a fragment of `examples.lots`
 ([eval contract](#eval-contract)), for TST-26. Conformance planned. With
 `const fn taken(count: i64 = lot(7)) -> i64 => count`, `taken()` in
 `own_candidate` is 2, and `taken(lot(7))` there is 1.
 
-Deliberate source rejections: `eval add_(lhs: [7], rhs: [9])`, whose
+Deliberate source rejections, with the declarations of
+[`examples.tests`](#eval-contract): `eval add_(lhs: [7], rhs: [9])`, whose
 call is of an operator (`eval.target`, TST-5), and so with `run` in an
 integration test (TST-17); `eval 7` and
 `eval pass_through_i64`, where no call follows the word
 (`syntax.expected_token`); `let seen = eval sink(value: [7])` with
-an outputless `sink` (`eval.no_result`); `[0s: 7, 2s: _]` and a `_` outside
+an outputless `fn sink(value: i64) { when { debug_print("{}", value) } }`
+(`eval.no_result`); `[0s: 7, 2s: _]` and a `_` outside
 a trace (`trace.placeholder`); `eval pass_through_i64(value: [7, 9]) ==
 [0s: 7]`, a dense input with a timed expectation (`trace.style`);
-`[2s: 7, 1s: 9]` (`trace.key_order`); `Kept(values: seen)`, a trace
-stored in a field (`trace.escape`); `ticks([7, 9])`, a list of `i64`
-where a list of tuples is taken (`type.mismatch`); for the `on_tick` of
-the module below, `eval on_tick(tick: [true, false])`,
+`[2s: 7, 1s: 9]` (`trace.key_order`); `Kept(values: seen)`, with
+`struct Kept { values: list<i64> }` and the `seen` of `bound_and_timed`, a
+trace stored in a field (`trace.escape`); `ticks([7, 9])`, a list of `i64`
+where a list of tuples is taken (`type.mismatch`); for the `on_tick` and
+`from_beat` of [`examples.signal_trace`](#eval-contract), `eval on_tick(tick: [true, false])`,
 `eval on_tick(tick: [1])`, `eval on_tick(tick: [YES])` with
 `const YES: bool = true`, and `eval on_tick(tick: beats)` with
 `let beats = eval from_beat(beat: [true])`, each a cell that is not
 `true` or a trace not written out, given to a signal (`type.mismatch`,
 TST-5), and `eval on_tick(tick: null)`, a `null` for a signal that is
-not optional (`type.mismatch`, TYPE-14); for the `seen` and `scaled` of the
-module after it, `eval seen(value: null)`, where the temporal parameter
+not optional (`type.mismatch`, TYPE-14); for the `seen` and `scaled` of
+[`examples.trace_not_value`](#eval-contract), `eval seen(value: null)`, where the temporal parameter
 takes a trace and `null` is no trace (`type.mismatch`, TST-5, TYPE-14: the
 place expects a trace, which is no `T?`), and `eval scaled(value: [1.0, 2.0],
 factor: 3.0)`, a value given to a temporal parameter where a trace is taken
@@ -593,8 +624,8 @@ factor: 3.0)`, a value given to a temporal parameter where a trace is taken
 a `test` that is no integration test, and `@timeout(5)`, whose argument is no
 duration (`syntax.expected_token`); a declaration in a named test
 after one of its statements (`syntax.expected_token`); and a helper of a
-named test called `ticks`, a name that test already sees
-(`name.duplicate`).
+named test of `examples.tests` called `ticks`, a name that test already
+sees (`name.duplicate`).
 
 Accepted illustration, complete module, a signal's trace (TST-5):
 
@@ -689,7 +720,7 @@ test a_trace_in_place_of_a_value {
 ```
 
 `eval seen(value: null)` and `eval scaled(value: [1.0, 2.0], factor: 3.0)`
-reject above: each gives a value where the parameter takes a trace. In their
+reject: each gives a value where the parameter takes a trace. In their
 place, `seen()` leaves the input never valid, so nothing is published;
 `seen(value: [null])` publishes a null in the first cycle, a cell written
 `null` being a published null (TST-5); `scaled(value: [1.0, 2.0])` leaves
@@ -1103,15 +1134,16 @@ test early_input {
   not, integration tests and the examples of documentation comments
   (SDOC-9) among them, but for those of a module the compiler supplies
   (TST-14). It holds the same tests in a run of tests and in all other
-  processing that gives source meaning (TST-14). So a case that two of them
-  check has the same outcome in both, where neither finds an error in the
-  surviving source and no owner causes one in an example. All of that
-  processing checks those tests, and only a run of tests runs any. An error that one has with every owner left out is
+  processing that gives source meaning (TST-14), with one exception: to
+  generate code, to build or to run an application, it holds no example.
+  None is checked there, and no candidate that one declares (TST-1) takes
+  part in a case, so a change to an example changes nothing that is built
+  (SDOC-6). So a case that two of them check has the same outcome in both,
+  where no example decides it and neither finds an error in the surviving
+  source. All of that processing checks the tests its source holds, and only
+  a run of tests runs any. An error that one has with every owner left out is
   the surviving source's, and one that an owner causes in a test, an
-  example among them, is that case's (TST-13). Both have one exception: to
-  generate code, to build or to run an application, an error in one of
-  these examples is not reported, rejects nothing and is no case's, whether
-  an owner causes it or not (SDOC-6).
+  example among them, is that case's (TST-13).
 - **TST-25.** Proposed: outside a run of tests, a file that fails (TST-14)
   also rejects the processing of everything else compiled together, an
   application whose program does not have that file included.
@@ -1243,6 +1275,41 @@ GEN-5). No annotation matches that error, and it is the case's, so to check
 or document the module rejects. To generate code from it or to build it does
 not report the error, and accepts the module, as it does where the example's
 fence is `hgl no-run` (SDOC-9).
+
+Proposed illustration, complete module, a case that an example's candidate
+decides (TST-24). Conformance planned.
+
+```hgl
+module examples.example_decides_case
+
+operator both<A, B>(a: A, b: B) -> str
+
+impl const fn both<T>(a: T, b: any) -> str => "first"
+impl const fn both(a: any, b: i64) -> str => "second"
+
+/**
+Give one.
+
+Examples:
+    ~~~hgl
+    impl const fn both(a: i64, b: i64) -> str => "third"
+    assert both(one(), one()) == "third"
+    ~~~
+*/
+const fn one() -> i64 => 1
+
+test crossed {
+    let n: i64 = 1
+    # expect-error(operator, "operator.ambiguous")
+    assert both(n, n) == "second"
+}
+```
+
+The example's candidate is one for every test of the module (TST-1), and in
+`crossed` it outranks the other two (GEN-5e). So to check or document the
+module no error matches the annotation, and the module rejects. To generate
+code from it or to build it leaves the example out: the call is ambiguous,
+the annotation is matched, and the module is accepted.
 
 Accepted illustration, declaration fragment of a module, a documented
 constant (TST-12):

@@ -54,6 +54,7 @@ STATUS = re.compile(rf"agreed|proposed|agreed; ({ID}) proposed")
 CORE_LINK = re.compile(
     rf"\[({ID})\]\(https://github\.com/hhenson/hgl_core/blob/main/spec/([a-z-]+\.md)\)"
 )
+BLOCK = re.compile(r" {0,3}(#{1,6} |>|[-*+] |\d+[.)] )")
 PIPE = re.compile(r"(?<!\\)\|")
 
 
@@ -89,41 +90,55 @@ def read_cells(line):
     return tuple(parts)
 
 
-def is_delimiter(line):
-    return "|" in line and all(re.fullmatch(r":?-+:?", c) for c in read_cells(line))
+def is_table(header, delimiter):
+    """Whether two lines begin a table: as many cells in each, dashes below."""
+    cells = read_cells(delimiter)
+    return ("|" in header and "|" in delimiter
+            and all(re.fullmatch(r":?-+:?", cell) for cell in cells)
+            and len(cells) == len(read_cells(header)))
+
+
+def read_lines(text):
+    """Yield (number, kind, line) for each unfenced line of `text`.
+
+    As in GitHub's Markdown, a table is a "header", the one delimiter under it,
+    which is not yielded, and as a "row" each line after them up to a blank
+    one or the start of another block. Any other line is "text".
+    """
+    lines = text.splitlines()
+    fenced = in_table = False
+    delimiter = None
+    for index, line in enumerate(lines):
+        if FENCE.match(line):
+            fenced, in_table = not fenced, False
+        elif fenced or index == delimiter:
+            continue
+        elif in_table and line.strip() and not BLOCK.match(line):
+            yield index + 1, "row", line
+        elif index + 1 < len(lines) and is_table(line, lines[index + 1]):
+            in_table, delimiter = True, index + 1
+            yield index + 1, "header", line
+        else:
+            in_table = False
+            yield index + 1, "text", line
 
 
 def read_rows(text):
-    """Return the section's rows as (number, table, cells), and its problems.
-
-    As in GitHub's Markdown, a table is a header, a delimiter and each line
-    after them up to a blank one or a heading.
-    """
+    """Return the section's rows as (number, table, cells), and its problems."""
     rows, problems = [], []
-    lines = text.splitlines()
-    inside = fenced = in_table = False
-    table = None
-    for index, line in enumerate(lines):
-        number = index + 1
-        if FENCE.match(line):
-            fenced, in_table = not fenced, False
-        elif fenced:
+    inside, table = False, None
+    for number, kind, line in read_lines(text):
+        if line.startswith("## "):
+            inside = line.strip() == SECTION
+        elif not inside:
             continue
-        elif line.startswith("#"):
-            in_table = False
-            if line.startswith("## "):
-                inside = line.strip() == SECTION
-        elif not inside or not line.strip():
-            in_table = False
-        elif in_table:
-            if table and not is_delimiter(line):
-                rows.append((number, table, read_cells(line)))
-        elif index + 1 < len(lines) and is_delimiter(lines[index + 1]):
-            in_table = True
+        elif kind == "header":
             table = HEADERS.get(read_cells(line))
             if table is None:
                 problems.append((number, f"no table of the catalog: {line[:80]}"))
-        elif line.lstrip().startswith("|"):
+        elif kind == "row" and table:
+            rows.append((number, table, read_cells(line)))
+        elif kind == "text" and line.lstrip().startswith("|"):
             problems.append((number, f"a row outside a table: {line[:80]}"))
     return rows, problems
 
@@ -156,8 +171,8 @@ def check_core(code, rule, name, core):
         return f"{rule} has no head in core's {name}"
     if f"`{code}`" in rules[rule]:
         return None
-    for line in text.splitlines():
-        if line.startswith("|") and f"`{code}`" in line and re.search(rf"\b{rule}\b", line):
+    for _, kind, line in read_lines(text):
+        if kind == "row" and f"`{code}`" in line and re.search(rf"\b{rule}\b", line):
             return None
     return f"core's {rule} does not name the code"
 

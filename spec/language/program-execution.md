@@ -140,9 +140,8 @@ nowhere else (TST-17).
   - `run.configuration`: the brace.
   - `inject.position`: an `inject run_config` in a function, or in a test that
     is no integration test; the name `run_config`. In a `const fn` whose body
-    is HGL, and in an anonymous function of kind `const fn`, it has this code
-    and not `node.in_value_function` (FN-1). In a native const implementation
-    it is `native.const_inject` (NATIVE-3).
+    is HGL it has this code and not `node.in_value_function` (FN-1). In a
+    native const implementation it is `native.const_inject` (NATIVE-3).
   - `inject.configuration`: the brace.
 
 Accepted illustration, a module and two applications over its entry:

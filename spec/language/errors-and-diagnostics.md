@@ -6,7 +6,7 @@ nullable-read (ERR-12), capture, structured-error, error-code registry
 status of a catalog row is that of its code: a proposed code may be of an
 agreed rejection. A sentence that begins "Proposed:" is proposed. Codes for
 proposed features apply only within those proposed profiles. ERR-18, ERR-19
-and ERR-20 propose diagnostic codes, and ERR-24 which of two codes is given.
+and ERR-20 propose diagnostic codes.
 ERR-21 to ERR-23, on the diagnostic catalog, are agreed.
 
 ## Grammar
@@ -129,8 +129,11 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   so too. Any other result given where its T is
   expected rejects (`result.propagation_type`): in a function that gives a
   `result<U,E>`, one of another E, and elsewhere one whose E is not
-  `error`. A null read (ERR-12) never rejects so: in a function that
-  gives a `result<U,E>` whose E is not `error`, no E holds it, and it is
+  `error`. So does an operand of an operator that is left with no candidate
+  for that reason, with this code and not `operator.no_candidate` (GEN-5,
+  condition 3); GEN-58 proposes what is reported where that reason rules
+  out more than one candidate or choice. A null read (ERR-12) never
+  rejects so: in a function that gives a `result<U,E>` whose E is not `error`, no E holds it, and it is
   an execution failure there, as it is in a function whose result is not
   a `result<U,E>`. No success output is written; completed effects stand.
   A node that returns Err as result data does not fail: the Err is an
@@ -148,8 +151,9 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
 
   Codes, each with its primary location:
 
-  - `result.propagation_type`: the result, or the `expect` line where FN-20
-    gives the code.
+  - `result.propagation_type`: the result, the operand that so leaves an
+    operator no candidate among them (GEN-5, condition 3), or the `expect`
+    line where FN-20 gives the code.
 
 - **ERR-6.** Brackets on an ordinary or atomic dictionary are a strict
   point-in-time read: absence fails (`value.missing_key`). Core's
@@ -777,17 +781,6 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
      failure as FN-20 says, and needs no row of the source table for it. One
      that has such a row, as `key.unstable` has, keeps that row for its own
      rejection, of its own category.
-- **ERR-24.** Proposed: where the conditions of two codes hold of one fault and
-  neither is the narrower (ERR-1), the code is the one this table gives.
-
-  | Fault | Code given | And not |
-  | --- | --- | --- |
-  | An `inject run_config` in an anonymous function of kind `fn` or in an adaptor's body (RUN-6, FN-17) | `inject.position` | `node.in_composition` |
-  | An `inject run_config` in a block of a temporal function, or after a hook (RUN-6, TIME-5) | `inject.position` | `node.nested`, `node.declaration_order` |
-  | An `inject` of `out`, `scheduler` or `alarm` in a block of a source (SOURCE-1, TIME-5) | `source.statement` | `node.nested` |
-  | In a source, a declaration after a hook, or a second `start` or `stop` (SOURCE-1, TIME-5) | `node.declaration_order`, `node.duplicate_hook` | `source.statement` |
-  | `scheduled()` in `start` or `stop` of a node that injects neither `scheduler` nor `alarm` (TIME-9) | `scheduled.lifecycle` | `inject.no_scheduler` |
-  | An argument with no name after a named one, where no parameter is left to take it or it gives one a second value: `f(x: 1, 2)` for an `f` of one parameter `x` (EXPR-2) | `argument.order`, at that argument | `argument.unexpected`, `argument.duplicate` |
 
 ## Diagnostic catalog
 
@@ -996,7 +989,7 @@ stands in the rules its row cites.
 | `member.unknown` | name | EXPR-7, TYPE-24, TYPE-16, TYPE-25, GEN-19, GEN-20, NATIVE-6 | agreed |
 | `operator.no_candidate` | operator | GEN-5, GEN-7, GEN-8 | agreed |
 | `operator.unordered` | operator | GEN-46, GEN-44 | proposed |
-| `operator.ambiguous` | operator | GEN-5, GEN-39, GEN-40, GEN-41, ERR-15 | agreed |
+| `operator.ambiguous` | operator | GEN-5, GEN-39, GEN-40, GEN-41, GEN-58, ERR-15 | agreed; GEN-58 proposed |
 | `default.order` | type | UNIT-8 | agreed |
 | `list.index` | type | GEN-33, EXPR-7 | proposed |
 | `tuple.index` | type | EXPR-7, EXPR-35, LEX-12, GEN-19 | agreed |
@@ -1013,7 +1006,7 @@ stands in the rules its row cites.
 | `lookup.default_type` | type | ERR-6 | agreed |
 | `result.context_type` | type | ERR-2 | agreed |
 | `result.required_variant` | type | ERR-3 | agreed |
-| `result.propagation_type` | type | ERR-5, FN-20 | agreed |
+| `result.propagation_type` | type | ERR-5, GEN-5, GEN-58, FN-20 | agreed; GEN-58 proposed |
 | `capture.phase` | phase | ERR-7 | agreed |
 | `capture.output_field` | type | ERR-7 | agreed |
 | `delta.unsupported_shape` | shape | TYPE-16, TYPE-19 | agreed; TYPE-19 proposed |
