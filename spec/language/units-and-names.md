@@ -2,7 +2,9 @@
 
 Status: agreed module, application, visibility, default-binding, lookup, and
 constant rules. UNIT-15, that no other declaration and no import alias
-takes the name `scheduled`, is proposed.
+takes the name `scheduled`, UNIT-16, the code of a candidate that an
+application declares, and UNIT-17, that an application declares no operator,
+dispatch or mesh, are proposed.
 
 ## Grammar
 
@@ -61,8 +63,9 @@ admits one as a member name.
   `impl const fn`, is attached to its operator, its dispatch or its mesh,
   and is reached only through
   it: it takes no `export` of its own, and is seen wherever its operator
-  is, but that one an application declares is seen in that application
-  alone (UNIT-14). GEN-4d says which library or project may declare it.
+  is, but that one a test declares is for tests alone (TST-1). An
+  application declares none (UNIT-14). GEN-4d says which library or project
+  may declare it.
   Exported signatures are closed over reachable types and required
   defining metadata; private dependencies do not become source-importable.
   Import cycles are rejected, a module that imports itself included.
@@ -215,7 +218,8 @@ admits one as a member name.
   be given the name of another, `const OTHER: BufferPool = FEEDS`
   (TIME-13). No constant reads a property of a pool. The constant has
   that one value
-  wherever it is read, but that each application has its own (UNIT-14). A
+  wherever one program reads it. No candidate that a test declares changes
+  it (TST-1), and an application declares none (UNIT-14). A
   constant of core's type `BufferPool` is one pool in each run, and no
   ordinary value: TIME-13 says what it is given and who reads it. A
   failure in evaluating it is a required-constant failure (ERR-9). The
@@ -261,7 +265,13 @@ admits one as a member name.
   however it is written.
 - **UNIT-14.** An application is one file, headed `application name`, where
   a module's files are headed `module name`. It holds what a module holds,
-  and one run statement (RUN-1), which follows its declarations. Between its
+  but for a candidate, and one run statement (RUN-1), which follows its
+  declarations. Candidates are declared in modules and their tests only: an
+  `impl fn` or an `impl const fn` in an application's file, in a test there
+  too, native or not, of an operator, a dispatch or a mesh alike, rejects
+  where it is declared. The report says to move it into a module, or to
+  pass the difference as a setting of the entry (FN-18). UNIT-16 proposes
+  the code. Between its
   declarations and its run statement it may inject `run_config`, giving
   the run's configuration its defaults (RUN-6), and set the run's store:
   `inject global_state`, and then calls of `put` on it. It may bind
@@ -282,17 +292,23 @@ admits one as a member name.
   rejections have the code `call.role`. An application's path is no
   module's and no other application's. Its declarations are private: an application
   exports nothing, and no `use` names one. Where several applications are
-  compiled together, each is a program of its own: a candidate it declares for
-  a module's operator is a candidate in that application alone, and every
-  call it reaches, one in a module's function among them, selects as if
-  the others were not there. A constant or a default of a module is
-  worked out for each application the same way. An application declares
+  compiled together, each is a program of its own. An application declares
   the codes of its own failures as a module does, in one `errors` block (ERR-16).
 - **UNIT-15.** Proposed: any other declaration of the name `scheduled`
   (TIME-9), an operator, a struct, an enum or a constant, rejects where
   it is declared, as a function of that name does (UNIT-10). An import
   alias of that name rejects too, as one named for a result form does
   (`name.duplicate`, ERR-13).
+- **UNIT-16.** Proposed: the rejection of a candidate in an application's
+  file (UNIT-14) has the code `application.implementation`, in the
+  category `operator`. Its primary location is the candidate's name. It
+  goes before every other fault of the candidate, `impl.closed` (GEN-46)
+  and `impl.foreign` (GEN-50) among them, and is then the one reported.
+- **UNIT-17.** Proposed: an application's file declares no operator, no
+  dispatch and no mesh, in a test there too, since none could have a
+  candidate there (UNIT-14). One rejects where it is
+  declared, with the code `application.operator`, in the category
+  `operator`, at its name. The report says to move it into a module.
 
 Accepted illustration, complete module:
 
@@ -434,49 +450,76 @@ last, and reading `Right` before `Left` in `RightLeft` leaves `1` last. A
 parent is read whole, with the default it has, however it came by it.
 Conformance is planned.
 
-Accepted illustration, a module and two applications of one project
-(GEN-4d), compiled together, each with its own candidate (UNIT-14, GEN-4b):
+Accepted illustration, a module and an application that passes a setting to
+its entry (UNIT-14, FN-18):
+
+```hgl
+module examples.sessions
+
+export fn session{const cadence: duration = 1s}() -> i64 {
+    state count: i64 = 0
+    while {
+        count += 1
+        yield cadence: count
+    }
+}
+```
+
+```hgl
+application examples.sessions.fast
+
+use examples.sessions::{session}
+
+inject run_config{length: 3s}
+
+eval session{cadence: 500ms}()
+```
+
+`fast` counts twice a second. An application that writes `session()` counts
+once a second, and both use the module as it is. Conformance is planned.
+
+Deliberate rejection, a module and an application that declares a candidate
+(UNIT-14). The module is accepted:
 
 ```hgl
 module examples.charges
 
-export operator charge(amount: i64) -> i64
+export operator charge<T>(amount: T) -> i64
+impl const fn charge<T>(amount: T) -> i64 => 1
 
-export const fn billed(amount: i64) -> i64 => amount + charge(amount)
+export const LEAST: i64 = charge(10)
+
+export fn bill() -> i64 => charge(10)
 ```
 
 ```hgl
 application examples.charges.retail
 
-use examples.charges::{charge, billed}
+use examples.charges::{charge, bill}
 
 impl const fn charge(amount: i64) -> i64 => amount * 2
 
-fn bill() -> i64 => billed(10)
-
 eval bill()
 ```
+
+The application rejects where it is compiled, before any run, at the
+`charge` of its `impl`. UNIT-16 proposes the code. In a module of the project (GEN-4d) the candidate is accepted.
+Conformance is planned.
+
+Proposed illustration, deliberate rejections, bounded fragment, each in an
+application, at the declared name (UNIT-17). `Instrument` is that of
+`examples.instruments` ([GEN-39](generics-and-operators.md#rules)), which the
+application imports. Each rejects where it is compiled, before any run.
+Conformance is planned:
 
 ```hgl
-application examples.charges.wholesale
-
-use examples.charges::{charge, billed}
-
-impl const fn charge(amount: i64) -> i64 => 1
-
-fn bill() -> i64 => billed(10)
-
-eval bill()
+operator rate(year: i64) -> f64
+dispatch worth(what: atomic<Instrument>) -> f64
+mesh price(id: str) -> result<f64, error>
 ```
 
-The three files are accepted, and the two candidates do not tie. `billed`, a
-function of the module, selects the candidate of the application that is
-run: `retail` gives 30 and `wholesale` gives 11. With
-`const least: i64 = charge(1)` in the module, `least` is 2 in `retail`
-and 1 in `wholesale`. Conformance is planned.
-
-Accepted illustration, a fragment of that module, a name used before a
-later local takes it (UNIT-10, UNIT-12):
+Accepted illustration, a fragment of `examples.defaults` ([UNIT-7](#rules)),
+a name used before a later local takes it (UNIT-10, UNIT-12):
 
 ```hgl
 const fn rescaled() -> i64 {

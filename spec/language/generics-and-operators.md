@@ -1718,7 +1718,7 @@ other opens what follows the `requires`: the body, in
   | The operator a candidate names | `impl.unknown_operator` | GEN-4a |
   | Who sees an operator and its candidates | `import.private`, `impl.unknown_operator` | GEN-4b |
   | What an operator owns: names and order, roles, defaults | | GEN-4c |
-  | Who may declare a candidate | Proposed code, GEN-50 | GEN-4d |
+  | Who may declare a candidate | Proposed codes, GEN-50 and UNIT-16 | GEN-4d |
 
   GEN-4a. **The operator a candidate names.** A candidate names its
   operator, and that name must be an operator where the candidate
@@ -1789,8 +1789,8 @@ other opens what follows the `requires`: the body, in
   3. A candidate of an exported operator may stand in any module that
      imports it, in a file whose selective import binds it (GEN-4a),
      where GEN-4d lets that module declare it.
-  4. One that an application declares is a candidate in that application
-     alone (UNIT-14).
+  4. An application declares none (UNIT-14). One that a test declares is
+     for tests alone, and changes no constant of a module (TST-1).
 
   Accepted illustration and deliberate rejections, two complete modules:
 
@@ -1893,9 +1893,9 @@ other opens what follows the `requires`: the body, in
      project declares for it. Every other module counts with the whole
      project, its libraries included. Which modules a library or a project
      holds is build metadata, and no source states it.
-  3. An application (UNIT-14) counts with the whole project it belongs to.
-     A file given alone counts as it does in its project. Either is a
-     project of its own where it belongs to none.
+  3. An application's file declares no candidate (UNIT-14). A module's file
+     given alone counts as it does in its project, and is a project of its
+     own where it belongs to none.
   4. The language's own types are core's: the scalars, the collections,
      the tuples, the windows, `any`, `atomic`, `delta`, `result`, `error`
      and the like. So are the operators and the types of the prelude
@@ -1983,8 +1983,8 @@ other opens what follows the `requires`: the body, in
   ```
 
   The module counts with the whole project, which declares both `price` and
-  `Loan` in its libraries. An application of that project may declare the
-  same candidate.
+  `Loan` in its libraries. An application of that project may not declare
+  the same candidate (UNIT-14).
 
   Deliberate rejections, bounded fragment, in the module
   `examples.loan_prices` ([GEN-4d](#rules)), each where it is declared;
@@ -2081,6 +2081,9 @@ other opens what follows the `requires`: the body, in
   | A value function or a runtime body | The value candidates | |
   | A test's or an application's value code (TST-3, UNIT-14) | All of them | A temporal candidate it selects rejects |
   | [Composition](#terms) | All of them | A value candidate it selects for temporal arguments is lifted (FN-6) |
+
+  A candidate that a test declares is among them only for a call that a test
+  makes or reaches, and for none that works out a module's constant (TST-1).
 
   Accepted illustration and deliberate rejections, complete module:
 
@@ -11749,9 +11752,11 @@ other opens what follows the `requires`: the body, in
      leave out. A branch that CTRL-16 does not compose is not checked.
      The report is at the name of that function or dispatch, or of the
      adaptor in its `bind`.
-  6. So a library can leave the candidates for the structs that an
-     application declares to that application (GEN-4d), and still run the
-     tests that do not call the dispatch.
+  6. So a library can leave the candidates for the structs that a module
+     of another project declares to that project's modules (GEN-4d), and
+     still run the tests that do not call the dispatch. An application
+     declares no candidate (UNIT-14): a struct that needs one of its own
+     stands in a module.
   7. A struct that a named test declares is one of that test's programs
      alone. A candidate that a test declares counts in every test of its
      module (TST-1).
@@ -12183,7 +12188,7 @@ other opens what follows the `requires`: the body, in
   and one of that option, 10.0 and 3.0. `what.legs[key]` is a `Leg`, as the
   dictionary holds, and its `of` is a part, whichever key the `map` gives.
 
-  Accepted illustration, two complete modules, an application that adds an
+  Accepted illustration, two complete modules, one of which adds an
   option and a basket of its own to a library's instruments. Conformance
   planned:
 
@@ -12287,8 +12292,8 @@ other opens what follows the `requires`: the body, in
      `T in {f64, i64}` do for the `f64`.
   2. Without a block, a set that has none, as a `str` for the T of `quote`,
      rejects (`impl.missing`), and the report names it. So a library can leave
-     to an application a set that names a type of the application's own
-     (GEN-4d). Both are judged as in GEN-39d.
+     to a module of another project a set that names a type of that
+     project's own (GEN-4d). Both are judged as in GEN-39d.
   3. A block takes each set that has none. A candidate beside it that
      restricts nothing is the block's, and rejects where it is declared
      (`impl.default`), at its name.
@@ -12809,7 +12814,7 @@ other opens what follows the `requires`: the body, in
 
   | Code | Category | Where |
   | --- | --- | --- |
-  | `impl.closed` | `operator` | GEN-43, condition 1; the candidate's name. It goes before any other fault of the candidate against its operator (GEN-6) |
+  | `impl.closed` | `operator` | GEN-43, condition 1; the candidate's name. It goes before any other fault of the candidate against its operator (GEN-6), and after `application.implementation` (UNIT-16) |
   | `operator.unordered` | `operator` | GEN-44b, condition 1; the operator's symbol or name, where it is called or given. The report names, once each, every candidate of `compare_` that GEN-44a, condition 3, finds with no order for a candidate that GEN-44b, condition 1, counts, and the requirement that does not hold where it states one |
   | `parameter.configuration` | `function-kind` | GEN-45, conditions 4 and 5; the `ordered`, the second where there are two |
 - **GEN-47.** Proposed: the order test of two types (GEN-44a) can come back
@@ -12922,7 +12927,8 @@ other opens what follows the `requires`: the body, in
   1. The report names the operator, the library or project that declares it,
      and what would make it right: a type of one's own around the value, or
      a function or an operator with a name of its own.
-  2. Where `impl.closed` (GEN-46), `impl.member` (GEN-37, GEN-51) or
+  2. Where `application.implementation` (UNIT-16), `impl.closed` (GEN-46),
+     `impl.member` (GEN-37, GEN-51) or
      `impl.index` (GEN-38) applies too, that one is reported and `impl.foreign` is not:
      each rejects whichever project the types are of.
   3. `impl.foreign` goes before any other fault of the candidate against its

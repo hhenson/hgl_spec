@@ -332,7 +332,7 @@ mesh_decl = [ "export" ], "mesh", callable_name, [ generic_parameters ],
   | --- | --- | --- |
   | `mesh.result` | type | MESH-1, condition 2; the result type |
   | `mesh.circle` | Execution code | MESH-6, condition 3. The `error` has no context, and its message names the member's own mesh and no key, so it is the same in every cycle |
-  | `mesh.no_ask` | Warning | The function that a run statement takes calls a mesh that no mesh asks in line, and none of whose implementations asks one; the name of that function. A `dispatch` (GEN-39) or a `subscribe` does the same. It is advice and refuses no program, since an application may add an implementation that asks |
+  | `mesh.no_ask` | Warning | The function that a run statement takes calls a mesh that no mesh asks in line, and none of whose implementations asks one; the name of that function. A `dispatch` (GEN-39) or a `subscribe` does the same. It is advice and refuses no program, since a module that is added may hold an implementation that asks |
 
 Accepted illustration, complete module, the prices of things that are
 based on one another:
