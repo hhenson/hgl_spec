@@ -1270,24 +1270,33 @@ parameter (TYPE-26b).
      that has the field.
   5. For a candidate of an operator (GEN-5) a type with two such fields is no
      type: no argument fits it, and it meets no request. In this order:
-     - **The requested output, by its kind** (A4), before the inputs: a result
-       that is a struct without a name meets a request for such a struct
-       alone. A call that asks for an `i64` leaves the candidate out, whatever
-       the fields would be.
+     - **The requested output** (A4), before the inputs: a result that is or
+       holds a struct without a name meets a request in the forms of GEN-5c, as
+       any result does: a connection of `struct{x: i64}` meets a request for
+       `struct{x: i64}?`. Where such a struct stands in the result, the request
+       has one there too: a call that asks for an `i64` leaves the candidate
+       out, whatever the fields would be. The known fields (TYPE-26e,
+       condition 1) are matched here, each with the requested field of its
+       name, and bind generic parameters as any part of a result does. One
+       that the request has not, or has with a type it does not meet, leaves
+       the candidate out.
      - **The inputs** (A5): a parameter whose type has two such fields leaves
        the candidate out.
-     - **The requested output, by its fields**, once the inputs have decided
-       them: where the call asks for a struct without a name, a result with
-       other fields, or with two of one name, leaves the candidate out.
+     - **The rest of the requested output**, once the inputs have decided the
+       unknown fields: where the call asks for a struct without a name, a
+       result whose whole list of fields is another, in its order too, or has
+       two of one name, leaves the candidate out.
      - **After selection**: where the call asks for no type and the result of
        the candidate selected has two such fields, the call rejects with
        `field.duplicate`.
 
+     So a candidate `(v: T) -> struct{x: T}`, asked for a `struct{x: f64}`
+     and given `1`, has `f64` for T from the request, and takes the `1` as one.
      Another candidate may take a call that leaves this one out. Where none
      does, the call rejects with `operator.no_candidate`, and the report names
      the field and both places.
 
-     So for `struct{...R, x: i64}` and an R that has an `x`: as the type of a
+     For `struct{...R, x: i64}` and an R that has an `x`: as the type of a
      function's parameter the call rejects with `field.duplicate`, and as that
      of a candidate's the candidate is left out.
   6. A field of a parent is no second field: a body that gives a field of
@@ -1304,12 +1313,17 @@ parameter (TYPE-26b).
        generic parameter, outside a loop;
      - of a `...S` of a struct S, whatever its arguments, the fields that are
        known of S by this condition;
-     - those of a loop whose list, conditions and field names name no generic
-       parameter;
+     - of a loop whose list names no generic parameter, each field that a pass
+       gives under conditions, and with a name, that name none: each is judged
+       by the conditions around it alone, whatever the loop holds beside it;
      - those of the parents that a declared struct writes (TYPE-4).
 
-     Unknown are the fields of a `...R` of a type parameter, and what such a
-     one or such a loop gives inside an S. `best.score` of a `Scored<R>` is
+     Every other is unknown: one of a `...R` of a type parameter, one that a
+     generic list, condition or name decides, and either of these inside an S.
+     In a struct with `const K: str`, the loop
+     `for n in ["x"] { n: i64, if K == "y" { y: i64 } }` gives a known `x` and
+     an unknown `y`: a generic body reads `x`, and a second field `x` beside
+     the loop rejects where it is declared. `best.score` of a `Scored<R>` is
      read for every R. With `struct Tagged<T> { ...Pair<T>, tag: str }`, where
      `Pair<T>` writes `first: T`, `x.first` of a `Tagged<T>` is a T, and
      `struct{...Pair<T>, first: T}` rejects where it is written (TYPE-26d,

@@ -2248,8 +2248,9 @@ other opens what follows the `requires`: the body, in
   function type's result (FN-17).
 
   1. Candidates are matched against the requested output before their inputs,
-     but for the fields of a result that is a struct without a name: they are
-     matched once the inputs have decided them (TYPE-26d, condition 5).
+     but for what only the inputs decide of a struct without a name in the
+     result: its known fields are matched, and bind, before the inputs, and
+     the whole list of its fields after them (TYPE-26d, condition 5).
   2. **An ordinary value.** Where the candidate's call gives an ordinary
      value:
      - One that gives `result<T, error>` meets a requested T or `T?` as one
@@ -4500,7 +4501,8 @@ other opens what follows the `requires`: the body, in
   4. What names no generic parameter is judged as in a declaration that
      has none: a loop unrolled over what is known where the program is
      compiled and names none has its passes here, and a constant `if` in
-     a pass, or on a test of a type (EXPR-34), where its condition names
+     a pass, on a test of a type (EXPR-34) or on
+     `name in field_names(S)` (TYPE-29), where its condition names
      none, composes the branch it selects (CTRL-16). A loop whose number
      of passes is known only when the graph is built (EXPR-17) has no
      pass to judge, here or in an instance: its names are ordinary
@@ -5883,9 +5885,10 @@ other opens what follows the `requires`: the body, in
      required is given, and that each value fits its field.
   2. Where the body is declared, D1 judges the fields known there (TYPE-26e,
      condition 1), and a value given to one: two of them of one name reject
-     there, those of a `...Pair<T>` among them. A computed name that names a
-     generic parameter gives none of these. With `const K: str`, `struct{(K): i64, x: str}` in a body is
-     accepted where it is declared, and a call that gives `"x"` for `K`
+     there, those of a `...Tagged<T>` of the module `examples.proved_fields`
+     (TYPE-26e) among them. A computed name that names a generic parameter
+     gives none of these. With `const K: str`,
+     `struct{(K): i64, x: str}` in a body is accepted where it is declared, and a call that gives `"x"` for `K`
      rejects (`field.duplicate`). With `struct Pair { x: i64, y: i64 }`, so is
      `const fn pair<const K: str>() -> Pair => {(K): 1, x: 2}`: `pair<"y">()`
      makes a `Pair`, and `pair<"x">()` rejects (`argument.duplicate`).
