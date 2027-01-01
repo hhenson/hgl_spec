@@ -1095,6 +1095,35 @@ module reports that error and rejects. To generate code from it or to build
 it does not, and accepts the module. `fails` is checked in each and run in
 none. Were its assertion `assert one()` too, each would reject.
 
+Proposed illustration, complete module, an error that an owner causes in an
+example (TST-24). Conformance planned.
+
+```hgl
+module examples.owner_breaks_example
+
+/**
+Name the candidate that a call selects.
+
+Examples:
+    ~~~hgl
+    let n: i64 = 1
+    assert both(n, n) == "first"
+    ~~~
+*/
+operator both<A, B>(a: A, b: B) -> str
+
+impl const fn both<T>(a: T, b: any) -> str => "first"
+
+# expect-error(type, "type.mismatch")
+impl const fn both(a: any, b: i64) -> str => 2
+```
+
+With the second candidate left out, the example is sound. Checked alongside
+it, the second candidate has the error in its body, which the annotation
+matches, and makes the example's call ambiguous (`operator.ambiguous`,
+GEN-5). No annotation matches that error, and it is the case's, so to build
+the module rejects, as to check it does.
+
 Accepted illustration, declaration fragment of a module, a documented
 constant (TST-12):
 
