@@ -1302,38 +1302,54 @@ parameter (TYPE-26b).
      gives, takes away or names, though one may stand in their type:
      - one written with its name, or with a computed name that names no
        generic parameter, outside a loop;
-     - those of a `...S`, or of a loop, its list, conditions and names, that
-       name no generic parameter;
+     - of a `...S` of a struct S, whatever its arguments, the fields that are
+       known of S by this condition;
+     - those of a loop whose list, conditions and field names name no generic
+       parameter;
      - those of the parents that a declared struct writes (TYPE-4).
 
-     `best.score` of a `Scored<R>` is read for every R.
+     Unknown are the fields of a `...R` of a type parameter, and what such a
+     one or such a loop gives inside an S. `best.score` of a `Scored<R>` is
+     read for every R. With `struct Tagged<T> { ...Pair<T>, tag: str }`, where
+     `Pair<T>` writes `first: T`, `x.first` of a `Tagged<T>` is a T, and
+     `struct{...Pair<T>, first: T}` rejects where it is written (TYPE-26d,
+     condition 2).
   2. Any other is read by name only where the `requires` proves it of the
-     type parameter:
+     type parameter, by a term without which the whole cannot hold:
      - `R["price"] == f64` proves the field and its type.
      - `"price" in field_names(R)` proves the field, of the type `R["price"]`.
      - `R is Shape` proves the fields of `Shape` (GEN-3e).
 
-     What is proved of R holds of a struct whose body has `...R`.
+     What is proved of R holds of a struct whose body has `...R`, itself or
+     by way of a `...S`: under the first, `row.price` of a `Scored<R>` is an
+     `f64`. Such a read needs no other requirement (GEN-7b).
   3. In a `requires` a relation that reads `R["price"]` does not hold where R
      is no struct or has no such field, and rejects nothing of itself. As
      any equality, `R["price"] == T` may bind a T that nothing else decides
      (GEN-3c).
-  4. The other fields are reached by a loop over the names. With `x` of the
-     type R, a type parameter or a struct, or a connection of one,
-     `getattr_(x, name)` reads the field where `name` is the constant name of a
-     loop over `field_names(R)`, or a constant name, a generic value parameter
-     among them, in a branch that `name in field_names(R)` selects. So
-     `if K in field_names(Trade) { getattr_(trade, K) }` is accepted for a
-     `const K: str`, and reads nothing where a Trade has no K. The read is
-     known there, of the type `R[name]`, and needs no `requires` (GEN-7b):
-     each pass reads a field that R has. It proves nothing of what is done
-     with the value.
+  4. The other fields are reached by a loop over the names.
+     `getattr_(x, name)`, of a value x or a connection of one, is known to
+     read a field, and needs no `requires` (GEN-7b), in these places:
+     - In a loop over the fields of x, `for name in x` (CTRL-15), or of
+       another value of its type. The type of x may be any struct whose fields
+       a generic argument gives, a `Scored<R>` or a `Joined<L, R, on>`. The
+       read has the type of that pass's field.
+     - In a loop over `field_names(R)`, and in a branch that
+       `name in field_names(R)` selects, `name` being any constant name, a
+       generic value parameter among them. The type of x is R, a type
+       parameter or a struct, or one whose body has `...R` as in condition 2.
+       The read has the type `R[name]`.
+
+     So `if K in field_names(Trade) { getattr_(trade, K) }` is accepted for a
+     `const K: str`, and reads nothing where a Trade has no K. None of this
+     proves anything of what is done with the value read.
   5. What depends on the fields that a generic argument gives is judged in
      each instance (GEN-7t).
   6. A constructor that writes no generic arguments takes them as GEN-2e
      has it: from the type expected, and then from its fields. Of the fields
-     only those of condition 1 say anything, a parent's among them, and
-     `...R` and a loop say nothing of R. So
+     only those of condition 1 say anything, a parent's among them:
+     `Tagged(first: 1, second: 2, tag: "a")` is a `Tagged<i64>`. The unknown
+     ones say nothing of R. So
      `let s: Scored<Trade> = Scored(sym: "a", price: 2.0, score: 0.5)` is
      accepted, and with no type expected the same constructor rejects
      (`generic.unresolved`).
@@ -1350,7 +1366,20 @@ parameter (TYPE-26b).
 
   struct Name { sym: str }
 
+  struct Scored<R> { ...R, score: f64 }
+
+  struct Pair<T> {
+      first: T
+      second: T
+  }
+
+  struct Tagged<T> { ...Pair<T>, tag: str }
+
   const fn doubled<R>(row: R) -> f64 requires R["price"] == f64 => row.price * 2.0
+
+  const fn weighed<R>(row: Scored<R>) -> f64 requires R["price"] == f64 => row.price * row.score
+
+  const fn first_of<T>(x: Tagged<T>) -> T => x.first
 
   const fn unpriced() -> f64 {
       # expect-error(constraint, "requires.unmet")
@@ -1359,6 +1388,8 @@ parameter (TYPE-26b).
 
   test proved_fields {
       assert doubled(Trade(sym: "a", price: 2.0)) == 4.0
+      assert weighed(Scored<Trade>(sym: "a", price: 2.0, score: 0.5)) == 1.0
+      assert first_of(Tagged(first: 1, second: 2, tag: "a")) == 1
   }
   ```
 
