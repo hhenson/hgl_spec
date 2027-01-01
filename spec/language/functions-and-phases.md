@@ -9,7 +9,8 @@ what a declaration expects of a call, is agreed. FN-21, that a parameter
 a function type writes is a plain one, is proposed. FN-22 and FN-23, how
 the alternatives of a `requires` (GEN-34) resolve against a function
 type, are proposed. FN-24, whether two anonymous functions written
-separately are one function, is proposed.
+separately are one function, is proposed. FN-25, a place that holds a
+`T?` or a `result` given to a `var` parameter of T, is proposed.
 
 ## Terms
 
@@ -926,14 +927,8 @@ Local source/native declaration matching is defined in the native chapter.
   `value.missing_key`, where the dictionary is an ordinary value: GEN-21
   says what a place in a connection does. A place reached through a
   `T?`, `o.x` for a `var o: P?`, is a place as well, and the call fails
-  with `value.null` where the `T?` holds null (GEN-20g). A place that
-  itself holds a `T?` is one for a `var` parameter of T, `bump(o)` for a
-  `var o: i64?`: the parameter's first value is the T, read as ERR-12 has
-  it, the call fails with `value.null` where the place holds null, and what
-  the parameter holds when the function returns is written back. A place
-  that holds a T is none for a `var` parameter of `T?`, which could leave
-  a null there (`argument.place`), and one that holds a `result` is none
-  for a parameter of its T (`binding.immutable`, GEN-20g). The parameter is always given: it has no default,
+  with `value.null` where the `T?` holds null (GEN-20g). FN-25 proposes
+  what a place that itself holds a `T?` or a `result` is. The parameter is always given: it has no default,
   and is not left out where its type is written `T?` (UNIT-8). What is
   read-only rejects, a `let`,
   a parameter that is not `var`, a constant, or an iteration binding
@@ -1986,6 +1981,99 @@ Local source/native declaration matching is defined in the native chapter.
 - **FN-24.** Proposed: for the comparison of functions in FN-3, two
   anonymous functions written separately are two functions, though their
   text is the same.
+- **FN-25.** Proposed: a `var` parameter of T (FN-15) takes a place that
+  holds an ordinary `T?`, as `bump(o)` for a `var o: i64?`.
+
+  1. The parameter's first value is the T, read as ERR-12 has it. The
+     call fails with `value.null` where the place holds null, and what the
+     parameter holds when the function returns is written back.
+  2. A compound assignment gives its place so too, `o += 1` (EXPR-18).
+  3. So does an assignment into a part of a place whose type takes the
+     syntax from a candidate, `track[0] = 1.0` for a `var track: Track?`:
+     it selects among the candidates of `setitem_` or `setattr_` by GEN-5,
+     as a read does among its own (GEN-19g), and one whose `var` is a
+     `Track` is given the `Track`.
+  4. Selection is GEN-5's and unchanged: a `T?` taken as its T is a read
+     (GEN-5d), and the mark ranks no candidate (GEN-5b).
+  5. A place that holds a T is none for a `var` parameter of `T?`, which
+     could leave a null there (`argument.place`).
+  6. A place that holds a `result` is none for a `var` parameter of its T
+     or of the `T?` (`binding.immutable`), by a call, a compound
+     assignment or condition 3's. A parameter of the `result` itself takes
+     the place whole.
+
+  Proposed illustration and deliberate rejections, complete module.
+  Conformance planned:
+
+  ```hgl
+  module examples.nullable_place
+
+  struct Track { points: list<f64> }
+
+  impl const fn setitem_(var container: Track, key: i64, value: f64) {
+      container.points[key] = value
+  }
+
+  const fn bump(var count: i64) {
+      count = count + 1
+  }
+
+  const fn clear(var count: i64?) {
+      count = null
+  }
+
+  const fn added(p: i64?) -> i64? {
+      var o: i64? = p
+      o += 1
+      bump(o)
+      return o
+  }
+
+  const fn bumped(p: i64?) -> i64? {
+      var o: i64? = p
+      bump(o)
+      return o
+  }
+
+  const fn opened(track: Track?) -> Track? {
+      var next: Track? = track
+      next[0] = 1.0
+      return next
+  }
+
+  const fn cleared() -> i64 {
+      var n: i64 = 1
+      # expect-error(type, "argument.place")
+      clear(n)
+      return n
+  }
+
+  const fn through_result(r: result<i64, error>) -> result<i64, error> {
+      var n = r
+      # expect-error(name, "binding.immutable")
+      bump(n)
+      return n
+  }
+
+  const fn opened_result(track: result<Track, error>) -> result<Track, error> {
+      var next = track
+      # expect-error(name, "binding.immutable")
+      next[0] = 1.0
+      return next
+  }
+
+  test nullable_place {
+      assert added(1) == 3
+      assert raises("value.null") { let lost = added(null) }
+      assert raises("value.null") { let lost = bumped(null) }
+      assert opened(Track(points: [5.0])).points[0] == 1.0
+      assert raises("value.null") { let lost = opened(null) }
+  }
+  ```
+
+  `o += 1` and `bump(o)` each read the `i64` that `o` holds and write one
+  back, and `o` is an `i64?` still. `clear` could leave a null in `n`, an
+  `i64`.
 
 Accepted illustration, complete module, configuration parameters (FN-18):
 
@@ -2407,58 +2495,6 @@ In `grow`, `-1` selects position 1 before the append.
 The index `5` is evaluated in its turn, and `short[5]` is looked up
 once the second argument has run: the call fails there, and `seen` is
 1. Conformance planned.
-
-Accepted illustration and deliberate rejections, complete module, a place
-that holds a `T?` (FN-15, EXPR-18):
-
-```hgl
-module examples.nullable_place
-
-const fn bump(var count: i64) {
-    count = count + 1
-}
-
-const fn clear(var count: i64?) {
-    count = null
-}
-
-const fn added(p: i64?) -> i64? {
-    var o: i64? = p
-    o += 1
-    bump(o)
-    return o
-}
-
-const fn bumped(p: i64?) -> i64? {
-    var o: i64? = p
-    bump(o)
-    return o
-}
-
-const fn cleared() -> i64 {
-    var n: i64 = 1
-    # expect-error(type, "argument.place")
-    clear(n)
-    return n
-}
-
-const fn through_result(r: result<i64, error>) -> result<i64, error> {
-    var n = r
-    # expect-error(name, "binding.immutable")
-    bump(n)
-    return n
-}
-
-test nullable_place {
-    assert added(1) == 3
-    assert raises("value.null") { let lost = added(null) }
-    assert raises("value.null") { let lost = bumped(null) }
-}
-```
-
-`o += 1` and `bump(o)` each read the `i64` that `o` holds and write one
-back, and `o` is an `i64?` still. `clear` could leave a null in `n`, an
-`i64`. Conformance planned.
 
 Accepted illustration, complete module (FN-3, FN-9, TIME-10).
 Every constant of `tagged` and `labelled` counts even though each node

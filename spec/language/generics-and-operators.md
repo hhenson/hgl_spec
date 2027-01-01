@@ -23,7 +23,7 @@ GEN-33, the code of the rejection of a constant index outside a
 fixed-size list, read or assigned, is proposed. GEN-37, the code of the
 rejection of a candidate of `getattr_` or `setattr_` declared outside
 core's mandatory module for a struct, an `error`, a native type, a
-delta that is a type of its own (TYPE-16b), a type with date or clock properties (TYPE-2) or `bytes` (TYPE-24), is
+type with date or clock properties (TYPE-2) or `bytes` (TYPE-24), is
 proposed.
 GEN-39, how a `dispatch` chooses while the program runs, GEN-41, that the
 nearer of two parents goes first at an operator too, and GEN-42, the codes
@@ -35,6 +35,8 @@ GEN-47, what a repeat of the order test gives, and GEN-48, that a less
 specific candidate says nothing of a type's order, are proposed.
 GEN-49, which types of a signature let a project declare a candidate, and
 GEN-50, the code of the rejection of one that it may not, are proposed.
+GEN-51, that a candidate of `getattr_` or `setattr_` for a delta rejects
+where it is declared, is proposed.
 [Meshes](meshes.md) has the other rules of a mesh.
 GEN-38, the code of the rejection of a candidate of `getitem_` or
 `setitem_` declared outside core's mandatory module for a list, a
@@ -61,7 +63,7 @@ first uses it.
 | Value code | A test's statements outside the call an `eval` or a `run` takes, and an application's statements, the arguments of its run statement's call among them but not that call itself, which is composition | TST-3, UNIT-14 |
 | Lifted | Of a value function or a value candidate called in composition with a temporal argument: it becomes a node, and its temporal arguments the node's inputs | FN-6 |
 | Admit | A candidate admits a call where it passes A1 to A6 | GEN-5 |
-| Outrank | At a rank step, R1 to R8, the candidate the step prefers outranks the other, which is discarded | GEN-5 |
+| Outrank | At a rank step, R1 to R8, the candidate the step prefers outranks the other, which is discarded, but in a circle at R6 (GEN-41) | GEN-5 |
 | Requested output | The result type a call asks for, where it asks for one: what the generic arguments it writes say of the result, `parsed<i64>("a")`, then what its place expects of it. For an operator given as a function, the function type's result | GEN-2, GEN-8, FN-17 |
 | Option | What a call gives by name beyond the operator's parameters: a generic value parameter, which can select among candidates, or a parameter a candidate declares of its own, in its braces or in its parentheses. The call writes it in braces after the callee or after a symbol, `opt{fast: true}(1)`, `a /{zero: .ieee} b`, or, but for one declared in braces, as a named argument, `ratio(a, b, zero: .error)`. A named operator requirement writes one in its braces alone | GEN-6, GEN-8, GEN-16, FN-18, EXPR-10, EXPR-14 |
 | Condition | A `requires` clause, or a term of one: an operator's, a candidate's, a function's or a struct's | GEN-3 |
@@ -1990,7 +1992,8 @@ other opens what follows the `requires`: the body, in
      A6 alone excludes.
   2. R1 to R8 rank those admitted. Each is applied to the candidates the
      steps before it left, and discards each one that another
-     [outranks](#terms) (GEN-5e).
+     [outranks](#terms) (GEN-5e), but at R6 where they do so in a circle
+     (GEN-41).
   3. Exactly one candidate is selected. Where the steps leave none the
      call rejects (`operator.no_candidate`), but where A2 gives it
      another code (GEN-5b), or the order test does, which goes first
@@ -9259,8 +9262,9 @@ other opens what follows the `requires`: the body, in
   8. A dot on the `T?` or the `result` of a type in condition 6, a
      native type or a delta that is a type of its own (TYPE-16b), and
      brackets or a call of `getitem_` on that of a type in condition 7,
-     read the T (GEN-19e). Any other dot or brackets on a `T?` or a
-     `result` select among the candidates (GEN-19g).
+     read the T (GEN-19e). `.value` and `.error` of a `result` are its
+     own (GEN-19c). Any other dot or brackets on a `T?` or a `result`
+     select among the candidates (GEN-19g).
   9. The tables say which candidate each read calls (GEN-19a), and
      which reads are none (GEN-19c).
   10. A slice, `x[a:b:c]` (EXPR-35), is a call of core's operator
@@ -9408,15 +9412,11 @@ other opens what follows the `requires`: the body, in
      outside core's mandatory module that writes a native type as its
      first parameter's type would never be selected, and rejects where
      it is declared; GEN-37 proposes the code.
-  6. So it is with a delta that is a type of its own (TYPE-16b): its
-     properties are all the members it has (TYPE-16c), and a candidate
-     of `getattr_` or of `setattr_` declared outside core's mandatory
-     module that writes one as its first parameter's type,
-     `delta<set<str>>` or a generic `delta<list<T>>`, rejects where it is
-     declared. One that writes `delta<T>`, T a type parameter alone, is
-     accepted where GEN-4d lets the module declare it, and is none for
-     such a delta. A `delta<X>` that is another type, as `delta<f64>` is
-     `f64` (TYPE-16a), is judged as that type.
+  6. A delta that is a type of its own (TYPE-16b) has its properties
+     alone (TYPE-16c). A name it does not declare rejects
+     (`member.unknown`), by the dot or by the written call (GEN-19b),
+     whatever candidates are declared. GEN-51 proposes that a candidate
+     declared for one rejects.
   7. The table says which reads are none.
 
   | Read | Binding |
@@ -9489,10 +9489,9 @@ other opens what follows the `requires`: the body, in
   core's mandatory module:
   `impl const fn getattr_(value: Handle, const name: str) -> i64 => 0`
   rejects where it is declared, whether or not any read follows
-  (condition 5; GEN-37 proposes the code). So does
-  `impl const fn getattr_(value: delta<set<str>>, const name: str) -> i64 => 0`
-  (condition 6): for a `change` of that type, `change.added` reads the
-  property and `change.size` rejects (`member.unknown`).
+  (condition 5; GEN-37 proposes the code). For a
+  `change` that is a `delta<set<str>>`, `change.added` reads the property
+  and `change.size` rejects (`member.unknown`, condition 6).
 
   GEN-19d. **Brackets of the language's own types.** Core's
   candidates read a list, a `str` and a `bytes` by an `i64` index, a
@@ -9597,8 +9596,8 @@ other opens what follows the `requires`: the body, in
      program's takes the operand whole, as condition 4 has it.
   6. A candidate of `getattr_` declared outside core's mandatory module
      that writes the `T?` or the `result<T, E>` of a type in GEN-19
-     condition 6, a native type or a delta that is a type of its own as
-     its first parameter's type rejects where declared, as one that writes the T does (GEN-37 proposes the
+     condition 6 or a native type as its first parameter's type rejects
+     where declared, as one that writes the T does (GEN-37 proposes the
      code). So does a candidate of `getitem_` that writes that of a
      type in GEN-19 condition 7 (GEN-38 proposes the code). This
      detail rejects neither for the other's types.
@@ -9728,13 +9727,22 @@ other opens what follows the `requires`: the body, in
   1. `track[0]` for a `Track?` or a `result<Track, error>` is the call
      `getitem_(track, 0)`, and GEN-5 selects its candidate, by brackets
      and by the written call alike. So it is with a dot that GEN-19e
-     does not have, `side.buy` for a `Side?`.
-  2. A candidate that takes the T [reads](#terms) the operand: a null
-     fails with `value.null` (ERR-12), and a failure is raised (ERR-15).
-  3. One that takes the operand [whole](#terms) is selected before it
-     (GEN-5f, GEN-5k): one written for the `result<Track, error>` or the
-     `Track?`, and one whose first parameter's type is a type parameter
-     alone.
+     does not have, `side.buy` for a `Side?`, with the `Side` of
+     [GEN-19](#rules) and its candidate. `.value` and `.error` of a
+     `result` select none: they are its own (GEN-19c, ERR-3).
+  2. The selected candidate's parameter gives the form the operand takes.
+     A `Track` [reads](#terms) it: a null fails with `value.null`
+     (ERR-12), and a failure is raised (ERR-15). A `Track?` takes of a
+     `result<Track, error>` the value, or null for a failure (ERR-15).
+     Its own type, or a type parameter alone, takes it
+     [whole](#terms).
+  3. Where several admit the read, the steps of GEN-5 rank them in their
+     order, over the whole call. Of two that differ in the container
+     alone, the one that takes it whole is selected (GEN-5f, GEN-5k), a
+     type parameter alone included. An earlier step may prefer the other:
+     of candidates for `(Track, i64)` and `(Track?, f64?)`, `track[0]`
+     selects the first, which takes `0` as an `i64` (GEN-5h), and a null
+     fails.
   4. A read that no candidate admits rejects as the read of the T does
      (GEN-19, condition 5).
   5. A connection fits as GEN-5d has it. One of a `Track?` or of a
@@ -9742,7 +9750,9 @@ other opens what follows the `requires`: the body, in
      candidate for `Track` admits no read of it, but where a null test
      has proved the binding a `Track` (ERR-12).
 
-  Accepted illustration, complete module. Conformance planned:
+  Accepted illustration and deliberate rejection, complete module. That
+  its candidates for `result<Tape, error>` and `Reel?` may be declared, a
+  project's type inside another, is proposed (GEN-49). Conformance planned:
 
   ```hgl
   module examples.reads_selected_through
@@ -9759,6 +9769,13 @@ other opens what follows the `requires`: the body, in
       return 0.0
   }
 
+  struct Reel { points: list<f64> }
+
+  impl const fn getitem_(container: Reel?, key: i64?) -> f64 {
+      if container == null { return -1.0 }
+      return container.points[key]
+  }
+
   const fn track_of(text: str) -> result<Track, error> {
       if text == "" { return err(error(message: "empty")) }
       return ok(Track(points: [4.0, 5.0]))
@@ -9769,6 +9786,11 @@ other opens what follows the `requires`: the body, in
       return ok(Tape(points: [6.0, 7.0]))
   }
 
+  const fn reel_of(text: str) -> result<Reel, error> {
+      if text == "" { return err(error(message: "empty")) }
+      return ok(Reel(points: [8.0, 9.0]))
+  }
+
   const fn head(maybe: Track?) -> f64 => maybe[0]
 
   const fn named(maybe: Track?) -> f64 => getitem_(maybe, 0)
@@ -9776,6 +9798,13 @@ other opens what follows the `requires`: the body, in
   const fn track_head(text: str) -> f64 => track_of(text)[0]
 
   const fn tape_head(text: str) -> f64 => tape_of(text)[0]
+
+  const fn reel_head(text: str) -> f64 => reel_of(text)[0]
+
+  fn live(maybe: Track?) -> f64 {
+      # expect-error(operator, "operator.no_candidate")
+      return maybe[0]
+  }
 
   test reads_selected_through {
       let track: Track? = Track(points: [1.0, 2.0])
@@ -9785,15 +9814,16 @@ other opens what follows the `requires`: the body, in
       assert track_head("a") == 4.0
       assert tape_head("a") == 6.0
       assert tape_head("") == 0.0
+      assert reel_head("a") == 8.0
+      assert reel_head("") == -1.0
   }
   ```
 
   `Track` has a candidate for itself alone, which reads the operand:
   `track_head("")` raises the failure. `Tape` has one for its `result`
-  too, which takes the operand whole, and gives 0.0 for a failure.
-  Deliberate rejection, bounded fragment, with these declarations:
-  `fn live(maybe: Track?) -> f64 => maybe[0]`
-  (`operator.no_candidate`, condition 5).
+  too, which takes the operand whole, and gives 0.0 for a failure. The
+  one for a `Reel?` is given null for a failure. In `live` the operand is
+  a connection (condition 5).
 - **GEN-20.** An assignment into a place, `x[k] = v` or `x.name = v`,
   is a call of `setitem_` or `setattr_`, as a read is a call of
   `getitem_` or `getattr_` (GEN-19). The place may hold an ordinary
@@ -9867,9 +9897,8 @@ other opens what follows the `requires`: the body, in
      none for them, whatever its key's type, and one that writes a type
      in GEN-19 condition 7 as its first parameter's type rejects where
      it is declared (GEN-38 proposes the code). So does a candidate of
-     `setattr_` that writes there a native type or a delta that is a
-     type of its own (GEN-19c), or the `T?` or the `result` of one of
-     these or of a type in GEN-19 condition 6, and one
+     `setattr_` that writes there a native type (GEN-19c), or the `T?`
+     or the `result` of a type in GEN-19 condition 6 or a native type, and one
      of `setitem_` that writes the `T?` or the `result` of a type in
      GEN-19 condition 7, as GEN-19e has it of the read identities.
      Core's own candidates of either identity do not reject.
@@ -10211,22 +10240,16 @@ other opens what follows the `requires`: the body, in
   5. A `result` is not assigned through. Its `.value` is never
      assigned (GEN-20b), so `r[0] = 9` and `r.x = 9`, for a `var r`
      that is a `result<T, E>`, reject as `r.value[0] = 9` does
-     (`binding.immutable`), but where condition 7 has a candidate take
-     the `result` whole. Each rejects the same way where it is
-     given to a `var` parameter, and so does `r` itself given to one of
-     type T (FN-15), `bump(r)` or `r += 1` for a `result<i64, error>`.
+     (`binding.immutable`). Each rejects the same way where it is
+     given to a `var` parameter.
   6. This detail is of a place that holds an ordinary value: a `var`,
      a `state` or a `cache`, or a place inside one (EXPR-3). GEN-21c
      gives a place in a connection: one in a connection of a `T?` is
      assigned too, and a null fails nothing there.
-  7. Where a program's candidate gives T the syntax, `track[0] = 1.0`
-     for a `var track: Track?`, the assignment selects among the
-     candidates of `setitem_` or `setattr_` as a read does among its own
-     (GEN-19g). One whose `var` is a `Track` is given the place as FN-15
-     gives one that holds a `T?`, and a null fails with `value.null`.
-     For a `var track` that is a `result<Track, error>`, the assignment
-     rejects where that candidate is the one selected (condition 5); one
-     written for the `result` is given the place whole.
+  7. Conditions 1 and 5 are of the types that condition 1 names. FN-25
+     proposes an assignment into a place that holds the `T?` or the
+     `result` of a type that takes the syntax from a program's candidate,
+     `track[0] = 1.0` for a `var track: Track?`.
 
   Accepted illustration, complete module:
 
@@ -10327,26 +10350,6 @@ other opens what follows the `requires`: the body, in
 
   The read `n[0]` reads the list of a success (GEN-19e). The
   assignment would change the result's value, which nothing assigns.
-
-  Accepted illustration and deliberate rejection of condition 7, a
-  fragment, with the `Track` of [GEN-20e](#rules) and its two
-  candidates. Conformance planned:
-
-  ```hgl
-  const fn opened(track: Track?) -> Track? {
-      var next: Track? = track
-      next[0] = 1.0      # setitem_(next, 0, 1.0), the candidate for a `Track`
-      return next
-  }
-
-  const fn opened_result(track: result<Track, error>) -> result<Track, error> {
-      var next = track
-      next[0] = 1.0      # rejects: binding.immutable
-      return next
-  }
-  ```
-
-  `opened(null)` fails with `value.null`.
 - **GEN-21.** A [connection](#terms) has no storage to change. In
   [composition](#terms), reading a part of one selects or computes
   another connection, and assigning into one rebinds its place. This
@@ -11258,8 +11261,8 @@ other opens what follows the `requires`: the body, in
   binds nothing.
 - **GEN-37.** Proposed: the rejection of a candidate of `getattr_` or of
   `setattr_`, declared outside core's mandatory module, that writes a
-  type in GEN-19 condition 6, a native type or a delta that is a type of
-  its own (TYPE-16b), or the `T?` or the `result` of one, as its first parameter's type (GEN-19, condition 6; GEN-19c;
+  type in GEN-19 condition 6 or a native type, or the `T?` or the
+  `result` of one, as its first parameter's type (GEN-19, condition 6; GEN-19c;
   GEN-19e; GEN-20, condition 4) has the code
   `impl.member`, in the category `operator`. Its primary location is
   that parameter's type. Core's own candidates for these types never
@@ -12113,6 +12116,50 @@ other opens what follows the `requires`: the body, in
   Both candidates take a `Square` as a parent of it, and `Flat` inherits
   from `Shape`.
 
+  Since unrelated parents are equal, three or more candidates can outrank
+  one another in a circle, each at another parameter. Outranking that is
+  part of a circle prefers nobody: R6 discards no candidate for it. Where
+  the steps leave more than one, the call is ambiguous
+  (`operator.ambiguous`, GEN-5), in whatever order the candidates are
+  declared.
+
+  Deliberate rejection, complete module. Conformance planned:
+
+  ```hgl
+  module examples.parent_circle
+
+  abstract struct XFar {}
+  abstract struct XNear : XFar {}
+  abstract struct XOther {}
+  struct X : XNear, XOther {}
+
+  abstract struct YFar {}
+  abstract struct YNear : YFar {}
+  abstract struct YOther {}
+  struct Y : YNear, YOther {}
+
+  abstract struct ZFar {}
+  abstract struct ZNear : ZFar {}
+  abstract struct ZOther {}
+  struct Z : ZNear, ZOther {}
+
+  operator placed<A, B, C>(a: A, b: B, c: C) -> str
+
+  impl const fn placed(a: XNear, b: YOther, c: ZFar) -> str => "first"
+  impl const fn placed(a: XFar, b: YNear, c: ZOther) -> str => "second"
+  impl const fn placed(a: XOther, b: YFar, c: ZNear) -> str => "third"
+
+  test circle {
+      # expect-error(operator, "operator.ambiguous")
+      assert placed(X(), Y(), Z()) == "first"
+  }
+  ```
+
+  Each candidate widens all three arguments, so R5 leaves them all. The
+  first outranks the second at `a`, the second the third at `b`, and the
+  third the first at `c`; at the other two parameters each pair is equal.
+  R6 discards none, and no later step parts them.
+
   A parent written out goes before one with a generic parameter in it
   (GEN-5n, condition 1), also where that one is the nearer. Bounded
   fragment, with the `Shape` of `examples.nearest_parent`
@@ -12641,6 +12688,24 @@ other opens what follows the `requires`: the body, in
   3. `impl.foreign` goes before any other fault of the candidate against its
      operator (GEN-6), its dispatch (GEN-39b) or its mesh (GEN-40), and is
      then the one reported.
+- **GEN-51.** Proposed: a candidate of `getattr_` or of `setattr_`,
+  declared outside core's mandatory module, that writes a delta that is a
+  type of its own (TYPE-16b), or the `T?` or the `result` of one, as its
+  first parameter's type rejects where it is declared, with the code
+  `impl.member` at that type.
+
+  1. So does a generic one, `delta<list<T>>`. One that writes `delta<T>`,
+     T a type parameter alone, does not reject by this rule, and is none
+     for such a delta (GEN-19c).
+  2. A `delta<X>` that is another type, as `delta<f64>` is `f64`
+     (TYPE-16a), is judged as that type.
+
+  Proposed illustration, a deliberate rejection, a fragment. Conformance
+  planned:
+
+  ```hgl
+  impl const fn getattr_(value: delta<set<str>>, const name: str) -> i64 => 0   # rejects where declared
+  ```
 
 A symbol is the call of a core identity, and a chain of `&&` or of `||`
 one call: EXPR-19 and EXPR-20 say which. GEN-19 to GEN-21 say which
