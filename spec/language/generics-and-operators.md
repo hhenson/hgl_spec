@@ -2052,8 +2052,9 @@ other opens what follows the `requires`: the body, in
      gives it another code (GEN-44b), or else A2 does (GEN-5b), or else
      ERR-5 does: where a candidate would be admitted if ERR-5 let the
      failure of each `result` operand be raised, the code is
-     `result.propagation_type`, at an operand that such a candidate would
-     read against ERR-5. That is the narrower condition (ERR-1).
+     `result.propagation_type`. That is the narrower condition (ERR-1).
+     R1 to R8 then rank those candidates, and the error is at each operand
+     that the one they select would read against ERR-5, and at no other.
      Where they leave more than one it is ambiguous
      (`operator.ambiguous`).
   4. Library membership and registration order grant no priority. No
@@ -2557,12 +2558,24 @@ other opens what follows the `requires`: the body, in
       # expect-error(operator, "operator.no_candidate")
       return ok(twice(r))
   }
+
+  operator sum3<A, B, C>(a: A, b: B, c: C) -> str
+
+  impl const fn sum3(a: i64, b: i64, c: result<i64, error>) -> str => "reads two"
+  impl const fn sum3(a: result<i64, error>, b: result<i64, error>, c: i64) -> str => "reads one"
+
+  const fn other_failures(r: result<i64, error>, s: result<i64, error>) -> result<str, str> {
+      # expect-error(type, "result.propagation_type")
+      return ok(sum3(r, r, s))
+  }
   ```
 
   In `other_failure` the candidate would take the `i64` of `r`, but for
   its failure, an `error` where the function's is a `str`: the error is at
   `r`. In `other_value` no candidate takes a `str`, whatever the failure:
-  the error is at `twice`.
+  the error is at `twice`. In `other_failures` both candidates of
+  `sum3` would take the call but for the failure. R1 would select the
+  second, which reads the third operand alone: the one error is at `s`.
 
   Accepted illustration and deliberate rejection, complete module, a
   connection of a nullable made a success:

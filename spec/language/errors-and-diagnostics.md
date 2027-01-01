@@ -111,8 +111,8 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   expected rejects (`result.propagation_type`): in a function that gives a
   `result<U,E>`, one of another E, and elsewhere one whose E is not
   `error`. So does an operand of an operator that is left with no candidate
-  for that reason, with this code and not `operator.no_candidate` (GEN-5,
-  condition 3). A null read (ERR-12) never rejects so: in a function that
+  for that reason, with this code and not `operator.no_candidate`: GEN-5,
+  condition 3, says which operand. A null read (ERR-12) never rejects so: in a function that
   gives a `result<U,E>` whose E is not `error`, no E holds it, and it is
   an execution failure there, as it is in a function whose result is not
   a `result<U,E>`. No success output is written; completed effects stand.
