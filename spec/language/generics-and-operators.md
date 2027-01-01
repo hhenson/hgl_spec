@@ -4062,11 +4062,13 @@ other opens what follows the `requires`: the body, in
      options are none beside a `final` candidate.
   3. An option the call omits takes its candidate's default, and a
      candidate whose option has none is admitted only when the call
-     gives it. A call omits a generic value parameter that it does not
-     give and that neither its place nor its arguments resolve (GEN-2b).
-     - The candidate's `requires` gives such an option no value: an
-       equality or an `any` there tests the default and binds no other.
-       A candidate whose `requires` does not hold of it is not admitted.
+     gives it or the candidate's `requires` binds it (GEN-3c). A call
+     omits a generic value parameter that it does not give and that
+     neither its place nor its arguments resolve (GEN-2b).
+     - The candidate's `requires` gives an omitted option that takes its
+       default no value: an equality or an `any` there tests the default
+       and binds no other. A candidate whose `requires` does not hold of
+       it is not admitted.
      - A default that names other generic parameters is of what those
        take (GEN-2d, condition 3), a binding that the `requires` gives
        one of them included. It is known data (GEN-3c, condition 1) once
@@ -4114,7 +4116,8 @@ other opens what follows the `requires`: the body, in
   `padded`, and selects the second (condition 3).
 
   Accepted illustration and deliberate rejections of condition 3, an
-  equality and an `any` on an option with a default, complete module; core's
+  equality and an `any` on an option with a default and an equality on one
+  without, complete module; core's
   [OPS-3](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md#contract)
   declares `CmpResult` and its members. Conformance planned:
 
@@ -4140,6 +4143,16 @@ other opens what follows the `requires`: the body, in
 
   impl const fn paired<const m: i64 = 0, const n: i64 = m>(value: i64) -> i64 requires n == 1 => value + m
 
+  operator op(x: i64) -> i64
+
+  impl const fn op<const a: i64, const b: i64 = 3>(x: i64) -> i64
+      requires a == b => a
+
+  operator unbound(x: i64) -> i64
+
+  impl const fn unbound<const a: i64, const b: i64 = 3>(x: i64) -> i64
+      requires b == 3 => a
+
   test option_omitted {
       let a = Mark(id: 1)
       let b = Mark(id: 2)
@@ -4156,6 +4169,16 @@ other opens what follows the `requires`: the body, in
       let two: list<i64, 2> = [1, 2]
       assert held{n: 2}(two) == "held"
       assert paired(1, m: 1) == 2
+      assert unbound(1, a: 4) == 4
+  }
+
+  test option_bound {
+      assert op(1) == 3
+  }
+
+  test option_unbound {
+      # expect-error(operator, "operator.no_candidate")
+      assert unbound(1) == 3
   }
 
   test any_binds_no_option {
@@ -4179,6 +4202,9 @@ other opens what follows the `requires`: the body, in
   alone. In `held(two)` the `any` would hold with `n` as 2, but it tests
   the default 3 and does not hold. In `paired` the default of `n` is what
   `m` takes: 1 where the call gives `m: 1`, and 0 where it gives neither.
+  In `op(1)` the option `b` takes its default 3, and the equality binds
+  `a`, which has none, as 3. In `unbound(1)` nothing binds `a`, so the
+  candidate is not admitted; `a: 4` admits it.
 
   GEN-6g. **Defaults.** A candidate may give any of its inputs a
   default. For a parameter its operator declares, it takes the
