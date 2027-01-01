@@ -764,7 +764,9 @@ other opens what follows the `requires`: the body, in
   2. Defaults are taken together and last of all: each parameter that
      what is written, the place, the arguments and what `requires`
      binds, by an equality or a positive `any` (GEN-3, GEN-10), leave
-     unresolved takes its default.
+     unresolved takes its default. No `requires` binds an
+     [option](#terms) of an operator's candidate that has a default: it
+     tests that default (GEN-6f, condition 3).
   3. A default that names another generic parameter, earlier or later,
      is of what that parameter takes. A default that names its own
      parameter gives no value, and neither do defaults that name one
@@ -1281,7 +1283,9 @@ other opens what follows the `requires`: the body, in
      an `any` one for each element and alternative that can hold, in
      its own order (GEN-10b). Known data is what is resolved for the
      call. A type that names a generic parameter of the declaration the
-     call stands in is known there (GEN-7a).
+     call stands in is known there (GEN-7a). An [option](#terms) that
+     takes its candidate's default is bound by neither (GEN-6f,
+     condition 3).
   2. Under negation/disjunction it only tests already-resolved data: a
      generic that nothing else resolves stays unresolved
      (`generic.unresolved`, GEN-2).
@@ -3894,7 +3898,12 @@ other opens what follows the `requires`: the body, in
      those of the payload's candidate (EXPR-18).
   3. An option the call omits takes its candidate's default, and a
      candidate whose option has none is admitted only when the call
-     gives it.
+     gives it. A call omits a generic value parameter that it does not
+     give and that neither its place nor its arguments resolve (GEN-2b).
+     The default is taken before the candidate's `requires` is tested.
+     An equality or an `any` there tests it and binds no other value, so
+     a candidate whose `requires` does not hold of its default is not
+     admitted.
   4. The same holds of a parameter the call leaves out: a candidate for
      which it has no default is not admitted, and the call selects among
      the others.
@@ -3931,6 +3940,48 @@ other opens what follows the `requires`: the body, in
   for a `str` that names it admits no candidate (condition 2). `width`
   has no default, so `padded(1)` does not admit the first candidate of
   `padded`, and selects the second (condition 3).
+
+  Accepted illustration of condition 3, an equality on an option with a
+  default, complete module; core's
+  [OPS-3](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md#contract)
+  declares `CmpResult` and its members. Conformance planned:
+
+  ```hgl
+  module examples.candidate_option_default
+
+  struct Mark { id: i64 }
+
+  impl const fn compare_<T, const flag: bool = false>(lhs: T, rhs: Mark) -> CmpResult
+      requires flag == true => CmpResult.equivalent
+
+  operator step(value: i64) -> i64
+
+  impl const fn step<const mode: i64 = 0>(value: i64) -> i64 requires mode == 0 => value + 1
+  impl const fn step<const mode: i64 = 0>(value: i64) -> i64 requires mode == 1 => value + 2
+
+  test option_omitted {
+      let a = Mark(id: 1)
+      let b = Mark(id: 2)
+      assert a != b
+      assert !(a == b)
+      assert step(1) == 2
+  }
+
+  test option_given {
+      let a = Mark(id: 1)
+      let b = Mark(id: 2)
+      assert compare_(a, b, flag: true) == CmpResult.equivalent
+      assert step(1, mode: 1) == 3
+  }
+  ```
+
+  `a == b` gives no `flag`, so the candidate takes `false`, its
+  `requires` does not hold, and it is not admitted. Core's comparison of
+  a struct by its fields
+  ([OPS-14](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md#contract))
+  answers, and the ids differ. `flag: true` admits the candidate.
+  `step(1)` takes `mode` as 0 in both candidates and admits the first
+  alone.
 
   GEN-6g. **Defaults.** A candidate may give any of its inputs a
   default. For a parameter its operator declares, it takes the
@@ -5853,12 +5904,15 @@ other opens what follows the `requires`: the body, in
   GEN-8d. **A generic value parameter the call does not give.** A
   default is the last thing tried: what the call writes or gives by
   name, its place, its arguments and what a `requires` binds come
-  first.
+  first. Only an [option](#terms) of an operator's candidate takes its
+  default before the `requires`.
 
   1. A generic value parameter the call does not give takes its default,
      when it has one, last of all and only where resolution under GEN-2
      and GEN-3 leaves it unresolved, whatever the callee is, a function
-     as an [operator](#terms).
+     as an [operator](#terms). An option that a candidate declares and
+     its operator does not takes it before the candidate's `requires` is
+     tested (GEN-6f, condition 3).
   2. An operator's, so resolved, takes part in the
      [output requested](#terms).
   3. For
