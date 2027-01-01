@@ -37,6 +37,8 @@ GEN-49, which types of a signature let a project declare a candidate, and
 GEN-50, the code of the rejection of one that it may not, are proposed.
 GEN-51, that a candidate of `getattr_` or `setattr_` for a delta rejects
 where it is declared, is proposed.
+GEN-58, what a call reports where the failure type of its operands rules
+out more than one candidate, or more than one choice of one, is proposed.
 [Meshes](meshes.md) has the other rules of a mesh.
 GEN-38, the code of the rejection of a candidate of `getitem_` or
 `setitem_` declared outside core's mandatory module for a list, a
@@ -2050,14 +2052,14 @@ other opens what follows the `requires`: the body, in
   3. Exactly one candidate is selected. Where the steps leave none the
      call rejects (`operator.no_candidate`), but where the order test
      gives it another code (GEN-44b), or else A2 does (GEN-5b), or else
-     ERR-5 does: where a candidate would be admitted if ERR-5 let the
-     failure of each `result` operand be raised, the code is
-     `result.propagation_type`. That is the narrower condition (ERR-1).
-     R1 to R8 then rank those candidates, and the call reports what a
-     direct call of the one they select would: the error is at each operand
-     that it reads against ERR-5, and at no other. Where they leave more
-     than one the call is ambiguous (`operator.ambiguous`), and that is the
-     one error.
+     ERR-5 does. That is where exactly one candidate would be admitted, by
+     one choice of the operands to take the T of (ERR-15), if ERR-5 let the
+     failure of each `result` operand be raised: the code is
+     `result.propagation_type`, the narrower condition (ERR-1), at each
+     operand read against ERR-5. Where more than one candidate or choice
+     would be, GEN-58 proposes the code and its place. Where the steps
+     leave more than one candidate the call is ambiguous
+     (`operator.ambiguous`).
   4. Library membership and registration order grant no priority. No
      other rule orders candidates: each cites a step here.
 
@@ -2559,25 +2561,12 @@ other opens what follows the `requires`: the body, in
       # expect-error(operator, "operator.no_candidate")
       return ok(twice(r))
   }
-
-  operator sum3<A, B, C>(a: A, b: B, c: C) -> str
-
-  impl const fn sum3(a: i64, b: i64, c: result<i64, error>) -> str => "reads two"
-  impl const fn sum3(a: result<i64, error>, b: result<i64, error>, c: i64) -> str => "reads one"
-
-  const fn other_failures(r: result<i64, error>) -> result<str, str> {
-      # expect-error(type, "result.propagation_type")
-      return ok(sum3(r, r, r))
-  }
   ```
 
   In `other_failure` the candidate would take the `i64` of `r`, but for
   its failure, an `error` where the function's is a `str`: the error is at
   `r`. In `other_value` no candidate takes a `str`, whatever the failure:
-  the error is at `twice`. In `other_failures` both candidates of
-  `sum3` would take the call but for the failure. R1 would select the
-  second, which reads the third operand alone: the one error is at the
-  third `r`.
+  the error is at `twice`.
 
   Accepted illustration and deliberate rejection, complete module, a
   connection of a nullable made a success:
@@ -13025,6 +13014,64 @@ other opens what follows the `requires`: the body, in
   ```hgl
   impl const fn getattr_(value: delta<set<str>>, const name: str) -> i64 => 0   # rejects where declared
   ```
+- **GEN-58.** Proposed: what a call of an [operator](#terms) reports where
+  it admits no candidate, and more than one would be admitted, or one by
+  more than one choice of the operands to take the T of (ERR-15), if ERR-5
+  let the failure of each `result` operand be raised. The order test and A2
+  go first, as in GEN-5, condition 3.
+
+  1. R1 to R8 rank those candidates, and ERR-15 chooses among the choices
+     of one, as if the failures could be raised. Where that leaves one
+     candidate and one choice, the call reports what a direct call of that
+     candidate would: `result.propagation_type` at each operand read
+     against ERR-5, and at no other.
+  2. Where it leaves more than one candidate, or more than one choice of
+     one candidate, the call is ambiguous: `operator.ambiguous` at the
+     operator, and no other error.
+
+  Proposed illustration, deliberate rejections, complete module.
+  Conformance planned:
+
+  ```hgl
+  module examples.selection_failure_types
+
+  operator sum3<A, B, C>(a: A, b: B, c: C) -> str
+
+  impl const fn sum3(a: i64, b: i64, c: result<i64, error>) -> str => "reads two"
+  impl const fn sum3(a: result<i64, error>, b: result<i64, error>, c: i64) -> str => "reads one"
+
+  const fn one_left(r: result<i64, error>) -> result<str, str> {
+      # expect-error(type, "result.propagation_type")
+      return ok(sum3(r, r, r))
+  }
+
+  operator either_one<X, Y>(left: X, right: Y) -> i64
+
+  impl const fn either_one(left: i64, right: result<i64, error>) -> i64 => left
+  impl const fn either_one(left: result<i64, error>, right: i64) -> i64 => right
+
+  const fn two_candidates(r: result<i64, error>) -> result<i64, str> {
+      # expect-error(operator, "operator.ambiguous")
+      return ok(either_one(r, r))
+  }
+
+  operator read_one<X, Y>(left: X, right: Y) -> i64
+
+  impl const fn read_one<T, U>(left: T, right: U) -> i64
+      requires (T in {result<i64, error>} && U in {i64})
+            || (T in {i64} && U in {result<i64, error>}) => 0
+
+  const fn two_choices(r: result<i64, error>) -> result<i64, str> {
+      # expect-error(operator, "operator.ambiguous")
+      return ok(read_one(r, r))
+  }
+  ```
+
+  In `one_left` R1 would select the second candidate of `sum3`, which takes
+  the T of the third operand alone: the one error is at the third `r`. In
+  `two_candidates` each candidate takes the T of one operand, and neither
+  outranks the other. In `two_choices` the one candidate could take the T of
+  either operand. Each of these two has its one error at the operator.
 
 A symbol is the call of a core identity, and a chain of `&&` or of `||`
 one call: EXPR-19 and EXPR-20 say which. GEN-19 to GEN-21 say which

@@ -2649,9 +2649,11 @@ inputs publishing these values at the start, `followed` gives true and
   ```
 
   Both are accepted. Where the provider gives London `+01:00` on that day,
-  the two times are equal, and each `put` fails as it is evaluated
-  (`store.reserved_key`): that of `kept` in its hook, and the application's
-  before its graph is built.
+  the two times are equal. The application's `put` then fails as it is
+  evaluated (`store.reserved_key`), before its graph is built: nothing runs,
+  and `started` does not call `kept`. In another run, whose graph calls
+  `kept`, the `put` of `kept` fails with that code in its `when`, at the
+  first tick of `x`.
 
 Accepted illustration, complete module:
 
