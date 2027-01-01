@@ -12,8 +12,9 @@ A. Each row has its table's columns: one code, a known category, at least one
    a condition. A line of a table is a row with or without its outer pipes.
 B. Each rule that a row cites has a head under the directory checked, and the
    rule's own text names the code. A fenced example does not name it.
-C. A status is `agreed`, `proposed`, or `agreed; ID proposed`. The ID is cited
-   in the row, and its rule begins "Proposed:".
+C. A status is `agreed`, `proposed`, or `agreed; ID proposed`, which may
+   have several IDs. Each is cited in the row, and its rule begins
+   "Proposed:".
 D. A code has one row in a table.
 E. A list item in a rule that begins with a code states that code's condition
    or location: a row for the code cites the rule.
@@ -50,7 +51,7 @@ CODE = r"[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*"
 HEAD = re.compile(rf"- \*\*({ID})\.\*\* ?(.*)")
 ITEM = re.compile(rf"\s+[-*] `({CODE})`:")
 FENCE = re.compile(r"(\s*)(`{3,}(?=[^`]*$)|~{3,})(.*)")
-STATUS = re.compile(rf"agreed|proposed|agreed; ({ID}) proposed")
+STATUS = re.compile(rf"agreed|proposed|agreed; ({ID}(?:, {ID})*) proposed")
 CORE_LINK = re.compile(
     rf"\[({ID})\]\(https://github\.com/hhenson/hgl_core/blob/main/spec/([a-z-]+\.md)\)"
 )
@@ -79,7 +80,11 @@ def read_unfenced(text):
 
 
 def read_rules(documents):
-    """Return {ID: text} and [(name, line number, ID, code)] for code items."""
+    """Return {ID: text} and [(name, line number, ID, code)] for code items.
+
+    A rule is a list item: it ends at the first line outside a fence that is
+    neither blank nor indented.
+    """
     rules, items = {}, []
     for name, text in documents:
         current = None
@@ -88,7 +93,7 @@ def read_rules(documents):
             if head:
                 current = head[1]
                 rules[current] = head[2] + "\n"
-            elif line.startswith("#"):
+            elif line.strip() and not line[0].isspace():
                 current = None
             elif current:
                 rules[current] += line + "\n"
@@ -243,10 +248,11 @@ def check(chapter, documents, core=None):
         status = STATUS.fullmatch(cells[-1])
         if not status:
             problem(f"{code}: no status: {cells[-1]}")
-        elif status[1] and status[1] not in ids:
-            problem(f"{code}: {status[1]} is proposed and not cited")
-        elif status[1] and not rules.get(status[1], "").startswith("Proposed:"):
-            problem(f"{code}: {status[1]} is no proposal")
+        for rule in status[1].split(", ") if status and status[1] else ():
+            if rule not in ids:
+                problem(f"{code}: {rule} is proposed and not cited")
+            elif not rules.get(rule, "").startswith("Proposed:"):
+                problem(f"{code}: {rule} is no proposal")
 
     for name, number, rule, code in items:
         if rule not in cited.get(code, ()):

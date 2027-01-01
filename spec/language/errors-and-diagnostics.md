@@ -757,7 +757,7 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   5. Where the conditions of two codes hold of one fault, ERR-1 says which is
      given.
   6. A status "agreed; GEN-30 proposed" is of an agreed code to which the
-     proposal named adds cases.
+     proposal named adds cases. It may name several.
 - **ERR-22.** Where a primary location is the later of two, or the first of a
   set, order a module's files with its
   unnamed file first and its parts by part name, and each file by source
@@ -920,7 +920,7 @@ stands in the rules its row cites.
 | `pack.function_type` | type | FN-17 | agreed |
 | `pack.name` | type | GEN-17, FN-19 | agreed |
 | `pack.duplicate` | type | FN-8 | agreed |
-| `pack.cardinality` | type | GEN-10, GEN-29 | agreed; GEN-29 proposed |
+| `pack.cardinality` | type | GEN-10, FN-8, GEN-29 | agreed; GEN-29 proposed |
 | `field_types.form` | type | GEN-10 | agreed |
 | `switch.label_constant` | type | CTRL-18, UNIT-13 | proposed |
 | `type.not_a_type` | type | UNIT-10, GEN-3 | agreed |
@@ -991,7 +991,7 @@ stands in the rules its row cites.
 | `member.unknown` | name | EXPR-7, TYPE-24, TYPE-16, TYPE-25, GEN-19, GEN-20, NATIVE-6 | agreed |
 | `operator.no_candidate` | operator | GEN-5, GEN-7, GEN-8 | agreed |
 | `operator.unordered` | operator | GEN-46, GEN-44 | proposed |
-| `operator.ambiguous` | operator | GEN-5, GEN-39, GEN-40, GEN-41, GEN-58, ERR-15 | agreed; GEN-58 proposed |
+| `operator.ambiguous` | operator | GEN-5, GEN-39, GEN-40, GEN-41, GEN-57, GEN-58, ERR-15 | agreed; GEN-57, GEN-58 proposed |
 | `default.order` | type | UNIT-8 | agreed |
 | `list.index` | type | GEN-33, EXPR-7 | proposed |
 | `tuple.index` | type | EXPR-7, EXPR-35, LEX-12, GEN-19 | agreed |
@@ -2045,7 +2045,8 @@ executable conformance is planned.
   `value.null`, an execution failure raised as a result's failure is
   (ERR-5). An assignment through a place that holds one tries it the
   same way (GEN-20g). A connection of `T?` is not read so: it rejects at each place
-  of ERR-15 that expects a connection of T (core's `not_null` gives one),
+  of ERR-15 that expects a connection of T (`type.mismatch`; core's
+  `not_null` gives one),
   though no null would ever be
   published. A structural child selected through a nullable is a
   connection of its own, and no such place (ERR-15, TIME-9). Nor is

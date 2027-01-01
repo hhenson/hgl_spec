@@ -65,6 +65,15 @@ class CatalogTest(unittest.TestCase):
             "fails.\n\n  ```hgl\n  # `value.null`\n  ```")
         self.one("AA-3 does not name the code", rules=rules)
 
+    def test_text_after_a_rule_names_no_code_for_it(self):
+        bare = RULES.replace("fails with `value.null`.", "fails.")
+        for more in ("Its code is `value.null`.\n",
+                     "| Case | Code |\n| --- | --- |\n| A null | `value.null` |\n",
+                     "Deliberate rejection:\n\n  `value.null`\n"):
+            with self.subTest(more):
+                self.one("AA-3 does not name the code", rules=f"{bare}\n{more}")
+        self.assertEqual(self.problems(rules=f"{bare}\n  Its code is `value.null`.\n"), [])
+
     def test_a_fence_ends_at_its_own_marker(self):
         for start, inner, end, own in (
                 ("````md", "```", "````", False), ("~~~", "```", "~~~", False),
@@ -180,6 +189,11 @@ class CatalogTest(unittest.TestCase):
         self.assertEqual(self.problems(source=row.format("AA-1, AA-2", "AA-2")), [])
         self.one("AA-2 is proposed and not cited", source=row.format("AA-1", "AA-2"))
         self.one("AA-1 is no proposal", source=row.format("AA-1", "AA-1"))
+        rules = RULES + "- **AA-4.** Proposed: a third case of `name.unknown`.\n"
+        self.assertEqual(self.problems(
+            rules=rules, source=row.format("AA-1, AA-2, AA-4", "AA-2, AA-4")), [])
+        self.one("AA-4 is proposed and not cited",
+                 rules=rules, source=row.format("AA-1, AA-2", "AA-2, AA-4"))
 
     def test_a_code_has_one_row_in_a_table(self):
         self.one("has a row already", execution=f"{EXECUTION}\n{EXECUTION}")

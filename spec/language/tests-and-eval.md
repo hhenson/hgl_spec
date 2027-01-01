@@ -398,7 +398,8 @@ test different_starts {
 - **TST-17.** An integration test, `integration_test name { ... }`, is a
   named test that may run in real time: beside `eval` it writes
   `run call` (RUN-3), of a target that an `eval` takes (TST-5), whose
-  value is the run's output as an eval's is. It is for what a simulation
+  value is the run's output as an eval's is. A target that no `eval` takes
+  rejects here too (`eval.target`). It is for what a simulation
   cannot reach: the host clock, native adaptors, and outside events. Every
   other adaptor runs under `eval`,
   a channel served by an HGL adaptor included (SVC-28). `run` in a test
