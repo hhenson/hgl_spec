@@ -419,7 +419,7 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   not, where `key` is a generic value parameter or a constant that is a
   key, `<const key: str = "key">`, and so does an `if` in any body whose
   condition is a constant expression that holds a test of a type,
-  `if T is Round` (EXPR-34). In a generic body, such a loop has
+  `if T is Round` (EXPR-34) or `if T has Priced` (GEN-59). In a generic body, such a loop has
   its passes in each instance where what it is unrolled over names a
   generic parameter of the declaration, and such an `if`, one in a pass,
   one on `key in arg_keys(Ps)` or one on a test of a type, has its
