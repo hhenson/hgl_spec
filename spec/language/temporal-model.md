@@ -745,6 +745,8 @@ chapter.
   6. A delta that removes a valid field of a struct or a valid position of a
      tuple (TYPE-16i) and leaves a child valid ticks. One that leaves no child
      valid invalidates the struct or the tuple and is no tick, as of a list.
+  7. Where an HGL adaptor assigns the value to a channel, such a loss still
+     crosses it, as an arrival ([SVC-16e](services-and-adaptors.md#channels)).
 
   | The list before | The delta | After it |
   | --- | --- | --- |
