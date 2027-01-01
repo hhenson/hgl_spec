@@ -5,7 +5,9 @@ type as a value (TYPE-18) and the parts of a key (TYPE-25) included.
 TYPE-19, that no connection carries a `Type`, is proposed. TYPE-20 to
 TYPE-23, the ordinary storage extensions, are proposed. Tables, FRAME-1 to
 FRAME-10, are agreed, but for FRAME-3, the types of a row's fields, which is
-proposed. So is FRAME-11, the name of the tables' module.
+proposed. So are FRAME-11, the name of the tables' module, FRAME-12, which
+tables of a program count for a target that has none, and FRAME-13 and
+FRAME-14, the codes of two rejections.
 
 ## Terms
 
@@ -1110,7 +1112,8 @@ the `...` of a `value_tuple_member` stand for.
   `str` is written so wherever it stands in a value argument: inside a
   list or a tuple (`Keyed<["bid", "ask"]>`, `Paired<("bid", 1)>`), and
   as the value of a `str?`. The type of a native type with arguments
-  (NATIVE-8) is written as a generic struct's is: `frame<Trade>`.
+  (NATIVE-8) is written as a generic struct's is: `frame<Trade>`,
+  for the `Trade` of [`examples.frames`](#agreed-tables).
   The type of an `any` is `any`, whatever it holds. TYPE-19 proposes
   that no connection carries a `Type`.
 
@@ -2939,9 +2942,12 @@ holds `type(1)` once. Conformance is planned.
   2. A table is always typed. `frame` without a row type rejects
      (`generic.argument_count`), and no type of a table is found out as the
      program runs.
-  3. Two frames are of one type where their row types are one type. A
-     `frame<Bid>` is no `frame<Ask>`, whatever fields the two structs have
-     (TYPE-3).
+  3. Two frames are of one type where their row types are one type (TYPE-3).
+     A `frame<Bid>` is no `frame<Ask>`, for the structs of
+     [`examples.frame_rejections`](#agreed-tables), though both have the same
+     fields.
+  4. Tables have a module of their own in core and are not in the prelude
+     (UNIT-11). `frame` without a `use` is `name.unknown`.
 
   Accepted illustration, complete module. The name `core.table` is proposed
   (FRAME-11):
@@ -2965,6 +2971,7 @@ holds `type(1)` once. Conformance is planned.
       price: f64
       limit: f64?
       venue: Venue
+      routed_from: atomic<Venue?>
   }
 
   struct Book {
@@ -2985,21 +2992,23 @@ holds `type(1)` once. Conformance is planned.
   }
   ```
 
-  `frame<Trade>` has six columns. It is the type of a field, a parameter, a
+  `frame<Trade>` has seven columns, of which `limit` and `routed_from` may be
+  null (FRAME-7). It is the type of a field, a parameter, a
   result and a connection. In `earlier`, R is `Trade`. Conformance planned.
 - **FRAME-2.** The `Row` of a `frame<Row>` is a concrete struct (TYPE-3), a
   generic one with its arguments in place, each of whose fields has a type
   that a row may hold (FRAME-3).
 
-  1. Any other type rejects where the frame's type is written
-     (`frame.row_type`): a type that is no struct, a `Trade?`, and an
-     abstract struct. The columns of an abstract struct would be those of
+  1. Any other type rejects where the frame's type is written: a type that is
+     no struct, a struct with a `?`, and an abstract struct. The columns of an abstract struct would be those of
      the struct that each value is, known only as the program runs (FRAME-1).
   2. So does a struct with a field that a row may not hold. The report
-     names the field by its path from the row, `Order.fill.venues`, its type,
-     and the reason.
-  3. What a native type asks of its argument goes first (NATIVE-8,
-     NATIVE-9).
+     names the field by its path from the row, its type and the reason:
+     `Order.fill.venues`, of
+     [`examples.frame_rejections`](#agreed-tables).
+  3. This is asked in place of what a native type asks of an argument
+     (NATIVE-9). So a struct that is no ordinary value type, for a window in
+     a field (TYPE-12), has this report too, with the field.
   4. In a generic declaration a type parameter may stand as the row with no
      `requires`. Its argument is asked this where it is known: in a
      signature at the call (GEN-1a), and in a body in the instance
@@ -3013,14 +3022,14 @@ holds `type(1)` once. Conformance is planned.
   | `date`, `time`, `datetime`, `duration`, `civil_datetime`, `timezone`, `zoned_datetime`, `zoned_time` | |
   | An enum | |
   | A concrete struct | Each of its fields has a type of this table, at any depth, and it does not hold itself (TYPE-6) |
-  | `atomic<V>` | V is a type of this table. Read as a value, the field is a V (TYPE-9) |
+  | `atomic<V>` | V is a type of this table, with a `?` or without. Read as a value, the field is a V (TYPE-9) |
 
   A column holds one value of one known type for each row. Every other type
   rejects:
 
   | Type of the field | Why it is refused | Instead |
   | --- | --- | --- |
-  | A list, a set, a dictionary, a `frame` | It holds a number of values of its own in each row: a table within a table | A second frame, with a row for each value and a column that says which row it belongs to |
+  | A list, a set, a dictionary, a window, a `frame` | It holds a number of values of its own in each row: a table within a table | A second frame, with a row for each value and a column that says which row it belongs to |
   | A tuple | Its positions have no names, and a column has one | A struct |
   | `any`, an abstract struct | What type it holds is known only as the program runs (FRAME-1) | A field of `T?` for each type |
   | `result<T, E>`, `error`, a `delta<T>` that is a type of its own (TYPE-16b) | A failure or a change is no value of a column, and no kind of missing value (FRAME-7) | A `T?`, and the reason in a field of its own |
@@ -3062,42 +3071,61 @@ holds `type(1)` once. Conformance is planned.
      frame in a field can go by its other fields: `Report with key {.name}`
      (TYPE-25), for the `Report` of
      [`examples.frame_rejections`](#agreed-tables).
-- **FRAME-7.** A field of type `T?` may be null in a row. That is the one kind
-  of missing value a frame has: a field of any other type has a value in
-  every row, and no field of a row is silent or not valid.
+- **FRAME-7.** An optional field (TYPE-4) may be null in a row: one of type
+  `T?`, or of `atomic<T?>`, whose value is a `T?` (TYPE-9). That is the one
+  kind of missing value a frame has. Every other field has a value in every
+  row, and no field of a row is silent or not valid.
 - **FRAME-8.** A function over any table takes a `frame<R>` with R a type
-  parameter. What it needs of the rows it states of R, in its `requires`, and
-  not of the frame. A frame type has no parent, and no frame is taken where one
-  of another row type is expected (FRAME-1).
+  parameter. It says what it needs of R, and not of the frame.
+
+  1. It asks for the fields it reads, each by its name and type, with
+     `requires R has S`: each field of the struct S is a field of R. R may
+     have more fields, and need not name S or inherit from it. `R is S`
+     (GEN-3e) asks for a struct by its name, and is not the form for this.
+  2. A row made from the rows of other tables has a struct without a name,
+     `struct{...L, ...R}`, or a declared struct whose body takes fields from
+     others, by `...S` and by a loop over names. Each is a concrete struct for
+     FRAME-2, and is judged by the fields it then has.
+  3. This rule defines neither form. The grammar and the rules of `has`
+     belong to the [generic chapter](generics-and-operators.md), and those of
+     such structs to the [struct rules](#agreed-value-rules). No production
+     of this rule admits either.
+  4. A frame type has no parent, and no frame is taken where one of another
+     row type is expected (FRAME-1).
 - **FRAME-9.** An expression whose type is a frame has that frame as its value
   once it is evaluated. There is no lazy table, and no plan that is built by
   calls and run by a later one. A compiler may merge steps when it builds the
   program. That changes no result and no failure (RUN-5).
 - **FRAME-10.** The `hgl-rust` target has tables, and the HGraph target has
-  none.
+  none. A program with a table is refused when it is built for the HGraph
+  target.
 
-  1. A program with a table is refused when it is built for the HGraph target
-     (`frame.target`): one in which, outside core's modules, a declaration
-     writes a type `frame<Row>` or an expression has one. An import of
-     `frame` alone is no table.
-  2. The report names the table's type with its arguments, and its place:
-     the type where it is written, and else the expression. It says that
-     this target has no tables, and that `hgl-rust` has.
-  3. The source is not at fault. The same program is accepted for the
+  1. The report names the table's type with its arguments, and its place:
+     the type where it is written, and else the expression that has it. It
+     says that this target has no tables, and that `hgl-rust` has.
+  2. The source is not at fault. The same program is accepted for the
      `hgl-rust` target. Nothing else is put in the table's place, and no part
      of the program runs (NATIVE-7).
 
-  For [`examples.frames`](#agreed-tables) the first place is the field
-  `trades` of `Book`, and the type there is `frame<Trade>`. A library that
-  serves both targets keeps its tables in modules that a program for HGraph
-  does not use.
+  For a program that uses `trades_of` of
+  [`examples.frames`](#agreed-tables), the report names `frame<Trade>`.
 - **FRAME-11.** Proposed: core's module for tables is `core.table`, and it
-  exports `frame`. That tables have a module of their own and are not in the
-  prelude (UNIT-11) is agreed: `frame` without a `use` is `name.unknown`.
+  exports `frame`.
+- **FRAME-12.** Proposed: for FRAME-10 a program has a table where, outside
+  core's modules, a declaration writes a type `frame<Row>` or an expression
+  has one, whether or not the run reaches it. An import of `frame` alone is no
+  table. So a program that holds [`examples.frames`](#agreed-tables) and calls
+  nothing of it is refused, at the field `trades` of `Book`.
+- **FRAME-13.** Proposed: a rejection by FRAME-2 has the code
+  `frame.row_type`, in category `type`, at the row type, or at the call that
+  gives it (GEN-1a, GEN-7s).
+- **FRAME-14.** Proposed: the refusal of FRAME-10 has the code `frame.target`,
+  in category `build`, at the place that the report names.
 
-Deliberate rejections, complete module (FRAME-1, FRAME-2, FRAME-6). Those of
-`Order`, `Tagged` and `Node` rest on FRAME-3, and the code `frame.row_type` is
-proposed:
+Proposed illustration, deliberate rejections, complete module. The name
+`core.table` is FRAME-11's, and each expectation of `frame.row_type` is
+FRAME-13's. The rejections are those of FRAME-1, FRAME-2 and FRAME-6, and for
+`Order`, `Tagged`, `Recent` and `Node` of FRAME-3, which is proposed:
 
 ```hgl
 module examples.frame_rejections
@@ -3120,6 +3148,8 @@ struct Order {
 }
 
 struct Tagged { tag: any }
+
+struct Recent { prices: rolling_window<i64, 2> }
 
 struct Node {
     id: i64
@@ -3160,6 +3190,9 @@ const fn tagged(rows: frame<Tagged>) -> i64 => 0
 # expect-error(type, "frame.row_type")
 const fn nodes(rows: frame<Node>) -> i64 => 0
 
+# expect-error(type, "frame.row_type")
+const fn recents(rows: frame<Recent>) -> i64 => 0
+
 # expect-error(type, "generic.argument_count")
 const fn untyped(rows: frame) -> i64 => 0
 
@@ -3188,9 +3221,9 @@ test body_rejects {
 }
 ```
 
-`orders` names `Order.fill.venues`, a `list<str>`, and `nodes` names
-`Node.next`. `frame<Share>` is accepted: it has the column `id`, from
-`Instrument`. `noted(1)` rejects by its signature, and `hinted(1)` in its
+The report of `orders` names `Order.fill.venues`, a `list<str>`, that of
+`nodes` `Node.next`, and that of `recents` `Recent.prices`.
+`frame<Share>` is accepted: it has the column `id`, from `Instrument`. `noted(1)` rejects by its signature, and `hinted(1)` in its
 instance. Conformance planned.
 
 ## Proposed connection restriction

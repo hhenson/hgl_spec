@@ -115,9 +115,10 @@ is in [services and adaptors](services-and-adaptors.md).
   `native type Series<T> requires T in {i64, f64}`. `Series<i64>` is then a
   type.
 
-  1. Each parameter is a type. The grammar admits no value parameter and no
-     pack. A parameter needs no use in the declaration, as its kind is known
-     without one (GEN-13a).
+  1. Each parameter is a type, by its declaration: GEN-13a infers no kind for
+     it, and it needs no use. One used as a value, as the N of
+     `items: list<i64, N>`, rejects at that use (`generic.kind_conflict`).
+     The grammar admits no value parameter and no pack.
   2. The type of a property and the `requires` may name the parameters. The
      property has that type with the arguments in place.
   3. A use in a type position gives an argument for each parameter, and
@@ -137,7 +138,8 @@ is in [services and adaptors](services-and-adaptors.md).
      type that the provider is asked for.
 - **NATIVE-9.** Proposed: each type given to a native type is an ordinary
   value type (TYPE-12), with `?` or without. Another rejects
-  (`type.not_ordinary`), before the `requires` is tested.
+  (`type.not_ordinary`), before the `requires` is tested. Of the row of a
+  `frame`, FRAME-2 is asked in place of this.
 
 Accepted illustration, shared interface:
 
@@ -227,6 +229,9 @@ const fn half(link: Link<str>) -> i64 => 0
 # expect-error(type, "type.mismatch")
 const fn retyped(values: Series<i64>) -> Series<f64> => values
 
+# expect-error(type, "generic.kind_conflict")
+native type Sized<N> { items: list<i64, N> }
+
 const fn unstated<T>(value: T) -> T {
     # expect-error(constraint, "requires.unmet")
     let none: Series<T>? = null
@@ -237,8 +242,9 @@ const fn unstated<T>(value: T) -> T {
 `size_of` and `last_price` take one type, `Series<f64>`. In `last_price` T
 is `f64`, and so `last` is an `f64?`. `unstated` says nothing of its T, which
 `Series` asks for (GEN-7c). Deliberate rejection, proposed (NATIVE-9), a type
-written in that module: `Link<atomic<list<i64>>, i64>` (`type.not_ordinary`).
-`native type Sized<const N: i64>` is no declaration
+written with the `Link` of [`examples.native_generic`](#rules):
+`Link<atomic<list<i64>>, i64>` (`type.not_ordinary`).
+`native type Fixed<const N: i64>` is no declaration
 (`syntax.expected_token`). Conformance is planned.
 
 ## Core boundary
