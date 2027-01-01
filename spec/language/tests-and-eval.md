@@ -988,12 +988,13 @@ test early_input {
   (TST-14). It holds the same tests in a run of tests and in all other
   processing that gives source meaning (TST-14). So a case that two of them
   check has the same outcome in both, where neither finds an error in the
-  surviving source. All of that processing checks those tests, and only a
-  run of tests runs any. An error that one has with every owner left out is
-  the surviving source's, with one exception: to generate code, to build or
-  to run an application, such an error in an example is not reported,
-  rejects nothing and is no case's (SDOC-6). An error that an owner causes
-  in a test, an example among them, is that case's (TST-13).
+  surviving source and no owner causes one in an example. All of that
+  processing checks those tests, and only a run of tests runs any. An error that one has with every owner left out is
+  the surviving source's, and one that an owner causes in a test, an
+  example among them, is that case's (TST-13). Both have one exception: to
+  generate code, to build or to run an application, an error in one of
+  these examples is not reported, rejects nothing and is no case's, whether
+  an owner causes it or not (SDOC-6).
 - **TST-25.** Proposed: outside a run of tests, a file that fails (TST-14)
   also rejects the processing of everything else compiled together, an
   application whose program does not have that file included.
@@ -1121,8 +1122,10 @@ impl const fn both(a: any, b: i64) -> str => 2
 With the second candidate left out, the example is sound. Checked alongside
 it, the second candidate has the error in its body, which the annotation
 matches, and makes the example's call ambiguous (`operator.ambiguous`,
-GEN-5). No annotation matches that error, and it is the case's, so to build
-the module rejects, as to check it does.
+GEN-5). No annotation matches that error, and it is the case's, so to check
+or document the module rejects. To generate code from it or to build it does
+not report the error, and accepts the module, as it does where the example's
+fence is `hgl no-run` (SDOC-9).
 
 Accepted illustration, declaration fragment of a module, a documented
 constant (TST-12):

@@ -68,7 +68,7 @@ first uses it.
 | Option | What a call gives by name beyond the operator's parameters: a generic value parameter, which can select among candidates, or a parameter a candidate declares of its own, in its braces or in its parentheses. The call writes it in braces after the callee or after a symbol, `opt{fast: true}(1)`, `a /{zero: .ieee} b`, or, but for one declared in braces, as a named argument, `ratio(a, b, zero: .error)`. A named operator requirement writes one in its braces alone | GEN-6, GEN-8, GEN-16, FN-18, EXPR-10, EXPR-14 |
 | Condition | A `requires` clause, or a term of one: an operator's, a candidate's, a function's or a struct's | GEN-3 |
 | Widened | Of an argument taken as a wider type than its own: a T as `T?`, a delta as the delta of the nullable, a tuple of its positions' deltas as the tuple's delta, a struct as one it inherits from, any value as `any` | TYPE-14, TYPE-16, TYPE-3, TYPE-8 |
-| Read | Of an ordinary `T?` given where a T is expected, or an ordinary `result<T, error>` given where a T or a `T?` is: its value is taken. A null fails the read; a failure is raised or, as a `T?`, is null. R1 counts with the reads a connection of `result<T, error>` or `result<T?, error>` given as a `T?`, though no payload is read where the graph is built | ERR-12, ERR-15 |
+| Read | Of an ordinary `T?` given where a T is expected, an ordinary `result<T, error>` given where a `T?` is, or an ordinary `result<T, E>` given where a T is and ERR-5 lets its failure be raised: in a value function that gives a `result<U, F>`, where E is F, and elsewhere where E is `error`. Its value is taken. A null fails the read; a failure is raised or, as a `T?`, is null. R1 counts with the reads a connection of `result<T, error>` or `result<T?, error>` given as a `T?`, though no payload is read where the graph is built | ERR-12, ERR-15, ERR-5 |
 | Whole | Of a `T?` or a `result<T, error>` operand: given as it is, and not read | ERR-12, ERR-15 |
 | Integer literal | `1`: an `i64`, or an `f64` where its place expects one. Taking it as an `f64` is no widening: that word is for the five widenings above | EXPR-5 |
 | Inline sequence literal | Brackets written where the value is used, `[8, 13]`: a list, whatever the place expects | EXPR-9 |
@@ -2465,7 +2465,7 @@ other opens what follows the `requires`: the body, in
   | --- | --- | --- |
   | As the type it is | An argument, to a parameter of its type. Condition 4 has the lists | TYPE-10, GEN-2b |
   | [Widened](#terms) | One of five: an argument, to a `T?`; a delta, to the delta of the nullable; a `tuple<delta<A>?, delta<B>?>`, to the `delta<tuple<A, B>>`; an argument, to a struct its type inherits from; an argument, to `any` | TYPE-14, TYPE-16, TYPE-3, TYPE-8 |
-  | [Read](#terms) | An ordinary `T?`, as its T; an ordinary `result<T, error>`, as its T or its `T?`; a read that is checked when it runs, in the form the parameter expects | ERR-12, ERR-15, ERR-14 |
+  | [Read](#terms) | An ordinary `T?`, as its T; an ordinary `result<T, error>`, as its `T?`; an ordinary `result<T, E>`, as its T, where E is the function's own in a value function that gives a `result<U, E>`, and `error` elsewhere; a read that is checked when it runs, in the form the parameter expects | ERR-12, ERR-15, ERR-5, ERR-14 |
   | Taken as a nullable | A connection of `result<T, error>` or of `result<T?, error>`, to a `T?`, T not nullable | ERR-15 |
   | Made a success | A connection of T, to a `result<T, error>`, or of `T?`, to a `result<T?, error>`, T not nullable | ERR-15 |
   | Wired into an `atomic` | In composition, an ordinary V, to an `atomic<V>`, as the constant it is | FN-3, TYPE-5 |
@@ -2479,7 +2479,9 @@ other opens what follows the `requires`: the body, in
   4. **A list of a fixed size**, an ordinary value or a connection, fits a
      declared sized list pattern, `list<T, N>`, and a declared unsized one,
      `list<T>`, alike. A parameter an argument decided takes that type alone
-     (GEN-2b).
+     (GEN-2b). For a `var` parameter of type `list<T>` it fits here too, and
+     the call rejects where that candidate is selected (FN-15a; GEN-5b,
+     condition 4).
   5. **What R5 compares.** The five of the second row are the widenings R5
      compares. To make a success, in either of its two conversions, is none of
      the five, and neither is to wire into an `atomic`.
@@ -8044,7 +8046,7 @@ other opens what follows the `requires`: the body, in
   | --- | --- | --- |
   | Its form, and what it is given: types | `requirement.operand`, where it is written | GEN-16a |
   | What it is tested against: the candidates that its declaration could call | | GEN-16b |
-  | Its types and its result: taken as written, [widened](#terms), never [read](#terms); an `atomic` argument of a value call, as the value it holds | | GEN-16c |
+  | Its types and its result: taken as written, [widened](#terms), never [read](#terms); an `atomic` in an argument of a value call, as the value it holds | | GEN-16c |
   | A test that comes back to a candidate it is testing | `operator.no_candidate`, for a call left with no candidate | GEN-16d |
   | The same with a negation on the way | Proposed code, GEN-24, where the answer needs the repeat | GEN-16e |
   | The same where a requirement on the way holds only with the candidate left out | Proposed code, GEN-24, where the answer needs that requirement | GEN-16f |
@@ -8216,8 +8218,8 @@ other opens what follows the `requires`: the body, in
   read a `T?` or a `result`, and its place can give a result
   its form. A requirement has no value to read and no place: neither an
   argument nor a candidate's result is read. Widening still applies, and
-  a requirement that asks for a value call takes an `atomic` argument as
-  the value it holds.
+  a requirement that asks for a value call takes an `atomic`, at any depth
+  of an argument, as the value it holds.
 
   1. The types are taken as supplied. A requirement gives no value to
      read: a candidate that takes a T answers no requirement of a `T?`
@@ -8242,13 +8244,15 @@ other opens what follows the `requires`: the body, in
      X, the type of the value that the call is given (TYPE-12), and
      conditions 1 and 2 are then of X: `compare_(T, T)` with
      `atomic<list<Tree>>` for T is answered by a
-     `compare_<V>(list<V>, list<V>)`, V being `Tree`. The type that the
-     requirement gives stays the `atomic`, and a result arrow is taken as
-     condition 3 has it.
+     `compare_<V>(list<V>, list<V>)`, V being `Tree`. The whole
+     argument type is converted as FN-12 converts the type of a lifted
+     argument: `span(dict<str, atomic<Folder>>)` is answered by a candidate
+     for a `dict<str, Folder>`. The type that the requirement gives stays as
+     it is written, and a result arrow is taken as condition 3 has it.
   6. A [temporal candidate](#terms) never answers a requirement through
-     the payload of an `atomic`: to it an `atomic<X>` is one endpoint,
-     whole. So where the only candidate for X is temporal, a requirement
-     of condition 5 does not hold.
+     the payload of an `atomic`, at any depth: to it an `atomic<X>` is one
+     endpoint, whole. So where the only candidate for X is temporal, a
+     requirement of condition 5 does not hold.
 
   Accepted illustration and deliberate rejections, complete module:
 
@@ -8324,11 +8328,18 @@ other opens what follows the `requires`: the body, in
       children: atomic<list<Tree>> = []
   }
 
+  struct Folder {
+      size: i64
+      folders: dict<str, atomic<Folder>> = {:}
+  }
+
   operator span<T>(value: T) -> i64
 
   impl const fn span(value: i64) -> i64 => 1
 
   impl const fn span<T>(value: list<T>) -> i64 => len(value)
+
+  impl const fn span(value: dict<str, Folder>) -> i64 => len(value)
 
   const fn spans<S>(value: S) -> i64
       requires each T in field_types(S) { span(T) -> i64 }
@@ -8369,6 +8380,7 @@ other opens what follows the `requires`: the body, in
       assert (low <=> high) == CmpResult.less
       assert (low <=> low) == CmpResult.equivalent
       assert spans(low) == 2
+      assert spans(Folder(size: 3, folders: {"a": Folder(size: 1)})) == 2
       assert eval by_entry(items: [[1, 2]]) == [2]
   }
 
@@ -8382,7 +8394,9 @@ other opens what follows the `requires`: the body, in
   `children` that is `atomic<list<Tree>>`, which core's candidate for a
   list takes as a `list<Tree>` (condition 5). That one asks `compare_` of
   a `Tree`, the repeat, which holds (GEN-10g). `span` has a value
-  candidate for a list, so `spans(low)` is accepted. The one candidate of
+  candidate for a list, so `spans(low)` is accepted, and one for a
+  `dict<str, Folder>`, which answers for the `dict<str, atomic<Folder>>` of
+  `folders` (condition 5). The one candidate of
   `reach` for a list is temporal, and `reaches` is a value function: its
   requirement does not hold of `children`, and `reaches(Tree(value: 0))`
   rejects. `reached` is a graph, so that candidate is tested for it
@@ -9891,17 +9905,19 @@ other opens what follows the `requires`: the body, in
   read of its `T?` or its `result` selects among the candidates too: the
   operand is taken as any operator's is.
 
-  1. `track[0]` for a `Track?` or a `result<Track, error>` is the call
-     `getitem_(track, 0)`, and GEN-5 selects its candidate, by brackets
-     and by the written call alike. So it is with a dot that GEN-19e
+  1. `track[0]` for a `Track?` or a `result<Track, E>`, whatever E is, is
+     the call `getitem_(track, 0)`, and GEN-5 selects its candidate, by
+     brackets and by the written call alike. So it is with a dot that GEN-19e
      does not have, `side.buy` for a `Side?`, with the `Side` of
      [GEN-19](#rules) and its candidate. `.value` and `.error` of a
      `result` select none: they are its own (GEN-19c, ERR-3).
   2. The selected candidate's parameter gives the form the operand takes.
      A `Track` [reads](#terms) it: a null fails with `value.null`
-     (ERR-12), and a failure is raised (ERR-15). A `Track?` takes of a
-     `result<Track, error>` the value, or null for a failure (ERR-15).
-     Its own type, or a type parameter alone, takes it
+     (ERR-12), and a failure is raised (ERR-15). It reads a
+     `result<Track, E>` only where ERR-5 lets that failure be raised: in a
+     value function that gives a `result<U, F>`, where E is F, `error` or
+     another, and elsewhere where E is `error`. A `Track?` takes of a `result<Track, error>` the value, or null for a
+     failure (ERR-15). Its own type, or a type parameter alone, takes it
      [whole](#terms).
   3. Where several admit the read, the steps of GEN-5 rank them in their
      order, over the whole call; this detail adds no preference. R1
@@ -11993,7 +12009,8 @@ other opens what follows the `requires`: the body, in
        candidate, and nothing but the condition ends that.
      - A dispatch given as a function shows no selector there, so on a round
        it rejects too. An anonymous function that calls it on a part, as that
-       of the `map` in `examples.dispatch_basket`, shows one.
+       of the `map` in `examples.dispatch_basket` ([GEN-39g](#rules)), shows
+       one.
   4. A call on a round is always a `switch` of GEN-39e, with a concrete struct
      too.
   5. A call of a dispatch is none of those that FN-3 counts to find a graph
@@ -12025,9 +12042,9 @@ other opens what follows the `requires`: the body, in
 
      | The field that holds them | One of them |
      | --- | --- |
-     | `legs: dict<str, atomic<Instrument>>` | Is given on as it stands, also in a basket that is an instrument itself (TYPE-6), as in `examples.options` |
+     | `legs: dict<str, atomic<Instrument>>` | Is given on as it stands, also in a basket that is an instrument itself (TYPE-6), as in `examples.options` ([GEN-39g](#rules)) |
      | `legs: atomic<dict<str, Instrument>>` | Is an `Instrument`, which the call rejects (`type.mismatch`) |
-     | `legs: atomic<dict<str, Leg>>` | Is a `Leg`, whose fields have the types that they declare: an `of: atomic<Instrument?>` is given on, as in `examples.dispatch_basket`, and an `on: Share` is rejected |
+     | `legs: atomic<dict<str, Leg>>` | Is a `Leg`, whose fields have the types that they declare: an `of: atomic<Instrument?>` is given on, as in `examples.dispatch_basket` ([GEN-39g](#rules)), and an `on: Share` is rejected |
 
   Accepted illustration, complete module. Conformance planned:
 
@@ -12651,21 +12668,9 @@ other opens what follows the `requires`: the body, in
   | `ordered: false` | Never |
   | `ordered: requires lt_(T, T) -> bool` | For the generic arguments with which the requirement holds |
 
-  Proposed illustration, bounded fragment of the module `examples.no_order`
-  ([GEN-45](#rules)). Conformance planned:
-
-  ```hgl
-  struct Account {
-      number: i64
-      owner: str
-  }
-
-  impl const fn compare_{ordered: false}(a: Account, b: Account) -> CmpResult =>
-      if a.number == b.number { .equivalent } else { .unordered }
-  ```
-
-  An `Account` has an equality and no order: `==` of two is accepted, and `<`
-  rejects (GEN-46).
+  In `examples.no_order` ([GEN-45](#rules)) the candidate for an `Account`
+  has `ordered: false`. An `Account` has an equality and no order: `==` of
+  two is accepted, and `<` rejects (GEN-46).
 
   1. **No parameter.** The entry declares no parameter and no option: the body
      reads no `ordered` by it, and neither a call nor a requirement gives one.
