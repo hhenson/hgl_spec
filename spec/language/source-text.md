@@ -58,7 +58,7 @@ A lone `_` is classified as a placeholder token, not an identifier.
   and inside braces that hold a list rather than statements or members:
   set and dictionary literals and struct values (EXPR-9), import sets,
   constraint sets and `each` constraints, the fields written after
-  `has struct` (GEN-3f), operator property lists, pack
+  `has struct` (GEN-59), operator property lists, pack
   types, operator configuration (EXPR-10), and the option of a
   `capture` (ERR-8). Elsewhere, ignore
   the one line break between two tokens where the declaration or statement
@@ -77,7 +77,7 @@ A lone `_` is classified as a placeholder token, not an identifier.
   membership word (EXPR-21) continues onto a new line only inside the
   parentheses, brackets, lists and braces above, or after `\` (LEX-26):
   after an incomplete declaration or statement too, `in` first on its
-  line is none. So it is with the `has` between two types (GEN-3f). Two or
+  line is none. So it is with the `has` between two types (GEN-59). Two or
   more line breaks between two tokens, as around a blank line, always
   separate. A body's opening brace continues its header across one line break: the header is incomplete
   without its body.
@@ -162,7 +162,7 @@ endpoint delta error
   and `strip_null`, as the type `strip_null(T)` in a `requires` (GEN-3d);
   `has`, between two types, where the left one precedes it on its line,
   a line break that LEX-5 ignores inside delimiters or that LEX-26
-  continues beginning none (GEN-3f), so `has(d, key)` is a call of an ordinary name;
+  continues beginning none (GEN-59), so `has(d, key)` is a call of an ordinary name;
   the capability names (TIME-8); and the result forms `ok`, `err`, `is_ok`,
   `is_err`, and `capture` (ERR-13). Each acquires its special meaning only in
   its defined positions. A contextual spelling is not globally reserved.

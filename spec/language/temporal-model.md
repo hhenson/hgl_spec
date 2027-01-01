@@ -1299,7 +1299,7 @@ chapter.
      - by the declared type, `list<T, 2>`; or
      - by the `requires`: `S in struct`, `S in abstract struct`, `S == Quote`
        or `S is Shape` (GEN-3e) where the type on the right is one,
-       `S has Quote` (GEN-3f), or a
+       `S has Quote` (GEN-59), or a
        membership whose every type is one.
   2. For `a: T` with nothing said of `T`, or with
      `requires T in {i64, Quote}`, `all_valid(a)` rejects where the body is
