@@ -433,7 +433,9 @@ argument for a parameter that takes a function (SVC-3a).
   `{` there opens the body (CTRL-9).
 - **EXPR-11.** `<=>` is full comparison at the comparison precedence tier.
   It returns core's `CmpResult`, an ordinary enum, rather than a bool; `==`,
-  `!=`, `<`, `<=`, `>`, and `>=` return a bool. The core
+  `!=`, `<`, `<=`, `>`, and `>=` return a bool. A program defines all seven
+  for its type with a candidate of `compare_` alone (GEN-43), which can
+  state that the type has no order (GEN-44). The core
   [numeric contract](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md)
   defines outcomes, numeric policies, and their relationship to Boolean
   comparisons. Source checking and required-constant failures follow ERR-9;
@@ -544,7 +546,8 @@ argument for a parameter that takes a function (SVC-3a).
   ordinary iterable has a count known only when the graph is built, among
   them a range with a bound that is no compile-time constant, a `const`
   parameter of `list<T>`, `set<T>`, or `dict<K, V>` and a call of a value
-  function that gives one: the connected result is
+  function that gives one but is no compile-time constant (GEN-8c,
+  condition 3). The connected result is
   a connection of `list<T>` with no size: the loop works, and a consumer
   that requires a fixed size when compiling (`list<T, N>`) rejects
   (`type.mismatch`). Where the iterable
@@ -557,6 +560,15 @@ argument for a parameter that takes a function (SVC-3a).
   parameter takes it (FN-1). What it iterates
   is what a `for` statement iterates in that phase (CTRL-12, CTRL-15),
   evaluated once and held as a statement's is (CTRL-17).
+
+  Accepted illustration, bounded declarations. The call is constant,
+  so the graph has two passes even though `items` declares no size.
+  Conformance planned.
+
+  ```hgl
+  const fn items() -> list<i64> => [1, 2]
+  fn plus(x: i64) -> list<i64, 2> => [for n in items(): x + n]
+  ```
 - **EXPR-18.** A compound assignment binds a core identity of its own, as
   a symbol binds one (EXPR-19): the place on its left is given to that
   identity's first parameter, a `var` (FN-15), and the expression on its
@@ -566,7 +578,8 @@ argument for a parameter that takes a function (SVC-3a).
   candidate selected says what the place holds afterwards; core owns the
   candidates of the language's own types. A place reached through a
   `T?`, `o.x += 1` for a `var o: P?`, is given as the T's is, and a null
-  fails the statement with `value.null` (GEN-20g). It gives no result: a compound
+  fails the statement with `value.null` (GEN-20g). FN-25 proposes how
+  one that itself holds a `T?` is given, `o += 1` for a `var o: i64?`. It gives no result: a compound
   assignment is a statement. It may carry configuration after its token,
   `count //={zero: .fail} step`, bound as a symbol's is (EXPR-10).
   In composition, where the place is a connection (EXPR-4), a compound
@@ -726,14 +739,16 @@ argument for a parameter that takes a function (SVC-3a).
   is false (ERR-3, ERR-12, EXPR-34, TIME-4). A guard is written with a
   plain `&&` or `||`, or with an `if`. The core
   [scalar operator contract](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md)
-  owns the default candidates of the five identities.
+  owns the default candidates of the five identities. The operands are
+  bools (EXPR-6), so a candidate of `and_` or `or_` names no type of a
+  program's, and only core can give a link an option (GEN-4d).
 
-  Accepted illustration, complete module, with a candidate of its own that
-  takes an option. Conformance planned:
+  Accepted illustration and deliberate rejections, a fragment as it would
+  stand in core, with an option `flip` that is supposed here and that core
+  need not have: the grouping, and such a link in value code. Declared
+  outside core, its candidate rejects (GEN-4d). Conformance planned:
 
   ```hgl
-  module examples.configured_links
-
   impl const fn and_{flip: bool}(lhs: bool, rhs: bool) -> bool {
       if flip { return !(lhs && rhs) }
       return lhs && rhs
@@ -752,24 +767,6 @@ argument for a parameter that takes a function (SVC-3a).
           == [true, false, true]
       assert eval both(a: [true], b: [true, false, true], c: [true, _, false])
           == [true, false, true]
-  }
-  ```
-
-  In `both` the second link flips the `&&` of what the first one gives and
-  `c`: with three times `true` the first gives `false`, and so the second
-  gives `true`. The third value of each trace shows the grouping from the
-  left. Grouped from the right, `a &&{flip: true} (b && c)` and its like,
-  each would be the other `bool`.
-
-  Accepted illustration and deliberate rejections, complete module, such a
-  link in value code. Conformance planned:
-
-  ```hgl
-  module examples.configured_values
-
-  impl const fn and_{flip: bool}(lhs: bool, rhs: bool) -> bool {
-      if flip { return !(lhs && rhs) }
-      return lhs && rhs
   }
 
   const fn linked(a: bool, d: i64) -> bool => a &&{flip: true} (10 // d > 1)
@@ -800,6 +797,12 @@ argument for a parameter that takes a function (SVC-3a).
       assert above(ok(2))
   }
   ```
+
+  In `both` the second link flips the `&&` of what the first one gives and
+  `c`: with three times `true` the first gives `false`, and so the second
+  gives `true`. The third value of each trace shows the grouping from the
+  left. Grouped from the right, `a &&{flip: true} (b && c)` and its like,
+  each would be the other `bool`.
 
   `linked(false, 5)` is true, where a plain `&&` would give false without
   reading its right operand. So `linked(false, 0)` divides, and fails. In
@@ -1326,9 +1329,10 @@ given `key` and `quote` as two arguments writes nothing (FN-11). The
 tuple of the two is all valid in that cycle, its two elements being
 valid (TIME-9), and is not supplied while `quote`, its child, is not
 all valid (FN-11). Where a program
-adds a candidate of `make_set_` for `i64` entries and GEN-5 selects
-it, `{bid, ask}` over two `i64` connections is that candidate's call,
-and `{name, other}` over two of `str` is still core's, lifted.
+adds a candidate of `make_set_` for entries of a struct `Tag` of its own
+(GEN-4d) and GEN-5 selects it, `{bid, ask}` over two connections of `Tag`
+is that candidate's call, and `{name, other}` over two of `str` is still
+core's, lifted.
 Conformance planned.
 
 Accepted illustration, complete module:

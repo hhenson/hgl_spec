@@ -9,7 +9,8 @@ what a declaration expects of a call, is agreed. FN-21, that a parameter
 a function type writes is a plain one, is proposed. FN-22 and FN-23, how
 the alternatives of a `requires` (GEN-34) resolve against a function
 type, are proposed. FN-24, whether two anonymous functions written
-separately are one function, is proposed.
+separately are one function, is proposed. FN-25, a place that holds a
+`T?` or a `result` given to a `var` parameter of T, is proposed.
 
 ## Terms
 
@@ -38,8 +39,10 @@ function_decl = { warning_annotation, NL },
                 [ configuration_parameters ], function_signature,
                 [ requires_clause ], { expect_clause }, function_body ;
 expect_clause = "expect", expression, "raises", STRING_LITERAL ;
-configuration_parameters = "{", configuration_parameter,
-                           { ",", configuration_parameter }, [ "," ], "}" ;
+configuration_parameters = "{", configuration_entry,
+                           { ",", configuration_entry }, [ "," ], "}" ;
+configuration_entry = configuration_parameter | order_statement ;
+order_statement = "ordered", ":", ( "false" | requires_clause ) ;
 configuration_parameter = [ "const" ], IDENTIFIER, ":", type,
                           [ "=", const_expression ] ;
 function_signature = "(", [ parameters ], ")", [ "->", [ "ref" ], type ] ;
@@ -65,6 +68,7 @@ lambda_parameters = lambda_parameter, { ",", lambda_parameter }, [ "," ] ;
 lambda_parameter = IDENTIFIER, [ ":", type ] ;
 ```
 
+GEN-45, proposed, has `order_statement`.
 Parameter role is checked from the containing declaration. The production
 admits `const` and a default on a pack, which FN-8 rejects. A `var`
 parameter has no default, and is neither `const` nor a pack, and FN-15
@@ -923,7 +927,8 @@ Local source/native declaration matching is defined in the native chapter.
   `value.missing_key`, where the dictionary is an ordinary value: GEN-21
   says what a place in a connection does. A place reached through a
   `T?`, `o.x` for a `var o: P?`, is a place as well, and the call fails
-  with `value.null` where the `T?` holds null (GEN-20g). The parameter is always given: it has no default,
+  with `value.null` where the `T?` holds null (GEN-20g). FN-25 proposes
+  what a place that itself holds a `T?` or a `result` is. The parameter is always given: it has no default,
   and is not left out where its type is written `T?` (UNIT-8). What is
   read-only rejects, a `let`,
   a parameter that is not `var`, a constant, or an iteration binding
@@ -938,7 +943,9 @@ Local source/native declaration matching is defined in the native chapter.
   keys, are evaluated in written order with the call's other arguments
   (EXPR-2), and an index outside its list, a key its dictionary has not
   and a `getitem_` candidate that fails each fail the call after every
-  argument. A function that fails leaves the place
+  argument. For a list, write back at the position resolved at that
+  lookup, even if an earlier write changes the end from which a
+  negative index counted (EXPR-7). A function that fails leaves the place
   holding what its parameter held when it failed: no change it had made is
   undone. A place that a program's candidate reads, `track[0]` for a
   type that declares `getitem_`, is given as a temporary that the
@@ -1974,6 +1981,103 @@ Local source/native declaration matching is defined in the native chapter.
 - **FN-24.** Proposed: for the comparison of functions in FN-3, two
   anonymous functions written separately are two functions, though their
   text is the same.
+- **FN-25.** Proposed: a `var` parameter of T (FN-15) takes a place that
+  holds an ordinary `T?`, as `bump(o)` for a `var o: i64?`.
+
+  1. The parameter's first value is the T, read as ERR-12 has it. The
+     call fails with `value.null` where the place holds null, and what the
+     parameter holds when the function returns is written back.
+  2. A compound assignment gives its place so too, `o += 1` (EXPR-18).
+  3. So does an assignment into a part of a place whose type takes the
+     syntax from a candidate, `track[0] = 1.0` for a `var track: Track?`:
+     it selects among the candidates of `setitem_` or `setattr_` by GEN-5,
+     as a read does among its own (GEN-19g), and one whose `var` is a
+     `Track` is given the `Track`.
+  4. Selection is GEN-5's and unchanged: a `T?` taken as its T is a read
+     (GEN-5d), and the mark ranks no candidate (GEN-5b).
+  5. A place that holds a T is none for a `var` parameter of `T?`, which
+     could leave a null there (`argument.place`).
+  6. A place that holds a `result` is none for a `var` parameter of its T
+     or of the `T?` (`binding.immutable`), by a call, a compound
+     assignment or condition 3's. A parameter of the `result` itself takes
+     the place whole.
+
+  Proposed illustration and deliberate rejections, complete module.
+  Conformance planned:
+
+  ```hgl
+  module examples.nullable_place
+
+  struct Track { points: list<f64> }
+
+  impl const fn setitem_(var container: Track, key: i64, value: f64) {
+      container.points[key] = value
+  }
+
+  const fn bump(var count: i64) {
+      count = count + 1
+  }
+
+  const fn clear(var count: i64?) {
+      count = null
+  }
+
+  const fn added(p: i64?) -> i64? {
+      var o: i64? = p
+      o += 1
+      bump(o)
+      return o
+  }
+
+  const fn bumped(p: i64?) -> i64? {
+      var o: i64? = p
+      bump(o)
+      return o
+  }
+
+  const fn opened(track: Track?) -> Track? {
+      var next: Track? = track
+      next[0] = 1.0
+      return next
+  }
+
+  const fn cleared() -> i64 {
+      var n: i64 = 1
+      # expect-error(type, "argument.place")
+      clear(n)
+      return n
+  }
+
+  const fn through_result(r: result<i64, error>) -> result<i64, error> {
+      var n = r
+      # expect-error(name, "binding.immutable")
+      bump(n)
+      # expect-error(name, "binding.immutable")
+      clear(n)
+      return n
+  }
+
+  const fn opened_result(track: result<Track, error>) -> result<Track, error> {
+      var next = track
+      # expect-error(name, "binding.immutable")
+      next[0] = 1.0
+      return next
+  }
+
+  test nullable_place {
+      assert added(1) == 3
+      assert raises("value.null") { let lost = added(null) }
+      assert raises("value.null") { let lost = bumped(null) }
+      assert opened(Track(points: [5.0])).points[0] == 1.0
+      assert raises("value.null") { let lost = opened(null) }
+  }
+  ```
+
+  `o += 1` and `bump(o)` each read the `i64` that `o` holds and write one
+  back, and `o` is an `i64?` still. In `cleared`, `clear` could leave a
+  null in `n`, an `i64`. In `through_result` neither `bump`, whose
+  parameter is the T, nor `clear`, whose parameter is the `T?`, takes the
+  place of a `result` (condition 6).
 
 Accepted illustration, complete module, configuration parameters (FN-18):
 
@@ -2363,6 +2467,17 @@ Accepted declaration fragments, bounded (FN-15, EXPR-7), a place looked
 up after every argument:
 
 ```hgl
+const fn grow(var xs: list<i64>, var elem: i64) {
+    append(xs, 99)
+    elem = 42
+}
+
+test position {
+    var xs: list<i64> = [1, 2]
+    grow(xs, xs[-1])
+    assert xs == [1, 42, 99]
+}
+
 const fn set_flag_with(var flag: bool, value: bool) {
     flag = value
 }
@@ -2380,6 +2495,7 @@ test place_after_arguments {
 }
 ```
 
+In `grow`, `-1` selects position 1 before the append.
 The index `5` is evaluated in its turn, and `short[5]` is looked up
 once the second argument has run: the call fails there, and `seen` is
 1. Conformance planned.

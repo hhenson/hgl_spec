@@ -564,6 +564,8 @@ chapter.
   One at the evaluation time is asked for in `start` alone, where it asks
   for a wake at the start, the node's first evaluation, as `0s` does.
   Outside `start` it is dropped with that warning, as an earlier one is.
+  Apply these checks against evaluation time even for
+  `on_wall_clock: true`, before deciding whether a wake is due (CAP-4).
   A node is warned of once each time it starts, at its first dropped
   wake, and the warning names the node and the time the wake was asked
   for; where it had more, their count is logged when the node stops.
@@ -964,6 +966,14 @@ chapter.
   parameter becomes the designation of that connection's endpoint, and a
   `ref` result given to an ordinary reader binds the reader to the
   endpoint designated, which it then observes in place of the reference.
+  The endpoint of a list, a tuple, a struct or a dictionary that a graph
+  builds from connections with no node (EXPR-9, EXPR-8, TYPE-5) is that
+  whole: a reference to it
+  keeps the whole, and its readers follow each part. Where a part is a
+  `ref` result, readers of that part follow the endpoint the result
+  currently designates, and follow the new one when that changes. A `ref`
+  result given alone to a `ref` parameter gives its current designation,
+  which a node that returns the parameter samples (FN-16).
   The language fixes what the use of a reference produces, the ticks that
   reach a reader and what wakes a node, and not how a reference is
   carried between them.
@@ -1528,6 +1538,20 @@ publishes `step + 1` once. In `stamp` the write does not move
 `last_modified(out)`, so the two reads are equal in each cycle.
 Conformance planned.
 
+Accepted illustration (TIME-8), bounded node in a real-time run with
+one input tick and time for another cycle. The run logs the dropped wake
+and `again` stays silent. Conformance planned.
+
+```hgl
+fn again(x: i64) -> bool {
+    inject scheduler, clock
+    when scheduled() { return true }
+    when modified(x) {
+        schedule(scheduler, clock.evaluation_time, on_wall_clock: true)
+    }
+}
+```
+
 Accepted illustration, complete module, a wake that lands with an input's
 tick (TIME-9):
 
@@ -1814,6 +1838,47 @@ that holds one (TIME-10, FN-16).
 Deliberate rejections: `pick(flag, "a", ask)`, a `str` where an `f64` is
 taken (`type.mismatch`); and `return low + 1.0` in `pick`, a read of a
 `ref` parameter's value (FN-16). Conformance planned.
+
+Accepted illustration, complete module, a saved reference to a built list
+and one to a `ref` result (TIME-10, FN-16):
+
+```hgl
+module examples.saved_whole
+
+fn quote(go: bool, ref a: i64, ref b: i64) -> ref i64 {
+    when modified(go) {
+        if go { return b }
+        return a
+    }
+}
+
+fn hold<T>(take: bool, ref whole: T) -> ref T {
+    when modified(take) { return whole }
+}
+
+fn one(take: bool, go: bool, a: i64, b: i64) -> i64 =>
+    hold(take, quote(go, a, b))
+
+fn row(take: bool, go: bool, a: i64, b: i64, o: i64) -> list<i64, 2> {
+    let q: list<i64, 2> = [quote(go, a, b), o]
+    return hold(take, q)
+}
+```
+
+| Cycle | `go` | `take` | `a` | `b` | `o` | `one` | `row` |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | false | | 7 | 11 | 5 | nothing | nothing |
+| 2 | | true | | | | 7 | position 0: 7, position 1: 5 |
+| 3 | true | | | | | nothing | position 0: 11 |
+| 4 | | | 8 | | | 8 | nothing |
+| 5 | | | | 12 | | nothing | position 0: 12 |
+
+`hold` runs in cycle 2 alone. In `one` it samples what `quote` then
+designates, `a`, and stays there when `quote` moves to `b`. In `row` it
+designates the list `q`, whose position 0 is the result of `quote` and
+follows it to `b`. The same holds of a tuple `(quote(go, a, b), o)`, of
+a struct with such a field and of a dictionary
+`{"q": quote(go, a, b), "o": o}`. Conformance planned.
 
 Accepted illustration, complete module, an active `ref` follower after
 expiry (TIME-10, FN-16):

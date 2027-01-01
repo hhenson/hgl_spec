@@ -115,7 +115,7 @@ the `...` of a `value_tuple_member` stand for.
   of these places: of `ok(low)`, `ok(high)` and `err(low)`, where `low` and
   `high` have one `id`, a
   `set<result<Option with key {.id}, Option with key {.id}>>` has two. A
-  `compare_` or an `eq_` that a program gives its struct decides what `==`
+  `compare_` that a program gives its struct (GEN-43) decides what `==`
   says of the two (core's OPS-12), and not this.
 
   A key may go by the whole of an abstract struct, as its type or in it,
@@ -437,7 +437,7 @@ the `...` of a `value_tuple_member` stand for.
      the two values does not change. Core's `==` of two sets is true where
      they have the same keys, and that of two dictionaries where their
      entries are equal too, whatever the fields left out hold. A test's
-     trace goes by the same (TST-4). An `eq_` or a `compare_` that a program
+     trace goes by the same (TST-4). A `compare_` that a program
      declares for such a collection says what it says.
   3. Before `with key` stands a struct, abstract or not, that is an
      ordinary value type (TYPE-12) with no `?` (TYPE-14) but as
@@ -1284,7 +1284,8 @@ the `...` of a `value_tuple_member` stand for.
   2. A list's, a dictionary's and a tuple's delta name their changes
      `updated`, and not `modified`, which is the endpoint operation.
   3. A read of a name that is no property rejects (`member.unknown`,
-     EXPR-7).
+     EXPR-7), and no candidate of `getattr_` gives such a delta another
+     member (GEN-19c).
 
   Accepted illustration and deliberate rejection, complete module:
 
@@ -1519,11 +1520,15 @@ the `...` of a `value_tuple_member` stand for.
      new size where it changed. So a fixed list can say a position became
      invalid, and a reader can tell a change of size from the loss of a
      position's value alone.
-  2. A delta written with a smaller `size_modified` and no `removed`
-     shrinks the list.
+  2. For `list<V, N>`, a `size_modified` that would change N rejects
+     where the argument is a compile-time constant (GEN-8c). Otherwise such a
+     change fails the write that publishes the delta, even with no
+     positions named. Where both checks fail in the same phase,
+     report the position error (TYPE-16f) alone.
+     For `list<V>`, a smaller size alone shrinks the list.
   3. A negative `size_modified` written reduces the list by that count:
      `size_modified: -1` drops its last position, and a count more than
-     the list holds leaves it empty, which is no failure.
+     the list holds leaves it empty. Item 2 applies to the resulting size.
   4. An `updated` entry written at the position after a `list<V>`'s
      last, with no `size_modified`, extends the list to hold it.
   5. One written further past it extends the list as well, and the
@@ -1558,6 +1563,20 @@ the `...` of a `value_tuple_member` stand for.
   position, drop its last and empty it. `resized` reads each cycle's
   delta: a size of 3 as the list arrives, null where one position
   changes, and 2, not -1, where the last is dropped.
+
+  Deliberate execution failure (item 2), bounded declarations.
+  The input 1 fails at publication in the first evaluation. Writing
+  `size_modified: 1` instead rejects at type checking. ERR-18 proposes
+  the size codes. With `updated: {1: 7}` added to the same delta,
+  input 1 fails at publication with `value.index_out_of_range`
+  (TYPE-16f, items 3 and 7). Conformance planned.
+
+  ```hgl
+  fn resize(n: i64) -> list<i64, 2> {
+      when { return delta<list<i64, 2>>(size_modified: n) }
+  }
+  test fixed_size { eval resize([1]) }
+  ```
 
   TYPE-16f. **A list's delta: its positions.** Positions count from
   the start. One is outside the list below zero, past a fixed list's

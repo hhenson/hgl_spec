@@ -184,8 +184,8 @@ export fn strategy() -> i64 { /* an entry that calls the services; body left out
 ```
 
 Accepted illustration, an application over [`examples.market`](#model),
-which binds the adaptor
-and its channel twice, once at the default instance and once at a path:
+which binds the adaptor and its channel twice, once at the default
+instance and once at a path:
 
 ```hgl
 application examples.market.live
@@ -198,6 +198,17 @@ bind market::fix at "venue.b"
 bind market::fix_socket{host: "fix-b.example", port: 9876} at "venue.b"
 
 run market::strategy()
+```
+
+Accepted illustration, bounded fragment replacing the default socket
+binding in [`examples.market.live`](#model). After injection the option
+reads the supplied configuration (UNIT-14, RUN-6, SVC-11, item 4).
+The host is `"a"` if the start is omitted and `"b"` if supplied.
+Conformance planned.
+
+```hgl
+inject run_config
+bind market::fix_socket{host: if run_config.start == null { "a" } else { "b" }, port: 9876}
 ```
 
 Accepted illustration, a fragment of a graph of [`examples.market`](#model),
@@ -1014,7 +1025,9 @@ through the channel bound at that path (SVC-12). Conformance planned.
      FN-18): one that names no option rejects (`argument.unknown`), and
      an option with no default left out rejects (`argument.missing`).
      Each value is value code, evaluated once before the run's graph is
-     built, and read as a constant's is (UNIT-13, UNIT-14). A pool
+     built, and read as a constant's is, with access to an earlier
+     `run_config` in an application (UNIT-14). A test binds before
+     any such injection (TST-3). A pool
      that one gives is each run's own (TIME-13, condition 3).
   5. A call gives only the interface's own options, `path` and a
      `request`'s `timeout`, and never an adaptor's.
@@ -1026,7 +1039,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
      `if`, each case of a temporal `switch`, each candidate, or the block, that
      a call of a `dispatch` can choose (GEN-39c) and each function given to an
      operator that makes children among it, selected or not (FN-3), or in
-     the body of a bound adaptor. For a mesh that is called, its
+     what wiring lays out for a bound adaptor (SVC-13, SVC-40).
+     For a mesh that is called, its
      implementations are laid out too (MESH-8, condition 3).
   8. Admission fails where two bound adaptors serve one instance: one
      interface with the same generic arguments (SVC-3b) at one path.
@@ -1195,10 +1209,11 @@ through the channel bound at that path (SVC-12). Conformance planned.
      (SVC-17). The calls counted are those composed: a call written
      once in a loop is one for each pass the loop is unrolled to
      (CTRL-7, CTRL-15), so `for i in 0..<2 { ... wire(i) ... }` composes
-     two. A second call rejects, and where only the building of the
-     graph shows it, it fails the graph's construction (RUN-4). This
-     item says nothing of a call in a temporal child: SVC-40 admits
-     one there, and says what is counted then.
+     two. With no composed call there is no instance from which
+     to read `status` or `error` (SVC-48). A composed read of either
+     then rejects, as a second call does, or fails construction if
+     only wiring shows it (RUN-4). SVC-40 counts a site in a temporal
+     child even when the child is never selected.
   3. A client never holds a channel: it goes through a service of an
      adaptor that calls it.
   4. An instance of a channel has at most one caller, the graph of
@@ -1719,6 +1734,35 @@ through the channel bound at that path (SVC-12). Conformance planned.
      `wire(sent)`, the call stands in the adaptor's own graph, and there
      is no such dependence. That is another program: the call is live
      while `open` is false, and takes what arrives then.
+
+  Deliberate construction failure (SVC-13), bounded declarations and
+  test. Conformance planned.
+
+  ```hgl
+  channel sink(send: i64)
+  feed state_of_link() -> channel_status
+
+  adaptor reader{enabled: bool, first: bool} serves state_of_link {
+      if enabled {
+          if first { sink{path: "a"}(7) } else { sink{path: "b"}(7) }
+      }
+      state_of_link = sink.status
+  }
+
+  adaptor changing serves sink { sink.status = ok(.connecting) }
+  adaptor quiet serves sink {}
+  fn observe() -> channel_status => state_of_link()
+
+  test no_site {
+      bind reader{enabled: false, first: true}
+      bind changing at "a"
+      bind quiet at "b"
+      eval observe()
+  }
+  ```
+
+  Wiring composes neither call. The read has no instance, whichever
+  call is written first. No cycle runs.
 
   Accepted illustration, bounded fragment: in `listener` of
   [`examples.services.wire`](#simulation-and-tests), with
