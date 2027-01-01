@@ -696,8 +696,8 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | module | `application.export` | `export` in an application (UNIT-14); `export` |
 | module | `application.run_count` | Application with no run statement, or with a second (UNIT-14); the application's path, or the later statement |
 | phase | `application.statement` | Statement of an application that is no `inject` of `run_config` or of `global_state`, no call of `put` on the store and no `bind` (SVC-11), or that follows the run statement or precedes a declaration; and any of those in a module (UNIT-14); the statement |
-| operator | `application.implementation` | Proposed: a candidate of an operator, of a `dispatch` or of a `mesh` that an application declares (UNIT-14, UNIT-16); the candidate's name |
-| operator | `application.operator` | Proposed: an operator, a `dispatch` or a `mesh` that an application declares (UNIT-17); its name |
+| operator | `application.implementation` | Proposed: a candidate of an operator, of a `dispatch` or of a `mesh` in an application's file, in a test there too (UNIT-14, UNIT-16); the candidate's name |
+| operator | `application.operator` | Proposed: an operator, a `dispatch` or a `mesh` that an application's file declares, in a test there too (UNIT-17); its name |
 | phase | `cache.input_read` | Proposed: a cache's initializer reads a temporal input (TIME-5, TIME-6); the read |
 | phase | `run.position` | Run statement written outside the own statements of a test or of an application (RUN-3): in a module, in an application before a declaration of it (UNIT-14), in a declaration expression such as a const initializer or a parameter or field default, or in a function body, a helper a test declares included; or `run` in a test that is no integration test; the word |
 | phase | `assert.position` | Proposed: `assert` in a block outside a test's own statements (TST-3, TST-22); the word `assert` |
@@ -1034,7 +1034,7 @@ warning_annotation = "@", "suppress_warning", "(", STRING_LITERAL, ")" ;
 | `requires.incomplete` | Use of an operator in a body whose `requires` states the use and leaves out an option it gives, or names one it does not give, or gives an option another type or constant (GEN-16i); the operator's symbol or name |
 | `requires.unused` | Named operator requirement of a declaration that is no candidate: one that states no use of its operator in the body, or names the options of no use that it states, where another names those of each (GEN-16i); the requirement |
 | `statement.no_effect` | Expression statement that holds no call, assignment, or `return`, its value dropped; the expression. In a graph, a call written as a statement that has a result and holds no assignment or `return` at any depth, where of the statement and all that it calls none is a sink, a call or an ask of FN-3, item 4, a value function or a value candidate that wiring evaluates, or an `expect` that wiring checks (ERR-10); the call |
-| `switch.return_value` | A `return` before a label on its line takes a name as its value, `return case default:`, where the program would be accepted too with the `return` ended before that name (CTRL-6); the name |
+| `switch.return_value` | A `return` takes a name as its value, with a label behind it on the same line, as in `return case default:`, wherever it stands (CTRL-6); the name |
 
 Accepted illustration, complete module:
 

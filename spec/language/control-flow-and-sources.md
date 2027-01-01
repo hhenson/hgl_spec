@@ -127,14 +127,14 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   always a value: `return (case) default:`. A line break between `return`
   and a label ends the `return` (LEX-5). A label on a line of its own
   leaves no such question, and a formatter puts it there.
-  Without the value, `return case case -1:` would be a `return` and the
-  label of `case - 1`, and `return case default:` one and the label of a
-  constant named `default`. Where the program would be accepted so too, as
-  in a hook, whose `return` needs no value (FN-7), the `return` that takes
-  the value is warned of (`switch.return_value`). The warning says that it
-  returns `case`, and suggests that name in parentheses, with the label as
-  it stands: `return (case) case -1:` for the first of these, and
-  `return (case) default:` for the second.
+  A `return` that takes a name as its value, with a label behind it on the
+  same line, is warned of wherever it stands (`switch.return_value`). The
+  form of the line alone decides: whichever name it is, and whether or not
+  the `return` needs a value. A name in parentheses is not warned of. The
+  warning says that the `return` returns the name, and suggests that name in
+  parentheses, with the label as it stands: `return (case) case -1:` for
+  `return case case -1:`, and `return (case) default:` for
+  `return case default:`.
 - **CTRL-7.** A composition loop is unrolled where the graph is built
   (CTRL-15). Over an ordinary value it receives values; over a
   connection of a fixed-size list, child connections; over a struct, the
@@ -1194,11 +1194,12 @@ test return_labels {
 ```
 
 In `named` the `default` after `return case` begins the default, so a 3
-takes it. The `return` in `chosen` is warned of (`switch.return_value`):
-without its value the 1 would give no tick, and the second label would be
-that of 6. `named` is not, since a `const fn` with a result returns a
-value. In `broken` the line break ends the first `return`, and
-`case default:` is the label of 3. Conformance planned.
+takes it. The `return case` in `named` and the one in `chosen` are warned of
+(`switch.return_value`): each takes a name with a label behind it on its
+line. The one in `grouped` is not, since its name is in parentheses, nor is
+the first `return` in `silent`, which has no value. In `broken` the line
+break ends the first `return`, and `case default:` is the label of 3.
+Conformance planned.
 
 Accepted illustration, complete module, loops whose bodies assign to
 what they iterate (CTRL-17):

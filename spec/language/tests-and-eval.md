@@ -61,7 +61,8 @@ and the configuration, where one is written, the run's (RUN-6).
   dispatch (GEN-39), a mesh (MESH-1), a
   candidate of an operator, `impl fn` or `impl const fn`, of its own
   operator or of one the test sees, one of a dispatch or of a mesh in the
-  same way, each where GEN-4d lets the module declare it, and
+  same way, each where GEN-4d lets the module declare it and none in an
+  application's file (UNIT-14), and
   an adaptor, which the test
   binds as a stub (SVC-10, SVC-28) and which is never a native one.
   They are private to that test:
@@ -79,10 +80,12 @@ and the configuration, where one is written, the run's (RUN-6).
   that they reach. A constant of a module, of this one or of another, has
   the value it has without the candidates of tests, wherever it is read.
   So has everything else of a module that is worked out where it is
-  declared: a size in a type, an enum number, a `switch` label. Where one
-  of these needs a candidate that only a test declares, it rejects as it
-  does with no test (`operator.no_candidate`). What a test itself declares is worked out with
-  the candidates of tests. TST-26 proposes the same of a default.
+  declared, such as a size in a type, an enum number or a `switch` label.
+  This rule does not say it of a module's defaults, nor of a const
+  expression given to a parameter: TST-26 proposes what holds of those.
+  A constant or a size that needs a candidate which only a test declares
+  rejects as it does with no test (`operator.no_candidate`). What a test
+  itself declares is worked out with the candidates of tests.
   None is exported or native, and a test imports nothing. A test declares
   no error code: the `errors` block is its module's (ERR-16). Unnamed contexts
   contribute private fn/const-fn helpers, unexported struct/enum types, and
@@ -482,23 +485,32 @@ impl const fn lot<T>(item: T) -> i64 => 2
 export const LOT: i64 = lot(7)
 
 const fn lots(count: i64) -> i64 => count * lot(7)
-const fn first(values: list<f64, LOT>) -> f64 => values[0]
+
+struct Mark<T> { at: T }
+impl const fn getitem_<T>(container: Mark<T>, key: i64) -> i64 => 2
+
+const TOP: Mark<i64> = Mark(at: 7)
+const fn first(values: list<f64, TOP[0]>) -> f64 => values[0]
 
 test own_candidate {
     impl const fn lot(item: i64) -> i64 => 1
+    impl const fn getitem_(container: Mark<i64>, key: i64) -> i64 => 1
     assert lot(7) == 1
     assert lots(3) == 3
     assert LOT == 2
+    assert TOP[0] == 1
     assert first([1.0, 2.0]) == 1.0
 }
 ```
 
 The test's call of `lot`, and the one in `lots` that it reaches, select the
-test's candidate, the more specific (GEN-5, R6). `LOT` stays 2, and so does
-the size in the type of `values`.
+test's candidate, the more specific (GEN-5, R6). `LOT` stays 2. `TOP[0]`,
+a call of `getitem_` (GEN-19), is 1 where the test writes it, and as the size
+in the type of `values` it stays 2: with a size of 1 the list of two would
+reject.
 
 Proposed illustration, a fragment of `examples.lots`
-([TST-1](#test-scope-and-assertions)), for TST-26: with
+([eval contract](#eval-contract)), for TST-26. Conformance planned. With
 `const fn taken(count: i64 = lot(7)) -> i64 => count`, `taken()` in
 `own_candidate` is 2, and `taken(lot(7))` there is 1.
 

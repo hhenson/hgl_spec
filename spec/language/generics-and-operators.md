@@ -1893,10 +1893,9 @@ other opens what follows the `requires`: the body, in
      project declares for it. Every other module counts with the whole
      project, its libraries included. Which modules a library or a project
      holds is build metadata, and no source states it.
-  3. An application declares no candidate (UNIT-14). What a test in its
-     file declares (UNIT-18) counts with the whole project that the
-     application belongs to. A file given alone counts as it does in its project. Either is a
-     project of its own where it belongs to none.
+  3. An application's file declares no candidate (UNIT-14). A module's file
+     given alone counts as it does in its project, and is a project of its
+     own where it belongs to none.
   4. The language's own types are core's: the scalars, the collections,
      the tuples, the windows, `any`, `atomic`, `delta`, `result`, `error`
      and the like. So are the operators and the types of the prelude
@@ -12810,7 +12809,7 @@ other opens what follows the `requires`: the body, in
 
   | Code | Category | Where |
   | --- | --- | --- |
-  | `impl.closed` | `operator` | GEN-43, condition 1; the candidate's name. It goes before any other fault of the candidate against its operator (GEN-6) |
+  | `impl.closed` | `operator` | GEN-43, condition 1; the candidate's name. It goes before any other fault of the candidate against its operator (GEN-6), and after `application.implementation` (UNIT-16) |
   | `operator.unordered` | `operator` | GEN-44b, condition 1; the operator's symbol or name, where it is called or given. The report names, once each, every candidate of `compare_` that GEN-44a, condition 3, finds with no order for a candidate that GEN-44b, condition 1, counts, and the requirement that does not hold where it states one |
   | `parameter.configuration` | `function-kind` | GEN-45, conditions 4 and 5; the `ordered`, the second where there are two |
 - **GEN-47.** Proposed: the order test of two types (GEN-44a) can come back

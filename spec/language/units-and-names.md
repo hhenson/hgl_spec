@@ -3,9 +3,8 @@
 Status: agreed module, application, visibility, default-binding, lookup, and
 constant rules. UNIT-15, that no other declaration and no import alias
 takes the name `scheduled`, UNIT-16, the code of a candidate that an
-application declares, UNIT-17, that an application declares no operator,
-dispatch or mesh, and UNIT-18, what a test in an application declares, are
-proposed.
+application declares, and UNIT-17, that an application declares no operator,
+dispatch or mesh, are proposed.
 
 ## Grammar
 
@@ -219,8 +218,8 @@ admits one as a member name.
   be given the name of another, `const OTHER: BufferPool = FEEDS`
   (TIME-13). No constant reads a property of a pool. The constant has
   that one value
-  wherever it is read, and no candidate that a test declares changes it
-  (TST-1). A
+  wherever one program reads it. No candidate that a test declares changes
+  it (TST-1), and an application declares none (UNIT-14). A
   constant of core's type `BufferPool` is one pool in each run, and no
   ordinary value: TIME-13 says what it is given and who reads it. A
   failure in evaluating it is a required-constant failure (ERR-9). The
@@ -267,10 +266,12 @@ admits one as a member name.
 - **UNIT-14.** An application is one file, headed `application name`, where
   a module's files are headed `module name`. It holds what a module holds,
   but for a candidate, and one run statement (RUN-1), which follows its
-  declarations. Candidates are declared in modules and in tests only: an
-  `impl fn` or an `impl const fn` that an application declares, native or
-  not, of an operator, a dispatch or a mesh alike, rejects where it is
-  declared. UNIT-16 proposes the code. Between its
+  declarations. Candidates are declared in modules and their tests only: an
+  `impl fn` or an `impl const fn` in an application's file, in a test there
+  too, native or not, of an operator, a dispatch or a mesh alike, rejects
+  where it is declared. The report says to move it into a module, or to
+  pass the difference as a setting of the entry (FN-18). UNIT-16 proposes
+  the code. Between its
   declarations and its run statement it may inject `run_config`, giving
   the run's configuration its defaults (RUN-6), and set the run's store:
   `inject global_state`, and then calls of `put` on it. It may bind
@@ -298,20 +299,16 @@ admits one as a member name.
   it is declared, as a function of that name does (UNIT-10). An import
   alias of that name rejects too, as one named for a result form does
   (`name.duplicate`, ERR-13).
-- **UNIT-16.** Proposed: the rejection of a candidate that an application
-  declares (UNIT-14) has the code `application.implementation`, in the
-  category `operator`. Its primary location is the candidate's name. The
-  report says to move the candidate into a module, or to pass the
-  difference as a setting of the entry (FN-18). It goes before every other
-  fault of the candidate, and is then the one reported.
-- **UNIT-17.** Proposed: an application declares no operator, no dispatch
-  and no mesh, which could have no candidate there. One rejects where it is
+- **UNIT-16.** Proposed: the rejection of a candidate in an application's
+  file (UNIT-14) has the code `application.implementation`, in the
+  category `operator`. Its primary location is the candidate's name. It
+  goes before every other fault of the candidate, `impl.closed` (GEN-46)
+  and `impl.foreign` (GEN-50) among them, and is then the one reported.
+- **UNIT-17.** Proposed: an application's file declares no operator, no
+  dispatch and no mesh, in a test there too, since none could have a
+  candidate there (UNIT-14). One rejects where it is
   declared, with the code `application.operator`, in the category
   `operator`, at its name. The report says to move it into a module.
-- **UNIT-18.** Proposed: a named test in an application's file is a test
-  as any other. UNIT-14 and UNIT-17 reject nothing that it declares
-  (TST-1), and a candidate it declares is one for the tests of that
-  application and not for its run.
 
 Accepted illustration, complete module:
 
@@ -505,14 +502,15 @@ impl const fn charge(amount: i64) -> i64 => amount * 2
 eval bill()
 ```
 
-The application rejects at the `charge` of its `impl`; UNIT-16 proposes the
-code. In a module of the project (GEN-4d) the candidate is accepted.
+The application rejects where it is compiled, before any run, at the
+`charge` of its `impl`. UNIT-16 proposes the code. In a module of the project (GEN-4d) the candidate is accepted.
 Conformance is planned.
 
 Proposed illustration, deliberate rejections, bounded fragment, each in an
 application, at the declared name (UNIT-17). `Instrument` is that of
 `examples.instruments` ([GEN-39](generics-and-operators.md#rules)), which the
-application imports:
+application imports. Each rejects where it is compiled, before any run.
+Conformance is planned:
 
 ```hgl
 operator rate(year: i64) -> f64
