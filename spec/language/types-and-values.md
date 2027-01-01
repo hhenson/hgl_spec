@@ -1284,7 +1284,8 @@ the `...` of a `value_tuple_member` stand for.
   2. A list's, a dictionary's and a tuple's delta name their changes
      `updated`, and not `modified`, which is the endpoint operation.
   3. A read of a name that is no property rejects (`member.unknown`,
-     EXPR-7).
+     EXPR-7), and no candidate of `getattr_` gives such a delta another
+     member (GEN-19c).
 
   Accepted illustration and deliberate rejection, complete module:
 

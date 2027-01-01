@@ -578,7 +578,8 @@ argument for a parameter that takes a function (SVC-3a).
   candidate selected says what the place holds afterwards; core owns the
   candidates of the language's own types. A place reached through a
   `T?`, `o.x += 1` for a `var o: P?`, is given as the T's is, and a null
-  fails the statement with `value.null` (GEN-20g). It gives no result: a compound
+  fails the statement with `value.null` (GEN-20g). FN-25 proposes how
+  one that itself holds a `T?` is given, `o += 1` for a `var o: i64?`. It gives no result: a compound
   assignment is a statement. It may carry configuration after its token,
   `count //={zero: .fail} step`, bound as a symbol's is (EXPR-10).
   In composition, where the place is a connection (EXPR-4), a compound
