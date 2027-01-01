@@ -1,12 +1,11 @@
 # Temporal model
 
 Status: agreed publication, handler, state/cache, and capability baseline.
-TIME-11, the alarm, is agreed. TIME-12, the run-wide keyed store, is
-agreed, but for what begins "Proposed:" in it: that sentence and those
-after it in its paragraph are proposed. The validity of a type with
-children, with `all_valid` (TIME-9), and the read of its child and of it
-whole (TIME-1) are agreed. The sentence of TIME-9 that begins
-"Proposed:" is proposed.
+TIME-11, the alarm, and TIME-12, the run-wide keyed store, are agreed.
+The validity of a type with children, with `all_valid` (TIME-9), and the
+read of its child and of it whole (TIME-1) are agreed. TIME-14, a child of
+`out` given to an endpoint parameter, and TIME-15, where a use of the run's
+own key rejects, are proposed.
 
 ## Grammar
 
@@ -758,12 +757,39 @@ chapter.
   TIME-7i. **A collection published whole.** It is published as its change
   from what the result holds.
 
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.whole_again
+
+  fn counts(n: i64) -> dict<i64, i64> {
+      when { return {1: 5} }
+  }
+
+  fn groups(n: i64) -> dict<i64, set<i64>> {
+      when { return {1: {,}} }
+  }
+
+  test whole_again {
+      assert eval counts(n: [1, 2]) == [{1: 5}, {1: 5}]
+      assert eval groups(n: [1, 2]) == [{1: {,}}, _]
+  }
+  ```
+
+  Each node gives its dictionary twice. An equal `i64` is published again,
+  and an equal set is no change, so `groups` does not tick again. Conformance
+  planned.
+
   1. Each entry of a dictionary and each position of a list that it gives is
-     published, the same value again included, as an equal scalar is (TIME-1).
+     written whole to its place, and publishes what its own type makes of
+     that, at every depth. An equal scalar or atomic value is published again
+     (TIME-1). A collection follows this detail in its turn, and one that is
+     left with nothing to publish gives its parent no update (TIME-7a,
+     condition 4).
   2. A key, a member or a position that it leaves out is removed.
-  3. Where that leaves nothing to publish, a set given the members it holds,
-     or an empty list or dictionary given to a valid empty one, the value is
-     unchanged, and it is no tick.
+  3. Where that leaves nothing to publish, the value is unchanged, and it is
+     no tick: a set given the members it holds, an empty list or dictionary
+     given to a valid empty one, or an equal dictionary of sets.
   4. Where a `list<V>`, a dictionary or a set is not valid, an empty one given
      whole makes it valid and ticks.
 - **TIME-8.** An injectable is a name that a body asks for with `inject`: its
@@ -1286,22 +1312,21 @@ chapter.
   these:
 
   1. A temporal input of its node, a child of one (`parts[1]`, `quote.bid` or
-     `parts[i]`), or `out`.
-  2. Proposed: or a child of `out`, `out.bid`, so that `valid(out.bid)` guards
-     a write of that place (EXPR-18).
+     `parts[i]`), or `out`. TIME-14 proposes a child of `out` for a parameter
+     that is not `var`, and for an entry of a pack.
 
   Beyond that:
 
-  3. A parameter marked `var`, `var target: endpoint<T>`, takes `out` or a
+  2. A parameter marked `var`, `var target: endpoint<T>`, takes `out` or a
      place in it and no input: the mark says the function writes the output
      (FN-15).
-  4. An entry of the node's own temporal input pack designates that input when
+  3. An entry of the node's own temporal input pack designates that input when
      forwarded (FN-19).
-  5. Binding an endpoint requires no validity guard. The native may use it
+  4. Binding an endpoint requires no validity guard. The native may use it
      during this synchronous call and must not retain it.
-  6. A literal, an ordinary local or a computed payload given to a borrowed
+  5. A literal, an ordinary local or a computed payload given to a borrowed
      position rejects (`endpoint.argument`).
-  7. A scalar given in composition to a temporal input is a connection that
+  6. A scalar given in composition to a temporal input is a connection that
      publishes once (FN-3). The hook may borrow that input with its own
      validity and tick history.
 
@@ -2456,24 +2481,7 @@ inputs publishing these values at the start, `followed` gives true and
 
   TIME-12b. **The run's own key.** The key `"run.output"` is the run's own,
   where it keeps its output: a program that names it rejects
-  (`store.reserved_key`).
-
-  Proposed: the rejection is in source where the program's text fixes the key:
-  the key is a constant expression (FN-1), and so is the argument of each
-  `const` parameter or generic value parameter it reads, back through the
-  calls that reach it. Where a computation gives the key, or an argument on
-  that path, the key is fixed only as the graph is built, and building the
-  graph fails with that code. Where a function calls itself, directly or
-  through other functions, and the key can differ between the calls on the way
-  round, each call's key is fixed and the run decides how many calls there
-  are, whatever the first call is given. Neither the text nor the building of
-  the graph fixes which key is used, and the call that uses it fails with that
-  code as it is evaluated. The key differs where it is computed from a `const`
-  parameter, `key + ".output"`, a constant expression FN-1 admits. It differs
-  where it is another `const` parameter, as two exchanged on the way round
-  are. And it differs where a call on the way round gives it anew, by a
-  literal or by leaving it to a default. A key handed round unchanged is as
-  fixed as in a function that does not call itself.
+  (`store.reserved_key`). TIME-15 proposes in which phase.
 - **TIME-13.** `buffer_pool` is the run's own buffer pool, which blocks of
   `bytes` (TYPE-24) take their memory from. Core's capability contract says
   which blocks do. It is a capability (TIME-8) of core's type `BufferPool`.
@@ -2579,6 +2587,75 @@ inputs publishing these values at the start, `followed` gives true and
   `fn sized(const pool: BufferPool) -> i64`, a parameter of a node; and
   in the `when` of `busy`, `let same = FEEDS == FEEDS`, a pool given to a
   generic parameter. Conformance planned.
+- **TIME-14.** Proposed: a hook may also give a child of `out`, `out.bid`,
+  where it may give `out` to be read and not written (TIME-9e, condition 1):
+  to a fixed endpoint parameter that is not `var`, or as an entry of a native
+  endpoint pack. So `valid(out.bid)` guards a write of that place (EXPR-18).
+  A `var` endpoint takes such a place already (TIME-9e, condition 2).
+- **TIME-15.** Proposed: a use of the run's own key (TIME-12b) rejects in
+  source (`store.reserved_key`) where the program's text fixes the key:
+  the key is a constant expression (FN-1), and so is the argument of each
+  `const` parameter or generic value parameter it reads, back through the
+  calls that reach it, and none of them is computed from a `zoned_datetime`
+  written without an offset, which the run's provider resolves (LEX-12).
+  One so computed is fixed only where it is evaluated, and what evaluates
+  it fails with that code: a statement of an application before its run
+  (UNIT-14), the building of the graph, or a call in a hook or a value
+  function as it runs. Where any other computation gives the key, or an
+  argument on that path, the key is fixed only as the graph is built, and
+  building the graph fails with that code; but a `put` among an
+  application's statements fails as it is evaluated, before the graph is
+  built. Where a function calls itself, directly or
+  through other functions, and the key can differ between the calls on the way
+  round, each call's key is fixed and the run decides how many calls there
+  are, whatever the first call is given. Neither the text nor the building of
+  the graph fixes which key is used, and the call that uses it fails with that
+  code as it is evaluated. The key differs where it is computed from a `const`
+  parameter, `key + ".output"`, a constant expression FN-1 admits. It differs
+  where it is another `const` parameter, as two exchanged on the way round
+  are. And it differs where a call on the way round gives it anew, by a
+  literal or by leaving it to a default. A key handed round unchanged is as
+  fixed as in a function that does not call itself.
+
+  Proposed illustration, a module and an application, a key that the run's
+  provider decides. Conformance planned:
+
+  ```hgl
+  module examples.key_of_a_zone
+
+  const SUMMER: bool =
+      @2026-09-03T09:30[Europe/London] == @2026-09-03T09:30+01:00[Europe/London]
+
+  export const KEY: str = if SUMMER { "run.output" } else { "other" }
+
+  fn kept(x: i64) -> i64 {
+      inject global_state
+      when {
+          put(global_state, KEY, 1)
+          return x
+      }
+  }
+  ```
+
+  ```hgl
+  application examples.key_of_a_zone.live
+
+  use examples.key_of_a_zone::{KEY}
+
+  fn started() -> i64 => 1
+
+  inject global_state
+  put(global_state, KEY, 1)
+
+  run started()
+  ```
+
+  Both are accepted. Where the provider gives London `+01:00` on that day,
+  the two times are equal. The application's `put` then fails as it is
+  evaluated (`store.reserved_key`), before its graph is built: nothing runs,
+  and `started` does not call `kept`. In another run, whose graph calls
+  `kept`, the `put` of `kept` fails with that code in its `when`, at the
+  first tick of `x`.
 
 Accepted illustration, complete module:
 

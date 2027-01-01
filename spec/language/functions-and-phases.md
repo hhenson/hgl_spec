@@ -10,7 +10,9 @@ a function type writes is a plain one, is proposed. FN-22 and FN-23, how
 the alternatives of a `requires` (GEN-34) resolve against a function
 type, are proposed. FN-24, whether two anonymous functions written
 separately are one function, is proposed. FN-25, a place that holds a
-`T?` or a `result` given to a `var` parameter of T, is proposed.
+`T?` or a `result` given to a `var` parameter of T, is proposed. That
+`final` stands before `impl` is agreed (GEN-52). That it is a word there
+alone is proposed (GEN-53).
 
 ## Terms
 
@@ -34,7 +36,7 @@ first uses it.
 
 ```ebnf
 function_decl = { warning_annotation, NL },
-                [ "export" | "impl" ], [ "const" ], "fn",
+                [ "export" | [ "final" ], "impl" ], [ "const" ], "fn",
                 callable_name, [ generic_parameters ],
                 [ configuration_parameters ], function_signature,
                 [ requires_clause ], { expect_clause }, function_body ;
@@ -68,7 +70,8 @@ lambda_parameters = lambda_parameter, { ",", lambda_parameter }, [ "," ] ;
 lambda_parameter = IDENTIFIER, [ ":", type ] ;
 ```
 
-GEN-45, proposed, has `order_statement`.
+GEN-45, proposed, has `order_statement`. GEN-52 has `final`, and GEN-53,
+proposed, where it is an ordinary name.
 Parameter role is checked from the containing declaration. The production
 admits `const` and a default on a pack, which FN-8 rejects. A `var`
 parameter has no default, and is neither `const` nor a pack, and FN-15
@@ -523,6 +526,9 @@ Local source/native declaration matching is defined in the native chapter.
      named pack may be declared for a parameter that takes a function,
      and then takes that function's arguments, by position or by name
      (FN-8b): FN-8c gives its keys, and FN-8d its `without`.
+  8. An ordinary named pack whose type pack a function type of the same
+     declaration also writes takes exactly the names that the type pack
+     has from the function given (FN-8e).
 
   FN-8a. **Endpoint packs of a native value function.** A native value
   function may borrow endpoints in either pack. It can then ask whether
@@ -810,6 +816,165 @@ Local source/native declaration matching is defined in the native chapter.
   no parameter `key` to give `"a"`, so the name is unknown there, as a
   call of a function with no such parameter has it (FN-8b,
   condition 1).
+
+  FN-8e. **A named pack that shares a function's type pack.** A
+  declaration may write one type pack both in a function type and as an
+  ordinary named pack, `f: const fn(...{Ks}) -> R, kwargs: ...{Ks}`.
+  `Ks` is then one set of names with their types: the parameters it
+  stands for in the function given
+  ([GEN-17](generics-and-operators.md#rules), condition 1).
+
+  1. The call gives the named pack exactly the names of those
+     parameters, in any order, and each argument is for the parameter of
+     its name. A parameter that has a default is given too.
+  2. A name that is none of them rejects (`argument.unknown`), at the
+     first such name in the order the call writes.
+  3. Where every name given is one of them and one is missing, the call
+     rejects (`argument.missing`), at the callee's name.
+  4. Either report lists the names of those parameters.
+  5. A plain function and an
+     [operator](generics-and-operators.md#terms) do the same. Where the
+     operator's own declaration shares the type pack, the names are
+     checked against it before a candidate is selected, so a wrong name
+     has the code above and not `operator.no_candidate`
+     ([GEN-5](generics-and-operators.md#rules), condition 5).
+  6. A name that the callee takes itself, a fixed parameter's or a
+     generic value parameter's (EXPR-2), is given to that and never to
+     the pack. An operator's are the names that its own declaration
+     writes, whatever a candidate calls the same parameter
+     ([GEN-4c](generics-and-operators.md#rules)), and every
+     [option](generics-and-operators.md#terms) of any of its candidates
+     that a named argument may give, which one declared in braces is not
+     (FN-18, condition 1). So a call cannot give a function that has a
+     parameter of such a name among those `Ks` stands for: with the name
+     given a second time it rejects as EXPR-2 has it
+     (`argument.duplicate`), and else the pack lacks the name
+     (`argument.missing`). A pack declared for the function takes such a
+     name (FN-18a, condition 5).
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.pack_shared_with_function
+
+  const fn first(a: i64, b: i64) -> bool => a < b
+
+  const fn within(a: i64, b: i64 = 10) -> bool => a < b
+
+  const fn compare(f: i64, b: i64) -> bool => f < b
+
+  const fn relayed(callback: i64, b: i64) -> bool => callback < b
+
+  const fn strict(exact: bool, b: i64) -> bool => exact
+
+  const fn plain<...Ks>(f: const fn(...{Ks}) -> bool, kwargs: ...{Ks}) -> bool => f(...kwargs)
+
+  operator sample<...Ks>(f: const fn(...{Ks}) -> bool, kwargs: ...{Ks}) -> bool
+
+  impl const fn sample<const exact: bool = false, ...Ks>(
+      callback: const fn(...{Ks}) -> bool, kwargs: ...{Ks},
+  ) -> bool => exact || callback(...kwargs)
+
+  operator described<...Fs, ...Ks>(f: const fn(...{Fs}) -> bool, kwargs: ...{Ks}) -> str
+
+  impl const fn described<...Ks>(f: const fn(...{Ks}) -> bool, kwargs: ...{Ks}) -> str => "shared"
+
+  const fn from_one<...Ks>(f: const fn(a: i64, ...{Ks}) -> bool, kwargs: ...{Ks}) -> bool =>
+      f(1, ...kwargs)
+
+  const fn other_names() -> bool {
+      # expect-error(name, "argument.unknown")
+      return sample(first, size: 1, side: 2)
+  }
+
+  const fn one_other() -> bool {
+      # expect-error(name, "argument.unknown")
+      return sample(first, size: 1, b: 2)
+  }
+
+  const fn one_missing() -> bool {
+      # expect-error(type, "argument.missing")
+      return sample(first, a: 1)
+  }
+
+  const fn plain_other() -> bool {
+      # expect-error(name, "argument.unknown")
+      return plain(first, size: 1, b: 2)
+  }
+
+  const fn plain_missing() -> bool {
+      # expect-error(type, "argument.missing")
+      return plain(first, a: 1)
+  }
+
+  const fn default_left_out() -> bool {
+      # expect-error(type, "argument.missing")
+      return sample(within, a: 1)
+  }
+
+  const fn fixed_by_type() -> bool {
+      # expect-error(name, "argument.unknown")
+      return from_one(first, a: 1, b: 2)
+  }
+
+  const fn name_taken() -> bool {
+      # expect-error(type, "argument.missing")
+      return sample(compare, b: 2)
+  }
+
+  const fn name_twice() -> bool {
+      # expect-error(name, "argument.duplicate")
+      return sample(compare, f: 1, b: 2)
+  }
+
+  const fn option_taken() -> bool {
+      # expect-error(type, "argument.missing")
+      return sample(strict, exact: true, b: 2)
+  }
+
+  const fn candidate_shares() -> str {
+      # expect-error(operator, "operator.no_candidate")
+      return described(first, size: 1, b: 2)
+  }
+
+  test pack_shared_with_function {
+      assert sample(first, b: 2, a: 1)
+      assert plain(first, b: 2, a: 1)
+      assert sample(within, a: 1, b: 10)
+      assert from_one(first, b: 2)
+      assert sample(first, a: 2, b: 1, exact: true)
+      assert sample(relayed, callback: 1, b: 2)
+      assert described(first, b: 2, a: 1) == "shared"
+  }
+  ```
+
+  `first` gives `Ks` the names `a` and `b`. In
+  `sample(first, b: 2, a: 1)`, `2` is for `b` and `1` for `a`, so the
+  call computes `1 < 2`. `other_names` and `one_other` each reject at
+  `size`, the first name that `first` does not have, though `one_other`
+  also gives no `a`. `one_missing` gives no `b` and rejects at
+  `sample`. Each report lists `a` and `b`. `plain` accepts and rejects
+  as `sample` does. `default_left_out` gives no `b`, though `within` has
+  a default for it (condition 1). The function type of `from_one` writes
+  `a` itself, so `Ks` has the one name `b`, and `fixed_by_type` rejects
+  at `a`. `compare` has a parameter `f`, the name of `sample`'s own first
+  parameter: `name_taken` gives the pack no `f`, and in `name_twice` the
+  `f: 1` is for `sample`'s `f`, which has `compare` already (condition 6).
+
+  `exact` is an option of `sample`'s candidate: in
+  `sample(first, a: 2, b: 1, exact: true)` it is no name of the pack, and
+  the result is true though `2 < 1` is not. In `option_taken` it is the
+  option again, so the pack lacks the `exact` of `strict`. `callback` is
+  only the candidate's name for `f`, so `sample(relayed, callback: 1, b: 2)`
+  gives it to the pack. `described` declares two type packs and its
+  candidate one: the candidate is admitted where the names are those of
+  `first`, and `candidate_shares` leaves none (GEN-5, condition 5).
+
+  A pack declared for the function refuses an unknown name with the same
+  code: `fits(scaled, rate: 1.0)`, in `unknown` of the module
+  `examples.pack_for_function`, [FN-8b](#rules). Unlike this pack it also
+  takes arguments by position and may leave out a parameter that has a
+  default: `given(scaled, 1.0)` there. Conformance planned.
 - **FN-9.** Capabilities belong to nodes: a node declares each with `inject`
   and uses it in its hooks, and a source in its body (SOURCE-1). An
   application injects `global_state`, which it uses only to set the run's
@@ -978,6 +1143,7 @@ Local source/native declaration matching is defined in the native chapter.
   | A place reached through a `T?`, `o.x` for a `var o: P?` | It is a place as well, and the call fails with `value.null` where the `T?` holds null (GEN-20g) |
   | What is read-only: a `let`, a parameter that is not `var`, a constant, or an iteration binding | It rejects (`binding.immutable`) |
   | What is no place: a literal or what a call gives | It rejects (`argument.place`) |
+  | A list of a fixed size, a `var pair: list<i64, 2>`, for a `var xs: list<i64>` | It rejects (`argument.place`), whatever the function does with it: the parameter's type is another, and could leave a list of another size there (EXPR-3). A parameter that is not `var` takes it (TYPE-10). A read-only one, a `let pair`, is the row of what is read-only: it rejects with `binding.immutable` alone |
 
   FN-25 proposes what a place that itself holds a `T?` or a `result` is.
 
@@ -2669,7 +2835,7 @@ function (`parameter.var`); and, for
 Executable conformance is planned.
 
 Accepted declaration fragments, bounded (FN-15, EXPR-7), a place looked
-up after every argument:
+up after every argument, with deliberate rejections in `fixed_size`:
 
 ```hgl
 const fn grow(var xs: list<i64>, var elem: i64) {
@@ -2681,6 +2847,16 @@ test position {
     var xs: list<i64> = [1, 2]
     grow(xs, xs[-1])
     assert xs == [1, 42, 99]
+}
+
+test fixed_size {
+    var pair: list<i64, 2> = [1, 2]
+    var last = 0
+    # expect-error(type, "argument.place")
+    grow(pair, last)
+    let held: list<i64, 2> = [1, 2]
+    # expect-error(name, "binding.immutable")
+    grow(held, last)
 }
 
 const fn set_flag_with(var flag: bool, value: bool) {
@@ -2700,7 +2876,9 @@ test place_after_arguments {
 }
 ```
 
-In `grow`, `-1` selects position 1 before the append.
+In `grow`, `-1` selects position 1 before the append. `pair` has a fixed
+size, and is no place for `xs`, which may take any (FN-15a). `held` is
+read-only, and that decides its code.
 The index `5` is evaluated in its turn, and `short[5]` is looked up
 once the second argument has run: the call fails there, and `seen` is
 1. Conformance planned.

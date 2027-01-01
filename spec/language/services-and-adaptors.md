@@ -1683,10 +1683,9 @@ through the channel bound at that path (SVC-12). Conformance planned.
   | `burst(book_whole())` | `[{"a": 1}, {"b": 2}]` | No tick |
   | `conflate(book_whole())` | `{"b": 2}`: the later replaced the one pending | No tick |
 
-  SVC-16f. **A native adaptor's queue collapses deltas (item 8).** An
-  accepted delta of a dictionary, a struct, a set or a list joins the last
-  pending arrival, where the two do not conflict, but for one that was pending
-  when a cycle under way began (SVC-16g).
+  SVC-16f. **A native adaptor's queue collapses deltas (item 8).** Core's
+  CSVC-20 says which accepted deltas join a pending arrival, and when two
+  conflict.
 
   Expected observation, deltas: for `channel book() -> dict<str, i64>`
   with a native adaptor bound, the adaptor offers
@@ -1715,19 +1714,6 @@ through the channel bound at that path (SVC-12). Conformance planned.
   8. A native adaptor offers deltas of the result type, and nothing else
      (core's CSVC-20): for a scalar, and for an `atomic<V>` whose V is not
      nullable, the delta is the value.
-     - Its queue holds what was offered, and collapses deltas as it fills:
-       a delta of a dictionary, a struct, a set or a list that is accepted
-       joins the last pending arrival where the two do not conflict, and
-       adds no arrival. Otherwise it is an arrival of its own.
-     - Two conflict where the later names a key, a field, a member or a
-       position that the earlier names, and core says what each structure's
-       delta names: a list's delta whose `size_modified` is not null names
-       every position (CSVC-20, item 5).
-     - So two deltas of a dictionary that name different keys are one
-       arrival, and a third that names one of those keys again is a second.
-     - Collapsing is required and is the only behaviour: no queue keeps
-       each delta as offered, and every implementation holds the same
-       arrivals.
 
   SVC-16g. **What does not collapse, and what a call publishes (item 8).**
   Collapsing is for a native adaptor's queue alone.
@@ -1735,10 +1721,6 @@ through the channel bound at that path (SVC-12). Conformance planned.
   Each of the two offers on `book_whole` in [SVC-16e](#channels), whose result
   is atomic, is an arrival of its own.
 
-  - No delta of another type collapses, a scalar's and an atomic's among
-    them: each value of such a type that is accepted is an arrival.
-  - No delta joins an arrival that was pending when a cycle under way
-    began (core's CSVC-20, item 6).
   - No arrival that an HGL adaptor makes collapses: collapsing is the
     queue's, and an HGL adaptor has none (core's CSVC-12).
   - Under `conflate` arrivals merge instead, conflict or none, until the
@@ -2388,9 +2370,9 @@ through the channel bound at that path (SVC-12). Conformance planned.
   instance (SVC-9, item 7), is an arrival, whatever it leaves unset
   (SVC-16, item 7), and so is its becoming not valid where it held a
   part, though that is no tick (SVC-16e). A publication that changes
-  nothing is no tick (TIME-7) and makes none, where a native adaptor's offer of a delta
-  that names nothing, accepted with none pending, is an arrival
-  (core's CSVC-20), which `burst` gives as a member. A call sends
+  nothing is no tick (TIME-7) and makes none, where a native adaptor's
+  offer of a delta that names nothing, accepted with none pending, is an
+  arrival (core's CSVC-20), which `burst` gives as a member. A call sends
   only where its argument has a whole value to read (SVC-36, core's
   CSVC-20). SVC-40 says what a call in a temporal child sends.
 - **SVC-53.** What a client publishes reaches the adaptor as a key or a
