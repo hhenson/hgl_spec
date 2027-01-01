@@ -940,12 +940,12 @@ test early_input {
   (TST-13): to check or document it, to generate code from it, to build it
   or to run an application of it. It checks every rejection case (TST-12)
   of that source, those that integration tests own among them. An error
-  that an annotation matches rejects nothing. Invalid metadata, an
-  annotation that no error matches, and an error of a rejection case that no
-  annotation matches each reject a program that has the case's file among
-  its own. Only a run of tests reports the cases as conformance evidence
-  (TST-15). Processing that reads only text or syntax, such as formatting,
-  reads an annotation as a comment.
+  that an annotation matches rejects nothing. A file fails where it holds
+  invalid metadata, an annotation that no error matches, or the owner of a
+  rejection case with an error that no annotation matches. A program that
+  has a file that fails is rejected. Only a run of tests reports the cases
+  as conformance evidence (TST-15). Processing that reads only text or
+  syntax, such as formatting, reads an annotation as a comment.
 - **TST-15.** Success requires every selected executable and required rejection
   case to pass. A rejection-only run is valid. A run with no cases succeeds
   and supplies no conformance evidence. Report each selected case's identity,
@@ -984,15 +984,15 @@ test early_input {
   not, integration tests and the examples of documentation comments
   (SDOC-9) among them, but for those of a module the compiler supplies
   (TST-14). It holds the same tests in a run of tests and in all other
-  processing that gives source meaning (TST-14), so a case has one outcome
-  in each. All of that processing checks those tests, and only a run of
-  tests runs any. An error in one is the surviving source's, with one
+  processing that gives source meaning (TST-14). So a case that two of them
+  check has the same outcome in both, where neither finds an error in the
+  surviving source. All of that processing checks those tests, and only a
+  run of tests runs any. An error in one is the surviving source's, with one
   exception: to generate code, to build or to run an application, an error
   in an example is not reported, rejects nothing and is no case's (SDOC-6).
-- **TST-25.** Proposed: an error that TST-14 gives a rejection case or its
-  metadata, outside a run of tests, rejects the processing of all the source
-  compiled together, for an application too whose program does not have the
-  file that holds the case.
+- **TST-25.** Proposed: outside a run of tests, a file that fails (TST-14)
+  rejects the processing of all the source compiled together, for an
+  application too whose program does not have that file.
 
 Proposed/reviewed rejection illustration, complete module:
 
