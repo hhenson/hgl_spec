@@ -4743,7 +4743,8 @@ other opens what follows the `requires`: the body, in
        known to have the field: by what the `requires` proves of a type
        parameter, `R["price"] == f64`, `R has struct{price: f64}` (GEN-59)
        or `"price" in field_names(R)` (TYPE-26e, condition 2), or by a loop
-       over the names or a test of the name (TYPE-26e, condition 4).
+       over the names or a test of the name (TYPE-26e, condition 4). So is
+       each read that a `...x` makes (TYPE-28, condition 2).
 
      Where the `requires` joins terms with `||`:
      - The use is admitted where each side, with what the rest of the
@@ -6777,7 +6778,15 @@ other opens what follows the `requires`: the body, in
   2. Each is the type TYPE-4 gives the field with the arguments `S` has:
      for `struct Box<T> { value: T }`, the view of a `Box<i64?>` is
      `i64?`. It is the type declared, whatever the field holds: a field
-     of an abstract struct gives that struct.
+     of an abstract struct gives that struct. It has no hint (HINT-2).
+     The parts of a key that the field writes stay with the name that the
+     `each` or the `any` binds, as with a type parameter (TYPE-25,
+     condition 7): they count where the name stands in a key, and nowhere
+     else. For the field `leg: Leg with key {.id}` of the `Trade` of
+     [`examples.field_hints`](types-and-values.md#hints-on-a-structs-field),
+     `T in {Leg}` holds. A requirement of an operator that is given
+     `set<T>` asks for a `set<Leg with key {.id}>`, where a `set<Leg>`
+     would reject for the `f64` of a `Leg` (TYPE-1).
   3. The view is written after the `in` of an `each` or an `any` in a
      `requires` (GEN-3), and nowhere else.
   4. It is given one argument, positional and written as a name: given
@@ -9802,7 +9811,9 @@ other opens what follows the `requires`: the body, in
   field by a written call. That call is the member read.
 
   1. `getattr_(x, name)` written with a name that is a constant
-     (CTRL-15) is the read `x.name` and binds as that read does.
+     (CTRL-15) is the read `x.name` and binds as that read does. Which
+     fields a generic body may read so, and with what type, TYPE-26e,
+     condition 4, says.
   2. Of a structural connection's field it is the structural
      projection.
 
@@ -13821,11 +13832,14 @@ other opens what follows the `requires`: the body, in
        that S gives. That is its type in each [instance](#terms) too, but
        in a branch that a test of a type selects (condition 9): a field
        that S has as `f64?` is read as an `f64?` also where R has an
-       `f64`, which is [widened](#terms). A read that a loop over the names
-       or a test of the name shows has the field's own type (TYPE-26e,
-       condition 4).
-     - A read of any other field rejects where the body is declared
-       (`member.unknown`, GEN-7a), unless another term states that field.
+       `f64`, which is [widened](#terms).
+     - It says nothing of a read that a loop over the names or a test of the
+       name shows, `getattr_(row, name)`, nor of those that a `...row` makes:
+       each may read any field of R, one that S has not among them, and has
+       the field's own type (TYPE-26e, condition 4).
+     - Any other read of a field that S has not, as `row.venue`, rejects
+       where the body is declared (`member.unknown`, GEN-7a), unless another
+       term states that field.
        So does an assignment into a field that this relation alone
        states: it states reads.
      - Where several such terms state one field, the types are one, or one

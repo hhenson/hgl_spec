@@ -2,7 +2,7 @@
 
 Status: agreed lexical baseline carried forward. Literal-domain and contextual
 admission rules are completed by the linked chapters. That `final` is a
-contextual name (LEX-10) is proposed (GEN-53).
+contextual name (LEX-10) is proposed (GEN-53), and so is `hint` (HINT-5).
 
 ## Grammar
 
@@ -142,7 +142,16 @@ endpoint delta error
   (proposed);
   `with` and `key`, together and before a `{`, after a type that stands in
   a key (TYPE-25, condition 9), after the type of the key of a `subscribe`
-  or of a `mesh` (MESH-1), or in a generic argument;
+  or of a `mesh` (MESH-1), after the type of a struct's field or a type
+  inside it at a place that condition 9 names,
+  `legs: list<Leg with key {.id}>` with the `Leg` of
+  [`examples.field_hints`](types-and-values.md#hints-on-a-structs-field), or
+  in a generic argument;
+  `with` alone, after the type of a struct's field and on the line on which
+  that type ends, before a name (HINT-1), so that a `with` that begins a line
+  there is a field's name;
+  `hint`, where a top-level item of a file begins, after `export` there too,
+  and only where a name follows the word (HINT-5, proposed);
   `dispatch` and `mesh`, each where a top-level item of a file or a
   declaration of a test begins, after `export` there too, and only where a
   name follows the word (GEN-39, MESH-1);

@@ -3,7 +3,10 @@
 Status: agreed type foundation, `delta<T>` (TYPE-16), `tenor` (TYPE-17), a
 type as a value (TYPE-18), the parts of a key (TYPE-25), fields from
 another struct and from a loop (TYPE-26), a struct type without a name
-(TYPE-27) and values written so (TYPE-28) included.
+(TYPE-27), values written so (TYPE-28) and the hints on a struct's field
+(HINT-1 to HINT-3) included. HINT-4 to HINT-6, which hints a
+field has by several declarations, how a library declares one, and the
+rejections of a list of them, are proposed.
 TYPE-19, that no connection carries a `Type`, is proposed. TYPE-20 to
 TYPE-23, the ordinary storage extensions, are proposed. So are TYPE-29, the
 word `field_names`, TYPE-30, the parents that `...S` brings, TYPE-31, a
@@ -24,6 +27,7 @@ first uses it.
 | Constant | Of an entry written for a property in a delta's constructor, a position, a key, a member or a field's name: given as a compile-time constant, whose value the compiler sees, `updated: {0: 5}` | TYPE-16 |
 | Malformed | Of a delta: it names one member, key, position or field both as added or updated and as removed | TYPE-16 |
 | Parts of a key | What stands in the braces of `Option with key {type, .id}`: by what two values are one member of a set, one key of a dictionary, or one key by which a stream is asked for | TYPE-25 |
+| Hint | A property that a library declares and a struct's field has after its type, `symbol: str with few_values`: how the field is best held, and nothing of what it means | HINT-1, HINT-2 |
 
 ## Grammar
 
@@ -32,15 +36,15 @@ type = type_base, [ "?" ] ;
 type_base = "Type" | scalar_type | named_type | tuple_type | list_type | set_type
      | dict_type | rolling_window_type | "signal" | endpoint_type
      | "atomic", "<", value_type, ">" | result_type | "error" | delta_type
-     | pack_member | field_type | unnamed_struct | strip_null_type ;
+     | pack_member | type_of_field | unnamed_struct | strip_null_type ;
 pack_member = IDENTIFIER, "[", IDENTIFIER, "]" ;
-field_type = named_type, "[", additive_expr, "]" ;
+type_of_field = named_type, "[", additive_expr, "]" ;
 unnamed_struct = "struct", struct_body ;
 strip_null_type = "strip_null", "(", type, ")" ;
 value_type = value_type_base, [ "?" ] ;
 value_type_base = "Type" | scalar_type | named_type | value_tuple_type | value_list_type
            | set_type | value_dict_type | result_type | "error" | delta_type
-           | field_type | unnamed_struct ;
+           | type_of_field | unnamed_struct ;
 scalar_type = "bool" | "i64" | "f64" | "str" | "bytes" | "any"
             | "date" | "time" | "datetime" | "duration" | "civil_datetime"
             | "timezone" | "zoned_datetime" | "zoned_time" | "tenor" ;
@@ -76,7 +80,7 @@ struct_body = "{", [ NL ], [ struct_member, { member_separator, struct_member },
 member_separator = NL | ",", [ NL ] ;
 struct_member = struct_field | member_name, "=", const_expression
               | "...", type | field_loop ;
-struct_field = field_name, ":", type, [ "=", const_expression ] ;
+struct_field = field_name, ":", field_type, [ "=", const_expression ] ;
 field_name = member_name | "(", const_expression, ")" ;
 field_loop = "for", IDENTIFIER, "in", expression, field_branch ;
 field_branch = "{", [ NL ], [ pass_member, { member_separator, pass_member },
@@ -84,6 +88,14 @@ field_branch = "{", [ NL ], [ pass_member, { member_separator, pass_member },
 pass_member = struct_field | field_choice ;
 field_choice = "if", expression, field_branch,
                [ "else", ( field_branch | field_choice ) ] ;
+field_type = ( type | key_holder, [ "?" ] ), [ field_with ] ;
+field_with = key_parts, { ",", field_hint }
+           | "with", field_hint, { ",", field_hint } ;
+field_hint = ( IDENTIFIER | qualified_name ), [ operator_configuration ] ;
+hint_decl = [ "export" ], "hint", IDENTIFIER, [ "<", IDENTIFIER, ">" ],
+            [ hint_settings ], [ requires_clause ] ;
+hint_settings = "{", hint_setting, { ",", hint_setting }, [ "," ], "}" ;
+hint_setting = IDENTIFIER, ":", value_type, [ "=", const_expression ] ;
 enum_decl = [ "export" ], "enum", IDENTIFIER, "{", [ NL ],
             [ enum_member, { ",", [ NL ], enum_member }, [ "," ] ], [ NL ], "}" ;
 enum_member = member_name, [ "=", const_expression ] ;
@@ -93,13 +105,15 @@ Semantic field rules distinguish a typed introduction from an inherited-default
 override. The productions admit `?` on a set's element and a dictionary's key,
 which TYPE-14 rejects, and a type that holds an `f64` there, which TYPE-1
 rejects. TYPE-25 says what `key_parts` are, and a `key_holder` with none in
-it is a `value_type`. Where a production gives `value_type`, any `type` is
+it is a `value_type`. HINT-1 says what a `field_hint` is, and HINT-5,
+proposed, what a `hint_decl` is. `operator_configuration` is in
+[expressions](expressions-and-bindings.md). Where a production gives `value_type`, any `type` is
 admitted as syntax, and one that is no ordinary value type is a type
 rejection (TYPE-12, TYPE-14). TYPE-16 says what a `delta_type` is, and GEN-3
 what a `strip_null_type` is. `type_expansion` is the
 [generic chapter](generics-and-operators.md)'s, and GEN-10 says what it and
 the `...` of a `value_tuple_member` stand for. `Ps[k]` is a `pack_member`
-where `Ps` names a pack, and a `field_type` where it names a struct or a type
+where `Ps` names a pack, and a `type_of_field` where it names a struct or a type
 parameter (TYPE-26b).
 
 ## Agreed value rules
@@ -417,8 +431,9 @@ parameter (TYPE-26b).
        condition 9 has it.
      - Or a type parameter stands there, which each instance judges with
        its argument in place (GEN-7s).
-     - For the key of a `subscribe`, or of a `mesh`, this is asked of its
-       value type, the `Option` of an `atomic<Option>` (SVC-42).
+     - For the key of a `subscribe`, or of a `mesh`, and for the type of a
+       field, this is asked of its value type, the `Option` of an
+       `atomic<Option>` (SVC-42).
      - Any other type there rejects, a `str` or a tuple, one with parts in
        it too, and so does a part named twice (`key.form`).
      - What TYPE-12 and TYPE-14 ask goes first, and gives its own code.
@@ -485,6 +500,8 @@ parameter (TYPE-26b).
   7. Everywhere but in a key the type is the one *without the key's
      parts*:
      - What a loop binds is an `Option`, or a `tuple<str, Option>`.
+     - Of a field `leg: Leg with key {.id}` what is read is a `Leg`, and so
+       is what a constructor takes.
      - A set's element and a dictionary's key inside such a type stand in
        a key still, and keep theirs: of a set of
        `dict<Option with key {.id}, Option with key {.id}>` a loop binds a
@@ -619,8 +636,19 @@ parameter (TYPE-26b).
        one in both, and two options are by their parts.
      - A struct in such a place may have a `?` where TYPE-14 admits one,
        `tuple<str, Option? with key {.id}>`, and two nulls are one.
-     - Written in no key and in no generic argument (condition 7), the parts
-       are a syntax rejection, `list<tuple<str, Option with key {.id}>>`.
+     - The type of a struct's field may have parts too, those that its
+       declaration writes (condition 8), and at the places in it that
+       would have them if it stood in a key. That makes the field no key.
+     - A struct that is a key goes, in a field so written, by the field's
+       parts (TYPE-1). With the `Trade` and the `Leg` of
+       [`examples.field_hints`](#hints-on-a-structs-field), whose hints are
+       proposed and have no part in this, and its field
+       `leg: Leg with key {.id}`, two trades that differ in the rest of
+       their legs alone are one member of a `set<Trade>`, and are not
+       equal. The `f64` of a `Leg` does not keep a `Trade` out of a key.
+     - Written in no key, in no field and in no generic argument
+       (condition 7), the parts are a syntax rejection,
+       `let x: list<tuple<str, Option with key {.id}>>`.
      - The argument of a generic struct does not stand in a key because
        the struct does: for a `Pair<T>` with the field `first: T`,
        `set<Pair<Option with key {.id}>>` is a `set<Pair<Option>>`
@@ -1078,7 +1106,8 @@ parameter (TYPE-26b).
 
   1. It gives each field that S has, one from a parent included, in the
      order a loop over S takes them (CTRL-15), with its name, its type, its
-     `?`, and the default with which S constructs it (UNIT-9).
+     `?`, the default with which S constructs it (UNIT-9), and its hints
+     (HINT-3).
   2. S is a struct with its arguments, one without a name (TYPE-27), or a
      type parameter, which the instance binds to one of these. Any other
      type rejects, an abstract struct, a `Row?` and an `atomic<Row>` among
@@ -1138,8 +1167,8 @@ parameter (TYPE-26b).
   3. `S[name]` is a type wherever one is written. S is a struct's name with
      its arguments, or a type parameter, and `name` a compile-time constant
      `str`. It is the type that the field has with the arguments of S, its
-     `?` included, and no default. A field made so has the default that the
-     loop's body writes, or none.
+     `?` included, and no default and no hint. A field made so has the
+     default and the hints (HINT-1) that the loop's body writes, or none.
   4. Where S has no field of that name, `S[name]` rejects
      (`member.unknown`), but in a `requires` (TYPE-26e).
 
@@ -1347,7 +1376,8 @@ parameter (TYPE-26b).
      is no struct or has no such field, and rejects nothing of itself. As
      any equality, `R["price"] == T` may bind a T that nothing else decides
      (GEN-3c).
-  4. The other fields are reached by a loop over the names.
+  4. The other fields are reached by a loop over the names, a test of the
+     name, or a `...`.
      `getattr_(x, name)`, of a value x or a connection of one, is known to
      read a field, and needs no `requires` (GEN-7b), in these places:
      - In a loop over the fields of x, `for name in x` (CTRL-15), or of
@@ -1361,6 +1391,9 @@ parameter (TYPE-26b).
        parameter or a struct, or one whose body has `...R` as in condition 2.
        The read has the type `R[name]`, also where an `R has S` states the
        field with another (GEN-59, condition 6).
+     - In a `...x` of a struct's value (TYPE-28), which reads every field of
+       x, each with its own type, whatever a `requires` states of it. The
+       type of x is R, or a struct whose fields a generic argument gives.
 
      So `if K in field_names(Trade) { getattr_(trade, K) }` is accepted for a
      `const K: str`, and reads nothing where a Trade has no K. None of this
@@ -1417,6 +1450,49 @@ parameter (TYPE-26b).
 
   Without the `requires`, `doubled` rejects where it is declared: nothing
   states that an R has a `price` (`member.unknown`, GEN-7a). Conformance planned.
+
+  Proposed illustration and deliberate rejection, complete module, the reads
+  of conditions 2 and 4 side by side. Proposed in it is the word
+  `field_names` alone (TYPE-29):
+
+  ```hgl
+  module examples.copied_rows
+
+  struct Fill {
+      venue: str
+      price: f64
+  }
+
+  operator form<T>(value: T) -> str
+
+  impl const fn form(value: f64) -> str => "f64"
+  impl const fn form(value: f64?) -> str => "f64?"
+
+  const fn spread<R>(row: R) -> struct{...R} requires R has struct{price: f64?} => {...row}
+
+  const fn looped<R>(row: R) -> struct{...R} requires R has struct{price: f64?} => {
+      for name in field_names(R) { name: getattr_(row, name) }
+  }
+
+  const fn read<R>(row: R) -> str requires R has struct{price: f64?} => form(row.price)
+
+  # expect-error(name, "member.unknown")
+  const fn venue_of<R>(row: R) -> str requires R has struct{price: f64?} => row.venue
+
+  test copied_rows {
+      let fill = Fill(venue: "x", price: 1.5)
+      let row: struct{venue: str, price: f64} = spread(fill)
+      assert row.venue == "x" && row.price == 1.5
+      assert looped(fill) == row
+      assert form(spread(fill).price) == "f64"
+      assert read(fill) == "f64?"
+  }
+  ```
+
+  `spread` and `looped` copy the `venue`, which the `requires` does not
+  state, and the `price` as the `f64` that a `Fill` has. `read` reads it by
+  its name, as the `f64?` that the `requires` states, and `venue_of` may not
+  read the `venue` so. Conformance planned.
 - **TYPE-27.** `struct{price: f64, size: i64}` is a struct type without a
   name. It is a type wherever a type stands, and its body is that of
   TYPE-26: `struct{...L, ...R}`.
@@ -1488,7 +1564,8 @@ parameter (TYPE-26b).
      `a: struct{x: i64 = 1, y: i64}` and `b: struct{x: i64, y: i64}`, `{y: 2}`
      may be given for `a` and not for `b` (`argument.missing`), and a value of
      the one is a value of the other. An optional field may always be left
-     out (TYPE-5).
+     out (TYPE-5). Its hints, those of a `...S` among them, are no part of
+     the type either (HINT-2).
   3. **In every other rule** it is a concrete struct: it holds in
      `T in struct`, has its fields read, looped over and named in
      `field_types`, is a connection of its fields, and has the delta of a
@@ -1509,7 +1586,8 @@ parameter (TYPE-26b).
   6. **How it is read.** Directly after the `in` of a `requires`, `struct` is
      the category (GEN-3a), and a `{` after it opens what follows. Directly
      after a `has`, `struct` and `{` open the fields that the relation asks
-     for, separated by commas (GEN-59). In every other place where a type may stand, `struct` and `{` begin this type.
+     for, separated by commas (GEN-59). In every other place where a type may
+     stand, `struct` and `{` begin this type.
      In its braces a line break separates fields as in a declared struct's,
      also where the type stands in parentheses or angle brackets.
 - **TYPE-28.** Where a concrete struct is expected, its value may be written
@@ -1566,7 +1644,10 @@ parameter (TYPE-26b).
      concrete struct it rejects.
   2. `...x`, with x of a concrete struct type, gives each field of x to the
      field of that name, as `f: x.f` written for each field `f` in order
-     would. `x` is evaluated once. An x of any other type rejects.
+     would where the struct is known. So in a generic body it gives every
+     field that the instance's struct has, with the type that the struct
+     itself gives it, and needs no `requires` (TYPE-26e, condition 4). `x` is
+     evaluated once. An x of any other type rejects.
   3. A loop is FN-19e's. Its entries have the names of TYPE-26b, condition 2,
      and TYPE-26c, and each value has the type of its field expected.
   4. Entries are evaluated in the order written, and a loop's pass by pass.
@@ -1578,7 +1659,8 @@ parameter (TYPE-26b).
      decides, it is the call that GEN-7p names. The report names the field
      and, of one given twice, both entries.
   6. In composition x may be a connection of a struct. Each of its fields is
-     then given as the connection that `x.f` is, and the literal describes a
+     then given as the connection that `x.f` is, of the field's own type as
+     condition 2 has it, and the literal describes a
      connection as TYPE-5b has it. In a hook each `x.f` is a read of its own
      (TIME-1).
   7. Braces that begin with `...` are such a literal. Braces that begin with
@@ -1723,6 +1805,239 @@ parameter (TYPE-26b).
   as the value of a `str?`.
   The type of an `any` is `any`, whatever it holds. TYPE-19 proposes
   that no connection carries a `Type`.
+
+## Hints on a struct's field
+
+- **HINT-1.** A field of a struct can say how it is best held, with one or
+  more *hints* after its type: `symbol: str with few_values`. A hint is a
+  property that a library declares. The language has no list of them, and a
+  name after `with` that no hint in scope has rejects, at the name.
+
+  Proposed illustration (HINT-4 to HINT-6), complete module:
+
+  ```hgl
+  module examples.field_hints
+
+  /**
+  A field with few different values.
+
+  Args:
+      bits: How many bits say which of them a row has.
+  */
+  export hint few_values<T>{bits: i64 = 16} requires T in {str, i64} || T in struct
+
+  /** A field that most readers of a row want. */
+  export hint often_read
+
+  struct Leg {
+      id: str
+      strike: f64
+  }
+
+  struct Trade {
+      symbol: str with few_values, often_read
+      leg: Leg with key {.id}, few_values
+      venue: str? with few_values{bits: 12} = null
+      quantity: i64
+  }
+
+  const fn strike_of(leg: Leg) -> f64 => leg.strike
+
+  const fn listed<S>(row: S) -> bool
+      requires each T in field_types(S) { T in {str, str?, Leg, i64} } => true
+
+  test field_hints {
+      let low = Trade(symbol: "a", leg: Leg(id: "x", strike: 1.0), quantity: 5)
+      let high = Trade(symbol: "a", leg: Leg(id: "x", strike: 2.0), quantity: 5)
+      let symbol: str = low.symbol
+      assert symbol == "a"
+      assert strike_of(high.leg) == 2.0
+      assert listed(low)
+      assert low != high
+      let found: set<Trade> = {low, high}
+      assert len(found) == 1
+  }
+  ```
+
+  `found` has one member because of the `key {.id}` of `leg` (TYPE-25,
+  condition 9), and no hint has a part in it. Conformance planned.
+
+  1. A hint stands on a field of a struct, abstract or not, or one without
+     a name (TYPE-27), and nowhere else: on no parameter, result, local or
+     constant, on no property of a native type, and in no other type. Written
+     there it is a syntax
+     rejection (`syntax.expected_token`), `let x: str with few_values` and
+     `list<str with few_values>`.
+  2. The hints follow the field's whole type, its `?` included, and stand
+     before its default.
+  3. Several stand in one list, with commas. `key {...}` shares the list,
+     `with key {.id}, few_values`. It is no hint: it makes a type
+     (TYPE-25).
+  4. Only this list goes on after a comma. In `<...>` and in a parameter
+     list a comma after `with key {...}` ends the argument or the
+     parameter: `dict<Leg with key {.id}, i64>`. Where a comma separates the
+     members of a struct's body (TYPE-26), the list goes on after one where a
+     name follows that has no `:` after it, and else ends there:
+     `struct{symbol: str with few_values, often_read, quantity: i64}` has two
+     fields, and the first has two hints. So an override, `venue = "x"`,
+     stands on a line of its own after a field with hints, with no comma
+     before it.
+  5. A hint takes settings in braces, each by its name, as a call takes its
+     configuration (EXPR-10): `few_values{bits: 12}`.
+- **HINT-2.** A hint never changes what a value means. With it and without
+  it every result, comparison, order and text is the same.
+
+  In [`examples.field_hints`](#hints-on-a-structs-field) the `symbol` of a
+  `Trade` is a `str` as any other.
+
+  1. A hint makes no other type. A field with one and a field without take
+     the same values, and are of one type wherever two fields are compared:
+     in two declarations of one field (TYPE-4), and in what `field_types`
+     gives (GEN-10e). The text of a type names none (TYPE-18).
+  2. A target may leave a hint unused, and need not say so.
+  3. A hint whose setting does not suit the data is no failure.
+     Whoever holds the data takes the room that it needs: a field
+     `few_values{bits: 1}` holds three different values as any field does.
+  4. No expression and no `requires` reads the hints of a field, as its
+     result could then differ with them.
+- **HINT-3.** A field that one struct has from another comes with its hints,
+  as it comes with its type, `?` and default. So a field that a struct
+  inherits has the hints that its parent wrote, and keeps them where the
+  struct gives it another default, `venue = "x"`.
+- **HINT-4.** Proposed: where a struct has one field by several declarations,
+  from two parents or from a parent and itself, it has every hint that one
+  of them writes. Of a hint that two of them write, the settings are those of
+  the last, in the order in which UNIT-9 reads defaults, and the settings of
+  two are not mixed. A declaration that writes no hint removes none. That the
+  hints differ is no conflict (`field.conflict`).
+
+  Proposed illustration, bounded fragment, with the hints of
+  [`examples.field_hints`](#hints-on-a-structs-field):
+
+  ```hgl
+  abstract struct Named { name: str with few_values{bits: 8} }
+
+  abstract struct Shown { name: str with often_read }
+
+  struct Desk : Named, Shown { name: str with few_values }
+  ```
+
+  The `name` of a `Desk` has `often_read`, and `few_values` with its default
+  of 16 bits.
+- **HINT-5.** Proposed: a module declares a hint at its top level, beside its
+  structs and operators:
+  `export hint few_values<T>{bits: i64 = 16} requires T in {str, i64}`. The
+  name in `<...>` is the type of the field that the hint stands on, the
+  braces are its settings, and the `requires` says which types it takes.
+
+  1. T and the `requires` may be left out, and the hint then stands on a
+     field of any type: `hint often_read`. A `requires` may ask of T what
+     that of a struct may ask of a parameter (GEN-3), but for a
+     [named operator requirement](generics-and-operators.md#terms), which
+     rejects at the operator's name (`hint.requirement`). It names no
+     setting (`name.unknown`).
+  2. T is the field's type without its `?` and without the key's parts
+     (TYPE-25, condition 7). So a hint for a `str` stands on a `str?` too,
+     and one for a struct on a `Leg with key {.id}`.
+  3. A setting has a name, an ordinary value type, and a default or none.
+     One with no default is given at every use. Its name is no other
+     setting's and not T's (`name.duplicate`, at the later name). Its type
+     does not name T (`hint.setting`, at T).
+  4. What a setting is given, by a field or by its default, is a
+     compile-time constant of its type (UNIT-13), so a value computed from a
+     `zoned_datetime` written without an offset is none (LEX-12). A default
+     is judged where the hint is declared, whether a field leaves it out or
+     not, and its names resolve there (UNIT-7). One that is no such constant
+     is `argument.constant`, at the default. No setting is evaluated as a
+     program runs.
+  5. A field may also give a generic value parameter of its struct, by its
+     name alone. With the `few_values` of
+     [`examples.field_hints`](#hints-on-a-structs-field), each `Row` of
+     `struct Row<const N: i64> { x: str with few_values{bits: N} }` has the
+     N it is applied with. What is worked out from a
+     generic parameter, `N + 1`, is `argument.constant`, at the expression.
+     So no fault of a setting waits for the struct's arguments, and each is
+     found where the struct is declared.
+  6. `hint` has this meaning only where a top-level item of a file begins,
+     after `export` there too, and a name follows it (LEX-10). It is an
+     ordinary name everywhere else, `hint(1)` among them. A test declares no
+     hint.
+  7. The name of a hint is looked up only after the `with` of a field, and
+     no other name is. So a hint takes no name from a program: one module may
+     have a hint and a function, a struct or a constant of one name, and a
+     program may use the name of a hint that it imports, or that the prelude
+     has, for a declaration or a local of its own.
+  8. Among hints, a name is private unless exported, is imported by `use`, is
+     reached through an alias, `held::few_values`, and is taken once, as
+     UNIT-2, UNIT-3, UNIT-5, UNIT-10 and UNIT-12 have it (`name.duplicate`).
+     A `use` of a name that a module exports for a hint and for another
+     declaration binds both.
+  9. A hint is no part of a type, so a struct that is exported may use one
+     that is private.
+  10. No hint is named `key` (`name.reserved`).
+  11. A documentation comment documents a hint, and its `Args:` name the
+      settings (SDOC-1, SDOC-3).
+
+  Proposed illustration, complete module, which imports a hint of
+  [`examples.field_hints`](#hints-on-a-structs-field) and has a function of
+  that name. Conformance planned:
+
+  ```hgl
+  module examples.imported_hints
+
+  use examples.field_hints::{few_values}
+
+  struct Order {
+      with: str with few_values
+      hint: i64
+  }
+
+  const fn few_values(values: list<str>) -> bool => len(values) < 10
+
+  const fn hint(order: Order) -> i64 => order.hint
+
+  test imported_hints {
+      assert few_values(["a", "b"])
+      assert hint(Order(with: "a", hint: 2)) == 2
+  }
+  ```
+- **HINT-6.** Proposed: in the list after a field's type `key {...}` stands
+  first, being part of the type, and the order of the hints after it says
+  nothing. A list that breaks a rule of this section rejects where the
+  struct is declared.
+
+  Proposed illustration, deliberate rejections, bounded fragments, each a
+  field of a struct with the declarations of
+  [`examples.field_hints`](#hints-on-a-structs-field). Each is a source
+  rejection, before any run: `hint.order` while the source is parsed, the
+  others while the declaration is checked. Conformance planned:
+
+  | Written | Rejects with | At |
+  | --- | --- | --- |
+  | `symbol: str with few_value` | `hint.unknown` | `few_value`, which no hint in scope has for its name |
+  | `price: f64 with few_values` | `hint.type` | `few_values`, which takes no `f64` |
+  | `symbol: str with few_values, few_values{bits: 4}` | `hint.duplicate` | The second `few_values` |
+  | `leg: Leg with few_values, key {.id}` | `hint.order` | `key` |
+  | `symbol: str with few_values{bit: 4}` | `argument.unknown` | `bit` |
+  | `symbol: str with few_values{bits: 4, bits: 5}` | `argument.duplicate` | The second `bits` |
+  | `symbol: str with few_values{bits: "a"}` | `type.mismatch` | `"a"` |
+  | `symbol: str with few_values{bits: N + 1}`, for a `const N: i64` of the struct | `argument.constant` | `N + 1` |
+
+  1. A hint written twice rejects whatever its settings are, and by
+     whichever name it is reached, its own or one through an alias.
+  2. `key {...}` anywhere but first is `hint.order`, a second one too.
+  3. Whether a hint takes the field's type is judged where the struct is
+     declared, and never again, but for a field in a branch of a loop that
+     FN-19e, condition 6, has checked in each application. Where the type names a generic parameter of
+     the struct, the struct's `requires` makes it known that the hint takes
+     it, as a body's makes known what it applies (GEN-7c, condition 2).
+     `struct Cell<V> requires V in {str, i64} { value: V with few_values }`
+     is accepted, and without its `requires` it rejects at `few_values`
+     (`hint.type`).
+  4. A setting with no default that is not given is `argument.missing`, at the
+     hint's name. One given what is neither a compile-time constant nor the
+     name of a generic value parameter of the struct is `argument.constant`,
+     and one whose evaluation fails is `constant.failure`.
 
 ## Agreed temporal shapes
 
@@ -3673,3 +3988,5 @@ annotations follow TYPE-14/15 independently of these proposals.
 Core owns storage, publication, reference, window, and native-value interfaces,
 and the candidates of `convert` that TYPE-27 asks for.
 This chapter defines source types and relationships, not their physical layout.
+A field's hints are for whoever holds its data: core says how native code is
+given them, and declares the hints of its own.
