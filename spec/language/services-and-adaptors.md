@@ -1014,6 +1014,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
      - Core gives the cycles in which its entry joins and leaves `requests`
        (CSVC-6, CSVC-15, CSVC-25, CSVC-36).
      - The entry alone does not say whether the request is outstanding.
+     - The cycle it is answered in, by a reply or by its time-out, need not be
+       the one its response is [delivered](#terms) in (SVC-7, item 7, SVC-8).
   3. When an entry ticks in what the adaptor assigns, the run takes the
      reply for the outstanding request with that key (core's CSVC-26).
      - If there is no such request, the run drops the reply without failure.
@@ -2024,8 +2026,10 @@ through the channel bound at that path (SVC-12). Conformance planned.
   1. The calls SVC-13 counts are call sites as composed, whatever a cycle
      selects: a site in such a child is one call however often its child is
      started, and a second start fails nothing.
-  2. Two sites of one channel reject, in two branches of one `if` or
-     `switch` as anywhere else, though no cycle selects both.
+  2. Two sites of one channel reject, in two branches of one temporal `if` or
+     `switch` as anywhere else, though no cycle selects both. Of an ordinary
+     one only the branch it selects is composed (CTRL-1, CTRL-15), so only a
+     site there counts (SVC-13, item 2).
   3. The members read through the channel's name (SVC-17) are those of the
      instance the one site names (SVC-12): connections of the adaptor's
      graph, read anywhere in its body, which hold and tick whether or not the
