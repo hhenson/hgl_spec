@@ -10,8 +10,9 @@ a function type writes is a plain one, is proposed. FN-22 and FN-23, how
 the alternatives of a `requires` (GEN-34) resolve against a function
 type, are proposed. FN-24, whether two anonymous functions written
 separately are one function, is proposed. FN-25, a place that holds a
-`T?` or a `result` given to a `var` parameter of T, is proposed. GEN-53,
-the place of `final` in the grammar, is proposed.
+`T?` or a `result` given to a `var` parameter of T, is proposed. That
+`final` stands before `impl` is agreed (GEN-52). That it is a word there
+alone is proposed (GEN-53).
 
 ## Terms
 
@@ -69,8 +70,8 @@ lambda_parameters = lambda_parameter, { ",", lambda_parameter }, [ "," ] ;
 lambda_parameter = IDENTIFIER, [ ":", type ] ;
 ```
 
-GEN-45, proposed, has `order_statement`, and GEN-53, proposed, the place of
-`final`.
+GEN-45, proposed, has `order_statement`. GEN-52 has `final`, and GEN-53,
+proposed, where it is an ordinary name.
 Parameter role is checked from the containing declaration. The production
 admits `const` and a default on a pack, which FN-8 rejects. A `var`
 parameter has no default, and is neither `const` nor a pack, and FN-15

@@ -1,9 +1,9 @@
 # Native boundaries
 
 Status: agreed portable native authoring model. Target ABI and borrowed endpoint
-helper realization are outside this portable declaration contract. The place
-of `final` in the grammar, and that it is matched (NATIVE-2), are proposed
-(GEN-53).
+helper realization are outside this portable declaration contract. That a
+native candidate may be `final` is agreed (GEN-52). That the word follows
+`native`, and that it is matched (NATIVE-2), are proposed (GEN-53).
 
 ## Grammar
 
@@ -28,7 +28,7 @@ native_hook = ( "start" | "when" | "stop" ), ";" ;
 
 The optional semicolon here belongs to the native contract grammar, not to
 ordinary HGL statements. Target-specific bodies are separate provider artifacts.
-GEN-53, proposed, has the place of `final`.
+GEN-52 has `final`, and GEN-53, proposed, its place after `native`.
 `native_adaptor_decl`, a native adaptor's declaration and its implementation,
 is in [services and adaptors](services-and-adaptors.md).
 

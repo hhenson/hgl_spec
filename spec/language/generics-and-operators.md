@@ -2530,6 +2530,9 @@ other opens what follows the `requires`: the body, in
       - Widening under TYPE-14 or
         [TYPE-16g](types-and-values.md#agreed-temporal-shapes) must not create
         the delta for admission, even for a sole candidate.
+  12. **Beside a `final` candidate.** GEN-55, condition 9, proposes which
+      candidate a literal in braces fits that is a struct for one and a
+      dictionary for another.
 
   Accepted illustration and deliberate rejection, complete module, a
   connection of a nullable made a success:
@@ -12959,10 +12962,12 @@ other opens what follows the `requires`: the body, in
      proposes the rest of its syntax.
   2. No candidate of the same operator that another library or project declares
      may take a call which the `final` one accepts: neither a narrower one nor
-     one that only overlaps it. It rejects where it is declared, also where
-     GEN-4d would admit it, and the report says that the library's candidate
-     is `final`. GEN-54 proposes what rejects where its module cannot know of
-     the `final` one, GEN-55 how overlap is judged, and GEN-56 the code.
+     one that only overlaps it. Where its module sees the `final` one, it
+     rejects where it is declared, also where GEN-4d would admit it, and the
+     report says that the library's candidate is `final`. For a module that
+     does not see it, GEN-54 proposes what rejects instead. GEN-54 proposes
+     too when a module sees a candidate, GEN-55 how overlap is judged, and
+     GEN-56 the code and the place of each report.
   3. The library or the project that declares the `final` candidate may still
      declare narrower ones. What counts is the library or the project, as in
      GEN-4d, conditions 2 and 3, and not the module.
@@ -13109,12 +13114,13 @@ other opens what follows the `requires`: the body, in
 
   1. A module *sees* a candidate whose module it imports, directly or through
      others, and each of core's mandatory module (UNIT-11).
-  2. Where C's module sees F, C rejects.
-  3. Where F's module sees C, F rejects: it cannot be `final` beside a C that
-     was there before. So a library declares no `final` candidate beside a
+  2. Where C's module sees F, C rejects, as GEN-52, condition 2, has it.
+  3. Where F's module sees C, F rejects, and C does not: F cannot be `final`
+     beside a C that was there before. So a library declares no `final` candidate beside a
      general one of another library that takes the same calls.
   4. Where neither sees the other, each program that holds both modules
-     (GEN-39d, condition 1) rejects where it is compiled.
+     (GEN-39d, condition 1) rejects where it is compiled, and neither
+     declaration does by itself.
   5. What a test declares counts with its module, and is compared in the tests
      of that module alone, where it is a candidate (TST-1). So a `final` one
      that a test declares never rejects one in a module that imports the
@@ -13136,9 +13142,15 @@ other opens what follows the `requires`: the body, in
   that no call fits both. They show it at one parameter that the operator
   declares, where no argument fits both of its types.
 
-  1. Each parameter's type is taken in its plain form (GEN-44a, condition 1),
-     without a `?`, and a `result` as its T, at any depth. So `list<Bond>?` and
-     `atomic<list<Bond>>` overlap `list<T>`.
+  1. The two types are taken in their plain form (GEN-44a, condition 1), which
+     keeps each `?` and each `result`, and compared part by part. At each part,
+     the whole type first, these steps are taken in this order:
+     - Where both take `null`, as a type with a `?` and a `result` of one do,
+       or both are a `result`, one argument fits both: `null`, or an `err`. So
+       `i64?` and `str?` overlap.
+     - Else each is taken without its `?`, and a `result` as its T, and
+       condition 4 compares what is left. So `list<Bond>?` and
+       `atomic<list<Bond>>` overlap `list<T>`.
   2. A type parameter stands for every type, and each place where it is written
      is judged by itself. A `requires` of its candidate narrows it only by
      `T == X`, `T is S`, `T in {X, Y}` or a category (GEN-3a), alone or as one
@@ -13147,13 +13159,13 @@ other opens what follows the `requires`: the body, in
      requirement of an operator, no law, no condition on a value, and nothing
      in an `||` or under a `!`. Conditions that cannot be compared so leave the
      two overlapping.
-  4. Types are compared part by part. An argument that takes its type from its
-     place counts as any other:
+  4. The table compares two types at a part. An argument that takes its type
+     from its place counts as any other. Each element, position, generic
+     argument and field that a row names is a part, and begins at condition 1:
 
      | The two | One argument fits both |
      | --- | --- |
      | The same type | Yes |
-     | Two that each have a `?`, or are each a `result` | Yes: `null`, or an `err` |
      | `any`, or the `delta` of a type parameter, and any type | Yes |
      | `i64` and `f64` | Yes: `1` |
      | Two lists | Yes: `[]`. Where either writes a size other than 0, only where the element types have one in common, and not where both write sizes that differ |
@@ -13165,7 +13177,8 @@ other opens what follows the `requires`: the body, in
      | Two abstract structs, neither inheriting from the other | Yes: a struct may inherit from both |
      | Two other concrete structs, or one generic struct twice | Where each field that either must be given is a field of both, and one argument fits both of its types: `{face: 1.0}` (TYPE-5a) |
      | Two function types | Yes |
-     | Any other two | No. A struct and a dictionary are among them: field names alone select no struct (TYPE-5a) |
+     | A concrete struct and a dictionary | No, by condition 9 |
+     | Any other two | No |
 
   5. A parameter shows nothing apart where a call may leave it out of both:
      where each candidate has a default for it, its own or the operator's, or
@@ -13179,12 +13192,20 @@ other opens what follows the `requires`: the body, in
      value or a temporal one show nothing apart.
   8. *Of a `dispatch` and of a `mesh`* a call is matched against the
      declaration, which settles its generic arguments before a candidate is
-     chosen (GEN-39c, GEN-40). So conditions 4 to 6 do not hold. The two are
+     chosen (GEN-39c, GEN-40). So conditions 1, 4 to 6 and 9 do not hold. The two are
      apart where no struct can be taken by both selectors, or keys, or where,
      for one generic parameter of the declaration, no type or value is one that
      both are for: a `final` one of `mesh quote<T>(id: str) -> result<T, error>`
      for `f64`, and one for a `Bond`. Conditions 2 and 3 say what a candidate
      is for.
+  9. *A literal in braces* can fit a struct and a dictionary both:
+     `{face: 1.0}` is a `Bond`, and with a `str` named `face` a
+     `dict<str, f64>` (TYPE-5a, EXPR-9). Where an argument is or holds such a
+     literal, and F takes the call, a C outside is none for it (GEN-5d). So the
+     literal stays what it is for F, and the struct is written with its name,
+     `Bond(face: 1.0)`. The two do not overlap for it: a struct around a
+     dictionary has to stay possible beside a `final` candidate for every
+     dictionary (GEN-56, condition 2).
 
   Proposed illustration. Each row has a `final` candidate of an operator, of
   another library, that C's module sees. That module declares
@@ -13200,6 +13221,9 @@ other opens what follows the `requires`: the body, in
   | `list<T>` | T, with `T in {Bond, list<Bond>}` | Rejects |
   | `list<str>` | `list<Bond>` | Rejects: `[]` fits both |
   | `list<str, 2>` | `list<Bond, 2>` | Accepted |
+  | `list<str?, 2>` | `list<Bond?, 2>` | Rejects: `[null, null]` fits both |
+  | `i64?` | `Bond?` | Rejects: `null` fits both |
+  | `dict<K, V>` | `Bond` | Accepted: `{face: 1.0}` stays a dictionary (condition 9) |
   | T | `Bond` | Rejects, as every C outside does |
   | T, with `T in enum` | `Bond` | Accepted |
   | T, with `add_(T, T) -> T` | `Bond`, which has no `+` | Rejects (condition 3) |
@@ -13216,7 +13240,7 @@ other opens what follows the `requires`: the body, in
   2. The report names the operator, the `final` candidate, and the library or
      project that declares it. It says what to do: a function with a name of
      its own, or a struct around the value. Where F rejects, it names C and
-     its library, and says to leave out `final`.
+     the library or project that declares it, and says to leave out `final`.
   3. Where C has another fault against its operator (GEN-6), its `dispatch`
      (GEN-39b) or its `mesh` (GEN-40), or `impl.foreign` (GEN-50),
      `impl.closed` (GEN-46), `impl.member` (GEN-37, GEN-51) or `impl.index`
