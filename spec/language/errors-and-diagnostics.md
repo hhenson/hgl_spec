@@ -718,7 +718,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | name | `warning.unknown` | String of `@suppress_warning` that is no code of the warning catalog (ERR-10); the string |
 | name | `test.duplicate_name` | Two tests of a module share a name (TST-2); later name |
 | name | `error_code.unknown` | A `code` of `error(...)` written as a string literal, or the code an `expect` lists, that is no accepted code of the module it is written in (ERR-4, ERR-16, FN-20); the literal |
-| name | `error_code.duplicate` | A second `errors` block of a module; or, in a block, a code written twice, a code that is an execution code of the catalogue (a row of its table headed "Execution code"; a code that only its table of source rejections or its table headed "Warning code" lists is not one), or a code that a module the block's module imports, directly or through their imports, declares (ERR-16); the later block, the later of the two codes, and else the code in the block |
+| name | `error_code.duplicate` | A second `errors` block of a module; or, in a block, a code written twice, a code that is an execution code of the catalogue, as ERR-16 says which are, or a code that a module the block's module imports, directly or through their imports, declares (ERR-16); the later block, the later of the two codes, and else the code in the block |
 | module | `test.export` | Exported declaration in a test context (TST-1); `export` |
 | operator | `test.implementation` | Candidate of an operator, of a `dispatch` or of a `mesh` in an unnamed test context (TST-1); its name |
 | operator | `impl.unknown_operator` | Candidate names no operator, no `dispatch` and no `mesh` (GEN-4); the name |
@@ -1034,7 +1034,7 @@ warning_annotation = "@", "suppress_warning", "(", STRING_LITERAL, ")" ;
 | `requires.incomplete` | Use of an operator in a body whose `requires` states the use and leaves out an option it gives, or names one it does not give, or gives an option another type or constant (GEN-16i); the operator's symbol or name |
 | `requires.unused` | Named operator requirement of a declaration that is no candidate: one that states no use of its operator in the body, or names the options of no use that it states, where another names those of each (GEN-16i); the requirement |
 | `statement.no_effect` | Expression statement that holds no call, assignment, or `return`, its value dropped; the expression. In a graph, a call written as a statement that has a result and holds no assignment or `return` at any depth, where of the statement and all that it calls none is a sink, a call or an ask of FN-3, item 4, a value function or a value candidate that wiring evaluates, or an `expect` that wiring checks (ERR-10); the call |
-| `switch.return_value` | A `return` before a label on its line takes a name as its value, `return case default:`, where the program would be accepted too with the `return` ended before that name (CTRL-6); the name |
+| `switch.return_value` | A `return` takes a name as its value, with a label behind it on the same line, as in `return case default:`, wherever it stands (CTRL-6); the name |
 
 Accepted illustration, complete module:
 
@@ -1211,7 +1211,7 @@ permits the read (TIME-1, TIME-9, FN-16).
 | `binding.value` | A binding proved a success | The T | `result.required_variant` |
 | `binding.error` | A binding proved a failure | The E | `result.required_variant` |
 | `outcome` where `result<T, error>` or `result<T, error>?` is expected, or bound by a `let` that writes no type | A `result<T, error>`: what a call gives whose function, or whose operator's selected candidate, gives one, or what a binding holds (ERR-15) | The result itself | None |
-| `outcome` where T is expected, an operand among them | An ordinary `result<T, error>`, or in a function that gives a `result<U, E>` an ordinary `result<T, E>` (ERR-5) | The T; a failure is raised: it leaves a function that gives a result as its failure, fails the node in a `when` and the source in its body, fails the phase of a lifecycle hook, of a graph's building, and of a test's or an application's statements, and is an execution failure in any other value function | `result.propagation_type` |
+| `outcome` where T is expected, an operand among them | An ordinary `result<T, E>`, where E is the function's own in a value function that gives a `result<U, E>`, and `error` elsewhere (ERR-5) | The T; a failure is raised: it leaves a function that gives a result as its failure, fails the node in a `when` and the source in its body, fails the phase of a lifecycle hook, of a graph's building, and of a test's or an application's statements, and is an execution failure in any other value function | `result.propagation_type` |
 | `outcome` where `T?` is expected, compared with `null` among them where T is not nullable | An ordinary `result<T, error>` | The T, or null for a failure | None |
 | A connection where a connection of another of these types is expected | A T, a `T?`, a `result<T, error>` or a `result<T?, error>`, in composition, T not nullable | As ERR-15's table has it; nothing is read or raised | `type.mismatch`; for an operator, `operator.no_candidate` where no candidate is left |
 | `parts[i]` where `result<T, error>` is expected | A child of a type with children read when it runs (ERR-14) | `ok` of its value, null for an optional child that TIME-9 reads as null; `err` coded `value.unset_read` for any other child that is not valid | None |
@@ -1916,6 +1916,8 @@ test refused_through_orders {
 | A second block, `errors { "order.late" }`, in `examples.orders`, in this file or in a part | Rejects (`error_code.duplicate`), at the later block |
 | `"order.lot"` twice in the block, or `"value.null"` in it | Rejects (`error_code.duplicate`): `value.null` is an execution code of the catalogue |
 | `"type.mismatch"` or `"statement.no_effect"` in the block | Accepted: the catalogue lists the one as a source rejection only and the other as a warning only, so neither is an execution code, and each is then a code of `examples.orders` |
+| `"trace.before_start"` in the block | Accepted while its row begins "Proposed:" (ERR-19): it is then a code of `examples.orders`. Once that code is agreed it rejects (`error_code.duplicate`), as `value.null` does |
+| `assert raises("trace.before_start")` in either module, with no block that declares it | Rejects while its row begins "Proposed:" (`test.raises_code`) |
 | `errors { }` | Rejects as syntax (`syntax.expected_token`): a block holds a code |
 | `let errors = quantity % 100` in `whole_lots` | Accepted: `errors` is a name there |
 

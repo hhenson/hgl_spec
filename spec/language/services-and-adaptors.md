@@ -1628,9 +1628,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
   Each of the two offers on `book_whole` in [SVC-16e](#channels), whose result
   is atomic, is an arrival of its own.
 
-  - No delta of another type collapses, a scalar's and an atomic's among
-    them: each value of such a type that is accepted is an arrival.
-  - Core's CSVC-20, item 6, says when a pending arrival takes no more.
+  - Core's CSVC-20 says which types' deltas collapse, and when a pending
+    arrival takes no more.
   - No arrival that an HGL adaptor makes collapses: collapsing is the
     queue's, and an HGL adaptor has none (core's CSVC-12).
   - Under `conflate` arrivals merge instead, conflict or none, until the

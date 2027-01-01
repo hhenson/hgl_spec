@@ -68,7 +68,7 @@ first uses it.
 | Option | What a call gives by name beyond the operator's parameters: a generic value parameter, which can select among candidates, or a parameter a candidate declares of its own, in its braces or in its parentheses. The call writes it in braces after the callee or after a symbol, `opt{fast: true}(1)`, `a /{zero: .ieee} b`, or, but for one declared in braces, as a named argument, `ratio(a, b, zero: .error)`. A named operator requirement writes one in its braces alone | GEN-6, GEN-8, GEN-16, FN-18, EXPR-10, EXPR-14 |
 | Condition | A `requires` clause, or a term of one: an operator's, a candidate's, a function's or a struct's | GEN-3 |
 | Widened | Of an argument taken as a wider type than its own: a T as `T?`, a delta as the delta of the nullable, a tuple of its positions' deltas as the tuple's delta, a struct as one it inherits from, any value as `any` | TYPE-14, TYPE-16, TYPE-3, TYPE-8 |
-| Read | Of an ordinary `T?` given where a T is expected, or an ordinary `result<T, error>` given where a T or a `T?` is, or, in a value function that gives a `result<U, E>`, an ordinary `result<T, E>` given where a T is: its value is taken. A null fails the read; a failure is raised or, as a `T?`, is null. R1 counts with the reads a connection of `result<T, error>` or `result<T?, error>` given as a `T?`, though no payload is read where the graph is built | ERR-12, ERR-15, ERR-5 |
+| Read | Of an ordinary `T?` given where a T is expected, an ordinary `result<T, error>` given where a `T?` is, or an ordinary `result<T, E>` given where a T is and ERR-5 lets its failure be raised: in a value function that gives a `result<U, F>`, where E is F, and elsewhere where E is `error`. Its value is taken. A null fails the read; a failure is raised or, as a `T?`, is null. R1 counts with the reads a connection of `result<T, error>` or `result<T?, error>` given as a `T?`, though no payload is read where the graph is built | ERR-12, ERR-15, ERR-5 |
 | Whole | Of a `T?` or a `result<T, error>` operand: given as it is, and not read | ERR-12, ERR-15 |
 | Integer literal | `1`: an `i64`, or an `f64` where its place expects one. Taking it as an `f64` is no widening: that word is for the five widenings above | EXPR-5 |
 | Inline sequence literal | Brackets written where the value is used, `[8, 13]`: a list, whatever the place expects | EXPR-9 |
@@ -2465,7 +2465,7 @@ other opens what follows the `requires`: the body, in
   | --- | --- | --- |
   | As the type it is | An argument, to a parameter of its type. Condition 4 has the lists | TYPE-10, GEN-2b |
   | [Widened](#terms) | One of five: an argument, to a `T?`; a delta, to the delta of the nullable; a `tuple<delta<A>?, delta<B>?>`, to the `delta<tuple<A, B>>`; an argument, to a struct its type inherits from; an argument, to `any` | TYPE-14, TYPE-16, TYPE-3, TYPE-8 |
-  | [Read](#terms) | An ordinary `T?`, as its T; an ordinary `result<T, error>`, as its T or its `T?`; in a value function that gives a `result<U, E>`, an ordinary `result<T, E>` of that E, as its T; a read that is checked when it runs, in the form the parameter expects | ERR-12, ERR-15, ERR-5, ERR-14 |
+  | [Read](#terms) | An ordinary `T?`, as its T; an ordinary `result<T, error>`, as its `T?`; an ordinary `result<T, E>`, as its T, where E is the function's own in a value function that gives a `result<U, E>`, and `error` elsewhere; a read that is checked when it runs, in the form the parameter expects | ERR-12, ERR-15, ERR-5, ERR-14 |
   | Taken as a nullable | A connection of `result<T, error>` or of `result<T?, error>`, to a `T?`, T not nullable | ERR-15 |
   | Made a success | A connection of T, to a `result<T, error>`, or of `T?`, to a `result<T?, error>`, T not nullable | ERR-15 |
   | Wired into an `atomic` | In composition, an ordinary V, to an `atomic<V>`, as the constant it is | FN-3, TYPE-5 |
@@ -8244,13 +8244,11 @@ other opens what follows the `requires`: the body, in
      X, the type of the value that the call is given (TYPE-12), and
      conditions 1 and 2 are then of X: `compare_(T, T)` with
      `atomic<list<Tree>>` for T is answered by a
-     `compare_<V>(list<V>, list<V>)`, V being `Tree`. So it is at any
-     depth of the argument type but inside the argument of a `delta`, and
-     of a window as its list, as a call is given them (FN-12):
-     `span(dict<str, atomic<Folder>>)` is answered by a candidate for a
-     `dict<str, Folder>`. The type that the
-     requirement gives stays the `atomic`, and a result arrow is taken as
-     condition 3 has it.
+     `compare_<V>(list<V>, list<V>)`, V being `Tree`. The whole
+     argument type is converted as FN-12 converts the type of a lifted
+     argument: `span(dict<str, atomic<Folder>>)` is answered by a candidate
+     for a `dict<str, Folder>`. The type that the requirement gives stays as
+     it is written, and a result arrow is taken as condition 3 has it.
   6. A [temporal candidate](#terms) never answers a requirement through
      the payload of an `atomic`, at any depth: to it an `atomic<X>` is one
      endpoint, whole. So where the only candidate for X is temporal, a
@@ -9915,9 +9913,10 @@ other opens what follows the `requires`: the body, in
      `result` select none: they are its own (GEN-19c, ERR-3).
   2. The selected candidate's parameter gives the form the operand takes.
      A `Track` [reads](#terms) it: a null fails with `value.null`
-     (ERR-12), and a failure is raised (ERR-15). Where E is not `error` it
-     reads it only in a value function that gives a `result<U, E>` (ERR-5).
-     A `Track?` takes of a `result<Track, error>` the value, or null for a
+     (ERR-12), and a failure is raised (ERR-15). It reads a
+     `result<Track, E>` only where ERR-5 lets that failure be raised: in a
+     value function that gives a `result<U, F>`, where E is F, `error` or
+     another, and elsewhere where E is `error`. A `Track?` takes of a `result<Track, error>` the value, or null for a
      failure (ERR-15). Its own type, or a type parameter alone, takes it
      [whole](#terms).
   3. Where several admit the read, the steps of GEN-5 rank them in their

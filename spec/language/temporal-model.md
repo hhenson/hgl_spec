@@ -1310,7 +1310,8 @@ chapter.
   these:
 
   1. A temporal input of its node, a child of one (`parts[1]`, `quote.bid` or
-     `parts[i]`), or `out`. TIME-14 proposes a child of `out`.
+     `parts[i]`), or `out`. TIME-14 proposes a child of `out` for a parameter
+     that is not `var`, and for an entry of a pack.
 
   Beyond that:
 
@@ -2584,10 +2585,11 @@ inputs publishing these values at the start, `followed` gives true and
   `fn sized(const pool: BufferPool) -> i64`, a parameter of a node; and
   in the `when` of `busy`, `let same = FEEDS == FEEDS`, a pool given to a
   generic parameter. Conformance planned.
-- **TIME-14.** Proposed: a hook may also give a child of `out`, `out.bid`, to
-  a fixed endpoint parameter or an entry of a native endpoint pack
-  (TIME-9e), so that `valid(out.bid)` guards a write of that place
-  (EXPR-18).
+- **TIME-14.** Proposed: a hook may also give a child of `out`, `out.bid`,
+  where it may give `out` to be read and not written (TIME-9e, condition 1):
+  to a fixed endpoint parameter that is not `var`, or as an entry of a native
+  endpoint pack. So `valid(out.bid)` guards a write of that place (EXPR-18).
+  A `var` endpoint takes such a place already (TIME-9e, condition 2).
 - **TIME-15.** Proposed: a use of the run's own key (TIME-12b) rejects in
   source (`store.reserved_key`) where the program's text fixes the key:
   the key is a constant expression (FN-1), and so is the argument of each
