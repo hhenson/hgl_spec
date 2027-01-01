@@ -749,8 +749,8 @@ chapter.
   7. Where an HGL adaptor assigns the value to a channel, such a loss still
      crosses it, as an arrival ([SVC-16e](services-and-adaptors.md#channels)).
      A change of size that leaves an invalid list invalid makes none. An
-     arrival gives a list's size wherever it differs from the size that the
-     arrivals before it leave (SVC-16e).
+     arrival that the adaptor makes gives a list's size wherever it differs
+     from the size that the arrivals before it leave (SVC-16e).
 
   | The list before | The delta | After it |
   | --- | --- | --- |
