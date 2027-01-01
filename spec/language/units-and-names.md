@@ -89,15 +89,16 @@ admits one as a member name.
   it: it takes no `export` of its own, and is seen wherever its operator
   is, but that one a test declares is for tests alone (TST-1). An
   application declares none (UNIT-14). GEN-4d says which library or project
-  may declare it.
+  may declare it, and GEN-52 what a `final` one admits beside it.
   Exported signatures are closed over reachable types and required
   defining metadata; private dependencies do not become source-importable.
   Import cycles are rejected, a module that imports itself included.
 
   Codes, each with its primary location:
 
-  - `import.cycle`: modules that import one another; the first import of the
-    cycle.
+  - `import.cycle`: once for each set of modules that import one another; the
+    first import into the set, in the order of ERR-22, of the set's first
+    module by path.
 
 - **UNIT-4.** Types have module-qualified nominal identity where specified.
   An alias does not create a new identity. Referencing the same public type
@@ -512,7 +513,7 @@ Deliberate source rejection, a bounded fragment (UNIT-10):
 `const fn scheduled() -> i64 => 1`, a function named for an activation
 form, rejects where it is declared, and so do
 `const fn type(x: i64) -> i64 => x` and `operator type(x: i64) -> i64`,
-which `type(x)` would not call (`name.reserved`). Proposed
+which `type(x)` would not call (UNIT-18, proposed: `name.reserved`). Proposed
 illustration, bounded fragments (UNIT-15):
 `operator scheduled(value: i64) -> i64`,
 `struct scheduled { value: i64 }`, `enum scheduled { first, second }` and

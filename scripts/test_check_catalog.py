@@ -38,9 +38,10 @@ def chapter(source=SOURCE, execution=EXECUTION, more="", rules=RULES):
 
 
 class CatalogTest(unittest.TestCase):
-    def problems(self, **parts):
+    def problems(self, core=None, **parts):
         text = chapter(**parts)
-        return [p[2] for p in check_catalog.check(("c.md", text), [("c.md", text)])[1]]
+        found = check_catalog.check(("c.md", text), [("c.md", text)], core)[1]
+        return [p[2] for p in found]
 
     def one(self, expected, **parts):
         found = self.problems(**parts)
@@ -58,6 +59,37 @@ class CatalogTest(unittest.TestCase):
         rules = RULES.replace("fails with `value.null`", "fails")
         self.one("AA-3 does not name the code", rules=rules)
 
+    def test_a_fenced_example_names_no_code_for_its_rule(self):
+        rules = RULES.replace(
+            "fails with `value.null`.",
+            "fails.\n\n  ```hgl\n  # `value.null`\n  ```")
+        self.one("AA-3 does not name the code", rules=rules)
+
+    def test_text_after_a_fence_is_the_rules_own(self):
+        rules = RULES.replace(
+            "fails with `value.null`.",
+            "fails.\n\n  ```hgl\n  let x = y\n  ```\n\n  The code is `value.null`.")
+        self.assertEqual(self.problems(rules=rules), [])
+
+    def test_a_row_without_outer_pipes_is_a_row(self):
+        for row in ("`name.other` | name | AA-9 | agreed",
+                    "`name.other` | name | AA-9 | agreed |",
+                    "| `name.other` | name | AA-9 | agreed"):
+            with self.subTest(row):
+                self.one("AA-9 has no head", source=f"{SOURCE}\n{row}")
+        self.one("AA-9 has no head",
+                 execution=f"{EXECUTION}\n`value.other` | AA-9 | agreed")
+
+    def test_a_line_of_a_table_with_no_pipe_is_a_row(self):
+        self.one("another number of columns", source=f"{SOURCE}\nname.other")
+
+    def test_a_table_without_outer_pipes_is_a_table(self):
+        self.one("no table of the catalog", more=(
+            "\nCode | Condition\n--- | ---\n`name.other` | A name\n"))
+
+    def test_a_row_outside_a_table_is_refused(self):
+        self.one("a row outside a table", more="\n| `name.other` | AA-3 | agreed |\n")
+
     def test_a_cited_rule_has_a_head(self):
         self.one("AA-9 has no head",
                  source="| `name.unknown` | name | AA-1, AA-9 | agreed |")
@@ -74,6 +106,26 @@ class CatalogTest(unittest.TestCase):
         self.assertEqual(
             self.problems(execution=row.format(f"AA-3; core [NUM-3]({CORE})")), [])
         self.one("no list of rules", execution=row.format("core NUM-3"))
+        for cell in (f"AA-3core [NUM-3]({CORE})", f"AA-3 core [NUM-3]({CORE})",
+                     f"AA-3, core [NUM-3]({CORE})", f"; core [NUM-3]({CORE})", "core "):
+            with self.subTest(cell):
+                self.one("no list of rules", execution=row.format(cell))
+
+    def test_a_core_rule_names_the_code_where_core_is_given(self):
+        row = f"| `value.null` | core [NUM-3]({CORE}) | agreed |"
+        name = "numeric-operators.md"
+        for text in ("- **NUM-3.** Fails with `value.null`.\n",
+                     "- **NUM-3.** Fails.\n\n## Table\n\n| Null (NUM-3) | `value.null` |\n"):
+            with self.subTest(text):
+                self.assertEqual(self.problems(core={name: text}, execution=row), [])
+        for text, expected in (
+                ("- **NUM-3.** Fails.\n", "NUM-3 does not name the code"),
+                ("- **NUM-3.** Fails.\n\n## Table\n\n| Null (NUM-30) | `value.null` |\n",
+                 "NUM-3 does not name the code"),
+                ("- **NUM-4.** Fails with `value.null`.\n", "NUM-3 has no head in core")):
+            with self.subTest(text):
+                self.one(expected, core={name: text}, execution=row)
+        self.one("core has no chapter", core={"other.md": ""}, execution=row)
 
     def test_a_table_with_conditions_is_refused(self):
         self.one("no table of the catalog", more=(
@@ -127,6 +179,16 @@ class CatalogTest(unittest.TestCase):
                 target.write_text(chapter(source=SOURCE.replace("AA-1", "AA-3")),
                                   encoding="utf-8")
                 self.assertEqual(check_catalog.main([directory]), 1)
+                target.write_text(chapter(), encoding="utf-8")
+                core = Path(directory) / "core"
+                self.assertEqual(check_catalog.main([directory, "--core", str(core)]), 2)
+                core.mkdir()
+                (core / "numeric-operators.md").write_text("# Numbers\n", encoding="utf-8")
+                self.assertEqual(check_catalog.main([directory, "--core", str(core)]), 0)
+                target.write_text(chapter(
+                    execution=f"| `value.null` | core [NUM-3]({CORE}) | agreed |"),
+                    encoding="utf-8")
+                self.assertEqual(check_catalog.main([directory, "--core", str(core)]), 1)
 
     def test_this_repository(self):
         sink = io.StringIO()

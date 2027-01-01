@@ -10,7 +10,9 @@ a function type writes is a plain one, is proposed. FN-22 and FN-23, how
 the alternatives of a `requires` (GEN-34) resolve against a function
 type, are proposed. FN-24, whether two anonymous functions written
 separately are one function, is proposed. FN-25, a place that holds a
-`T?` or a `result` given to a `var` parameter of T, is proposed.
+`T?` or a `result` given to a `var` parameter of T, is proposed. That
+`final` stands before `impl` is agreed (GEN-52). That it is a word there
+alone is proposed (GEN-53).
 
 ## Terms
 
@@ -34,7 +36,7 @@ first uses it.
 
 ```ebnf
 function_decl = { warning_annotation, NL },
-                [ "export" | "impl" ], [ "const" ], "fn",
+                [ "export" | [ "final" ], "impl" ], [ "const" ], "fn",
                 callable_name, [ generic_parameters ],
                 [ configuration_parameters ], function_signature,
                 [ requires_clause ], { expect_clause }, function_body ;
@@ -68,7 +70,8 @@ lambda_parameters = lambda_parameter, { ",", lambda_parameter }, [ "," ] ;
 lambda_parameter = IDENTIFIER, [ ":", type ] ;
 ```
 
-GEN-45, proposed, has `order_statement`.
+GEN-45, proposed, has `order_statement`. GEN-52 has `final`, and GEN-53,
+proposed, where it is an ordinary name.
 Parameter role is checked from the containing declaration. The production
 admits `const` and a default on a pack, which FN-8 rejects. A `var`
 parameter has no default, and is neither `const` nor a pack, and FN-15
@@ -116,7 +119,7 @@ Local source/native declaration matching is defined in the native chapter.
     `stop` in a `const fn` whose body is HGL, or in an anonymous function of
     kind `const fn`, one written in a hook among them (FN-7, FN-9, FN-17a);
     the keyword. A native one is NATIVE-3's, and an `inject run_config`
-    there is `inject.position` (RUN-6).
+    in either of the two is `inject.position` (RUN-6).
 
 - **FN-2.** An ordinary temporal body with no node-only construct describes
   composition: the function is a graph. `state`, `cache`, `start`, `when`,
@@ -399,6 +402,15 @@ Local source/native declaration matching is defined in the native chapter.
   (`graph.recursive`). Only such a sequence gives this code. The bound on
   generic instances still applies at compilation (GEN-13d).
 
+  The rejection is reported once for each set of graphs that so reach one
+  another. A set holds every graph that reaches
+  one of its graphs and is reached from it, so two sets share no graph. A
+  graph alone is a set where it so calls itself. Graphs `a` and `b` that
+  call each other and a graph `c` that calls itself are two sets, with a
+  report each. A graph that calls itself and is also on a way round through
+  other graphs is in their set, and has no report of its own. The report
+  names the graphs on the way round through the call it is at.
+
   *Wiring that nests too deep fails at startup.* An implementation bounds
   the number of graph calls being wired one inside another. A completed
   call no longer counts. Exceeding the bound fails wiring at startup
@@ -407,7 +419,9 @@ Local source/native declaration matching is defined in the native chapter.
 
   Codes, each with its primary location:
 
-  - `graph.recursive`: the call, in the graph's declaration.
+  - `graph.recursive`: once for each set of graphs that reach one another by
+    always-wired calls; the first such call to a graph of the set, in the
+    set's first graph in the order of ERR-22.
   - `call.role`: a temporal function called from a value function or a runtime
     hook; the callee's name. TST-3 and UNIT-14 have value code's.
   - `connection.as_constant`: a connection where composition requires an
@@ -560,6 +574,9 @@ Local source/native declaration matching is defined in the native chapter.
      named pack may be declared for a parameter that takes a function,
      and then takes that function's arguments, by position or by name
      (FN-8b): FN-8c gives its keys, and FN-8d its `without`.
+  8. An ordinary named pack whose type pack a function type of the same
+     declaration also writes takes exactly the names that the type pack
+     has from the function given (FN-8e).
 
   FN-8a. **Endpoint packs of a native value function.** A native value
   function may borrow endpoints in either pack. It can then ask whether
@@ -848,6 +865,165 @@ Local source/native declaration matching is defined in the native chapter.
   call of a function with no such parameter has it (FN-8b,
   condition 1).
 
+  FN-8e. **A named pack that shares a function's type pack.** A
+  declaration may write one type pack both in a function type and as an
+  ordinary named pack, `f: const fn(...{Ks}) -> R, kwargs: ...{Ks}`.
+  `Ks` is then one set of names with their types: the parameters it
+  stands for in the function given
+  ([GEN-17](generics-and-operators.md#rules), condition 1).
+
+  1. The call gives the named pack exactly the names of those
+     parameters, in any order, and each argument is for the parameter of
+     its name. A parameter that has a default is given too.
+  2. A name that is none of them rejects (`argument.unknown`), at the
+     first such name in the order the call writes.
+  3. Where every name given is one of them and one is missing, the call
+     rejects (`argument.missing`), at the callee's name.
+  4. Either report lists the names of those parameters.
+  5. A plain function and an
+     [operator](generics-and-operators.md#terms) do the same. Where the
+     operator's own declaration shares the type pack, the names are
+     checked against it before a candidate is selected, so a wrong name
+     has the code above and not `operator.no_candidate`
+     ([GEN-5](generics-and-operators.md#rules), condition 5).
+  6. A name that the callee takes itself, a fixed parameter's or a
+     generic value parameter's (EXPR-2), is given to that and never to
+     the pack. An operator's are the names that its own declaration
+     writes, whatever a candidate calls the same parameter
+     ([GEN-4c](generics-and-operators.md#rules)), and every
+     [option](generics-and-operators.md#terms) of any of its candidates
+     that a named argument may give, which one declared in braces is not
+     (FN-18, condition 1). So a call cannot give a function that has a
+     parameter of such a name among those `Ks` stands for: with the name
+     given a second time it rejects as EXPR-2 has it
+     (`argument.duplicate`), and else the pack lacks the name
+     (`argument.missing`). A pack declared for the function takes such a
+     name (FN-18a, condition 5).
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.pack_shared_with_function
+
+  const fn first(a: i64, b: i64) -> bool => a < b
+
+  const fn within(a: i64, b: i64 = 10) -> bool => a < b
+
+  const fn compare(f: i64, b: i64) -> bool => f < b
+
+  const fn relayed(callback: i64, b: i64) -> bool => callback < b
+
+  const fn strict(exact: bool, b: i64) -> bool => exact
+
+  const fn plain<...Ks>(f: const fn(...{Ks}) -> bool, kwargs: ...{Ks}) -> bool => f(...kwargs)
+
+  operator sample<...Ks>(f: const fn(...{Ks}) -> bool, kwargs: ...{Ks}) -> bool
+
+  impl const fn sample<const exact: bool = false, ...Ks>(
+      callback: const fn(...{Ks}) -> bool, kwargs: ...{Ks},
+  ) -> bool => exact || callback(...kwargs)
+
+  operator described<...Fs, ...Ks>(f: const fn(...{Fs}) -> bool, kwargs: ...{Ks}) -> str
+
+  impl const fn described<...Ks>(f: const fn(...{Ks}) -> bool, kwargs: ...{Ks}) -> str => "shared"
+
+  const fn from_one<...Ks>(f: const fn(a: i64, ...{Ks}) -> bool, kwargs: ...{Ks}) -> bool =>
+      f(1, ...kwargs)
+
+  const fn other_names() -> bool {
+      # expect-error(name, "argument.unknown")
+      return sample(first, size: 1, side: 2)
+  }
+
+  const fn one_other() -> bool {
+      # expect-error(name, "argument.unknown")
+      return sample(first, size: 1, b: 2)
+  }
+
+  const fn one_missing() -> bool {
+      # expect-error(type, "argument.missing")
+      return sample(first, a: 1)
+  }
+
+  const fn plain_other() -> bool {
+      # expect-error(name, "argument.unknown")
+      return plain(first, size: 1, b: 2)
+  }
+
+  const fn plain_missing() -> bool {
+      # expect-error(type, "argument.missing")
+      return plain(first, a: 1)
+  }
+
+  const fn default_left_out() -> bool {
+      # expect-error(type, "argument.missing")
+      return sample(within, a: 1)
+  }
+
+  const fn fixed_by_type() -> bool {
+      # expect-error(name, "argument.unknown")
+      return from_one(first, a: 1, b: 2)
+  }
+
+  const fn name_taken() -> bool {
+      # expect-error(type, "argument.missing")
+      return sample(compare, b: 2)
+  }
+
+  const fn name_twice() -> bool {
+      # expect-error(name, "argument.duplicate")
+      return sample(compare, f: 1, b: 2)
+  }
+
+  const fn option_taken() -> bool {
+      # expect-error(type, "argument.missing")
+      return sample(strict, exact: true, b: 2)
+  }
+
+  const fn candidate_shares() -> str {
+      # expect-error(operator, "operator.no_candidate")
+      return described(first, size: 1, b: 2)
+  }
+
+  test pack_shared_with_function {
+      assert sample(first, b: 2, a: 1)
+      assert plain(first, b: 2, a: 1)
+      assert sample(within, a: 1, b: 10)
+      assert from_one(first, b: 2)
+      assert sample(first, a: 2, b: 1, exact: true)
+      assert sample(relayed, callback: 1, b: 2)
+      assert described(first, b: 2, a: 1) == "shared"
+  }
+  ```
+
+  `first` gives `Ks` the names `a` and `b`. In
+  `sample(first, b: 2, a: 1)`, `2` is for `b` and `1` for `a`, so the
+  call computes `1 < 2`. `other_names` and `one_other` each reject at
+  `size`, the first name that `first` does not have, though `one_other`
+  also gives no `a`. `one_missing` gives no `b` and rejects at
+  `sample`. Each report lists `a` and `b`. `plain` accepts and rejects
+  as `sample` does. `default_left_out` gives no `b`, though `within` has
+  a default for it (condition 1). The function type of `from_one` writes
+  `a` itself, so `Ks` has the one name `b`, and `fixed_by_type` rejects
+  at `a`. `compare` has a parameter `f`, the name of `sample`'s own first
+  parameter: `name_taken` gives the pack no `f`, and in `name_twice` the
+  `f: 1` is for `sample`'s `f`, which has `compare` already (condition 6).
+
+  `exact` is an option of `sample`'s candidate: in
+  `sample(first, a: 2, b: 1, exact: true)` it is no name of the pack, and
+  the result is true though `2 < 1` is not. In `option_taken` it is the
+  option again, so the pack lacks the `exact` of `strict`. `callback` is
+  only the candidate's name for `f`, so `sample(relayed, callback: 1, b: 2)`
+  gives it to the pack. `described` declares two type packs and its
+  candidate one: the candidate is admitted where the names are those of
+  `first`, and `candidate_shares` leaves none (GEN-5, condition 5).
+
+  A pack declared for the function refuses an unknown name with the same
+  code: `fits(scaled, rate: 1.0)`, in `unknown` of the module
+  `examples.pack_for_function`, [FN-8b](#rules). Unlike this pack it also
+  takes arguments by position and may leave out a parameter that has a
+  default: `given(scaled, 1.0)` there. Conformance planned.
+
   Codes, each with its primary location:
 
   - `pack.default`: the `=`.
@@ -855,7 +1031,6 @@ Local source/native declaration matching is defined in the native chapter.
   - `pack.order`: the fixed parameter's name.
   - `pack.undeclared`: the name in the braces.
   - `pack.duplicate`: the second pack's parameter.
-
 - **FN-9.** Capabilities belong to nodes: a node declares each with `inject`
   and uses it in its hooks, and a source in its body (SOURCE-1). An
   application injects `global_state`, which it uses only to set the run's
@@ -1119,8 +1294,9 @@ Local source/native declaration matching is defined in the native chapter.
     read and not the write is `operator.no_candidate` (GEN-20). One read
     through a `T?` is a place too (GEN-20g). One whose root is read-only,
     `row[0]` of a `let`, or that reads what the table has read-only, a delta's
-    property, is `binding.immutable`. Also a list of a fixed size given to a
-    parameter of type `list<T>` (FN-15a); the argument.
+    property, is `binding.immutable`. A list of a fixed size given to a `var`
+    parameter of type `list<T>` has this code too (FN-15a); the argument.
+    Given to one that is not `var` it is admitted.
 
 - **FN-16.** A node (FN-2, NATIVE-3) may mark a temporal parameter `ref`,
   `ref low: f64`, and its result, `-> ref f64`. The mark stands for an
@@ -1258,8 +1434,8 @@ Local source/native declaration matching is defined in the native chapter.
 
   - `ref.position`: `ref` on a parameter or the result of what is no node, a
     value function, a graph or an operator, on a `signal` parameter (TYPE-12),
-    on a parameter or a result whose type is a `rolling_window`, or on a
-    configuration parameter (FN-18); the `ref`.
+    or on a parameter or a result whose type is a `rolling_window`; the `ref`.
+    On a configuration parameter it is `parameter.configuration` (FN-18).
   - `ref.read`: in a handler's condition, in its body or in `stop`, a read of
     the value or the `delta_value` of a `ref` parameter, of `out` of a `ref`
     result or of a place in either, or of `removed_value` of a window in
@@ -1778,8 +1954,8 @@ Local source/native declaration matching is defined in the native chapter.
   - `pack.function_type`: the pack.
   - `node.in_composition`: `state`, `cache`, `start`, `when`, `stop`, or an
     `inject` of any capability but `global_state`, in an anonymous function of
-    kind `fn` (FN-7), or in an adaptor's body (SVC-10); the keyword. An
-    `inject run_config` there is `inject.position` (RUN-6).
+    kind `fn` (FN-7), or in an adaptor's body (SVC-10); the keyword. ERR-24
+    proposes the code of an `inject run_config` there.
 
 - **FN-18.** A declaration may declare configuration parameters, in braces
   between its name and its parameters, where a call writes its configuration

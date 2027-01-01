@@ -452,7 +452,8 @@ chapter.
 
   - `node.nested`: `state`, `cache`, `inject`, `start`, `when` or `stop`
     inside a block of a temporal function (TIME-3); the keyword. A `when` in a
-    source is `source.when` (SOURCE-1).
+    source is `source.when` (SOURCE-1). ERR-24 proposes the code of an
+    `inject run_config`, and of what a source may not inject, in a block.
   - `node.declaration_order`: a `state`, a `cache` or an `inject` after a
     `start`, a `when` or a `stop`; the declaration.
   - `node.duplicate_hook`: a second `start` or a second `stop`; the later
@@ -1426,7 +1427,8 @@ chapter.
     neither `out` nor a place in it (FN-15), or `all_valid` given neither a
     type with children, or the nullable of one, nor a window; the argument.
   - `inject.no_scheduler`: the selector.
-  - `scheduled.lifecycle`: the selector.
+  - `scheduled.lifecycle`: the selector. ERR-24 proposes this code for a
+    `scheduled()` in `start` or `stop` of a node that injects neither.
   - `out.tick_read`: the argument. Of a `ref` result it is the code of
     `modified` alone: `delta_value` of its `out` or of a place in it, and
     `removed_value` of a window that is a child of it, are `ref.read` (FN-16).

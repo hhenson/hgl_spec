@@ -61,8 +61,8 @@ and the configuration, where one is written, the run's (RUN-6).
   dispatch (GEN-39), a mesh (MESH-1), a
   candidate of an operator, `impl fn` or `impl const fn`, of its own
   operator or of one the test sees, one of a dispatch or of a mesh in the
-  same way, each where GEN-4d lets the module declare it and none in an
-  application's file (UNIT-14), and
+  same way, each where GEN-4d and GEN-52 let the module declare it and none
+  in an application's file (UNIT-14), and
   an adaptor, which the test
   binds as a stub (SVC-10, SVC-28) and which is never a native one.
   They are private to that test:
@@ -154,8 +154,10 @@ and the configuration, where one is written, the run's (RUN-6).
 
   Codes, each with its primary location:
 
-  - `test.statement_phase`: a declaration, a hook, a `yield` or a `return`
-    that a test cannot have; the keyword.
+  - `test.statement_phase`: a `state`, a `cache`, an `inject`, a `start`, a
+    `when`, a `stop` or a `return` among a test's own statements; the keyword.
+    An `inject run_config` is none: an integration test has it, and in another
+    test it is `inject.position` (RUN-6).
   - `call.role`: the callee's name.
   - `trace.escape`: the use.
   - `trace.variable`: the `var`'s name.

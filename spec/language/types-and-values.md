@@ -1056,8 +1056,9 @@ the `...` of a `value_tuple_member` stand for.
   - `field.recursive`: a recursive field that this rule does not admit, or
     whose default it does not; the field's name, or the parent whose argument
     makes the field hold the struct.
-  - `struct.inheritance_cycle`: structs that inherit from one another; a
-    parent of the first struct of the cycle.
+  - `struct.inheritance_cycle`: once for each set of structs that inherit
+    from one another; the parent, among the set, of the set's first struct in
+    the order of ERR-22.
 
 - **TYPE-7.** Enum members are distinct typed constants with distinct names.
   `Side.buy` names one, through an alias as `alias::Side.buy`. Where a

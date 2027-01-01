@@ -128,7 +128,9 @@ argument for a parameter that takes a function (SVC-3a).
   Codes, each with its primary location:
 
   - `argument.order`: an argument with no name after a named one; the
-    argument.
+    argument. Where no parameter is left to take it, or it would give one a
+    second value, as in `f(x: 1, 2)` for an `f` of one parameter `x`, ERR-24
+    proposes this code.
   - `argument.unexpected`: a positional argument that no parameter is left to
     take, any given to a struct's constructor (TYPE-5), or a second given to
     an enum's (TYPE-7); the argument.
@@ -240,10 +242,13 @@ argument for a parameter that takes a function (SVC-3a).
 
   Codes, each with its primary location:
 
-  - `type.mismatch`: a value whose type is not the one its place expects, nor
-    a `T?` the place reads (ERR-12) or a result whose form it takes (ERR-5,
-    ERR-15); the value. The place is an annotation, a `var`, a result, an
-    operand, an element or an argument. Among its cases are these. A
+  - `type.mismatch`: a value that is not of the type its place expects, where
+    no rule admits it there; the value. The place is an annotation, a `var`, a
+    result, an operand, an element or an argument. Admitted are a T where a
+    `T?` is expected (TYPE-14), a `T?` that the place reads (ERR-12), a result
+    whose form the place takes (ERR-5, ERR-15), a connection that ERR-15's
+    table does not reject, and what another rule says fits a type that is not
+    its own. Among the cases of the code are these. A
     connection that ERR-15's table rejects, its T not nullable, where no
     operator's candidates are selected among (GEN-5); a `result<T, error>`
     given to a `result<T, error>?` is taken whole and is no such one. A `null`
@@ -349,7 +354,9 @@ argument for a parameter that takes a function (SVC-3a).
     graph, of a structural list that grows, only a write before its first
     position has this code: a write past its end extends it, and a read
     outside it is not valid. A write into an atomic list is of its ordinary
-    payload and fails outside it (GEN-21). A write that TYPE-16 fails for a
+    payload and fails outside it (GEN-21). No write under the option of
+    `setitem_` that makes a failing write nothing has this code, into an
+    atomic list among them (GEN-20c). A write that TYPE-16 fails for a
     position of a list's delta or of a tuple's `removed` fails so where the
     delta is published: a position made as the program runs that is below zero
     or outside a fixed list or a tuple, and, where the compiler rejects none
@@ -1760,10 +1767,17 @@ delta_argument = member_name, ":", expression ;
 
   Codes, each with its primary location:
 
-  - `delta.entry_type`: a key, a member or a position that is of another type
-    than its field's; the entry.
+  - `delta.entry_type`: a key of `updated` or a member of `removed` or `added`
+    that does not fit the type the field has for it: an `i64` for a position
+    of a list or a tuple, the K of a `set<K>` or a `dict<K, V>`, and a `str`
+    for the name of a struct's field (TYPE-16c); the entry. In
+    `delta<list<i64>>(updated: {0: 4})` the key `0` is an `i64` and fits. An
+    entry's value is no part of this: it is `type.mismatch` (EXPR-5).
   - `delta.duplicate_entry`: two entries of one sparse field that are the same
-    constant, or constants of one key (TYPE-25); the later entry.
+    constant, or constants of one key (TYPE-25); the later entry. It is the
+    narrower condition (ERR-1), so once agreed it is given in a sparse field
+    in place of `dict.duplicate_key` (EXPR-9), which is the code until then,
+    and of `set.duplicate_member` (EXPR-22).
 
 - **EXPR-30.** Proposed: in a delta's constructor, construction and
   payload evaluation follow written order.

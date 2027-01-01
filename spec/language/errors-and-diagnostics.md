@@ -6,7 +6,8 @@ nullable-read (ERR-12), capture, structured-error, error-code registry
 status of a catalog row is that of its code: a proposed code may be of an
 agreed rejection. A sentence that begins "Proposed:" is proposed. Codes for
 proposed features apply only within those proposed profiles. ERR-18, ERR-19
-and ERR-20 propose diagnostic codes.
+and ERR-20 propose diagnostic codes, and ERR-24 which of two codes is given.
+ERR-21 to ERR-23, on the diagnostic catalog, are agreed.
 
 ## Grammar
 
@@ -254,9 +255,18 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
 
   Codes, each with its primary location:
 
-  - `value.unset_read`: also of a struct, a tuple, a fixed list or an unsized
-    list read whole (TIME-1), and of a window's value read before it is
-    `all_valid` (TYPE-11).
+  - `value.unset_read`: an executed operation that requires an ordinary value
+    where there is none, in a place that takes neither the `result` nor a
+    null for it; the read. Among its cases are these. A read checked when it
+    runs, of a child that is not valid and that TIME-9 does not read as null,
+    or of a struct, a tuple or a fixed list whole that is not all valid
+    (TIME-1b); one seen to be so when the program is compiled is
+    `payload.unguarded` instead. A dictionary read whole with an entry that
+    is valid and not all valid, and an unsized list read whole with a
+    position that holds no value, where its element type has no value for
+    that: an `f64` reads as NaN and a `V?` as null (TIME-1c, FN-12). A
+    window's value read before it is `all_valid` (TYPE-11). A `delta_value`
+    of an endpoint that has no delta in the cycle.
 
 - **ERR-15.** A function that can fail declares `result<T, error>` as its
   result. What its place makes of that result turns on whether it is an
@@ -722,6 +732,62 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   - `format.specifier`: a specifier that its argument's type does not admit
     (core's FMT-3, FMT-4), or a mark on a place that takes none (core's
     FMT-9); the specifier or the mark.
+- **ERR-21.** The [diagnostic catalog](#diagnostic-catalog) is an index, and
+  states no condition.
+
+  1. A row gives a code, the rules that give it and its status. A row of the
+     source table gives its category too; an execution code has none.
+  2. Every rule in a row names the code. The first states the condition, or
+     cites the rule that does, and the others have further cases. "Core"
+     before a rule marks one of the
+     [core contract](https://github.com/hhenson/hgl_core).
+  3. A list headed "Codes" at the end of a rule gives for each code the
+     condition, where the rule's text does not, and after it the primary
+     location.
+  4. The primary location of a source rejection is the one that list or the
+     rule's text gives. An execution failure is reported at the place that
+     ERR-17 gives it, `run.bounds` at the run statement for one, and
+     a location that a rule's list has for an execution code says no other.
+  5. Where the conditions of two codes hold of one fault, ERR-1 says which is
+     given.
+  6. A status "agreed; GEN-30 proposed" is of an agreed code to which the
+     proposal named adds cases.
+- **ERR-22.** Where a primary location is the later of two, or the first of a
+  set, order a module's files with its
+  unnamed file first and its parts by part name, and each file by source
+  order. A test-only declaration is later than any other declaration of its
+  module, and a declaration later than any import.
+- **ERR-23.** The source and execution catalogs are disjoint, but for two
+  codes: `store.key_type`, a source rejection where the two uses are in one
+  program and an execution failure where they are not (TIME-12), and
+  `key.unstable`, a source rejection where a type says it, that of the key or
+  of what is given as one, and an execution failure for what an `any` holds
+  and for the struct that a value of an abstract one is (TYPE-1). TIME-15
+  proposes `store.reserved_key` as a third.
+
+  1. A failure whose code no module accepts (ERR-16) still fails; no `raises`
+     names it.
+  2. The equality and bounds checks of a delta require prior typing and
+     formation; a key check that a provider backs uses the required run
+     context.
+  3. A numeric code applies to a raised Err, not to IEEE division or an Err
+     kept as data. Other arithmetic codes are defined only when separately
+     agreed.
+  4. A code that an `expect` lists is a source rejection and an execution
+     failure as FN-20 says, and needs no row of the source table for it. One
+     that has such a row, as `key.unstable` has, keeps that row for its own
+     rejection, of its own category.
+- **ERR-24.** Proposed: where the conditions of two codes hold of one fault and
+  neither is the narrower (ERR-1), the code is the one this table gives.
+
+  | Fault | Code given | And not |
+  | --- | --- | --- |
+  | An `inject run_config` in an anonymous function of kind `fn` or in an adaptor's body (RUN-6, FN-17) | `inject.position` | `node.in_composition` |
+  | An `inject run_config` in a block of a temporal function, or after a hook (RUN-6, TIME-5) | `inject.position` | `node.nested`, `node.declaration_order` |
+  | An `inject` of `out`, `scheduler` or `alarm` in a block of a source (SOURCE-1, TIME-5) | `source.statement` | `node.nested` |
+  | In a source, a declaration after a hook, or a second `start` or `stop` (SOURCE-1, TIME-5) | `node.declaration_order`, `node.duplicate_hook` | `source.statement` |
+  | `scheduled()` in `start` or `stop` of a node that injects neither `scheduler` nor `alarm` (TIME-9) | `scheduled.lifecycle` | `inject.no_scheduler` |
+  | An argument with no name after a named one, where no parameter is left to take it or it gives one a second value: `f(x: 1, 2)` for an `f` of one parameter `x` (EXPR-2) | `argument.order`, at that argument | `argument.unexpected`, `argument.duplicate` |
 
 ## Diagnostic catalog
 
@@ -729,16 +795,8 @@ Source categories: `parse`, `name`, `type`, `shape`, `constraint`,
 `function-kind`, `phase`, `injectable`, `operator`, and `module`. `build` is
 infrastructure and cannot satisfy a source-rejection expectation.
 
-The catalog is an index. A row gives a code, its category, the rules that
-give it and its status, and states no condition. Every rule in a row names
-the code. The first states the condition and the primary location, or cites
-the rule that does, and the others have further cases. Where the conditions
-of two codes hold of one fault, ERR-1 says which is given. A list headed
-"Codes" at the end of a rule gives for each code the condition, where the
-rule's text does not, and after it the primary location. "Core" before a
-rule marks one of the [core contract](https://github.com/hhenson/hgl_core).
-A status "agreed; GEN-30 proposed" is of an agreed code to which the
-proposal named adds cases.
+The two tables are the index that ERR-21 describes: the condition of a code
+stands in the rules its row cites.
 
 | Code | Category | Rule | Status |
 | --- | --- | --- | --- |
@@ -801,6 +859,7 @@ proposal named adds cases.
 | `test.implementation` | operator | TST-1 | agreed |
 | `impl.unknown_operator` | operator | GEN-4 | agreed |
 | `impl.foreign` | operator | GEN-50 | proposed |
+| `impl.final` | operator | GEN-56 | proposed |
 | `impl.pack` | operator | GEN-22, GEN-6 | proposed |
 | `impl.parameter` | operator | GEN-23, GEN-6, GEN-39 | proposed |
 | `impl.member` | operator | GEN-37, GEN-51 | proposed |
@@ -810,7 +869,7 @@ proposal named adds cases.
 | `impl.requires` | operator | GEN-6 | agreed |
 | `impl.option_kind` | operator | GEN-6 | agreed |
 | `impl.default` | operator | GEN-42, GEN-39, GEN-40 | agreed |
-| `impl.role` | operator | GEN-42, GEN-39 | agreed |
+| `impl.role` | operator | GEN-42, GEN-39, GEN-40 | agreed |
 | `impl.missing` | operator | GEN-42, GEN-39, GEN-40 | agreed |
 | `dispatch.selector` | operator | GEN-42, GEN-39 | agreed |
 | `dispatch.recursive` | operator | GEN-42, GEN-39 | agreed |
@@ -843,7 +902,7 @@ proposal named adds cases.
 | `source.statement` | phase | SOURCE-1 | agreed |
 | `source.when` | phase | SOURCE-1 | agreed |
 | `source.input` | phase | SOURCE-1 | agreed |
-| `source.result` | phase | SOURCE-1 | proposed |
+| `source.result` | phase | SOURCE-8 | proposed |
 | `state.input_read` | phase | TIME-5 | agreed |
 | `out.lifecycle` | phase | TIME-7, EXPR-18, FN-15 | agreed |
 | `out.tick_read` | phase | TIME-9, FN-16 | agreed |
@@ -920,19 +979,19 @@ proposal named adds cases.
 | `binding.category` | type | EXPR-4, CTRL-14 | agreed |
 | `argument.order` | type | EXPR-2 | agreed |
 | `argument.unexpected` | type | EXPR-2 | agreed |
-| `argument.unknown` | name | EXPR-2, GEN-16, TST-4 | agreed |
-| `argument.duplicate` | name | EXPR-2, GEN-16 | agreed |
-| `argument.missing` | type | EXPR-2 | agreed |
+| `argument.unknown` | name | EXPR-2, FN-8, GEN-16, TST-4 | agreed |
+| `argument.duplicate` | name | EXPR-2, FN-8, GEN-16 | agreed |
+| `argument.missing` | type | EXPR-2, FN-8 | agreed |
 | `argument.constant` | type | FN-1 | agreed |
 | `argument.place` | type | FN-15, EXPR-35, FN-25 | agreed; FN-25 proposed |
 | `parameter.var` | function-kind | FN-18, GEN-21, FN-15 | agreed |
 | `parameter.configuration` | function-kind | FN-18, GEN-45, GEN-46 | agreed; GEN-46 proposed |
-| `ref.position` | function-kind | FN-16, FN-18 | agreed |
+| `ref.position` | function-kind | FN-16 | agreed |
 | `call.role` | function-kind | FN-3, TST-3, UNIT-14 | agreed |
 | `return.missing` | type | FN-7, CTRL-14, FN-17 | agreed |
 | `switch.duplicate_label` | type | CTRL-6 | agreed |
 | `while.condition` | phase | CTRL-12, CTRL-15 | agreed |
-| `for.sequence` | type | CTRL-15 | proposed |
+| `for.sequence` | type | CTRL-19 | proposed |
 | `call.not_callable` | type | NATIVE-6 | agreed |
 | `member.unknown` | name | EXPR-7, TYPE-24, TYPE-16, TYPE-25, GEN-19, GEN-20, NATIVE-6 | agreed |
 | `operator.no_candidate` | operator | GEN-5, GEN-7, GEN-8 | agreed |
@@ -979,80 +1038,27 @@ proposal named adds cases.
 | `value.write_after_invalidate` | TIME-7 | agreed |
 | `struct.unknown` | TIME-9 | agreed |
 | `switch.unmatched` | CTRL-6 | agreed |
-| `impl.unmatched` | GEN-42, GEN-39 | agreed |
+| `impl.unmatched` | GEN-42, GEN-39, GEN-40 | agreed |
 | `mesh.circle` | MESH-10, MESH-6 | agreed |
 | `store.key_type` | TIME-12 | agreed |
 | `store.reserved_key` | TIME-15 | proposed |
 | `numeric.division_by_zero` | core [NUM-3](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md) | agreed |
-| `numeric.out_of_range` | EXPR-35, TYPE-2; core [NUM-2](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md), [OPS-1](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md), [OPS-10](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md), [TEN-2](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md), [TEN-4](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md), [FMT-8](https://github.com/hhenson/hgl_core/blob/main/spec/formatting.md) | agreed |
+| `numeric.out_of_range` | EXPR-35, TYPE-2; core [NUM-2](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md), [OPS-1](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md), [OPS-10](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md), [TEN-2](https://github.com/hhenson/hgl_core/blob/main/spec/tenor-operations.md), [TEN-4](https://github.com/hhenson/hgl_core/blob/main/spec/tenor-operations.md), [FMT-8](https://github.com/hhenson/hgl_core/blob/main/spec/formatting.md) | agreed |
 | `numeric.invalid_tolerance` | core [NUM-4](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md) | agreed |
 | `date_time.zone_resolution` | LEX-12 | agreed |
-| `tenor.mixed_units` | core [TEN-2](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md) | agreed |
+| `tenor.mixed_units` | core [TEN-2](https://github.com/hhenson/hgl_core/blob/main/spec/tenor-operations.md) | agreed |
 | `convert.invalid` | core [OPS-7](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md) | agreed |
 | `yield.negative_duration` | SOURCE-2 | agreed |
 | `schedule.non_positive_duration` | TIME-8 | agreed |
 | `yield.non_increasing_time` | SOURCE-3 | agreed |
 | `graph.depth_limit` | FN-3 | agreed |
-| `graph.instance_limit` | GEN-42, GEN-39, MESH-9 | agreed |
+| `graph.instance_limit` | GEN-42, GEN-39, GEN-40, MESH-9 | agreed |
 | `run.end_and_length` | core [CRUN-2](https://github.com/hhenson/hgl_core/blob/main/spec/execution.md) | agreed |
 | `run.bounds` | core [CRUN-3](https://github.com/hhenson/hgl_core/blob/main/spec/execution.md) | agreed |
 | `trace.before_start` | ERR-19 | proposed |
 | `key.unstable` | TYPE-1, TYPE-25 | agreed |
 | `value.no_field` | TYPE-16 | agreed |
 | `enum.no_member` | TYPE-7 | agreed |
-
-Where a primary location is the later of two, order a module's files with its
-unnamed file first and its parts by part name, and each file by source order.
-A test-only declaration is later than any other declaration of its module, and
-a declaration later than any import. `import.cycle` is reported once for each
-set of modules that import one another: at the first import into the set, in
-that order, of its first module by path. `struct.inheritance_cycle` is
-reported once for each set of structs that inherit from one another: at the
-parent, among the set, of its first struct in that order.
-`graph.recursive` is reported once for each set of graphs that reach one
-another by always-wired calls (FN-3). A set holds every graph that reaches
-one of its graphs and is reached from it, so two sets share no graph. A
-graph alone is a set where it so calls itself. Graphs `a` and `b` that
-call each other and a graph `c` that calls itself are two sets, with a
-report each. A graph that calls itself and is also on a way round through
-other graphs is in their set, and has no report of its own. The report is
-at the first such call to a graph of the set, in its first graph in that
-order. It names the graphs on the way round through that call.
-
-The source and execution catalogs are disjoint, but for two codes.
-`store.key_type` is a source rejection where the two uses are in one
-program, and an execution failure where they are not. `key.unstable` is a
-source rejection where a type says it, that of the key or of what is given
-as one, and an execution failure for what an `any` holds and for the struct
-that a value of an abstract one is (TYPE-1). Proposed:
-`store.reserved_key` is a third, a source rejection where the program's
-text fixes the key, and an execution failure where it does not: as the
-graph is built, where the key is fixed then, and as the call is evaluated,
-where the run decides it (TIME-15).
-A failure whose code no module accepts (ERR-16) still fails;
-no `raises` names it. Delta equality/bounds checks require
-prior typing/formation; provider-backed key checks use the required run context.
-The numeric code applies to a raised Err, not to IEEE division or an Err
-kept as data. Other arithmetic codes are defined only when separately agreed.
-
-A code that an `expect` lists (FN-20) is a source rejection and an
-execution failure as well, and needs no row of the source catalog for
-it. A listed code that has such a row, as `key.unstable` has, keeps that
-row for its own rejection, of its own category.
-It is a source rejection, of category `constraint` and at the call, where
-the call is compiled with constants of which the condition is false, and
-an execution failure where the condition is found false as the program
-runs. The report of the source rejection gives the condition as written
-and names the line of the declaration that states it. A condition whose
-value needs a provider is found false only as the program runs
-(NATIVE-7). A value function that gives a `result<U, error>` is the exception
-as the program runs: the error is the `err` it gives (ERR-5), result
-data, and an execution failure only where its caller raises it.
-In the condition of an `expect` a parameter is its value, and no
-temporal input of its function for `endpoint.argument`: an endpoint
-operation given one there has that code (FN-20), `delta_value` of a
-`ref` parameter included, which is `ref.read` in a `when` or in `stop`. A `ref`
-parameter read any other way there is `ref.read` (FN-16).
 
 ## Warning annotation
 
@@ -1998,8 +2004,8 @@ test refused_through_orders {
 | A second block, `errors { "order.late" }`, in `examples.orders`, in this file or in a part | Rejects (`error_code.duplicate`), at the later block |
 | `"order.lot"` twice in the block, or `"value.null"` in it | Rejects (`error_code.duplicate`): `value.null` is an execution code of the catalogue |
 | `"type.mismatch"` or `"statement.no_effect"` in the block | Accepted: the catalogue lists the one as a source rejection only and the other as a warning only, so neither is an execution code, and each is then a code of `examples.orders` |
-| `"trace.before_start"` in the block | Accepted while its row begins "Proposed:" (ERR-19): it is then a code of `examples.orders`. Once that code is agreed it rejects (`error_code.duplicate`), as `value.null` does |
-| `assert raises("trace.before_start")` in either module, with no block that declares it | Rejects while its row begins "Proposed:" (`test.raises_code`) |
+| `"trace.before_start"` in the block | Accepted while its row has the status `proposed` (ERR-19): it is then a code of `examples.orders`. Once that code is agreed it rejects (`error_code.duplicate`), as `value.null` does |
+| `assert raises("trace.before_start")` in either module, with no block that declares it | Rejects while its row has the status `proposed` (`test.raises_code`) |
 | `errors { }` | Rejects as syntax (`syntax.expected_token`): a block holds a code |
 | `let errors = quantity % 100` in `whole_lots` | Accepted: `errors` is a name there |
 

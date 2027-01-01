@@ -9,9 +9,9 @@ The catalog is the section "Diagnostic catalog" of
 
 A. Each row has its table's columns: one code, a known category, at least one
    rule, and a status. No other table stands in the section, so no row states
-   a condition.
+   a condition. A line of a table is a row with or without its outer pipes.
 B. Each rule that a row cites has a head under the directory checked, and the
-   rule's text names the code.
+   rule's own text names the code. A fenced example does not name it.
 C. A status is `agreed`, `proposed`, or `agreed; ID proposed`. The ID is cited
    in the row, and its rule begins "Proposed:".
 D. A code has one row in a table.
@@ -19,13 +19,17 @@ E. A list item in a rule that begins with a code states that code's condition
    or location: a row for the code cites the rule.
 
 A rule of hgl_core stands in a row after `core`, each a link into that
-repository. The form of the link is checked. Whether the rule names the code
-is not, since hgl_core is not read here.
+repository. The form of the link is always checked. With `--core DIR`, the
+`spec` directory of a checkout of hgl_core, B holds of these rules too: the
+chapter linked has the rule's head, and the rule names the code, or a table
+row of that chapter names both the rule and the code.
 
-The one argument is the `spec` directory, by default this repository's. Exit 0
-when the catalog is an index, 1 when it is not, 2 when it cannot be read.
+The one other argument is the `spec` directory, by default this repository's.
+Exit 0 when the catalog is an index, 1 when it is not, 2 when it cannot be
+read.
 """
 
+import argparse
 import re
 import sys
 from pathlib import Path
@@ -48,8 +52,9 @@ ITEM = re.compile(rf"\s+[-*] `({CODE})`:")
 FENCE = re.compile(r"\s*(```|~~~)")
 STATUS = re.compile(rf"agreed|proposed|agreed; ({ID}) proposed")
 CORE_LINK = re.compile(
-    rf"\[{ID}\]\(https://github\.com/hhenson/hgl_core/blob/main/spec/[a-z-]+\.md\)"
+    rf"\[({ID})\]\(https://github\.com/hhenson/hgl_core/blob/main/spec/([a-z-]+\.md)\)"
 )
+PIPE = re.compile(r"(?<!\\)\|")
 
 
 def read_rules(documents):
@@ -64,9 +69,9 @@ def read_rules(documents):
                 rules[current] = head[2] + "\n"
             elif not fenced and line.startswith("#"):
                 current = None
-            elif current:
+            elif current and not fenced and not FENCE.match(line):
                 rules[current] += line + "\n"
-                item = None if fenced else ITEM.match(line)
+                item = ITEM.match(line)
                 if item:
                     items.append((name, number, current, item[1]))
             if FENCE.match(line):
@@ -74,39 +79,95 @@ def read_rules(documents):
     return rules, items
 
 
+def read_cells(line):
+    """Return the cells of a table's line, whose outer pipes are optional."""
+    parts = [part.strip() for part in PIPE.split(line.strip())]
+    if len(parts) > 1 and not parts[0]:
+        parts = parts[1:]
+    if len(parts) > 1 and not parts[-1]:
+        parts = parts[:-1]
+    return tuple(parts)
+
+
+def is_delimiter(line):
+    return "|" in line and all(re.fullmatch(r":?-+:?", c) for c in read_cells(line))
+
+
 def read_rows(text):
-    """Return the section's rows as (number, table, cells), and its problems."""
+    """Return the section's rows as (number, table, cells), and its problems.
+
+    As in GitHub's Markdown, a table is a header, a delimiter and each line
+    after them up to a blank one or a heading.
+    """
     rows, problems = [], []
-    inside, table, previous = False, None, ""
-    for number, line in enumerate(text.splitlines(), 1):
-        if line.startswith("## "):
-            inside = line.strip() == SECTION
-        elif inside and line.startswith("|"):
-            cells = tuple(cell.strip() for cell in line.strip().strip("|").split("|"))
-            if not previous.startswith("|"):
-                table = HEADERS.get(cells)
-                if table is None:
-                    problems.append((number, f"no table of the catalog: {line[:80]}"))
-            elif table and not all(re.fullmatch(r":?-+:?", cell) for cell in cells):
-                rows.append((number, table, cells))
-        previous = line
+    lines = text.splitlines()
+    inside = fenced = in_table = False
+    table = None
+    for index, line in enumerate(lines):
+        number = index + 1
+        if FENCE.match(line):
+            fenced, in_table = not fenced, False
+        elif fenced:
+            continue
+        elif line.startswith("#"):
+            in_table = False
+            if line.startswith("## "):
+                inside = line.strip() == SECTION
+        elif not inside or not line.strip():
+            in_table = False
+        elif in_table:
+            if table and not is_delimiter(line):
+                rows.append((number, table, read_cells(line)))
+        elif index + 1 < len(lines) and is_delimiter(lines[index + 1]):
+            in_table = True
+            table = HEADERS.get(read_cells(line))
+            if table is None:
+                problems.append((number, f"no table of the catalog: {line[:80]}"))
+        elif line.lstrip().startswith("|"):
+            problems.append((number, f"a row outside a table: {line[:80]}"))
     return rows, problems
 
 
 def split_rules(cell):
-    """Return the rules of this repository that `cell` cites, or None."""
-    local, _, core = cell.partition("core ")
-    if core and not all(CORE_LINK.fullmatch(part) for part in core.split(", ")):
-        return None
-    local = local.removesuffix("; ") if core else local
+    """Return the rules `cell` cites here and, as (ID, file), core's, or None."""
+    local, core = cell, ""
+    if cell.startswith("core "):
+        local, core = "", cell.removeprefix("core ")
+    elif "; core " in cell:
+        local, core = cell.split("; core ", 1)
+        if not local:
+            return None
     ids = local.split(", ") if local else []
-    if not ids and not core or not all(re.fullmatch(ID, part) for part in ids):
+    links = [CORE_LINK.fullmatch(part) for part in core.split(", ")] if core else []
+    if not ids and not links or not all(links):
         return None
-    return ids
+    if not all(re.fullmatch(ID, part) for part in ids):
+        return None
+    return ids, [(link[1], link[2]) for link in links]
 
 
-def check(chapter, documents):
-    """Return the number of rows read and the problems as (name, line, text)."""
+def check_core(code, rule, name, core):
+    """Return what is wrong with a citation of core's `rule`, or None."""
+    if name not in core:
+        return f"core has no chapter {name}"
+    text = core[name]
+    rules, _ = read_rules([(name, text)])
+    if rule not in rules:
+        return f"{rule} has no head in core's {name}"
+    if f"`{code}`" in rules[rule]:
+        return None
+    for line in text.splitlines():
+        if line.startswith("|") and f"`{code}`" in line and re.search(rf"\b{rule}\b", line):
+            return None
+    return f"core's {rule} does not name the code"
+
+
+def check(chapter, documents, core=None):
+    """Return the number of rows read and the problems as (name, line, text).
+
+    `core` is {file name: text} of hgl_core's chapters, or None to check only
+    the form of its links.
+    """
     chapter_name, chapter_text = chapter
     rules, items = read_rules(documents)
     rows, found = read_rows(chapter_text)
@@ -130,10 +191,15 @@ def check(chapter, documents):
         seen.setdefault((table, code), number)
         if table == "source" and cells[1] not in CATEGORIES:
             problem(f"{code}: no source category: {cells[1]}")
-        ids = split_rules(cells[-2])
-        if ids is None:
+        cites = split_rules(cells[-2])
+        if cites is None:
             problem(f"{code}: no list of rules: {cells[-2]}")
             continue
+        ids, links = cites
+        for rule, name in links if core is not None else ():
+            wrong = check_core(code, rule, name, core)
+            if wrong:
+                problem(f"{code}: {wrong}")
         cited.setdefault(code, set()).update(ids)
         for rule in ids:
             if rule not in rules:
@@ -158,17 +224,29 @@ def check(chapter, documents):
 
 
 def main(argv):
-    spec = Path(argv[0]) if argv else SPEC
+    parser = argparse.ArgumentParser(description="Check the diagnostic catalog.")
+    parser.add_argument("spec", nargs="?", type=Path, default=SPEC)
+    parser.add_argument("--core", type=Path, metavar="DIR",
+                        help="the spec directory of a checkout of hgl_core")
+    options = parser.parse_args(argv)
+    spec, core = options.spec, None
     try:
         documents = [
             (file, file.read_text(encoding="utf-8"))
             for file in sorted(spec.rglob("*.md"))
         ]
         chapter = (spec / CHAPTER, (spec / CHAPTER).read_text(encoding="utf-8"))
+        if options.core:
+            core = {
+                file.name: file.read_text(encoding="utf-8")
+                for file in sorted(options.core.glob("*.md"))
+            }
+            if not core:
+                raise OSError(f"{options.core}: no chapters of hgl_core")
     except (OSError, UnicodeError) as error:
         print(f"check_catalog: {error}", file=sys.stderr)
         return 2
-    count, problems = check(chapter, documents)
+    count, problems = check(chapter, documents, core)
     for name, number, text in problems:
         print(f"{name}:{number}: {text}")
     print(f"check_catalog: checked {count} rows")
