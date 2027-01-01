@@ -2608,10 +2608,10 @@ inputs publishing these values at the start, `followed` gives true and
      provider finds: one written without an offset (LEX-12), or one that a
      computation makes, as by adding a duration (LEX-30). A written offset
      that the provider only checks leaves the value fixed by the text. A key
-     so computed is fixed only where it is
-     evaluated, and what evaluates it fails: a statement of an application
-     before its run (UNIT-14), the building of the graph, or a call in a
-     hook or a value function as it runs.
+     so computed is fixed only where it is evaluated, and what evaluates it
+     fails: a statement of an application before its run (UNIT-14), the
+     building of the graph, or a call in a hook or a value function as it
+     runs.
   3. *An argument of an application's entry.* The check in source is of the
      argument as the application writes it, or of the default it leaves, and
      conditions 1 and 2 say whether the text fixes that one. Where the
