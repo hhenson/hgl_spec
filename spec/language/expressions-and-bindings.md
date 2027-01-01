@@ -48,7 +48,7 @@ slice = [ expression ], ":", [ expression ], [ ":", [ expression ] ]
 member_suffix = ".", member_name ;
 primary_expr = literal | IDENTIFIER | qualified_name | implied_member
              | "(", expression, ")" | tuple_literal | sequence_literal
-             | set_literal | keyed_literal
+             | set_literal | keyed_literal | struct_literal
              | typed_constructor | delta_constructor | error_constructor | type_of
              | pack_loop
              | function_reference | interface_reference | function_expr
@@ -60,6 +60,14 @@ tuple_literal = "(", [ expression, ",", [ expression, { ",", expression }, [ ","
 set_literal = "{", ( "," | expression, ",", [ expression, { ",", expression }, [ "," ] ] ), "}" ;
 keyed_literal = "{", ( ":" | keyed_entry, { ",", keyed_entry }, [ "," ] ), "}" ;
 keyed_entry = ( expression | member_name ), ":", expression ;
+struct_literal = "{", struct_entry, { ",", struct_entry }, [ "," ], "}" ;
+struct_entry = field_entry | "...", expression | entry_loop ;
+field_entry = field_name, ":", expression ;
+entry_loop = "for", IDENTIFIER, "in", expression, entry_branch ;
+entry_branch = "{", [ pass_entry, { ",", pass_entry }, [ "," ] ], "}" ;
+pass_entry = field_entry | entry_choice ;
+entry_choice = "if", expression, entry_branch,
+               [ "else", ( entry_branch | entry_choice ) ] ;
 sequence_literal = "[", [ sequence_entries | loop_entries ], "]" ;
 loop_entries = "for", iteration_pattern, "in", iterable, ":", expression ;
 pack_loop = "{", "for", IDENTIFIER, "in", iterable, ":", expression, "}" ;
@@ -91,6 +99,8 @@ The sequence grammar admits contextual forms; semantic rules restrict their use.
 `const(name)` uses ordinary call syntax and lookup, as specified by FN-5.
 GEN-14 resolves generic construction versus comparison using declaration lookup.
 EXPR-35 says whether `a::b` in brackets is a `qualified_name` or a slice.
+`field_name` is the [types chapter's](types-and-values.md). TYPE-28 says when
+braces are a `struct_literal`; one that holds only `field_entry`s is TYPE-5a's.
 `typed_constructor` is also the form of a call that supplies generic arguments
 (GEN-8). `interface_reference` is the
 [services chapter's](services-and-adaptors.md), and is written only as an
@@ -301,7 +311,8 @@ argument for a parameter that takes a function (SVC-3a).
   `{,}` is the empty set. `{a: b}` is a dictionary, and `{:}` the empty
   one. `{}` and `{a}` are blocks (CTRL-10). Where the expected type
   determines a concrete struct schema, `{field: value}` constructs that
-  struct (TYPE-5). In a dictionary literal, both sides of each colon are
+  struct (TYPE-5), and so do braces with `...x` or a loop that gives
+  fields (TYPE-28). In a dictionary literal, both sides of each colon are
   expressions.
 
   Entries are either all values or all colon-separated pairs; mixing
@@ -876,9 +887,9 @@ argument for a parameter that takes a function (SVC-3a).
 - **EXPR-34.** `x is S` asks whether the value that `x` holds is an S: a
   value of the type S, or of a struct that inherits from it. `T is S`
   asks the same of a type, which is a type parameter, a struct's name
-  with its generic arguments, or a pack's member, `Ps[k]` (GEN-17). Each
-  is a `bool`. The cast `x as S` gives an `S?`: the value of `x` where
-  `x is S` holds, and else `null`.
+  with its generic arguments, a pack's member, `Ps[k]` (GEN-17), or the
+  type of a struct's field, `R[name]` (TYPE-26b). Each is a `bool`. The
+  cast `x as S` gives an `S?`: the value of `x` where `x is S` holds, and else `null`.
 
   Accepted illustration and deliberate rejections, complete module:
 

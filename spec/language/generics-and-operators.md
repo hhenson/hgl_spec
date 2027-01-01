@@ -4369,7 +4369,7 @@ other opens what follows the `requires`: the body, in
      is given: the entries D1 to D4.
   2. Each instance, the declaration with the generic arguments a call
      gives (GEN-13), is judged for what those arguments decide, and for
-     that alone: the entries I1 to I14.
+     that alone: the entries I1 to I15.
   3. Both lists are closed for a body: each thing judged of it is judged
      in one of the two places.
   4. What is no body is judged by its own rule and is no entry here: a
@@ -4413,6 +4413,7 @@ other opens what follows the `requires`: the body, in
   | I12 | The admission of a value required of an input that the declaration cannot ask `all_valid` of (TIME-1, TIME-9, ERR-14), and that there is one (TIME-9a) | `payload.unguarded`; `type.mismatch` where there is none | GEN-7q |
   | I13 | What the `requires` of a function the body calls, or of a struct it applies, asks of an operator (GEN-16) | `requires.unmet` | GEN-7r |
   | I14 | A type that a type parameter decides, in a set's element or a dictionary's key, or before `with key` (TYPE-1, TYPE-14, TYPE-25) | `key.unstable`, `nullable.key`, `key.form`, `member.unknown` | GEN-7s |
+  | I15 | The fields that a generic argument gives a struct type or a struct's value, by `...S` or a loop, and the type `S[name]` (TYPE-26, TYPE-28) | The code the type or the value written out would have | GEN-7t |
 
   GEN-7a. **The body where it is declared (D1).** Where it is declared a
   body is checked as any body is, with each generic parameter an
@@ -5150,7 +5151,9 @@ other opens what follows the `requires`: the body, in
      (EXPR-17, FN-19), has its passes only where what it is over is known, and
      what each pass composes is judged here. It is over one of these:
      - The keys of a pack among the declaration's generic parameters (GEN-17)
-     - The fields of a struct that a type parameter stands for (GEN-10)
+     - The fields of a struct that a type parameter stands for (GEN-10), or
+       whose fields a generic argument gives (TYPE-26e), and their names
+       (TYPE-29)
      - A range whose bounds are both compile-time constants (GEN-8c), at least
        one of which names a generic value parameter, or the name of a loop of
        this list (EXPR-16); any other range is GEN-7a's (condition 4)
@@ -5544,7 +5547,7 @@ other opens what follows the `requires`: the body, in
   is reported at the call, written outside every generic body, that led
   to that instance, since the declaration itself is sound.
 
-  1. An instance in which an entry of I1 to I6 or I8 to I14 does not
+  1. An instance in which an entry of I1 to I6 or I8 to I15 does not
      hold rejects at the call that makes the instance, with the code its
      entry gives.
   2. The report names the instance and what in the body does not hold:
@@ -5795,6 +5798,25 @@ other opens what follows the `requires`: the body, in
   For two options of one `id`, `first_by(low, high)` is 1.
   `first_by("a", "b")` rejects at that call (`key.form`), and so does
   one with two values of a struct that has no `id` (`member.unknown`).
+
+  GEN-7t. **The fields that a generic argument gives (I15).** `{...left}`,
+  `struct{...L, x: f64}`, `Joined<L, R, on>` and `R[name]` have their
+  fields, or their type, only once L and R are known.
+
+  1. I15 judges such a type and such a value that the body writes, as the
+     same one written out with the instance's fields is judged: that S is a
+     struct, that each name is one and is given once, that every field
+     required is given, and that each value fits its field.
+  2. Where the body is declared, D1 judges what names no such field: the
+     fields known there (TYPE-26e, condition 1), and a value given to one.
+  3. A type in the signature is judged by TYPE-26d, condition 3, at the same
+     call.
+  4. The report names the instance, the type or the value in the body, and
+     the field.
+
+  Accepted illustration: `joined` of the module `examples.unnamed_structs`
+  ([TYPE-27](types-and-values.md#agreed-value-rules)), accepted where it is
+  declared, and its `clash`, which rejects at the call.
 
 - **GEN-8.** A call may write [generic arguments](#terms) of its callee
   itself, where GEN-2 would otherwise resolve them: types and values
@@ -7235,8 +7257,9 @@ other opens what follows the `requires`: the body, in
 
   1. Infer its kind from signature positions and constraints: the type
      of a parameter, a result, or a field, or a part of one, makes it a
-     type; a size or a default makes it a value; as an argument of a
-     generic type it is what that type's parameter is.
+     type, and so do `...S`, `S[name]` and `field_names(S)` (TYPE-26); a
+     size or a default makes it a value; as an argument of a generic
+     type it is what that type's parameter is.
   2. An explicit `const N: V` declares a value parameter of ordinary
      type V.
   3. Reject conflicting kinds (`generic.kind_conflict`), and a struct's
@@ -13053,6 +13076,7 @@ declarations of one row stand together.
 | I12 | `twice` and `entire`, below, with `const fn double<V>(x: V) -> V => x`, `count` a connection of `i64` and `q` one of a struct `Quote` | `twice` is accepted where declared, and so is `twice(count)`. `twice(q)` rejects at that call (`payload.unguarded`), the report naming the instance and the read `double(a)`. With `when all_valid(a)`, `twice` rejects where it is declared (`endpoint.argument`). `entire` is judged where it is declared (D1), since its `requires` makes `S` a struct: it is accepted as written, and with `when valid(a)` it rejects there (`payload.unguarded`), with no call |
 | I13 | `const fn total<T>(a: T, b: T) -> T requires add_(T, T) -> T => a + b` and `const fn twice<T>(a: T) -> T => total(a, a)` | `twice` is accepted where declared, and so is `twice(2)`. `twice(true)` rejects at that call (`requires.unmet`), the report naming the instance, `total` and the requirement `add_(T, T) -> T` |
 | I14 | `const fn distinct<T>(a: T, b: T) -> i64 { let found: set<T> = {a, b} return len(found) }`, each statement on a line of its own | Accepted where declared, and `distinct(1, 2)` is 2. `distinct(1.5, 2.5)` rejects at that call (`key.unstable`), the report naming the instance and `set<T>` |
+| I15 | `const fn added<R>(row: R) -> f64 { let more: struct{...R, score: f64} = {...row, score: 0.5} return more.score }`, each statement on a line of its own, with `struct Trade { price: f64 }` and `struct Scored { score: f64 }` | Accepted where declared, and `added(Trade(price: 1.0))` is 0.5. `added(Scored(score: 1.0))` rejects at that call (`field.duplicate`), the report naming the instance, `struct{...R, score: f64}` and `score` |
 
 ```hgl
 const fn pick<const K: i64>(v: i64) -> str {

@@ -404,7 +404,8 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   is a source's (SOURCE-4).
 - **CTRL-16.** Where a loop is unrolled over what is known when the
   program is compiled, the keys of a pack (GEN-17), the names of a
-  struct's fields (CTRL-15), or a range whose bounds are compile-time
+  struct's fields (CTRL-15, TYPE-29), the names a loop that gives fields is
+  over (FN-19e), or a range whose bounds are compile-time
   constants (EXPR-16, GEN-8c), its name is a constant in each pass. Over a
   range with a bound that is not one, a local or a `const` parameter, its name
   is an ordinary value, and an `if` on it checks both branches. A loop over a

@@ -1822,7 +1822,8 @@ Local source/native declaration matching is defined in the native chapter.
      one, and none is a connection's value.
   3. A pack is made as FN-19a says and given to a call as FN-19b says.
      FN-19c says what giving one on is in a node hook, and FN-19d what a
-     slice of one is.
+     slice of one is. FN-19e is the same loop where it gives a struct's
+     fields.
 
   FN-19a. **A pack made by a loop.** A loop over keys makes a pack,
   with an entry for each key or, by an `if`, for some of them.
@@ -2020,6 +2021,36 @@ Local source/native declaration matching is defined in the native chapter.
   Accepted illustration: `after_first` of the module `examples.slices`,
   [EXPR-35](expressions-and-bindings.md#rules). Given 1, 2 and 3 it
   calls `total(2, 3)`, and given nothing `total()`.
+
+  FN-19e. **The same loop gives fields.** In a struct's body (TYPE-26b) and
+  in a struct's value (TYPE-28) a loop over names is unrolled as the loop of
+  FN-19a is, and its passes give fields in place of entries.
+
+  1. It is written with a body in braces,
+     `for name in field_names(R) { name: R[name] }`, and is over a list of
+     names that is known where the program is compiled:
+     - the fields' names of a struct, `field_names(R)`, a word that TYPE-29
+       proposes;
+     - the keys of a pack, `arg_keys(Ps)`, each of them a name: an entry
+       under a position rejects;
+     - a compile-time constant of `list<str>`: a literal, a constant or a
+       generic value parameter.
+  2. The loop's name is a constant `str` in each pass (CTRL-16).
+  3. A pass may choose by an `if`, or a chain of them by `else if`. Every
+     condition is a constant expression (CTRL-16): of the loop's name, generic
+     value parameters, constants and literals, a `name in field_names(L)` or
+     `key in arg_keys(Ps)`, or a test of a type, `R[name] is f64` (EXPR-34).
+     The branch selected is the only one checked.
+  4. A pass in which no branch is selected, or whose branch is empty, gives
+     no field.
+  5. It holds fields and such `if`s alone: no statement, no `...S` and no
+     other loop.
+  6. Where the list or a condition names a generic parameter, the passes are
+     those of each application and instance (GEN-7j, GEN-7t).
+
+  Accepted illustrations: `Joined` of the module `examples.joined_rows`,
+  and `Without` and `Numbers` of `examples.chosen_fields`, both in
+  [TYPE-26](types-and-values.md#agreed-value-rules).
 
   Conformance, for this rule and its sub-rules: core's
   [generic instances](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/generic_instances.hgl)
