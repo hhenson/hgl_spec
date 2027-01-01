@@ -3900,10 +3900,18 @@ other opens what follows the `requires`: the body, in
      candidate whose option has none is admitted only when the call
      gives it. A call omits a generic value parameter that it does not
      give and that neither its place nor its arguments resolve (GEN-2b).
-     The default is taken before the candidate's `requires` is tested.
-     An equality or an `any` there tests it and binds no other value, so
-     a candidate whose `requires` does not hold of its default is not
-     admitted.
+     - The candidate's `requires` gives such an option no value: an
+       equality or an `any` there tests the default and binds no other.
+       A candidate whose `requires` does not hold of it is not admitted.
+     - A default that names other generic parameters is of what those
+       take (GEN-2d, condition 3), a binding that the `requires` gives
+       one of them included. It is known data (GEN-3c, condition 1) once
+       each of them is resolved, and the `requires` may then bind
+       another parameter from it. Where the default of `n` is `m`, and
+       the `requires` may bind `m`, `m == 1 && n == 1` binds `m` as 1
+       and tests `n` as 1, in either order of the conjuncts.
+     - It is evaluated only where GEN-2d, condition 7, requires its
+       value.
   4. The same holds of a parameter the call leaves out: a candidate for
      which it has no default is not admitted, and the call selects among
      the others.
@@ -3941,8 +3949,8 @@ other opens what follows the `requires`: the body, in
   has no default, so `padded(1)` does not admit the first candidate of
   `padded`, and selects the second (condition 3).
 
-  Accepted illustration of condition 3, an equality on an option with a
-  default, complete module; core's
+  Accepted illustration and deliberate rejections of condition 3, an
+  equality and an `any` on an option with a default, complete module; core's
   [OPS-3](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md#contract)
   declares `CmpResult` and its members. Conformance planned:
 
@@ -3959,6 +3967,15 @@ other opens what follows the `requires`: the body, in
   impl const fn step<const mode: i64 = 0>(value: i64) -> i64 requires mode == 0 => value + 1
   impl const fn step<const mode: i64 = 0>(value: i64) -> i64 requires mode == 1 => value + 2
 
+  operator held<...Ts>(items: ...Ts) -> str
+
+  impl const fn held<const n: i64 = 3, ...Ts>(items: ...Ts) -> str
+      requires any T in types(Ts) { T == list<i64, n> } => "held"
+
+  operator paired(value: i64) -> i64
+
+  impl const fn paired<const m: i64 = 0, const n: i64 = m>(value: i64) -> i64 requires n == 1 => value + m
+
   test option_omitted {
       let a = Mark(id: 1)
       let b = Mark(id: 2)
@@ -3972,6 +3989,20 @@ other opens what follows the `requires`: the body, in
       let b = Mark(id: 2)
       assert compare_(a, b, flag: true) == CmpResult.equivalent
       assert step(1, mode: 1) == 3
+      let two: list<i64, 2> = [1, 2]
+      assert held{n: 2}(two) == "held"
+      assert paired(1, m: 1) == 2
+  }
+
+  test any_binds_no_option {
+      let two: list<i64, 2> = [1, 2]
+      # expect-error(operator, "operator.no_candidate")
+      assert held(two) == "held"
+  }
+
+  test default_of_another {
+      # expect-error(operator, "operator.no_candidate")
+      assert paired(1) == 1
   }
   ```
 
@@ -3981,7 +4012,9 @@ other opens what follows the `requires`: the body, in
   ([OPS-14](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md#contract))
   answers, and the ids differ. `flag: true` admits the candidate.
   `step(1)` takes `mode` as 0 in both candidates and admits the first
-  alone.
+  alone. In `held(two)` the `any` would hold with `n` as 2, but it tests
+  the default 3 and does not hold. In `paired` the default of `n` is what
+  `m` takes: 1 where the call gives `m: 1`, and 0 where it gives neither.
 
   GEN-6g. **Defaults.** A candidate may give any of its inputs a
   default. For a parameter its operator declares, it takes the
@@ -5904,15 +5937,15 @@ other opens what follows the `requires`: the body, in
   GEN-8d. **A generic value parameter the call does not give.** A
   default is the last thing tried: what the call writes or gives by
   name, its place, its arguments and what a `requires` binds come
-  first. Only an [option](#terms) of an operator's candidate takes its
-  default before the `requires`.
+  first. A `requires` binds no [option](#terms) of an operator's
+  candidate that has a default.
 
   1. A generic value parameter the call does not give takes its default,
      when it has one, last of all and only where resolution under GEN-2
      and GEN-3 leaves it unresolved, whatever the callee is, a function
      as an [operator](#terms). An option that a candidate declares and
-     its operator does not takes it before the candidate's `requires` is
-     tested (GEN-6f, condition 3).
+     its operator does not takes it whatever the candidate's `requires`
+     could bind, which tests it (GEN-6f, condition 3).
   2. An operator's, so resolved, takes part in the
      [output requested](#terms).
   3. For
@@ -6161,11 +6194,12 @@ other opens what follows the `requires`: the body, in
   conjuncts are written in.
 
   1. Where an `any` stands as a positive conjunct and its body is an
-     equality that names an unresolved generic, each element for which
-     the equality can hold offers a binding of that generic, in the
-     pack's or the view's order. The first with which every other
-     conjunct of the `requires` holds binds it, unless another `any` so
-     takes a different one, which leaves the generic unresolved
+     equality that names an unresolved generic, which an
+     [option](#terms) with a default is not (GEN-6f, condition 3), each
+     element for which the equality can hold offers a binding of that
+     generic, in the pack's or the view's order. The first with which
+     every other conjunct of the `requires` holds binds it, unless
+     another `any` so takes a different one, which leaves the generic unresolved
      (GEN-3c, condition 3). One with which a conjunct has no answer is
      GEN-15b's (condition 6).
   2. Where the body of such an `any` is a [membership](#terms) of a type
