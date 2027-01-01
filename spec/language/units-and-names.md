@@ -62,7 +62,8 @@ admits one as a member name.
   and is reached only through
   it: it takes no `export` of its own, and is seen wherever its operator
   is, but that one an application declares is seen in that application
-  alone (UNIT-14). GEN-4d says which library or project may declare it.
+  alone (UNIT-14). GEN-4d says which library or project may declare it,
+  and GEN-52 what a `final` one admits beside it.
   Exported signatures are closed over reachable types and required
   defining metadata; private dependencies do not become source-importable.
   Import cycles are rejected, a module that imports itself included.

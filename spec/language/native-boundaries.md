@@ -15,7 +15,7 @@ native_function_decl = [ "export" ], "native", [ "const" ], "fn",
                        callable_name, [ generic_parameters ],
                        [ configuration_parameters ],
                        function_signature, [ requires_clause ]
-                     | "native", [ "impl" ], [ "const" ], "fn", callable_name,
+                     | "native", [ [ "final" ], "impl" ], [ "const" ], "fn", callable_name,
                        [ generic_parameters ], [ configuration_parameters ],
                        function_signature,
                        [ requires_clause ], [ native_contract_body ] ;
@@ -26,6 +26,7 @@ native_hook = ( "start" | "when" | "stop" ), ";" ;
 
 The optional semicolon here belongs to the native contract grammar, not to
 ordinary HGL statements. Target-specific bodies are separate provider artifacts.
+GEN-53, proposed, has the place of `final`.
 `native_adaptor_decl`, a native adaptor's declaration and its implementation,
 is in [services and adaptors](services-and-adaptors.md).
 

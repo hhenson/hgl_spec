@@ -34,7 +34,7 @@ first uses it.
 
 ```ebnf
 function_decl = { warning_annotation, NL },
-                [ "export" | "impl" ], [ "const" ], "fn",
+                [ "export" | [ "final" ], "impl" ], [ "const" ], "fn",
                 callable_name, [ generic_parameters ],
                 [ configuration_parameters ], function_signature,
                 [ requires_clause ], { expect_clause }, function_body ;
@@ -68,7 +68,8 @@ lambda_parameters = lambda_parameter, { ",", lambda_parameter }, [ "," ] ;
 lambda_parameter = IDENTIFIER, [ ":", type ] ;
 ```
 
-GEN-45, proposed, has `order_statement`.
+GEN-45, proposed, has `order_statement`, and GEN-53, proposed, the place of
+`final`.
 Parameter role is checked from the containing declaration. The production
 admits `const` and a default on a pack, which FN-8 rejects. A `var`
 parameter has no default, and is neither `const` nor a pack, and FN-15

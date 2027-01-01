@@ -128,6 +128,7 @@ endpoint delta error
   before a test's name (TST-17), `errors`, before the `{` of a
   module's block of error codes (ERR-16), and `expect`, at the head of a
   clause after a declaration's signature (FN-20);
+  `final`, directly before the `impl` of a candidate (GEN-53, proposed);
   `case`, `default`, `in`, `each`, `without`, `unbounded`, `properties`,
   `associative`, `commutative`, `identity`, `suppress_warning`, and
   `timeout`;
