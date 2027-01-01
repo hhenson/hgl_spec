@@ -2059,6 +2059,16 @@ other opens what follows the `requires`: the body, in
      (`operator.ambiguous`).
   4. Library membership and registration order grant no priority. No
      other rule orders candidates: each cites a step here.
+  5. Where the operator's own declaration has a named pack that shares a
+     function's type pack, the names the call gives that pack are
+     checked before A1. They are the names left once those that the
+     operator takes itself, its candidates' options among them, are
+     taken out (FN-8e, condition 6). A call that fails there
+     drops no candidate: it rejects with the code of
+     [FN-8e](functions-and-phases.md#rules). Where a candidate's
+     declaration shares the type pack and the operator's does not, the
+     same check is part of A3 for that candidate, which is dropped only
+     where the names fail it.
 
   | Step | A candidate is admitted where | Detail |
   | --- | --- | --- |
@@ -8906,6 +8916,11 @@ other opens what follows the `requires`: the body, in
   3. Nothing of a function is read but its parameters' names and types,
      its result type, and the laws it declares (GEN-18), and nothing is
      read while the program runs.
+  4. Where an ordinary named pack of the declaration is written of the
+     same type pack, `f: const fn(...{Ks}) -> R, kwargs: ...{Ks}`, a call
+     gives it exactly the names that `Ks` has by condition 1, those of
+     the parameters the fixed ones leave
+     ([FN-8e](functions-and-phases.md#rules)).
 
   GEN-17a. **A pack's keys.** Each entry of a pack is read by its key:
   its name, or its position where it has no name.
