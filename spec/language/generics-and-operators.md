@@ -13432,8 +13432,9 @@ other opens what follows the `requires`: the body, in
      that fails reports nothing.
   2. *Two that are outside each other.* Where the module of one that holds the
      call sees another that does (GEN-54, condition 1), and is outside it, the
-     one that sees holds it no more. Where two that are outside each other are
-     still left, the call is ambiguous: it rejects at the operator
+     one that sees holds it no more. This is judged at once of all that hold
+     the call by condition 1. Where two that are outside each other are still
+     left, the call is ambiguous: it rejects at the operator
      (`operator.ambiguous`), and GEN-5 is not applied. R5 does not choose
      between them.
   3. *Where one is left*, or several that are not outside each other, each
