@@ -4318,10 +4318,11 @@ other opens what follows the `requires`: the body, in
   `applied(inc, count)` in [composition](#terms) the temporal one, which
   lifts `inc`.
 
-  GEN-6k. **A type parameter that only the call says.** An operator may
-  declare a type parameter that stands in neither its parameters nor its
-  result. No match binds it, so a candidate takes it by its name, as it
-  takes a generic value parameter of the operator (GEN-8d).
+  GEN-6k. **A type parameter that nothing else determines.** An
+  operator's type parameter may stand in neither its parameters nor its
+  result, with no condition that ties it to one of them. No match
+  determines it, so a candidate takes it by its name, as it takes a
+  generic value parameter of the operator (GEN-8d).
 
   1. What the operator's type parameter is for the call, written there or
      bound by the operator's `requires` (GEN-3c), the candidate's of that
@@ -4331,10 +4332,17 @@ other opens what follows the `requires`: the body, in
      where it is declared. GEN-23 proposes the diagnostic code.
   3. A type parameter that stands in a parameter or in the result is
      bound by the match, and its name in a candidate is free.
-  4. So is one by which the operator's `requires` lists what its result
-     can be, as `O in {T, result<T, error>}` does by T: what the call
-     writes for it is matched with the candidate's result (GEN-5c,
-     condition 5), and a candidate need not declare it.
+  4. So is the name of one that a condition of the operator's `requires`
+     ties to a parameter or to the result, and a candidate need not
+     declare it. A condition ties it where it is one of these:
+     - An equality or an `any` that binds it from a type parameter of
+       condition 3 (GEN-3c, condition 1), as `U == list<T>` does for a
+       parameter of type T. `U == i64` ties it to none.
+     - A membership that lists by it what the result can be, as
+       `O in {T, result<T, error>}` does by T (GEN-5c, condition 5).
+  5. What a call writes for a type parameter so tied is not lost: the
+     operator's `requires` is tested with it (GEN-5, A6), also where the
+     call writes the result's type.
 
   Accepted illustration and deliberate rejection, complete module.
   Conformance planned:
@@ -4356,10 +4364,15 @@ other opens what follows the `requires`: the body, in
 
   impl const fn bound<U>(x: i64) -> i64 requires U in {i64, f64} => 4
 
+  operator turned_into<T, V, O>(value: V) -> O requires O in {T, result<T, error>}
+
+  impl const fn turned_into(value: i64) -> str => "n"
+
   test by_name {
       assert pick<F<true>>(1) == 1
       assert shown<str>("a") == 3
       assert bound(1) == 4
+      assert turned_into<str>(1) == "n"
   }
 
   test no_candidate {
@@ -4372,9 +4385,12 @@ other opens what follows the `requires`: the body, in
   `requires` does not hold and the call has no candidate (condition 1).
   In `bound(1)` the operator's `requires` binds `U` as `i64`, and the
   candidate's `U` is that (condition 1). The `T` of `shown` stands in a
-  parameter, and the candidate names it `W` (condition 3). Deliberate
-  rejection (GEN-23, proposed: `impl.parameter`), bounded fragment with
-  `pick` and `F` of `examples.candidate_type_by_name`
+  parameter, and the candidate names it `W` (condition 3). The `T` of
+  `turned_into` is tied to the result, and the candidate, which gives a
+  `str`, declares none (condition 4).
+
+  Deliberate rejection (GEN-23, proposed: `impl.parameter`), bounded
+  fragment with `pick` and `F` of `examples.candidate_type_by_name`
   ([GEN-6k](#rules)):
   `impl const fn pick<V>(x: i64) -> i64 requires V == F<true> => 2`
   declares no `U`, and rejects where it is declared (condition 2).
