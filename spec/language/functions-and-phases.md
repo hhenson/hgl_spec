@@ -2052,6 +2052,8 @@ Local source/native declaration matching is defined in the native chapter.
       var n = r
       # expect-error(name, "binding.immutable")
       bump(n)
+      # expect-error(name, "binding.immutable")
+      clear(n)
       return n
   }
 
@@ -2072,8 +2074,10 @@ Local source/native declaration matching is defined in the native chapter.
   ```
 
   `o += 1` and `bump(o)` each read the `i64` that `o` holds and write one
-  back, and `o` is an `i64?` still. `clear` could leave a null in `n`, an
-  `i64`.
+  back, and `o` is an `i64?` still. In `cleared`, `clear` could leave a
+  null in `n`, an `i64`. In `through_result` neither `bump`, whose
+  parameter is the T, nor `clear`, whose parameter is the `T?`, takes the
+  place of a `result` (condition 6).
 
 Accepted illustration, complete module, configuration parameters (FN-18):
 

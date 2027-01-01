@@ -9737,12 +9737,18 @@ other opens what follows the `requires`: the body, in
      Its own type, or a type parameter alone, takes it
      [whole](#terms).
   3. Where several admit the read, the steps of GEN-5 rank them in their
-     order, over the whole call. Of two that differ in the container
-     alone, the one that takes it whole is selected (GEN-5f, GEN-5k), a
-     type parameter alone included. An earlier step may prefer the other:
-     of candidates for `(Track, i64)` and `(Track?, f64?)`, `track[0]`
-     selects the first, which takes `0` as an `i64` (GEN-5h), and a null
-     fails.
+     order, over the whole call; this detail adds no preference. R1
+     prefers the one that reads fewer `result` operands (GEN-5f), and R4
+     one that takes every `T?` operand whole, a type parameter alone
+     included, to one that reads any (GEN-5k). So for a `Track?` and the
+     key `0`, a candidate for `(C, i64)`, C a type parameter, is selected
+     before one for `(Track, i64)`. Two cases differ, and a null `track`
+     fails in each:
+     - Of candidates for `(Track, i64)` and `(Track?, f64?)`, `track[0]`
+       selects the first at R3, which takes `0` as an `i64` (GEN-5h).
+     - With `k` a `Key?`, Key a struct, `track[k]` selects the candidate
+       for `(Track, Key)` before one for `(C, Key)`: both read `k`, so R4
+       prefers neither, and R6 prefers the concrete one (GEN-5n).
   4. A read that no candidate admits rejects as the read of the T does
      (GEN-19, condition 5).
   5. A connection fits as GEN-5d has it. One of a `Track?` or of a
@@ -12682,8 +12688,8 @@ other opens what follows the `requires`: the body, in
   1. The report names the operator, the library or project that declares it,
      and what would make it right: a type of one's own around the value, or
      a function or an operator with a name of its own.
-  2. Where `impl.closed` (GEN-46), `impl.member` (GEN-37) or `impl.index`
-     (GEN-38) applies too, that one is reported and `impl.foreign` is not:
+  2. Where `impl.closed` (GEN-46), `impl.member` (GEN-37, GEN-51) or
+     `impl.index` (GEN-38) applies too, that one is reported and `impl.foreign` is not:
      each rejects whichever project the types are of.
   3. `impl.foreign` goes before any other fault of the candidate against its
      operator (GEN-6), its dispatch (GEN-39b) or its mesh (GEN-40), and is
