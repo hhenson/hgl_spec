@@ -3116,14 +3116,18 @@ holds `type(1)` once. Conformance is planned.
 
   1. The run reaches the own statements of the application or the test that is
      built (UNIT-14, TST-1), the adaptors bound for it (SVC-11), and each
-     declaration that something it reaches uses: a function, of an operator
-     the candidate that is selected, a constant or a type. Of a generic
-     declaration it reaches the instances that are used.
+     declaration that something it reaches uses: a function, a constant or a
+     type. Of a generic declaration it reaches the instances that are used, of
+     an operator the candidate that is selected, and of a dispatch or a mesh
+     all that the call can choose, each such candidate and the default block
+     (GEN-39c, condition 7, GEN-40).
   2. It reaches a table where something it reaches has one as a value, a
      parameter, a result, a struct's field or an element, as in
      `list<frame<Row>>`. An import of `frame` is no table.
-  3. The source and the bindings decide this, and no value does: a call in a
-     branch that is not taken is reached.
+  3. The source and the bindings decide this, and no value of the run does. A
+     use counts in each branch that is checked, that of an ordinary `if` too
+     which wiring would leave out. A branch that CTRL-16 does not compose is
+     not checked, and nothing in it is reached (GEN-39d, condition 5).
   4. The program is refused before any part of it is built. A check of the
      source for no target reports no table.
   5. The report stands at the first place in the program's own source, that
@@ -3131,7 +3135,8 @@ holds `type(1)` once. Conformance is planned.
      that is written, an expression that has a table, or a use of a
      declaration from outside the project that reaches one. First is by the
      order of the statements, with each use followed before what comes after
-     it.
+     it. What one call can choose is followed in the order of the modules'
+     paths, and in one module as it is written.
   6. Beside the table's type the report names the call by which the run
      reached that place, where there is one.
 
@@ -3175,6 +3180,57 @@ holds `type(1)` once. Conformance is planned.
   `size` and names the call `size(null)`. Were the module of a library outside
   the project, it would stand at the call `listed()`. For the `hgl-rust`
   target both are accepted. Conformance planned.
+
+  Proposed illustration, complete module, of what a choice reaches. Each test
+  is a program of its own:
+
+  ```hgl
+  module examples.frame_choices
+
+  use core.table::{frame}
+
+  abstract struct Shape { name: str }
+
+  struct Round : Shape {}
+
+  struct Square : Shape {}
+
+  const fn size(rows: frame<Round>?) -> i64 => 0
+
+  const fn by_type<T>(value: T) -> i64 {
+      if T is Round { return size(null) }
+      return 1
+  }
+
+  dispatch counted(shape: atomic<Shape>) -> i64
+
+  impl fn counted(shape: atomic<Round>) -> i64 => size(null)
+
+  impl fn counted(shape: atomic<Square>) -> i64 => 1
+
+  fn of_any(shape: atomic<Shape>) -> i64 => counted(shape)
+
+  fn of_square(shape: atomic<Square>) -> i64 => counted(shape)
+
+  test type_square { assert by_type(Square(name: "a")) == 1 }
+
+  test type_round { assert by_type(Round(name: "a")) == 0 }
+
+  test shape_square { assert eval of_square(shape: [Square(name: "a")]) == [1] }
+
+  test shape_any { assert eval of_any(shape: [Square(name: "a")]) == [1] }
+  ```
+
+  | Test, for the HGraph target | Build | Why |
+  | --- | --- | --- |
+  | `type_square` | Accepted | The instance does not compose the branch with `size` |
+  | `type_round` | Refused | Its instance composes that branch |
+  | `shape_square` | Accepted | The call can choose the candidate for `Square` alone |
+  | `shape_any` | Refused | The call can choose the candidate for `Round`, though no `Round` is given |
+
+  Each refusal stands at `frame<Round>` in the signature of `size` and names
+  the call `size(null)`. For the `hgl-rust` target all four are accepted.
+  Conformance planned.
 - **FRAME-13.** Proposed: a rejection by FRAME-2 has the code
   `frame.row_type`, in category `type`, at the row type, or at the call that
   gives it (GEN-1a, GEN-7s).
