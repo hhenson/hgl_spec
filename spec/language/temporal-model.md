@@ -968,10 +968,11 @@ chapter.
   endpoint designated, which it then observes in place of the reference.
   The endpoint of a list, a tuple or a struct that a graph builds from
   connections (EXPR-9, EXPR-8, TYPE-5) is that whole: a reference to it
-  keeps the whole, and its readers follow each part, one that is a `ref`
-  result to each endpoint this comes to designate. A `ref` result given
-  alone to a `ref` parameter gives its current designation, which a node
-  that returns the parameter samples (FN-16).
+  keeps the whole, and its readers follow each part. Where a part is a
+  `ref` result, readers of that part follow the endpoint the result
+  currently designates, and follow the new one when that changes. A `ref`
+  result given alone to a `ref` parameter gives its current designation,
+  which a node that returns the parameter samples (FN-16).
   The language fixes what the use of a reference produces, the ticks that
   reach a reader and what wakes a node, and not how a reference is
   carried between them.
