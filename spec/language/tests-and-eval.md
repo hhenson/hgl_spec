@@ -530,12 +530,15 @@ const THROUGH: i64 = price(7)
 
 test own_candidate {
     impl const fn lot(item: i64) -> i64 => 1
+    const WITHIN: i64 = price(7)
     assert lot(7) == 1
+    assert WITHIN == 1
 }
 ```
 
-Neither constant has the test's candidate. `DIRECT` calls the operator, which
-has no other, and `THROUGH` a function whose requirement does not hold.
+Neither constant of the module has the test's candidate. `DIRECT` calls the
+operator, which has no other, and `THROUGH` a function whose requirement does
+not hold. `WITHIN`, which the test declares, has it, and is 1.
 
 Proposed illustration, a fragment of `examples.lots`
 ([eval contract](#eval-contract)), for TST-26. Conformance planned. With
