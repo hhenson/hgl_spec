@@ -49,7 +49,7 @@ ID = r"[A-Z]+-\d+"
 CODE = r"[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*"
 HEAD = re.compile(rf"- \*\*({ID})\.\*\* ?(.*)")
 ITEM = re.compile(rf"\s+[-*] `({CODE})`:")
-FENCE = re.compile(r"\s*(```|~~~)")
+FENCE = re.compile(r"(\s*)(`{3,}(?=[^`]*$)|~{3,})(.*)")
 STATUS = re.compile(rf"agreed|proposed|agreed; ({ID}) proposed")
 CORE_LINK = re.compile(
     rf"\[({ID})\]\(https://github\.com/hhenson/hgl_core/blob/main/spec/([a-z-]+\.md)\)"
@@ -58,25 +58,43 @@ BLOCK = re.compile(r" {0,3}(#{1,6} |>|[-*+] |\d+[.)] )")
 PIPE = re.compile(r"(?<!\\)\|")
 
 
+def read_unfenced(text):
+    """Return (number, line) for each line outside a fence, fences left out.
+
+    A fence ends at a marker of its own character, at least as long as the one
+    that opened it, with nothing behind it and not indented as code is.
+    """
+    lines, opened = [], None
+    for number, line in enumerate(text.splitlines(), 1):
+        fence = FENCE.match(line)
+        if opened:
+            if (fence and fence[2].startswith(opened[2]) and not fence[3].strip()
+                    and len(fence[1]) < len(opened[1]) + 4):
+                opened = None
+        elif fence:
+            opened = fence
+        else:
+            lines.append((number, line))
+    return lines
+
+
 def read_rules(documents):
     """Return {ID: text} and [(name, line number, ID, code)] for code items."""
     rules, items = {}, []
     for name, text in documents:
-        current, fenced = None, False
-        for number, line in enumerate(text.splitlines(), 1):
-            head = None if fenced else HEAD.match(line)
+        current = None
+        for number, line in read_unfenced(text):
+            head = HEAD.match(line)
             if head:
                 current = head[1]
                 rules[current] = head[2] + "\n"
-            elif not fenced and line.startswith("#"):
+            elif line.startswith("#"):
                 current = None
-            elif current and not fenced and not FENCE.match(line):
+            elif current:
                 rules[current] += line + "\n"
                 item = ITEM.match(line)
                 if item:
                     items.append((name, number, current, item[1]))
-            if FENCE.match(line):
-                fenced = not fenced
     return rules, items
 
 
@@ -105,22 +123,23 @@ def read_lines(text):
     which is not yielded, and as a "row" each line after them up to a blank
     one or the start of another block. Any other line is "text".
     """
-    lines = text.splitlines()
-    fenced = in_table = False
-    delimiter = None
-    for index, line in enumerate(lines):
-        if FENCE.match(line):
-            fenced, in_table = not fenced, False
-        elif fenced or index == delimiter:
+    lines = read_unfenced(text)
+    in_table, last, delimiter = False, 0, None
+    for index, (number, line) in enumerate(lines):
+        if number != last + 1:
+            in_table = False
+        last = number
+        below = lines[index + 1] if index + 1 < len(lines) else (0, "")
+        if number == delimiter:
             continue
-        elif in_table and line.strip() and not BLOCK.match(line):
-            yield index + 1, "row", line
-        elif index + 1 < len(lines) and is_table(line, lines[index + 1]):
-            in_table, delimiter = True, index + 1
-            yield index + 1, "header", line
+        if in_table and line.strip() and not BLOCK.match(line):
+            yield number, "row", line
+        elif below[0] == number + 1 and is_table(line, below[1]):
+            in_table, delimiter = True, below[0]
+            yield number, "header", line
         else:
             in_table = False
-            yield index + 1, "text", line
+            yield number, "text", line
 
 
 def read_rows(text):

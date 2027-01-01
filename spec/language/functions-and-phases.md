@@ -118,8 +118,7 @@ Local source/native declaration matching is defined in the native chapter.
   - `node.in_value_function`: `state`, `cache`, `inject`, `start`, `when` or
     `stop` in a `const fn` whose body is HGL, or in an anonymous function of
     kind `const fn`, one written in a hook among them (FN-7, FN-9, FN-17a);
-    the keyword. A native one is NATIVE-3's, and an `inject run_config`
-    in a `const fn` whose body is HGL is `inject.position` (RUN-6).
+    the keyword. A native one is NATIVE-3's.
 
 - **FN-2.** An ordinary temporal body with no node-only construct describes
   composition: the function is a graph. `state`, `cache`, `start`, `when`,

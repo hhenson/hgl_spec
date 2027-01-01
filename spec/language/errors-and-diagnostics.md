@@ -151,9 +151,11 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
 
   Codes, each with its primary location:
 
-  - `result.propagation_type`: the result, the operand that so leaves an
-    operator no candidate among them (GEN-5, condition 3), or the `expect`
-    line where FN-20 gives the code.
+  - `result.propagation_type`: the result, or the `expect` line where FN-20
+    gives the code. Of an operator's operands it is each one read against this
+    rule, where exactly one candidate would be admitted, by one choice, if
+    their failures could be raised (GEN-5, condition 3). GEN-58 proposes the
+    code and its place where more than one candidate or choice would be.
 
 - **ERR-6.** Brackets on an ordinary or atomic dictionary are a strict
   point-in-time read: absence fails (`value.missing_key`). Core's

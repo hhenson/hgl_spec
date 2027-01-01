@@ -2689,14 +2689,6 @@ inputs publishing these values at the start, `followed` gives true and
   are. And it differs where a call on the way round gives it anew, by a
   literal or by leaving it to a default. A key handed round unchanged is as
   fixed as in a function that does not call itself.
-- **TIME-16.** Proposed: a cache's initializer that reads a temporal input
-  (TIME-5, TIME-6) has the code `cache.input_read`, in the category `phase`.
-  Its primary location is the read.
-- **TIME-17.** Proposed: a `scheduled()` in a value function, a graph or a
-  test, which has no schedule of its own, or in an anonymous function,
-  whatever function encloses it (FN-9, FN-14, TIME-9), has the code
-  `scheduled.outside_node`, in the category `phase`. Its primary location is
-  the selector.
 
   Proposed illustration, a module and an application, a key that the run's
   provider decides. Conformance planned:
@@ -2737,6 +2729,15 @@ inputs publishing these values at the start, `followed` gives true and
   and `started` does not call `kept`. In another run, whose graph calls
   `kept`, the `put` of `kept` fails with that code in its `when`, at the
   first tick of `x`.
+
+- **TIME-16.** Proposed: a cache's initializer that reads a temporal input
+  (TIME-5, TIME-6) has the code `cache.input_read`, in the category `phase`.
+  Its primary location is the read.
+- **TIME-17.** Proposed: a `scheduled()` in a value function, a graph or a
+  test, which has no schedule of its own, or in an anonymous function,
+  whatever function encloses it (FN-9, FN-14, TIME-9), has the code
+  `scheduled.outside_node`, in the category `phase`. Its primary location is
+  the selector.
 
 Accepted illustration, complete module:
 

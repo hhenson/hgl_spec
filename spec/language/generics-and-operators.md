@@ -3691,10 +3691,12 @@ other opens what follows the `requires`: the body, in
 
   - `operator.no_candidate`: the operator's symbol or name, where it is called
     or given, one given where a function type is expected among them (FN-17).
-    Where the failure type of a `result` operand alone leaves no candidate,
-    it is `result.propagation_type` instead, at that operand (condition 3;
-    GEN-58 proposes the code where it rules out more than one candidate or
-    choice).
+    Where ERR-5 alone rules out the one candidate that would be admitted, by
+    its one choice of operands, it is `result.propagation_type` instead, at
+    each operand read against ERR-5 (condition 3). Where more than one
+    candidate or choice would be admitted, GEN-58 proposes the code and its
+    place: the operands of the one that ranking leaves, or the operator where
+    it leaves more.
   - `operator.ambiguous`: the operator. Of two candidates of a `dispatch` or a
     `mesh` that take one struct equally (GEN-39c, GEN-40), and of two of a
     `mesh` that are for one set of generic arguments (GEN-40), it is the name

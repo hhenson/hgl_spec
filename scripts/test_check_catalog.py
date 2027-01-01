@@ -65,6 +65,17 @@ class CatalogTest(unittest.TestCase):
             "fails.\n\n  ```hgl\n  # `value.null`\n  ```")
         self.one("AA-3 does not name the code", rules=rules)
 
+    def test_a_fence_ends_at_its_own_marker(self):
+        for start, inner, end, own in (
+                ("````md", "```", "````", False), ("~~~", "```", "~~~", False),
+                ("```", "```hgl", "```", False), ("```", "x", "`````", True)):
+            with self.subTest((start, inner, end)):
+                block = [start, inner, "x" if own else "`value.null`", end]
+                text = "fails.\n\n" + "\n".join(f"  {line}" for line in block)
+                text += "\n\n  The code is `value.null`." if own else ""
+                found = self.problems(rules=RULES.replace("fails with `value.null`.", text))
+                self.assertEqual(found, [] if own else ["value.null: AA-3 does not name the code"])
+
     def test_text_after_a_fence_is_the_rules_own(self):
         rules = RULES.replace(
             "fails with `value.null`.",
@@ -137,6 +148,11 @@ class CatalogTest(unittest.TestCase):
         line = "| Null (NUM-3) | `value.null` |"
         table = f"| A | B |\n| --- | --- |\n{line}"
         for more in (f"```text\n{table}\n```", f"```text\n{line}\n```", line,
+                     f"````text\n```\n{table}\n````",
+                     f"~~~text\n```\n{table}\n~~~",
+                     f"```text\n```text\n{table}\n```",
+                     f"```text\n    ```\n{table}\n```",
+                     f"| A | B |\n| --- | --- |\n```text\nx\n```\n{line}",
                      f"{line}\n| --- | --- |\n| A | B |"):
             with self.subTest(more):
                 text = f"- **NUM-3.** Fails.\n\n## Values\n\n{more}\n"
