@@ -75,7 +75,7 @@ first uses it.
 | Instance | A generic declaration with the generic arguments a call gives it: `less(1, 2)` makes the instance of `less` whose `T` is `i64` | GEN-7, GEN-13 |
 | Membership | A term of a `requires` written with `in`: what stands on its left is one of what its right lists or names. The right lists types, `T in {i64, f64}`, or values, `M in {.fast, .slow}`, or names a category, `T in struct`. The left is a parameter, the type of a value parameter, `type(N)`, or another type or constant the `requires` may write | GEN-3, GEN-10, GEN-13 |
 | Constraint predicate | A term of a `requires` written as a call that tests what is known where the program is compiled, as `associative(f)` tests a law of the function given. One may also be the default of a generic value parameter of type `bool`, `<const associative: bool = associative(f)>` | GEN-16, GEN-18 |
-| Named operator requirement | A term of a `requires` that names an operator and types, with a result, `kind_of(U) -> i64`, or without: one most-specific candidate of the operator takes those types, of the candidates that the declaration could call. It may name options in braces, `add_{invalid: .identity}(T, T) -> T`. The types and the result are taken as written, with no `T?` and no `result` read. An argument may state `var` or `const`, `iadd_(var T, T)`, and the candidate then marks it so | GEN-16 |
+| Named operator requirement | A term of a `requires` that names an operator and types, with a result, `kind_of(U) -> i64`, or without: one most-specific candidate of the operator takes those types, of the candidates that the declaration could call. It may name options in braces, `add_{invalid: .identity}(T, T) -> T`. The types and the result are taken as written, with no `T?` and no `result` read, but that a value candidate takes an `atomic<X>` as its X where a value call is asked for. An argument may state `var` or `const`, `iadd_(var T, T)`, and the candidate then marks it so | GEN-16 |
 | Pass | One turn of a loop that is unrolled, a statement or a loop form: its body, or its expression, is taken once for each key, field, element or number the loop is over | CTRL-7, CTRL-12, CTRL-15, CTRL-16, EXPR-17, FN-19 |
 | Expansion | `...Ts` written among type arguments, `Pair<...Ts>`: it stands for as many arguments as the pack holds | GEN-10 |
 | Configuration parameter | A parameter a declaration writes in braces between its name and its parameters, `rounded{places: i64 = 2}(value: f64)`. A call gives it only by name and only in braces, after the callee, `rounded{places: 3}(x)`, or after a symbol; it may leave out one that has a default | FN-18, EXPR-10 |
@@ -7821,7 +7821,7 @@ other opens what follows the `requires`: the body, in
   | --- | --- | --- |
   | Its form, and what it is given: types | `requirement.operand`, where it is written | GEN-16a |
   | What it is tested against: the candidates that its declaration could call | | GEN-16b |
-  | Its types and its result: taken as written, [widened](#terms), never [read](#terms) | | GEN-16c |
+  | Its types and its result: taken as written, [widened](#terms), never [read](#terms); an `atomic` argument of a value call, as the value it holds | | GEN-16c |
   | A test that comes back to a candidate it is testing | `operator.no_candidate`, for a call left with no candidate | GEN-16d |
   | The same with a negation on the way | Proposed code, GEN-24, where the answer needs the repeat | GEN-16e |
   | The same where a requirement on the way holds only with the candidate left out | Proposed code, GEN-24, where the answer needs that requirement | GEN-16f |
@@ -7992,7 +7992,9 @@ other opens what follows the `requires`: the body, in
   GEN-16c. **Types and result as written.** A call can
   read a `T?` or a `result`, and its place can give a result
   its form. A requirement has no value to read and no place: neither an
-  argument nor a candidate's result is read. Widening still applies.
+  argument nor a candidate's result is read. Widening still applies, and
+  a requirement that asks for a value call takes an `atomic` argument as
+  the value it holds.
 
   1. The types are taken as supplied. A requirement gives no value to
      read: a candidate that takes a T answers no requirement of a `T?`
@@ -8010,6 +8012,20 @@ other opens what follows the `requires`: the body, in
      an R (GEN-5), and one that gives a
      `result<R, error>` answers none of `-> R?`.
   4. One that gives R answers a requirement of `-> R?` (TYPE-14).
+  5. A requirement that is tested against the value candidates alone
+     (GEN-16b, condition 2) asks for a value call, whatever its operator
+     is and wherever its types come from, `field_types` (GEN-10e) among
+     them. A value candidate takes an argument type `atomic<X>` there as
+     X, the type of the value that the call is given (TYPE-12), and
+     conditions 1 and 2 are then of X: `compare_(T, T)` with
+     `atomic<list<Tree>>` for T is answered by a
+     `compare_<V>(list<V>, list<V>)`, V being `Tree`. The type that the
+     requirement gives stays the `atomic`, and a result arrow is taken as
+     condition 3 has it.
+  6. A [temporal candidate](#terms) never answers a requirement through
+     the payload of an `atomic`: to it an `atomic<X>` is one endpoint,
+     whole. So where the only candidate for X is temporal, a requirement
+     of condition 5 does not hold.
 
   Accepted illustration and deliberate rejections, complete module:
 
@@ -8068,6 +8084,73 @@ other opens what follows the `requires`: the body, in
   does not answer, so `number(x)` rejects; `outcome` requires the result
   itself, and is accepted (condition 3). The candidate of `half` gives
   an `i64`, and answers `-> i64?` (condition 4).
+
+  Accepted illustration and deliberate rejection, complete module; core's
+  [OPS-3](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md#contract)
+  declares `CmpResult` and its members, and its
+  [OPS-14](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md#contract)
+  the candidates of `compare_` for a struct and for a list. Conformance
+  planned:
+
+  ```hgl
+  module examples.requirement_atomic
+
+  struct Tree {
+      value: i64
+      children: atomic<list<Tree>> = []
+  }
+
+  operator span<T>(value: T) -> i64
+
+  impl const fn span(value: i64) -> i64 => 1
+
+  impl const fn span<T>(value: list<T>) -> i64 => len(value)
+
+  const fn spans<S>(value: S) -> i64
+      requires each T in field_types(S) { span(T) -> i64 }
+  {
+      var sum = 0
+      for name, field in value { sum += span(field) }
+      return sum
+  }
+
+  operator reach<T>(value: T) -> i64
+
+  impl const fn reach(value: i64) -> i64 => 1
+
+  impl fn reach<T>(value: list<T>) -> i64 {
+      when { return len(value) }
+  }
+
+  const fn reaches<S>(value: S) -> i64
+      requires each T in field_types(S) { reach(T) -> i64 }
+  {
+      var sum = 0
+      for name, field in value { sum += reach(field) }
+      return sum
+  }
+
+  test payload {
+      let low = Tree(value: 0, children: [Tree(value: 1)])
+      let high = Tree(value: 0, children: [Tree(value: 2)])
+      assert (low <=> high) == CmpResult.less
+      assert (low <=> low) == CmpResult.equivalent
+      assert spans(low) == 2
+  }
+
+  test temporal_alone {
+      # expect-error(constraint, "requires.unmet")
+      assert reaches(Tree(value: 0)) == 1
+  }
+  ```
+
+  Core's candidate for a struct asks `compare_` of each field's type. For
+  `children` that is `atomic<list<Tree>>`, which core's candidate for a
+  list takes as a `list<Tree>` (condition 5). That one asks `compare_` of
+  a `Tree`, the repeat, which holds (GEN-10g). `span` has a value
+  candidate for a list, so `spans(low)` is accepted. The one candidate of
+  `reach` for a list is temporal: the requirement does not hold of
+  `children`, and `reaches(Tree(value: 0))` rejects (condition 6).
 
   GEN-16d. **A requirement that comes back to itself.** A candidate's
   own `requires` may hold a requirement, so testing one can lead round
