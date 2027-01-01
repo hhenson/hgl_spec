@@ -854,7 +854,7 @@ argument for a parameter that takes a function (SVC-3a).
   it. It has no negated form: `!(x in c)`. The `in` of a `for` (CTRL-12,
   CTRL-15), of a loop form (EXPR-17, FN-19), of a `requires` (GEN-3) and
   before `arg_keys(Ps)` (GEN-17) is that rule's own and no call of
-  `in_`.
+  `in_`, and so is the one before `field_names(S)` (TYPE-29).
 
   Accepted illustration, a fragment; core's contract gives the
   candidates:

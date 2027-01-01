@@ -2048,9 +2048,11 @@ Local source/native declaration matching is defined in the native chapter.
   6. Where the list or a condition names a generic parameter, the passes are
      those of each application and instance (GEN-7j, GEN-7t).
 
-  Accepted illustrations: `Joined` of the module `examples.joined_rows`,
-  and `Without` and `Numbers` of `examples.chosen_fields`, both in
-  [TYPE-26](types-and-values.md#agreed-value-rules).
+  Accepted illustration: `Pick` of the module `examples.picked_fields`, in
+  [TYPE-26b](types-and-values.md#agreed-value-rules). Proposed
+  illustrations, for the word `field_names` (TYPE-29): `Joined` of
+  `examples.joined_rows` and `Without` and `Numbers` of
+  `examples.chosen_fields`, there too.
 
   Conformance, for this rule and its sub-rules: core's
   [generic instances](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/generic_instances.hgl)

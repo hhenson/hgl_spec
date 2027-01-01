@@ -4413,7 +4413,7 @@ other opens what follows the `requires`: the body, in
   | I12 | The admission of a value required of an input that the declaration cannot ask `all_valid` of (TIME-1, TIME-9, ERR-14), and that there is one (TIME-9a) | `payload.unguarded`; `type.mismatch` where there is none | GEN-7q |
   | I13 | What the `requires` of a function the body calls, or of a struct it applies, asks of an operator (GEN-16) | `requires.unmet` | GEN-7r |
   | I14 | A type that a type parameter decides, in a set's element or a dictionary's key, or before `with key` (TYPE-1, TYPE-14, TYPE-25) | `key.unstable`, `nullable.key`, `key.form`, `member.unknown` | GEN-7s |
-  | I15 | The fields that a generic argument gives a struct type or a struct's value, by `...S` or a loop, and the type `S[name]` (TYPE-26, TYPE-28) | The code the type or the value written out would have | GEN-7t |
+  | I15 | The fields that a generic argument gives a struct type or a struct's value, by `...S`, a loop or a computed name, and the type `S[name]` (TYPE-26, TYPE-28) | The code the type or the value written out would have | GEN-7t |
 
   GEN-7a. **The body where it is declared (D1).** Where it is declared a
   body is checked as any body is, with each generic parameter an
@@ -4552,7 +4552,8 @@ other opens what follows the `requires`: the body, in
      - A call given a function the body's own parameter holds, where a
        candidate requires a law of it (GEN-18)
   2. **When a candidate is known.** The use is admitted where the requirements
-     make a candidate known to take it, in one of five ways.
+     make a candidate known to take it, in one of five ways, or where it is the
+     read of a struct's field named last.
      - **It takes all.** A candidate takes every generic argument, and every
        function, that the requirements admit.
      - **It is stated.** A [named operator requirement](#terms) states the
@@ -4569,6 +4570,10 @@ other opens what follows the `requires`: the body, in
      - **An `each` makes it known.** In a loop over the fields of a struct or
        the keys of a pack, an `each` makes it known of the field's or the
        entry's type, as a requirement on a type parameter does (GEN-10h).
+     - **A field by a loop's name.** `getattr_(x, name)`, of a field that a
+       loop over the names of x's type, or a test of the name, shows that type
+       to have (TYPE-26e, condition 4), needs no requirement: core's candidate
+       takes it in each pass.
 
      Where the `requires` joins terms with `||`:
      - The use is admitted where each side, with what the rest of the
@@ -5166,6 +5171,10 @@ other opens what follows the `requires`: the body, in
      - In a pass, by a condition that names a generic value parameter or the
        name of such a loop
      - In a pass or outside one, by `key in arg_keys(Ps)` for such a pack
+     - In a pass or outside one, by `name in field_names(S)` (TYPE-29) for an
+       S that names a generic parameter, also where the loop, over a constant
+       list of names, names none: its passes are then those of the
+       declaration, and the branch of each is the instance's
      - In a pass or outside one, by a constant condition that holds a `T is S`
        naming a generic parameter (EXPR-34, CTRL-16)
 
@@ -5800,15 +5809,21 @@ other opens what follows the `requires`: the body, in
   one with two values of a struct that has no `id` (`member.unknown`).
 
   GEN-7t. **The fields that a generic argument gives (I15).** `{...left}`,
-  `struct{...L, x: f64}`, `Joined<L, R, on>` and `R[name]` have their
-  fields, or their type, only once L and R are known.
+  `struct{...L, x: f64}`, `struct{(K): i64}`, `{(K): 1}`, `Joined<L, R, on>`
+  and `R[name]` have their fields, or their type, only once L, R, `K` and
+  `on` are known.
 
   1. I15 judges such a type and such a value that the body writes, as the
      same one written out with the instance's fields is judged: that S is a
      struct, that each name is one and is given once, that every field
      required is given, and that each value fits its field.
-  2. Where the body is declared, D1 judges what names no such field: the
-     fields known there (TYPE-26e, condition 1), and a value given to one.
+  2. Where the body is declared, D1 judges the fields known there (TYPE-26e,
+     condition 1), and a value given to one: two of them of one name reject
+     there. A computed name that names a generic parameter gives none of
+     these. With `const K: str`, `struct{(K): i64, x: str}` in a body is
+     accepted where it is declared, and a call that gives `"x"` for `K`
+     rejects (`field.duplicate`). So does `{(K): 1, x: "a"}`
+     (`argument.duplicate`).
   3. A type in the signature is judged by TYPE-26d, condition 3, at the same
      call.
   4. The report names the instance, the type or the value in the body, and

@@ -1005,8 +1005,8 @@ parameter (TYPE-26b).
   write. So a library writes the row of a join itself. The fields are
   worked out where the program is compiled, never as it runs.
 
-  Accepted illustration and deliberate rejection, complete module, with the
-  word `field_names` that TYPE-29 proposes:
+  Proposed illustration and deliberate rejection, complete module. Proposed
+  in it is the word `field_names` alone (TYPE-29):
 
   ```hgl
   module examples.joined_rows
@@ -1087,10 +1087,18 @@ parameter (TYPE-26b).
      of the struct's written parents still come first (CTRL-15).
   4. `name = value` in the body overrides the default of a parent's field
      alone (TYPE-4), and of no field that only `...S` gives.
-  5. Working out the fields of a struct never needs those fields themselves:
-     `struct Row { ...Row }` rejects, and so do two structs that each hold
-     the other's. One that needs ever new applications of itself is past the
-     bound of GEN-13d (`generic.instance_limit`).
+  5. Working out the list of a struct's fields never needs that list itself.
+     `struct Row { ...Row }` rejects, and so do `struct A { ...B }` and
+     `struct B { ...A }` together, or with a loop over the other's names or
+     an `S[name]` in place of the `...`. A field's type that only names a
+     struct needs no list of fields: `struct Node { ...Row, next: Node? }`
+     is accepted, and TYPE-6 alone judges such a field.
+  6. A list that needs ever new applications of one struct, as that of
+     `struct Grow<T> { ...Grow<list<T>> }` does, rejects as instances without
+     end do (`generic.instance_limit`, GEN-13d): at the application, written
+     outside every generic declaration, that needs the first of them, as
+     `Grow<i64>` in `struct Use { ...Grow<i64> }`, or at the call that
+     GEN-7p names.
 
   Accepted illustration, complete module:
 
@@ -1134,7 +1142,29 @@ parameter (TYPE-26b).
   4. Where S has no field of that name, `S[name]` rejects
      (`member.unknown`), but in a `requires` (TYPE-26e).
 
-  Accepted illustration, complete module:
+  Accepted illustration, complete module, a loop over a constant list:
+
+  ```hgl
+  module examples.picked_fields
+
+  struct Trade {
+      sym: str
+      price: f64
+      cost: f64
+  }
+
+  struct Pick<R, const names: list<str>> {
+      for name in names { name: R[name] }
+  }
+
+  test picked_fields {
+      let row: Pick<Trade, ["sym", "cost"]> = {sym: "a", cost: 1.5}
+      assert row.cost == 1.5
+  }
+  ```
+
+  Proposed illustration, complete module. Proposed in it is the word
+  `field_names` alone (TYPE-29):
 
   ```hgl
   module examples.chosen_fields
@@ -1182,7 +1212,8 @@ parameter (TYPE-26b).
      `"2y"`, `""`.
   3. It may stand in a loop or outside one, `(on): str`.
 
-  Accepted illustration, complete module, a join that renames:
+  Proposed illustration, complete module, a join that renames. Proposed in
+  it is the word `field_names` alone (TYPE-29):
 
   ```hgl
   module examples.renamed_rows
@@ -1236,9 +1267,19 @@ parameter (TYPE-26b).
   4. The report names the field and both places. Of a field from `...S` or a
      loop the place is that `...S`, or the field in the loop, and the struct
      that has the field.
-  5. It is no condition of a candidate's admission. A call of an operator
-     rejects so where the result type of the candidate it selects (GEN-5) has
-     two such fields. No argument fits a parameter whose type has them.
+  5. Of a candidate of an operator (GEN-5) the two places differ:
+     - A parameter whose type has two such fields is of no type, and no
+       argument fits it: the candidate is not admitted (A5). Another may take
+       the call. Where none does the call rejects with
+       `operator.no_candidate`, and the report names the field and both
+       places.
+     - A result type that has them keeps no candidate out, and the requested
+       output (A4) is not asked of it. Where that candidate is selected, the
+       call rejects with `field.duplicate`.
+
+     So for `struct{...R, x: i64}` and an R that has an `x`: as the type of a
+     function's parameter the call rejects with `field.duplicate`, and as that
+     of a candidate's the candidate is left out.
   6. A field of a parent is no second field: a body that gives a field of
      that name declares the parent's again, whichever way it gives it, with
      the same type and optionality (TYPE-4, `field.conflict`).
@@ -1247,9 +1288,15 @@ parameter (TYPE-26b).
   type's arguments as soon as these are known. A generic declaration, which
   does not know them, reads only the fields it can prove.
 
-  1. Known where they are declared are the fields written with their name
-     outside a loop, and those of a `...S` whose S names no generic
-     parameter. `best.score` of a `Scored<R>` is read for every R.
+  1. Known where they are declared are the fields that no generic parameter
+     gives, takes away or names, though one may stand in their type:
+     - one written with its name, or with a computed name that names no
+       generic parameter, outside a loop;
+     - those of a `...S`, or of a loop, its list, conditions and names, that
+       name no generic parameter;
+     - those of the parents that a declared struct writes (TYPE-4).
+
+     `best.score` of a `Scored<R>` is read for every R.
   2. Any other is read by name only where the `requires` proves it of the
      type parameter:
      - `R["price"] == f64` proves the field and its type.
@@ -1261,13 +1308,22 @@ parameter (TYPE-26b).
      is no struct or has no such field, and rejects nothing of itself. As
      any equality, `R["price"] == T` may bind a T that nothing else decides
      (GEN-3c).
-  4. The other fields are reached by a loop over the names.
+  4. The other fields are reached by a loop over the names. With `x` of the
+     type parameter R, or a connection of one, `getattr_(x, name)` reads the
+     field where `name` is the constant name of a loop over `field_names(R)`,
+     or stands in a branch that `name in field_names(R)` selects. The read is
+     known there, of the type `R[name]`, and needs no `requires` (GEN-7b):
+     each pass reads a field that R has. It proves nothing of what is done
+     with the value.
   5. What depends on the fields that a generic argument gives is judged in
      each instance (GEN-7t).
-  6. A constructor that writes no generic arguments infers them from the
-     fields of condition 1 alone (GEN-2e). `...R` and a loop say nothing of
-     R: `Scored(sym: "a", price: 2.0, score: 0.5)` rejects
-     (`generic.unresolved`), and `Scored<Trade>(...)` is written.
+  6. A constructor that writes no generic arguments takes them as GEN-2e
+     has it: from the type expected, and then from its fields. Of the fields
+     only those of condition 1 say anything, a parent's among them, and
+     `...R` and a loop say nothing of R. So
+     `let s: Scored<Trade> = Scored(sym: "a", price: 2.0, score: 0.5)` is
+     accepted, and with no type expected the same constructor rejects
+     (`generic.unresolved`).
 
   Accepted illustration and deliberate rejection, complete module:
 
@@ -1314,6 +1370,11 @@ parameter (TYPE-26b).
       ask: f64
   }
 
+  struct Lot {
+      sym: str
+      size: i64 = 1
+  }
+
   const fn joined<L, R>(left: L, right: R) -> struct{...L, ...R} => {...left, ...right}
 
   const fn price_of(row: struct{sym: str, price: f64}) -> f64 => row.price
@@ -1332,6 +1393,8 @@ parameter (TYPE-26b).
       assert price_of(row) == 2.0
       assert convert<Trade>(row) == trade
       assert convert<struct{...Trade}>(trade) == row
+      let lot: struct{...Lot} = {sym: "a"}
+      assert lot.size == 1
   }
 
   test clash {
@@ -1341,16 +1404,25 @@ parameter (TYPE-26b).
   ```
 
   `struct{...Trade}` and `struct{sym: str, price: f64}` are one type, and
-  neither is `Trade`. Conformance planned.
+  neither is `Trade`. `lot` leaves out `size`, which has the default that
+  its type, as written there, has from `Lot`. Conformance planned.
 
   1. **One type.** Two are one type where, once the fields are worked out,
      they have the same names with the same types, `?` included, in the same
      order, in whichever modules they are written. With another order they
      are two types.
-  2. **No default.** A default is no part of that, so such a type has none. A
-     default written in it rejects, and `...S` gives the fields of S without
-     theirs. An optional field may still be left out, and is then null
-     (TYPE-5).
+  2. **Defaults.** Its body gives defaults as a declared struct's does, those
+     that it writes and those of a `...S`, and they are no part of the type:
+     two that differ in them alone are one type. They belong to the type as
+     it is written in one place, and serve a literal whose place has its type
+     from there: a parameter, a result, a field or an annotation, or a part
+     of one. A place that has its type only from a type parameter, from an
+     argument or from a value has no defaults, and a `...S` of such a type
+     brings none. With
+     `a: struct{x: i64 = 1, y: i64}` and `b: struct{x: i64, y: i64}`, `{y: 2}`
+     may be given for `a` and not for `b` (`argument.missing`), and a value of
+     the one is a value of the other. An optional field may always be left
+     out (TYPE-5).
   3. **In every other rule** it is a concrete struct: it holds in
      `T in struct`, has its fields read, looped over and named in
      `field_types`, is a connection of its fields, and has the delta of a
@@ -1359,10 +1431,10 @@ parameter (TYPE-26b).
      condition 4).
   4. **No conversion by itself.** It is taken for no declared struct, nor one
      for it, whatever the fields (`type.mismatch`). `convert<Trade>(row)` and
-     `convert<struct{...Trade}>(trade)` make one of the other. Each is
-     admitted where the two have the same field names, each with the same
-     type, in any order; otherwise no candidate takes it
-     (`operator.no_candidate`).
+     `convert<struct{...Trade}>(trade)` make one of the other, and nothing
+     else does. Core's
+     [conversion contract](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md)
+     says which pairs of types they take.
   5. **What a call infers.** Against an argument's type, a field that a
      parameter's type writes with its name is matched by that name, part for
      part (GEN-2b). `...L` and a loop infer nothing: in a parameter of
@@ -1377,7 +1449,8 @@ parameter (TYPE-26b).
   with the forms of TYPE-26, values standing for types:
   `{...left, price: 1.0}`, and a loop whose passes give entries.
 
-  Accepted illustration and deliberate rejections, complete module:
+  Proposed illustration and deliberate rejections, complete module. Proposed
+  in it is the word `field_names` alone (TYPE-29):
 
   ```hgl
   module examples.spread_values
@@ -1431,17 +1504,25 @@ parameter (TYPE-26b).
      and TYPE-26c, and each value has the type of its field expected.
   4. Entries are evaluated in the order written, and a loop's pass by pass.
   5. A field given twice rejects (`argument.duplicate`), wherever both come
-     from, and the report names both. So do a name the struct has not
-     (`argument.unknown`) and a required field that nothing gives
-     (`argument.missing`). Where a generic argument decides, the call that
-     makes the instance rejects (GEN-7t).
+     from. So do a name the struct has not (`argument.unknown`) and a
+     required field that nothing gives (`argument.missing`). The place of the
+     first two is the entry that gives the field, the later one of two: its
+     name, or the `...x` where it has none written. Where a generic argument
+     decides, it is the call that GEN-7p names. The report names the field
+     and, of one given twice, both entries.
   6. In composition x may be a connection of a struct. Each of its fields is
      then given as the connection that `x.f` is, and the literal describes a
      connection as TYPE-5b has it. In a hook each `x.f` is a read of its own
      (TIME-1).
-  7. Braces that begin with `...` are such a literal. Braces whose first item
-     is a `for` are one where a branch of it holds an entry,
-     `name: value`, and else a block (CTRL-10).
+  7. Braces that begin with `...` are such a literal. Braces that begin with
+     a `for` are one where anything in them can only be a literal's:
+     - a comma after the loop, as in `{for n in ["x"] {}, x: 1}`;
+     - an entry, `name: value`, in a branch of the loop.
+
+     Braces that hold one loop, with every branch empty and no comma after
+     it, are a literal that gives no field where a concrete struct is
+     expected, and elsewhere a block (CTRL-10). The body of a declaration,
+     with no `=>`, is always a block.
 - **TYPE-6.** A struct holds the structs its fields' types name at any depth,
   the fields it has from its parents included, and whatever each of those
   structs holds in turn, a generic one with its arguments in place. A field
@@ -3413,11 +3494,18 @@ whole.
 
   1. S is a struct, abstract or not, or a type parameter. Of any other type
      it rejects, and in a `requires` the term that holds it does not hold.
-  2. It stands after an `in` and nowhere else: of a loop (FN-19e), of a
-     `for` statement, where its name is a constant in each pass (CTRL-16), of
-     a list's or a pack's loop, and of an `each` or an `any`.
+  2. It stands after an `in` and nowhere else: of a loop that gives fields
+     (FN-19e), of a `for` statement, of a list's loop (EXPR-17), of an `each`
+     or an `any`, and of the test in condition 3. A `for` and a list's loop
+     over it have the passes, and the name in each, that the same loop with
+     one name has over a value of S (CTRL-15, EXPR-17). A pack's loop is over
+     the keys of a pack alone (FN-19a) and does not take it.
   3. `name in field_names(S)`, with `name` a constant `str`, is a
-     compile-time `bool`, as `key in arg_keys(Ps)` is (GEN-17c).
+     compile-time `bool`: whether S has a field of that name. It is the
+     language's own, as `key in arg_keys(Ps)` is (GEN-17c), and no call of
+     `in_` (EXPR-21). An `if` on it composes the branch it selects, and that
+     branch alone is checked (CTRL-16), in each instance where S names a
+     generic parameter (GEN-7j).
   4. It is no value. `[for name in field_names(S): name]` makes the list.
   5. Its argument is written as that of `field_types` is.
 
@@ -3495,7 +3583,6 @@ whole.
   | `field.cycle` | Fields that need themselves (TYPE-26a, condition 5); the `...S`, or the name of S in the loop, by which the struct comes back to itself |
   | `field.names` | A loop that gives fields over what is no constant list of names, or an `if` in it whose condition is no constant (FN-19e); the list, or the condition |
   | `field.name` | A computed name that is no compile-time constant `str`, or no member name (TYPE-26c), or a name of a loop's list that is no member name; the name's expression |
-  | `field.unnamed_default` | A default in a struct without a name (TYPE-27, condition 2); the default |
   | `field_names.form` | An argument of `field_names` that `field_types.form` would reject (TYPE-29, condition 5), or `field_names` outside its places; the view |
   | `struct.context_type` | A literal with a `...` or a loop where no concrete struct is expected (TYPE-28, condition 1); the literal |
 
