@@ -75,7 +75,7 @@ first uses it.
 | Instance | A generic declaration with the generic arguments a call gives it: `less(1, 2)` makes the instance of `less` whose `T` is `i64` | GEN-7, GEN-13 |
 | Membership | A term of a `requires` written with `in`: what stands on its left is one of what its right lists or names. The right lists types, `T in {i64, f64}`, or values, `M in {.fast, .slow}`, or names a category, `T in struct`. The left is a parameter, the type of a value parameter, `type(N)`, or another type or constant the `requires` may write | GEN-3, GEN-10, GEN-13 |
 | Constraint predicate | A term of a `requires` written as a call that tests what is known where the program is compiled, as `associative(f)` tests a law of the function given. One may also be the default of a generic value parameter of type `bool`, `<const associative: bool = associative(f)>` | GEN-16, GEN-18 |
-| Named operator requirement | A term of a `requires` that names an operator and types, with a result, `kind_of(U) -> i64`, or without: one most-specific candidate of the operator takes those types, of the candidates that the declaration could call. It may name options in braces, `add_{invalid: .identity}(T, T) -> T`. The types and the result are taken as written, with no `T?` and no `result` read. An argument may state `var` or `const`, `iadd_(var T, T)`, and the candidate then marks it so | GEN-16 |
+| Named operator requirement | A term of a `requires` that names an operator and types, with a result, `kind_of(U) -> i64`, or without: one most-specific candidate of the operator takes those types, of the candidates that the declaration could call. It may name options in braces, `add_{invalid: .identity}(T, T) -> T`. The types and the result are taken as written, with no `T?` and no `result` read, but that a value candidate takes an `atomic<X>` as its X where a value call is asked for. An argument may state `var` or `const`, `iadd_(var T, T)`, and the candidate then marks it so | GEN-16 |
 | Pass | One turn of a loop that is unrolled, a statement or a loop form: its body, or its expression, is taken once for each key, field, element or number the loop is over | CTRL-7, CTRL-12, CTRL-15, CTRL-16, EXPR-17, FN-19 |
 | Expansion | `...Ts` written among type arguments, `Pair<...Ts>`: it stands for as many arguments as the pack holds | GEN-10 |
 | Configuration parameter | A parameter a declaration writes in braces between its name and its parameters, `rounded{places: i64 = 2}(value: f64)`. A call gives it only by name and only in braces, after the callee, `rounded{places: 3}(x)`, or after a symbol; it may leave out one that has a default | FN-18, EXPR-10 |
@@ -764,7 +764,9 @@ other opens what follows the `requires`: the body, in
   2. Defaults are taken together and last of all: each parameter that
      what is written, the place, the arguments and what `requires`
      binds, by an equality or a positive `any` (GEN-3, GEN-10), leave
-     unresolved takes its default.
+     unresolved takes its default. No `requires` binds an
+     [option](#terms) of an operator's candidate that has a default: it
+     tests that default (GEN-6f, condition 3).
   3. A default that names another generic parameter, earlier or later,
      is of what that parameter takes. A default that names its own
      parameter gives no value, and neither do defaults that name one
@@ -1281,7 +1283,9 @@ other opens what follows the `requires`: the body, in
      an `any` one for each element and alternative that can hold, in
      its own order (GEN-10b). Known data is what is resolved for the
      call. A type that names a generic parameter of the declaration the
-     call stands in is known there (GEN-7a).
+     call stands in is known there (GEN-7a). An [option](#terms) that
+     takes its candidate's default is bound by neither (GEN-6f,
+     condition 3).
   2. Under negation/disjunction it only tests already-resolved data: a
      generic that nothing else resolves stays unresolved
      (`generic.unresolved`, GEN-2).
@@ -3894,7 +3898,20 @@ other opens what follows the `requires`: the body, in
      those of the payload's candidate (EXPR-18).
   3. An option the call omits takes its candidate's default, and a
      candidate whose option has none is admitted only when the call
-     gives it.
+     gives it. A call omits a generic value parameter that it does not
+     give and that neither its place nor its arguments resolve (GEN-2b).
+     - The candidate's `requires` gives such an option no value: an
+       equality or an `any` there tests the default and binds no other.
+       A candidate whose `requires` does not hold of it is not admitted.
+     - A default that names other generic parameters is of what those
+       take (GEN-2d, condition 3), a binding that the `requires` gives
+       one of them included. It is known data (GEN-3c, condition 1) once
+       each of them is resolved, and the `requires` may then bind
+       another parameter from it. Where the default of `n` is `m`, and
+       the `requires` may bind `m`, `m == 1 && n == 1` binds `m` as 1
+       and tests `n` as 1, in either order of the conjuncts.
+     - It is evaluated only where GEN-2d, condition 7, requires its
+       value.
   4. The same holds of a parameter the call leaves out: a candidate for
      which it has no default is not admitted, and the call selects among
      the others.
@@ -3931,6 +3948,73 @@ other opens what follows the `requires`: the body, in
   for a `str` that names it admits no candidate (condition 2). `width`
   has no default, so `padded(1)` does not admit the first candidate of
   `padded`, and selects the second (condition 3).
+
+  Accepted illustration and deliberate rejections of condition 3, an
+  equality and an `any` on an option with a default, complete module; core's
+  [OPS-3](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md#contract)
+  declares `CmpResult` and its members. Conformance planned:
+
+  ```hgl
+  module examples.candidate_option_default
+
+  struct Mark { id: i64 }
+
+  impl const fn compare_<T, const flag: bool = false>(lhs: T, rhs: Mark) -> CmpResult
+      requires flag == true => CmpResult.equivalent
+
+  operator step(value: i64) -> i64
+
+  impl const fn step<const mode: i64 = 0>(value: i64) -> i64 requires mode == 0 => value + 1
+  impl const fn step<const mode: i64 = 0>(value: i64) -> i64 requires mode == 1 => value + 2
+
+  operator held<...Ts>(items: ...Ts) -> str
+
+  impl const fn held<const n: i64 = 3, ...Ts>(items: ...Ts) -> str
+      requires any T in types(Ts) { T == list<i64, n> } => "held"
+
+  operator paired(value: i64) -> i64
+
+  impl const fn paired<const m: i64 = 0, const n: i64 = m>(value: i64) -> i64 requires n == 1 => value + m
+
+  test option_omitted {
+      let a = Mark(id: 1)
+      let b = Mark(id: 2)
+      assert a != b
+      assert !(a == b)
+      assert step(1) == 2
+  }
+
+  test option_given {
+      let a = Mark(id: 1)
+      let b = Mark(id: 2)
+      assert compare_(a, b, flag: true) == CmpResult.equivalent
+      assert step(1, mode: 1) == 3
+      let two: list<i64, 2> = [1, 2]
+      assert held{n: 2}(two) == "held"
+      assert paired(1, m: 1) == 2
+  }
+
+  test any_binds_no_option {
+      let two: list<i64, 2> = [1, 2]
+      # expect-error(operator, "operator.no_candidate")
+      assert held(two) == "held"
+  }
+
+  test default_of_another {
+      # expect-error(operator, "operator.no_candidate")
+      assert paired(1) == 1
+  }
+  ```
+
+  `a == b` gives no `flag`, so the candidate takes `false`, its
+  `requires` does not hold, and it is not admitted. Core's comparison of
+  a struct by its fields
+  ([OPS-14](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md#contract))
+  answers, and the ids differ. `flag: true` admits the candidate.
+  `step(1)` takes `mode` as 0 in both candidates and admits the first
+  alone. In `held(two)` the `any` would hold with `n` as 2, but it tests
+  the default 3 and does not hold. In `paired` the default of `n` is what
+  `m` takes: 1 where the call gives `m: 1`, and 0 where it gives neither.
 
   GEN-6g. **Defaults.** A candidate may give any of its inputs a
   default. For a parameter its operator declares, it takes the
@@ -5853,12 +5937,15 @@ other opens what follows the `requires`: the body, in
   GEN-8d. **A generic value parameter the call does not give.** A
   default is the last thing tried: what the call writes or gives by
   name, its place, its arguments and what a `requires` binds come
-  first.
+  first. A `requires` binds no [option](#terms) of an operator's
+  candidate that has a default.
 
   1. A generic value parameter the call does not give takes its default,
      when it has one, last of all and only where resolution under GEN-2
      and GEN-3 leaves it unresolved, whatever the callee is, a function
-     as an [operator](#terms).
+     as an [operator](#terms). An option that a candidate declares and
+     its operator does not takes it whatever the candidate's `requires`
+     could bind, which tests it (GEN-6f, condition 3).
   2. An operator's, so resolved, takes part in the
      [output requested](#terms).
   3. For
@@ -6113,7 +6200,10 @@ other opens what follows the `requires`: the body, in
      conjunct of the `requires` holds binds it, unless another `any` so
      takes a different one, which leaves the generic unresolved
      (GEN-3c, condition 3). One with which a conjunct has no answer is
-     GEN-15b's (condition 6).
+     GEN-15b's (condition 6). No `any`, of this condition or of
+     condition 2, binds an [option](#terms) of an operator's candidate
+     that has a default. GEN-6f, condition 3, says when that default is
+     known.
   2. Where the body of such an `any` is a [membership](#terms) of a type
      in a set of types that each name the unresolved generic, each
      element for which an alternative can hold offers one, in the
@@ -7821,7 +7911,7 @@ other opens what follows the `requires`: the body, in
   | --- | --- | --- |
   | Its form, and what it is given: types | `requirement.operand`, where it is written | GEN-16a |
   | What it is tested against: the candidates that its declaration could call | | GEN-16b |
-  | Its types and its result: taken as written, [widened](#terms), never [read](#terms) | | GEN-16c |
+  | Its types and its result: taken as written, [widened](#terms), never [read](#terms); an `atomic` argument of a value call, as the value it holds | | GEN-16c |
   | A test that comes back to a candidate it is testing | `operator.no_candidate`, for a call left with no candidate | GEN-16d |
   | The same with a negation on the way | Proposed code, GEN-24, where the answer needs the repeat | GEN-16e |
   | The same where a requirement on the way holds only with the candidate left out | Proposed code, GEN-24, where the answer needs that requirement | GEN-16f |
@@ -7992,7 +8082,9 @@ other opens what follows the `requires`: the body, in
   GEN-16c. **Types and result as written.** A call can
   read a `T?` or a `result`, and its place can give a result
   its form. A requirement has no value to read and no place: neither an
-  argument nor a candidate's result is read. Widening still applies.
+  argument nor a candidate's result is read. Widening still applies, and
+  a requirement that asks for a value call takes an `atomic` argument as
+  the value it holds.
 
   1. The types are taken as supplied. A requirement gives no value to
      read: a candidate that takes a T answers no requirement of a `T?`
@@ -8010,6 +8102,20 @@ other opens what follows the `requires`: the body, in
      an R (GEN-5), and one that gives a
      `result<R, error>` answers none of `-> R?`.
   4. One that gives R answers a requirement of `-> R?` (TYPE-14).
+  5. A requirement that is tested against the value candidates alone
+     (GEN-16b, condition 2) asks for a value call, whatever its operator
+     is and wherever its types come from, `field_types` (GEN-10e) among
+     them. A value candidate takes an argument type `atomic<X>` there as
+     X, the type of the value that the call is given (TYPE-12), and
+     conditions 1 and 2 are then of X: `compare_(T, T)` with
+     `atomic<list<Tree>>` for T is answered by a
+     `compare_<V>(list<V>, list<V>)`, V being `Tree`. The type that the
+     requirement gives stays the `atomic`, and a result arrow is taken as
+     condition 3 has it.
+  6. A [temporal candidate](#terms) never answers a requirement through
+     the payload of an `atomic`: to it an `atomic<X>` is one endpoint,
+     whole. So where the only candidate for X is temporal, a requirement
+     of condition 5 does not hold.
 
   Accepted illustration and deliberate rejections, complete module:
 
@@ -8068,6 +8174,88 @@ other opens what follows the `requires`: the body, in
   does not answer, so `number(x)` rejects; `outcome` requires the result
   itself, and is accepted (condition 3). The candidate of `half` gives
   an `i64`, and answers `-> i64?` (condition 4).
+
+  Accepted illustration and deliberate rejections, complete module; core's
+  [OPS-3](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md#contract)
+  declares `CmpResult` and its members,
+  [OPS-14](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md#contract)
+  the candidates of `compare_` for a struct and for a list, and
+  [COLL-1](https://github.com/hhenson/hgl_core/blob/main/spec/collection-operations.md#rules)
+  `len`. Conformance planned:
+
+  ```hgl
+  module examples.requirement_atomic
+
+  struct Tree {
+      value: i64
+      children: atomic<list<Tree>> = []
+  }
+
+  operator span<T>(value: T) -> i64
+
+  impl const fn span(value: i64) -> i64 => 1
+
+  impl const fn span<T>(value: list<T>) -> i64 => len(value)
+
+  const fn spans<S>(value: S) -> i64
+      requires each T in field_types(S) { span(T) -> i64 }
+  {
+      var sum = 0
+      for name, field in value { sum += span(field) }
+      return sum
+  }
+
+  operator reach<T>(value: T) -> i64
+
+  impl const fn reach(value: i64) -> i64 => 1
+
+  impl fn reach<T>(value: list<T>) -> i64 {
+      when { return len(value) }
+  }
+
+  const fn reaches<S>(value: S) -> i64
+      requires each T in field_types(S) { reach(T) -> i64 }
+  {
+      var sum = 0
+      for name, field in value { sum += reach(field) }
+      return sum
+  }
+
+  fn reached<T>(value: T) -> i64 requires reach(T) -> i64 => reach(value)
+
+  fn by_entry(items: list<i64>) -> i64 => reached(items)
+
+  fn as_one(items: atomic<list<i64>>) -> i64 {
+      # expect-error(constraint, "requires.unmet")
+      return reached(items)
+  }
+
+  test payload {
+      let low = Tree(value: 0, children: [Tree(value: 1)])
+      let high = Tree(value: 0, children: [Tree(value: 2)])
+      assert (low <=> high) == CmpResult.less
+      assert (low <=> low) == CmpResult.equivalent
+      assert spans(low) == 2
+      assert eval by_entry(items: [[1, 2]]) == [2]
+  }
+
+  test temporal_alone {
+      # expect-error(constraint, "requires.unmet")
+      assert reaches(Tree(value: 0)) == 1
+  }
+  ```
+
+  Core's candidate for a struct asks `compare_` of each field's type. For
+  `children` that is `atomic<list<Tree>>`, which core's candidate for a
+  list takes as a `list<Tree>` (condition 5). That one asks `compare_` of
+  a `Tree`, the repeat, which holds (GEN-10g). `span` has a value
+  candidate for a list, so `spans(low)` is accepted. The one candidate of
+  `reach` for a list is temporal, and `reaches` is a value function: its
+  requirement does not hold of `children`, and `reaches(Tree(value: 0))`
+  rejects. `reached` is a graph, so that candidate is tested for it
+  (GEN-16b, condition 1). It answers for the `list<i64>` of `by_entry`,
+  and not for the `atomic<list<i64>>` of `as_one`, which it does not take
+  as the list: `reached(items)` rejects there (condition 6).
 
   GEN-16d. **A requirement that comes back to itself.** A candidate's
   own `requires` may hold a requirement, so testing one can lead round
