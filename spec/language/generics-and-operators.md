@@ -13501,8 +13501,9 @@ other opens what follows the `requires`: the body, in
   6. **What it states in the body**, where the whole `requires` cannot
      hold unless it does (GEN-3e, condition 5, an `each` included):
      - R is a struct, and each field of S is read of an R with the type
-       that S gives. That is its type in each [instance](#terms) too: a
-       field that S has as `f64?` is read as an `f64?` also where R has an
+       that S gives. That is its type in each [instance](#terms) too, but
+       in a branch that a test of a type selects (condition 9): a field
+       that S has as `f64?` is read as an `f64?` also where R has an
        `f64`, which is [widened](#terms).
      - A read of any other field rejects where the body is declared
        (`member.unknown`, GEN-7a), unless another term states that field.
@@ -13537,12 +13538,14 @@ other opens what follows the `requires`: the body, in
        parsing (`syntax.expected_token`). A type parameter may stand for
        it, and the test is then false.
      - An `if` on it composes the branch that it selects, in a loop over
-       the keys of a pack too, `if Ps[k] has Priced` (CTRL-16). In an
-       instance that branch is checked as written with the instance's types
-       (GEN-7j). There, and there alone, condition 6 does not hold: each
-       field of R is read, and assigned, with the type that the struct
-       itself gives it, one that the `requires` states too. What follows
-       the `if` is under condition 6 again.
+       the keys of a pack too, `if Ps[k] has Priced` (CTRL-16).
+     - In a branch that a test of a type selects in an instance, by
+       `T has S` or by `T is S` (EXPR-34), the branch is checked as written
+       with the instance's types (GEN-7j, condition 2). There, and there
+       alone, condition 6 does not hold: each field of R is read, and
+       assigned, with the type that the struct itself gives it, one that
+       the `requires` states too. What follows the `if` is under
+       condition 6 again.
      - Its negation is `!(R has S)`, here and in a `requires`.
      - In the header of an `if` one with fields written out stands in
        parentheses (CTRL-9): `if (R has struct{price: f64}) { ... }`.
@@ -13639,6 +13642,18 @@ other opens what follows the `requires`: the body, in
       return inside + ", " + form(row.price)
   }
 
+  const fn forms_is<R>(row: R) -> str requires R has struct{price: f64?} {
+      var inside = "none"
+      if R is Fill { inside = form(row.price) }
+      return inside + ", " + form(row.price)
+  }
+
+  const fn repriced_fill<R>(row: R) -> R requires R has Priced {
+      var next = row
+      if R is Fill { next.price = 2.0 }
+      return next
+  }
+
   const fn split_line<T>(x: T) -> bool => (T
       has Priced)
 
@@ -13695,6 +13710,10 @@ other opens what follows the `requires`: the body, in
       assert priced_sum(fill, 7, Bare(price: 9.0), spot) == 3.5
       assert forms(fill) == "f64, f64?"
       assert forms(Loose(price: 1.0, qty: 1.0)) == "none, f64?"
+      assert forms_is(fill) == "f64, f64?"
+      assert forms_is(Bare(price: 1.0)) == "none, f64?"
+      assert repriced_fill(fill).price == 2.0
+      assert repriced_fill(Spot(price: 1.0, qty: 1.0, at: "noon")).price == 1.0
       assert split_line(fill)
       assert !split_line(7)
       assert unpriced(7)
@@ -13750,8 +13769,10 @@ other opens what follows the `requires`: the body, in
   ([GEN-17](#rules)). It has a pass for each of its four arguments, and composes the
   read in the first and the last: 1.5 and 2.0. An `i64` is no struct, and
   a `Bare` has no `qty`. In `forms` the price of a `Fill` is its own `f64`
-  inside the branch and the `f64?` of the `requires` after it
-  (condition 9). The `has` of `listed` is core's function, a name of the
+  inside the branch and the `f64?` of the `requires` after it, and so in
+  `forms_is`, whose test is an `is`. `repriced_fill` may assign in such a
+  branch what `repriced` may not outside one: a `Spot` keeps the 1.0 that
+  it has (condition 9). The `has` of `listed` is core's function, a name of the
   prelude ([UNIT-11](units-and-names.md#rules)) that core's
   [collection contract](https://github.com/hhenson/hgl_core/blob/main/spec/collection-operations.md#scope-and-api)
   declares. Conformance planned.
