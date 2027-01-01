@@ -1582,14 +1582,21 @@ through the channel bound at that path (SVC-12). Conformance planned.
     by core's
     [services contract](https://github.com/hhenson/hgl_core/blob/main/spec/services.md#arrivals)
     (CSVC-3, CSVC-12, CSVC-19, CSVC-20).
-  - A list that is not valid can change its size and stay not valid, which
-    is no tick (TIME-7h) and makes no arrival. So an arrival counts a list's
-    size from the arrivals made before it, and not from the cycle before.
-    Where it has a delta for the list, `size_modified` there is the size the
-    list then has if that differs from the size those arrivals leave it,
-    zero where they gave it none, and else null. This replaces what the
-    tick's own delta has there (TYPE-16e).
-    - That holds of a `list<V>` at every depth of the result, as of one in
+  - An arrival counts a list's size from the arrivals made before it, and
+    not from the cycle before. Where it has a delta for the list,
+    `size_modified` there is the size the list then has if that differs from
+    the size those arrivals leave it, and else null. That difference is the
+    only condition, and the result replaces what the tick's own delta has
+    there (TYPE-16e).
+    - The arrivals leave a list no position, a size of zero, where they gave
+      it none, and where the last that names the list, or what it stands
+      in, names that as removed: a key that is dropped, and a field or a
+      position that stays and is then wholly invalidated (TIME-7g,
+      condition 1). One that names as removed the list's own positions, and
+      gives no size, leaves its size as it was (TIME-7h, condition 5).
+    - A list that is not valid can change its size and stay not valid. That
+      is no tick (TIME-7h) and makes no arrival of its own.
+    - All this holds of a `list<V>` at every depth of the result, as of one in
       a field of a struct that stays valid.
     - The arrival names no position as removed for the size alone: one that
       was dropped while it held no value lost none.
@@ -1598,11 +1605,11 @@ through the channel bound at that path (SVC-12). Conformance planned.
       positions, neither valid, and that it then grows to three with no
       tick. A tick of `delta<list<i64>>(updated: {0: 7}, size_modified: 2)`
       makes the arrival `delta<list<i64>>(updated: {0: 7})`.
-    - No other collection needs this. A `list<V, N>` keeps its size. The
-      size of a set is its members, and that of a dictionary its entries
-      that hold a value: each change of either is named in a tick's delta
-      or in that of the loss above. A dictionary's key whose entry is not
-      valid is not counted (TIME-9a).
+    - The size of no other collection needs this. A `list<V, N>` keeps its
+      size. That of a set is its members, and that of a dictionary, which
+      `len` gives, its entries that are valid (TIME-9a, condition 3): each
+      change of either is named in a tick's delta or in that of the loss
+      above.
   - The receiver takes it as any arrival. Applied to a struct, a tuple or a
     list that keeps a position, it leaves no child valid: the result of the
     call is then not valid, and does not tick (TIME-7h). Applied to a
@@ -1752,6 +1759,22 @@ through the channel bound at that path (SVC-12). Conformance planned.
   value, and `received` would end `(2, false)`. An adaptor that receives the
   channel with [`burst`](#channels) (SVC-16) is given each arrival of the
   table in the same cycle, as the one member of a list. Conformance planned.
+
+  Expected observation, a list in an entry, whose size does not change: a
+  stub assigns a connection of `dict<str, list<i64>>` to a channel. Its entry
+  `"b"` holds `[1]` throughout, so each loss below is a tick of the
+  dictionary. The table gives what each tick does to `"a"`, and the part of
+  its arrival that is of `"a"`.
+
+  | The stub's `"a"` | The arrival | The receiver's `"a"` after it |
+  | --- | --- | --- |
+  | `[10, 20]` | In `updated`, `delta<list<i64>>(updated: {0: 10, 1: 20}, size_modified: 2)` | `[10, 20]` |
+  | Loses positions 0 and 1: two positions, neither valid | `"a"` in `removed` (TIME-7a, condition 6) | None: the key is dropped |
+  | Position 0 is 7: two positions, the first valid. The tick's delta names no size | In `updated`, `delta<list<i64>>(updated: {0: 7}, size_modified: 2)` | Two positions, the first 7 and the second not valid |
+
+  Without the size the receiver's `"a"` would be `[7]`. A list in a field of
+  a struct, whose other field stays valid, has the same three deltas.
+  Conformance planned.
 
   Expected observation, replacement: for
   `channel book_whole() -> atomic<dict<str, i64>>` with a native
@@ -2452,9 +2475,10 @@ through the channel bound at that path (SVC-12). Conformance planned.
   Each tick of what an HGL adaptor assigns, where a call names the
   instance (SVC-9, item 7), is an arrival, whatever it leaves unset
   (SVC-16, item 7), and so is its becoming not valid where it held a
-  part, though that is no tick (SVC-16e). A list's change of size while it
-  stays not valid is none: the next arrival for the list carries it
-  (SVC-16e). A publication that changes
+  part, though that is no tick (SVC-16e). A change that is no tick and no
+  such loss makes none. An arrival gives a list's size wherever it differs
+  from the size that the arrivals before it leave (SVC-16e). A publication
+  that changes
   nothing is no tick (TIME-7) and makes none, where a native adaptor's
   offer of a delta that names nothing, accepted with none pending, is an
   arrival (core's CSVC-20), which `burst` gives as a member. A call sends
