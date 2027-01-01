@@ -2597,7 +2597,9 @@ inputs publishing these values at the start, `followed` gives true and
   A `var` endpoint takes such a place already (TIME-9e, condition 2).
 - **TIME-15.** Proposed: a use of the run's own key (TIME-12b) rejects in
   source (`store.reserved_key`) where the program's text fixes the key, and
-  fails with that code as the program runs where it does not.
+  fails with that code as the program runs where it does not. A key is fixed
+  when the last of what it reads is fixed, and it fails there and nowhere
+  else.
 
   1. *Fixed by the text.* The key is a constant expression (FN-1), and so is
      the argument of each `const` parameter or generic value parameter it
@@ -2608,9 +2610,9 @@ inputs publishing these values at the start, `followed` gives true and
      provider finds: one written without an offset (LEX-12), or one that a
      computation makes, as by adding a duration, `0s` among them (LEX-30).
      The written offset of a literal, which the provider only checks, leaves
-     the value fixed by the text. The place where the last such value on the
-     key's path is evaluated says what fails. A value function counts as
-     where its call stands, and a constant as where it is read.
+     the value fixed by the text. Such a value is fixed where it is
+     evaluated, and that says what fails. A value function counts as where
+     its call stands, and a constant as where it is read.
      - In a statement of an application before its run (UNIT-14), that
        statement.
      - In composition, or as an argument of the entry (condition 3), the
@@ -2626,16 +2628,17 @@ inputs publishing these values at the start, `followed` gives true and
      application may also replace the argument (RUN-2), and the text fixes
      no replacement, a literal among them. The run evaluates the argument
      that it has, written, default or replacement, before it builds the
-     graph (RUN-4). A key that reads one which the text does not fix is
-     fixed as the graph is built, and building the graph fails, unless a
-     hook evaluates another value of condition 2 for the key.
+     graph (RUN-4). A key that reads one which the text does not fix, and
+     nothing that is fixed later, is fixed as the graph is built: building
+     the graph fails, also where only a hook uses the key and never runs.
   4. *Any other computation.* Where one gives the key, or an argument on
      that path, the key is fixed only as the graph is built, and building
      the graph fails; but a `put` among an application's statements fails as
      it is evaluated, before the graph is built.
   5. *A function that calls itself*, directly or through other functions,
-     where the key can differ between the calls on the way round. Each
-     call's key is fixed and the run decides how many calls there are,
+     where the key can differ between the calls on the way round. This goes
+     before conditions 3 and 4, also where the first call is given an
+     argument of the entry. Each call's key is fixed and the run decides how many calls there are,
      whatever the first call is given. Neither the text nor the building of
      the graph fixes which key is used, and the call that uses it fails as
      it is evaluated. The key differs where it is computed from a `const`
@@ -2752,7 +2755,9 @@ inputs publishing these values at the start, `followed` gives true and
   also in a run that would end before the hour is over. With
   `put(global_state, KEY, 1)` in the `when`, the hook evaluates `KEY`: the
   graph is built, the `put` fails at the wake, and a run that ends before it
-  does not fail.
+  does not fail. So it is with a key that reads both, as
+  `put(global_state, if KEY == "other" { "other" } else { key }, 1)` there:
+  `KEY` is fixed last, in the hook.
 - **TIME-18.** Proposed: two uses of one key of the store with two types
   (TIME-12, condition 4), both in one program, reject in source
   (`store.key_type`) where the program's text fixes both keys, as TIME-15
