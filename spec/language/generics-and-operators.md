@@ -4396,11 +4396,17 @@ other opens what follows the `requires`: the body, in
      bound by the match, and its name in a candidate is free.
   4. So is the name of one that a conjunct of the operator's `requires`
      ties to a parameter or to the result, and a candidate need not
-     declare it. A conjunct ties it where it determines it, in one of two
-     ways:
+     declare it. A conjunct ties it where it determines it, in one of
+     three ways:
      - An equality binds it from type parameters of condition 3 (GEN-3c,
        condition 1), as `U == list<T>` does for a parameter of type T.
        `U == i64` ties it to none.
+     - An `any` binds it from them (GEN-10b), and for every call that the
+       candidate takes, the `requires` holds with one type for it alone.
+       `any F in field_types(S) { U == F }`, for a parameter of type S, so
+       ties U for a candidate that takes a struct whose one field is an
+       `i64`. It does not for one that takes a struct with an `i64` and a
+       `str`, where U can be either: that one takes U by its name.
      - A membership lists what the result can be (GEN-5c, condition 5),
        and each type listed that the candidate's own result can be is
        written with it. `O in {T, result<T, error>}` so ties T for every
