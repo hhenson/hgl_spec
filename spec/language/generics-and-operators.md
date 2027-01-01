@@ -6620,7 +6620,8 @@ other opens what follows the `requires`: the body, in
   2. Each is the type TYPE-4 gives the field with the arguments `S` has:
      for `struct Box<T> { value: T }`, the view of a `Box<i64?>` is
      `i64?`. It is the type declared, whatever the field holds: a field
-     of an abstract struct gives that struct.
+     of an abstract struct gives that struct. It has the parts of a key
+     that the field writes (TYPE-25, condition 7), and no hint (HINT-2).
   3. The view is written after the `in` of an `each` or an `any` in a
      `requires` (GEN-3), and nowhere else.
   4. It is given one argument, positional and written as a name: given
