@@ -77,10 +77,10 @@ A lone `_` is classified as a placeholder token, not an identifier.
   membership word (EXPR-21) continues onto a new line only inside the
   parentheses, brackets, lists and braces above, or after `\` (LEX-26):
   after an incomplete declaration or statement too, `in` first on its
-  line is none. So it is with the `has` between two types (GEN-59). Two or
+  line is none. So it is with the relation word `has` (GEN-59). Two or
   more line breaks between two tokens, as around a blank line, always
-  separate. A body's opening brace continues its header across one line break: the header is incomplete
-  without its body.
+  separate. A body's opening brace continues its header across one line
+  break: the header is incomplete without its body.
 - **LEX-6.** Inside blocks, indentation alone cannot join statements. Two
   ordinary statements on one physical line are rejected. An inject list may
   continue after a comma when the next line begins with a name.
@@ -160,9 +160,10 @@ endpoint delta error
   (SVC-16);
   `arg_keys`, as the pack's keys written `arg_keys(Ps)` after `in` (GEN-17),
   and `strip_null`, as the type `strip_null(T)` in a `requires` (GEN-3d);
-  `has`, between two types, where the left one precedes it on its line,
-  a line break that LEX-5 ignores inside delimiters or that LEX-26
-  continues beginning none (GEN-59), so `has(d, key)` is a call of an ordinary name;
+  `has`, directly after a complete operand on its line, whatever the
+  operand is, a line break that LEX-5 ignores inside delimiters or that
+  LEX-26 continues beginning no line (GEN-59): `has(d, key)`, which
+  follows none, is a call of an ordinary name;
   the capability names (TIME-8); and the result forms `ok`, `err`, `is_ok`,
   `is_err`, and `capture` (ERR-13). Each acquires its special meaning only in
   its defined positions. A contextual spelling is not globally reserved.
