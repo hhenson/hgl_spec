@@ -2,7 +2,7 @@
 
 Status: agreed lexical baseline carried forward. Literal-domain and contextual
 admission rules are completed by the linked chapters. That `final` is a
-contextual name (LEX-10) is proposed (GEN-53).
+contextual name (LEX-10) is proposed (GEN-53), and so is `hint` (HINT-5).
 
 ## Grammar
 
@@ -57,7 +57,8 @@ A lone `_` is classified as a placeholder token, not an identifier.
   can end. Ignore it inside parentheses, brackets, and angle-bracketed lists,
   and inside braces that hold a list rather than statements or members:
   set and dictionary literals and struct values (EXPR-9), import sets,
-  constraint sets and `each` constraints, operator property lists, pack
+  constraint sets and `each` constraints, the fields written after
+  `has struct` (GEN-59), operator property lists, pack
   types, operator configuration (EXPR-10), and the option of a
   `capture` (ERR-8). Elsewhere, ignore
   the one line break between two tokens where the declaration or statement
@@ -76,10 +77,10 @@ A lone `_` is classified as a placeholder token, not an identifier.
   membership word (EXPR-21) continues onto a new line only inside the
   parentheses, brackets, lists and braces above, or after `\` (LEX-26):
   after an incomplete declaration or statement too, `in` first on its
-  line is none. Two or more line breaks between two tokens,
-  as around a blank line, always separate. A body's opening brace
-  continues its header across one line break: the header is incomplete
-  without its body.
+  line is none. So it is with the relation word `has` (GEN-59). Two or
+  more line breaks between two tokens, as around a blank line, always
+  separate. A body's opening brace continues its header across one line
+  break: the header is incomplete without its body.
 - **LEX-6.** Inside blocks, indentation alone cannot join statements. Two
   ordinary statements on one physical line are rejected. An inject list may
   continue after a comma when the next line begins with a name.
@@ -138,7 +139,16 @@ endpoint delta error
   (proposed);
   `with` and `key`, together and before a `{`, after a type that stands in
   a key (TYPE-25, condition 9), after the type of the key of a `subscribe`
-  or of a `mesh` (MESH-1), or in a generic argument;
+  or of a `mesh` (MESH-1), after the type of a struct's field or a type
+  inside it at a place that condition 9 names,
+  `legs: list<Leg with key {.id}>` with the `Leg` of
+  [`examples.field_hints`](types-and-values.md#hints-on-a-structs-field), or
+  in a generic argument;
+  `with` alone, after the type of a struct's field and on the line on which
+  that type ends, before a name (HINT-1), so that a `with` that begins a line
+  there is a field's name;
+  `hint`, where a top-level item of a file begins, after `export` there too,
+  and only where a name follows the word (HINT-5, proposed);
   `dispatch` and `mesh`, each where a top-level item of a file or a
   declaration of a test begins, after `export` there too, and only where a
   name follows the word (GEN-39, MESH-1);
@@ -159,6 +169,10 @@ endpoint delta error
   (SVC-16);
   `arg_keys`, as the pack's keys written `arg_keys(Ps)` after `in` (GEN-17),
   and `strip_null`, as the type `strip_null(T)` in a `requires` (GEN-3d);
+  `has`, directly after a complete operand on its line, whatever the
+  operand is, a line break that LEX-5 ignores inside delimiters or that
+  LEX-26 continues beginning no line (GEN-59): `has(d, key)`, which
+  follows none, is a call of an ordinary name;
   the capability names (TIME-8); and the result forms `ok`, `err`, `is_ok`,
   `is_err`, and `capture` (ERR-13). Each acquires its special meaning only in
   its defined positions. A contextual spelling is not globally reserved.

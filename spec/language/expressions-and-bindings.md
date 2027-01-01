@@ -30,7 +30,8 @@ equality_expr = comparison_expr,
 comparison_expr = additive_expr,
                   { ( "<" | "<=" | ">" | ">=" | "<=>" | "in" ),
                     [ operator_configuration ], additive_expr
-                  | ( "is" | "as" ), type } ;
+                  | ( "is" | "as" ), type
+                  | "has", required_fields } ;
 additive_expr = multiplicative_expr,
                 { ( "+" | "-" ), [ operator_configuration ], multiplicative_expr } ;
 multiplicative_expr = unary_expr,
@@ -85,6 +86,8 @@ const_expression = expression ;
 ```
 
 Block/control/function/eval forms are defined in their owning chapters.
+`required_fields` is the [generic chapter's](generics-and-operators.md), and
+`T has S` is GEN-59's.
 `iteration_pattern` is the [control-flow chapter's](control-flow-and-sources.md),
 and `error_constructor` is the [errors chapter's](errors-and-diagnostics.md).
 The sequence grammar admits contextual forms; semantic rules restrict their use.
@@ -710,7 +713,7 @@ argument for a parameter that takes a function (SVC-3a).
   The core [numeric contract](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md)
   owns default and configured numeric behavior, including full
   comparison. Harness comparison, null presence checks, `x is S` and
-  `x as S` (EXPR-34), and constraint predicates have their own language rules;
+  `x as S` (EXPR-34), `T has S` (GEN-59), and constraint predicates have their own language rules;
   token shape alone does not make them extensible candidate calls.
 - **EXPR-20.** Boolean forms `&&`, `||`, and `!` bind `and_`, `or_`, and
   `not_` respectively (EXPR-19). A chain of three or more operands joined by `&&` alone,
