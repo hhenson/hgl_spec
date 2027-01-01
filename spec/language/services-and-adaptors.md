@@ -1087,7 +1087,7 @@ through the channel bound at that path (SVC-12). Conformance planned.
        channel, native or HGL (core's CSVC-33).
      - No such test is made of what the adaptor assigns: each tick of it is an
        arrival, that tick's delta, whatever it leaves unset (SVC-16, item 7),
-       with the size that SVC-16e adds for a list.
+       but for a list's `size_modified`, which SVC-16e gives.
      - What it assigns can become not valid, which is no tick (TIME-7). The
        parts it held are then an arrival too, as removed (SVC-16e).
      - The table has one exception. A tick or such a loss is no arrival where
@@ -1528,14 +1528,13 @@ through the channel bound at that path (SVC-12). Conformance planned.
        CSVC-20). A native adaptor offers deltas of the result type and
        nothing else (item 8).
      - A tick of what an HGL adaptor assigns makes an arrival that is that
-       tick's delta, whatever the tick leaves unset. For a struct `Pair`
+       tick's delta, whatever the tick leaves unset, but for a list's
+       `size_modified`, which SVC-16e gives. For a struct `Pair`
        that has two fields, `a` and `b`, each an `i64`, a stub whose result
        ticks `delta<Pair>(a: 1)` in one cycle and `delta<Pair>(b: 2)` in
        the next makes two arrivals, and after the first the call's result
        holds no `b`.
-     - SVC-16e gives the one arrival that an HGL adaptor makes with no tick,
-       and the size that an arrival adds for a list whose size changed with
-       no tick.
+     - SVC-16e gives the one arrival that an HGL adaptor makes with no tick.
      - A native adaptor that offers the two deltas of `Pair` makes two
        arrivals as well, where a cycle takes the first before the second is
        accepted: one accepted while the first is pending may collapse into
@@ -1578,21 +1577,27 @@ through the channel bound at that path (SVC-12). Conformance planned.
   - Where that connection goes from valid to not valid, which is no tick
     (TIME-7), an arrival is made in that cycle all the same, if it held a
     part. Its delta names as removed each key, member, field or position
-    that was held, and for a list the new size where the size changed.
+    that was held, and for a list its size as the next item gives it.
     It is held and delivered as every arrival that an HGL adaptor makes is,
     by core's
     [services contract](https://github.com/hhenson/hgl_core/blob/main/spec/services.md#arrivals)
     (CSVC-3, CSVC-12, CSVC-19, CSVC-20).
   - A list that is not valid can change its size and stay not valid, which
-    is no tick (TIME-7h) and makes no arrival. The next arrival that has a
-    delta for the list carries the size instead: its `size_modified` is the
-    size the list then has, wherever that differs from the size that the
-    arrivals made before it leave the list, zero where they gave it none.
+    is no tick (TIME-7h) and makes no arrival. So an arrival counts a list's
+    size from the arrivals made before it, and not from the cycle before.
+    Where it has a delta for the list, `size_modified` there is the size the
+    list then has if that differs from the size those arrivals leave it,
+    zero where they gave it none, and else null. This replaces what the
+    tick's own delta has there (TYPE-16e).
     - That holds of a `list<V>` at every depth of the result, as of one in
       a field of a struct that stays valid.
     - The arrival names no position as removed for the size alone: one that
       was dropped while it held no value lost none.
-    - A size that changed and changed back is not carried.
+    - A size that changed and changed back is not carried, also where the
+      tick itself changes it back. Say that the arrivals leave a list two
+      positions, neither valid, and that it then grows to three with no
+      tick. A tick of `delta<list<i64>>(updated: {0: 7}, size_modified: 2)`
+      makes the arrival `delta<list<i64>>(updated: {0: 7})`.
     - No other collection needs this. A `list<V, N>` keeps its size. The
       size of a set is its members, and that of a dictionary its entries
       that hold a value: each change of either is named in a tick's delta
@@ -1689,24 +1694,21 @@ through the channel bound at that path (SVC-12). Conformance planned.
   in the fourth, and `a_held` would end true. Conformance planned.
 
   Accepted illustration, complete module, a list made shorter while it is
-  not valid. Its cycles rest on the same proposed timing, and
-  [TYPE-16](types-and-values.md#agreed-temporal-shapes) declares `delta`:
+  not valid. Its cycles rest on proposed timing, that of the relative `yield`
+  in `steps` ([SOURCE-2](control-flow-and-sources.md#generators)).
+  [TYPE-16](types-and-values.md#agreed-temporal-shapes) declares `delta` and
+  its constructor, [TIME-9](temporal-model.md#rules) `modified` and
+  `all_valid`, and [TIME-9a](temporal-model.md#rules) gives `len` of a list:
 
   ```hgl
   module examples.services.size_while_invalid
 
   export feed held() -> list<i64>
-  export feed changes() -> atomic<list<delta<list<i64>>>>
 
   channel list_wire() -> list<i64>
-  channel batch_wire() -> list<i64>
 
   adaptor single serves held {
       held = list_wire()
-  }
-
-  adaptor batched serves changes {
-      changes = burst(batch_wire())
   }
 
   fn steps() -> list<i64> {
@@ -1720,10 +1722,6 @@ through the channel bound at that path (SVC-12). Conformance planned.
       list_wire = steps()
   }
 
-  adaptor batch_stub serves batch_wire {
-      batch_wire = steps()
-  }
-
   fn measured(xs: list<i64>) -> tuple<i64, bool> {
       when modified(xs) { return (len(xs), all_valid(xs)) }
   }
@@ -1732,22 +1730,11 @@ through the channel bound at that path (SVC-12). Conformance planned.
 
   fn received() -> tuple<i64, bool> => measured(held())
 
-  fn list_changes() -> atomic<list<delta<list<i64>>>> => changes()
-
   test size_while_invalid {
       bind single
-      bind batched
       bind list_stub
-      bind batch_stub
       assert eval sent() == [(2, true), _, _, (1, true)]
       assert eval received() == [_, (2, true), _, _, (1, true)]
-      assert eval list_changes() == [
-          _,
-          [delta<list<i64>>(updated: {0: 10, 1: 20}, size_modified: 2)],
-          [delta<list<i64>>(removed: {0, 1})],
-          _,
-          [delta<list<i64>>(updated: {0: 7}, size_modified: 1)],
-      ]
   }
   ```
 
@@ -1759,9 +1746,12 @@ through the channel bound at that path (SVC-12). Conformance planned.
   | 4 | `[7]`: its tick's delta names no size | None | As before |
   | 5 | | `delta<list<i64>>(updated: {0: 7}, size_modified: 1)` | `[7]`, and all valid |
 
-  Without the size in the last arrival the result would hold two positions,
-  the second with no value, and `received` would end `(2, false)`.
-  Conformance planned.
+  From the silent change in cycle 3 the two ends differ in size, while
+  neither is valid. The arrival of cycle 5 makes them the same again.
+  Without its size the result would hold two positions, the second with no
+  value, and `received` would end `(2, false)`. An adaptor that receives the
+  channel with [`burst`](#channels) (SVC-16) is given each arrival of the
+  table in the same cycle, as the one member of a list. Conformance planned.
 
   Expected observation, replacement: for
   `channel book_whole() -> atomic<dict<str, i64>>` with a native

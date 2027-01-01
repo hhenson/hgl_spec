@@ -740,8 +740,9 @@ chapter.
   5. A growing list whose last valid position loses its value keeps its size.
      While it still has positions, a delta that names no change leaves it
      invalid and wakes no subscriber. Writing `size_modified: 0` or publishing
-     `[]` whole then truncates it and publishes a valid empty list. Any other
-     size written alone changes its size, leaves it invalid and is no tick.
+     `[]` whole then truncates it and publishes a valid empty list. A
+     `size_modified` alone that gives it another size, not zero, changes its
+     size, leaves it invalid and is no tick.
   6. A delta that removes a valid field of a struct or a valid position of a
      tuple (TYPE-16i) and leaves a child valid ticks. One that leaves no child
      valid invalidates the struct or the tuple and is no tick, as of a list.
