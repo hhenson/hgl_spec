@@ -6975,10 +6975,10 @@ other opens what follows the `requires`: the body, in
 
   2. Under any other `requires` the `each` makes nothing known in the
      body.
-  3. Where an `R has S` of the `requires` states a field too, the value
-     that the loop binds, the `v` of `for name, v in row`, still has the
-     type that the struct itself gives. A read of the field by its name has
-     the type that S gives (GEN-59, condition 6).
+  3. Where an `R has S` of the `requires` states a field too, `v` and
+     `getattr_(row, name)` in a loop `for name, v in row` still have the type
+     that the struct itself gives the field. `row.price` has the type that S
+     gives (GEN-59, condition 6).
 
   Accepted illustration, complete module:
 
@@ -9786,7 +9786,13 @@ other opens what follows the `requires`: the body, in
   field by a written call. That call is the member read.
 
   1. `getattr_(x, name)` written with a name that is a constant
-     (CTRL-15) is the read `x.name` and binds as that read does.
+     (CTRL-15) is the read `x.name` and binds as that read does. One
+     exception is of the type: where the name is that of a loop over the
+     fields of a value whose type is a type parameter R, the read of that
+     field of an R has the type that the struct itself gives it, also where
+     an `R has S` gives `x.name` another (GEN-59, condition 6). A name
+     written as a literal, `getattr_(x, "price")`, is `x.price` there too
+     (GEN-19, condition 3).
   2. Of a structural connection's field it is the structural
      projection.
 
@@ -13818,14 +13824,12 @@ other opens what follows the `requires`: the body, in
        that S has as `f64?` is read as an `f64?` also where R has an
        `f64`, which is [widened](#terms).
      - In a loop over the fields of an R, `for name, v in row` (CTRL-15),
-       `v` is no such read. In each pass it has the type that R itself gives
-       the field, whether S states that field or not, and so is what an
-       `each` over `field_types(R)` says (GEN-10h).
-     - `getattr_(row, name)` in that loop is the read by the field's name
-       (GEN-19b). Of a field that S states it has the type that S gives, as
-       `row.price` has, and of any other the type that R gives. Where the
-       body is declared it is judged as both: with the type of each field of
-       S, and with what the `each` says of the others.
+       `v` and the read `getattr_(row, name)` by the loop's name have in
+       each pass the type that R itself gives the field (GEN-19b,
+       condition 1). That holds of every field of R, those that S states
+       included, so both are what an `each` over `field_types(R)` says
+       (GEN-10h). `row.price` and `getattr_(row, "price")` have the type
+       that S gives in that loop too.
      - A read of any other field rejects where the body is declared
        (`member.unknown`, GEN-7a), unless another term states that field.
        So does an assignment into a field that this relation alone
@@ -13984,7 +13988,7 @@ other opens what follows the `requires`: the body, in
   {
       var out = ""
       for name, v in row { out += form(v) + " " + form(getattr_(row, name)) + ", " }
-      return out
+      return out + form(getattr_(row, "price"))
   }
 
   const fn loop_refused<R>(row: R) -> str
@@ -13992,8 +13996,9 @@ other opens what follows the `requires`: the body, in
   {
       var out = ""
       for name in row {
-          # expect-error(constraint, "requires.unmet")
           out += number(getattr_(row, name))
+          # expect-error(constraint, "requires.unmet")
+          out += number(row.price)
       }
       return out
   }
@@ -14080,7 +14085,7 @@ other opens what follows the `requires`: the body, in
       assert forms(fill) == "f64, f64?"
       assert forms(Loose(price: 1.0, qty: 1.0)) == "none, f64?"
       assert loop_forms(Bare(price: 1.0)) == "number, f64?"
-      assert loop_reads(Pair(price: 1.0, price_right: 1.5)) == "f64 f64?, f64 f64, "
+      assert loop_reads(Pair(price: 1.0, price_right: 1.5)) == "f64 f64, f64 f64, f64?"
       assert !enum_left()
       assert forms_is(fill) == "f64, f64?"
       assert forms_is(Bare(price: 1.0)) == "none, f64?"
@@ -14146,11 +14151,11 @@ other opens what follows the `requires`: the body, in
   inside the branch and the `f64?` of the `requires` after it, and so in
   `forms_is`, whose test is an `is`. In `loop_forms` the `v` of the loop is
   the `f64` that a `Bare` has, which `number` takes, and `row.price` the
-  `f64?` of the `requires` (condition 6). In `loop_reads` both values that
-  the loop binds are `f64`. The read by the name is an `f64?` for `price`,
-  which the `has` states, and an `f64` for `price_right`, which it does not.
-  `loop_refused` rejects where it is declared: its read can be that `f64?`,
-  which `number` does not take. `enum_left` is false: `Side` is a
+  `f64?` of the `requires` (condition 6). In `loop_reads` the `v`
+  and the read by the loop's name are `f64` for `price`, which the `has`
+  states, and for `price_right`, which it does not. The read by a literal
+  name is the `f64?` of `row.price`. `loop_refused` rejects where it is
+  declared, at `row.price` alone: `number` takes no `f64?`. `enum_left` is false: `Side` is a
   type and no struct (condition 9). In `forms_nested` the read after the
   inner `if` is still in the outer branch, and is an `f64`. `repriced_fill` may assign in such a
   branch what `repriced` may not outside one: a `Spot` keeps the 1.0 that
