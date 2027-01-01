@@ -10,12 +10,14 @@ expectation contracts retain their status below, but for the line an
 annotation applies to where a declaration's documentation comment
 follows it (TST-12), for the line an error inside a text block or a
 comment is matched at (TST-13), for the file that an annotated `module`
-or `application` line owns, left out of the surviving source and checked
-alongside it (TST-18, TST-19), for which commands leave rejection owners
-out (TST-14), for where and how often a duplicate is reported for such a
-file (TST-20), for that case's kind and identity (TST-21), and for the
-codes `assert raises` takes (TST-10), which are agreed. TST-22, the code
-of one rejection of TST-3, is proposed.
+or `application` line owns, left out of the surviving module and checked
+alongside it (TST-18, TST-19), for what processing other than a run of
+tests does with rejection cases (TST-14), for where and how often a
+duplicate is reported for such a file (TST-20), for that case's kind and
+identity (TST-21), and for the codes `assert raises` takes (TST-10),
+which are agreed. Proposed are TST-22, the code of one rejection of
+TST-3, TST-23, the source that a rejection case is checked alongside,
+and TST-24, the named tests outside a run of tests.
 
 ## Grammar
 
@@ -890,11 +892,8 @@ test early_input {
   between the item's own and that one, where the end of the file cuts the
   item short (TST-13). An annotation that
   applies to a line with no owner is invalid metadata.
-- **TST-13.** Exclude all rejection owners from executable source. What
-  remains is the surviving source: every module and application of the
-  program, whether or not an import connects it to the owner's, with the
-  named tests that TST-14 does not leave out. Check each
-  selected owner independently alongside the surviving source; no stubs or
+- **TST-13.** Exclude all rejection owners from executable source. Check each
+  selected owner independently alongside the surviving module; no stubs or
   placeholder overloads are inserted. Every primary diagnostic must match one
   annotation exactly by category, code, file, and the line the annotation
   applies to (TST-12); every annotation must match once. A warning rejects
@@ -920,7 +919,7 @@ test early_input {
   that is not whole such text is inside it: the error at its first token is
   the item's, for what is missing there, and that the rest fits no
   declaration is no second error. Every other
-  error that checking an owner alongside the surviving source reports is
+  error that checking an owner alongside the surviving module reports is
   that case's, wherever it is located.
 - **TST-14.** Invalid metadata, ambiguous boundaries, or surviving-source errors
   prevent execution. A rejection mismatch fails that case while other valid
@@ -935,13 +934,16 @@ test early_input {
   Unknown selectors reject. Report executed/rejected counts
   separately; omitted cases, empty output, crashes, and infrastructure failures
   cannot prove conformance.
-  Every other command that checks, documents, builds or runs a program
-  excludes its rejection owners too (TST-13), and checks every case, an
-  integration test's among them. An error that an annotation matches does
-  not reject the program. Invalid metadata rejects it, and so do an
-  annotation that no error matches and an error of a case that no
-  annotation matches. Only a run of tests reports the cases as conformance evidence (TST-15). A command
-  that does none of these reads an annotation as a comment.
+  All other processing that gives a program's source meaning, past its text
+  and syntax, excludes the rejection owners too (TST-13): to check or
+  document the program, to generate code from it, to build it or to run
+  it. It checks every rejection case (TST-12) of the source it is given,
+  those that integration tests own among them. An error that an annotation
+  matches rejects nothing. Invalid metadata rejects the program, and so do
+  an annotation that no error matches and an error of a rejection case that
+  no annotation matches. Only a run of tests reports the cases as
+  conformance evidence (TST-15). Processing that reads only text or syntax,
+  such as formatting, reads an annotation as a comment.
 - **TST-15.** Success requires every selected executable and required rejection
   case to pass. A rejection-only run is valid. A run with no cases succeeds
   and supplies no conformance evidence. Report each selected case's identity,
@@ -951,7 +953,7 @@ test early_input {
   makes the file the owner of one rejection case. Every
   line of the file is the owner's, and every annotation in the file belongs
   to that case: no item of the file owns a case of its own. The file is left
-  out of the surviving source and checked alongside it (TST-13). The
+  out of the surviving module and checked alongside it (TST-13). The
   file's whole text is the owner's, so every lexical or syntax error in
   the file is that case's, an end-of-file error among them, whatever ends
   the file. TST-13 gives such an error to an item, to no item or to the
@@ -969,6 +971,22 @@ test early_input {
 - **TST-21.** A case that a file owns (TST-18) is declaration-owned. It
   always runs (TST-14), and its identity is the file and the line of its
   module line, the owner-start line (TST-15).
+- **TST-23.** Proposed: the surviving module that a rejection case is
+  checked alongside (TST-13, TST-18) is all the source given, less every
+  rejection owner: each module and application, whether or not a `use`
+  connects it to the owner's. Its named tests are part of it, integration
+  tests and the examples of documentation comments (SDOC-9) among them,
+  whatever the processing (TST-14), but for those of a module the compiler
+  supplies. A candidate that an application or a test declares is seen only
+  where UNIT-14 and TST-1 have it seen.
+- **TST-24.** Proposed: processing other than a run of tests (TST-14) runs
+  no named test. It checks each named test that owns no rejection case, an
+  integration test among them, and an error in one rejects the program. An
+  error in an example of a documentation comment (SDOC-9) rejects the
+  program only where the program is checked or documented: to generate code,
+  build or run leaves the examples out (SDOC-6), and such an error is then
+  no rejection case's either. The tests of a module the compiler supplies
+  stay out (TST-14).
 
 Proposed/reviewed rejection illustration, complete module:
 
@@ -1003,14 +1021,55 @@ application examples.unrelated_application
 
 fn started() -> i64 => 1
 
-run started()
+eval started()
 ```
 
-To check, document, build or run the program leaves `wrong` out. Its error
-matches the annotation, so the program is accepted and the application runs.
-Were the body of `wrong` the number `1`, no error would match, and each of
-those commands would reject the program, though the application does not
+To check or document the two files, to generate code from them or to build
+them leaves `wrong` out. Its error matches the annotation, so the source is
+accepted. To run the application does the same, and the run's output is one
+record, of `1` (RUN-1). Were the body of `wrong` the number `1`, no error
+would match, and each of these would reject, though the application does not
 use the module.
+
+Proposed illustration, a case that a file with no `use` decides (TST-23).
+Conformance planned. The module:
+
+```hgl
+module examples.shared_path
+
+export const fn one() -> i64 => 1
+```
+
+The application:
+
+```hgl
+# expect-error(module, "application.duplicate_path")
+application examples.shared_path
+
+fn started() -> i64 => 1
+
+eval started()
+```
+
+The application's file owns the case (TST-19), and no `use` connects it to
+the module. The module is in the source the case is checked alongside, so
+the error is reported and the annotation is matched. Checked only alongside
+the modules that a `use` connects to it, the file would report no error,
+and the case would fail.
+
+Proposed illustration, complete module, a test outside a run of tests
+(TST-24). Conformance planned.
+
+```hgl
+module examples.test_outside_run
+
+const fn one() -> i64 => 1
+
+test fails { assert one() == 2 }
+```
+
+To build the module accepts it: `fails` is checked and not run. Were its
+assertion `assert one()`, which is no `bool` (TST-4), the build would reject.
 
 Accepted illustration, declaration fragment of a module, a documented
 constant (TST-12):
@@ -1121,7 +1180,7 @@ export const STEEP: f64 = 1.0
 ```
 
 The annotation applies to the second file's `module` line, so that file
-owns the case. The first file survives, and is accepted.
+owns the case. The first file is the surviving module, and is accepted.
 The second is checked alongside it, and the duplicate is that case's
 error. Annotated in both files, neither
 would survive, and each case would fail: checked alone alongside nothing
