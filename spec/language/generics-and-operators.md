@@ -13245,7 +13245,9 @@ other opens what follows the `requires`: the body, in
 
   1. Its primary location is the name of the candidate that rejects: C, or F
      where F rejects for a C that its module sees. Where a program rejects, it
-     is C's, and where both are `final`, the name of each.
+     is C's. Where a program rejects and both are `final`, there are two
+     reports: each has the name of one candidate as its primary location, and
+     names the other as the `final` one.
   2. The report names the operator, the `final` candidate, and the library or
      project that declares it. It says what to do: a function with a name of
      its own, or a struct around the value. Where F rejects, it names C and
@@ -13273,9 +13275,12 @@ other opens what follows the `requires`: the body, in
      alone (GEN-5), so the order of the candidates makes no difference.
   2. Two that are both `final`, each outside for the other, never meet in such
      a call: they overlap, and reject by GEN-54 (GEN-55, condition 4).
-  3. The outside candidate is called with the struct's name, `Bond(face: 1.0)`.
-     So a struct around a dictionary stays possible beside a `final` candidate
-     for every dictionary (GEN-56, condition 2).
+  3. The outside candidate is called with a spelling that fits it alone. One
+     for a struct takes the struct's name, `Bond(face: 1.0)`. One for a
+     dictionary takes a key that is no field's name, `{"face": 1.0}`, since a
+     field is written without quotes (TYPE-5a). So a struct around a
+     dictionary stays possible beside a `final` candidate for every dictionary
+     (GEN-56, condition 2).
   4. Where F does not admit the call, the literal fits as GEN-5d has it.
 
   Proposed illustration, two complete modules, each of a library of its own.
@@ -13287,25 +13292,43 @@ other opens what follows the `requires`: the body, in
   export operator entries<T>(what: T) -> str
 
   final impl const fn entries<K, V>(what: dict<K, V>) -> str => "dictionary"
+
+  export struct Amount { face: f64 }
+
+  export struct Price { amount: Amount }
+
+  export operator priced<T>(what: T) -> str
+
+  final impl const fn priced(what: Price) -> str => "price"
   ```
 
   ```hgl
   module examples.final_braces
 
-  use examples.final_entries::{entries}
+  use examples.final_entries::{entries, priced}
 
   struct Bond { face: f64 }
 
   impl const fn entries(what: Bond) -> str => "bond"
 
-  test braces {
+  impl const fn priced(what: dict<str, Bond>) -> str => "bonds"
+
+  test struct_outside {
       let face = "a"
       assert entries({face: 1.0}) == "dictionary"
       assert entries(Bond(face: 1.0)) == "bond"
   }
+
+  test dictionary_outside {
+      let amount = "a"
+      assert priced({amount: {face: 1.0}}) == "price"
+      assert priced({"amount": {face: 1.0}}) == "bonds"
+  }
   ```
 
-  Without the candidate for a `Bond` the first call gives `"dictionary"` too.
+  The first call of each test gives the same without the outside candidate. In
+  the second test `{face: 1.0}` is an `Amount` for the one and a `Bond` for the
+  other.
 
 A symbol is the call of a core identity, and a chain of `&&` or of `||`
 one call: EXPR-19 and EXPR-20 say which. GEN-19 to GEN-21 say which
