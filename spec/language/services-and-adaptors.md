@@ -1586,8 +1586,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
 
   SVC-16f. **A native adaptor's queue collapses deltas (item 8).** An
   accepted delta of a dictionary, a struct, a set or a list joins the last
-  pending arrival, where the two do not conflict and that arrival was not
-  pending when a cycle under way began.
+  pending arrival, where the two do not conflict, but for one that was pending
+  when a cycle under way began (SVC-16g).
 
   Expected observation, deltas: for `channel book() -> dict<str, i64>`
   with a native adaptor bound, the adaptor offers
@@ -1913,8 +1913,9 @@ through the channel bound at that path (SVC-12). Conformance planned.
   adaptor's outputs, and is none of them.
 
   For `channel sink(send: i64)`, which has no result type,
-  `sink.status = ok(.connecting)` is the one statement its adaptor writes for
-  `sink`.
+  `sink.status = link(sink.send)` is the one statement its adaptor writes for
+  `sink`, with the `link` of
+  [`examples.services.link_status`](#channels).
 
   5. The statement stands where an `output_assignment` stands: in an adaptor's
      body itself, in no block inside it (SVC-38), and in no other body.
@@ -1984,23 +1985,39 @@ through the channel bound at that path (SVC-12). Conformance planned.
   `switch` of the adaptor's body selects (CTRL-2). While the child is not
   selected the call sends nothing and takes nothing.
 
-  Accepted illustration, bounded fragment: in
-  [`examples.services.wire`](#simulation-and-tests), `listener` is written so,
-  with `echo` bound:
+  Accepted illustration, complete module:
 
   ```hgl
+  module examples.services.gated
+
+  feed heard() -> i64
+
+  channel wire(send: i64) -> i64
+
   fn opened(n: i64) -> bool {
       when { return n > 0 }
   }
 
-  export adaptor listener serves heard {
+  adaptor listener serves heard {
       heard = if opened(1) { wire(7) }
+  }
+
+  adaptor echo serves wire {
+      wire = wire.send
+  }
+
+  fn listened() -> i64 => heard()
+
+  test gated {
+      bind listener
+      bind echo
+      assert eval listened() == [_, 7]
   }
   ```
 
-  The branch is selected in the first cycle, and sends the 7 then:
-  `eval listened()` is still `[_, 7]`. A `map`'s child is built from a
-  function, where no channel call stands (SVC-13). Conformance planned.
+  The branch is selected in the first cycle, and sends the 7 then. A `map`'s
+  child is built from a function, where no channel call stands (SVC-13).
+  Conformance planned.
 
   The items are numbered through the sub-rules.
 

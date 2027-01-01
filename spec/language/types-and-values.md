@@ -478,8 +478,8 @@ the `...` of a `value_tuple_member` stand for.
      - Two arguments whose braces differ fit no one T.
 
   TYPE-25e. **A type parameter and the parts.** Where a declaration writes
-  `T with key {.id}`, T is the struct alone and the key is the one written. A
-  set with other braces still does not fit it (condition 6).
+  `T with key {.id}`, there T is the struct alone and the key is the one
+  written. A set with other braces still does not fit it (condition 6).
 
   Accepted illustration, bounded fragment, with the `Option` of
   [`examples.key_parts`](#agreed-value-rules):
@@ -789,26 +789,39 @@ the `...` of a `value_tuple_member` stand for.
   constructor given a connection for any field describes a connection of
   the struct (TYPE-9) whose fields are what it gives them.
 
-  Accepted illustration, bounded fragment, with `Quote`, `NotedQuote`,
-  `wired`, `unnoted` and `noted_null` of the declaration fragments for TYPE-5
-  in [agreed temporal shapes](#agreed-temporal-shapes):
+  Accepted illustration, complete module:
 
   ```hgl
+  module examples.struct_connections
+
+  struct Quote {
+      bid: f64
+      ask: f64
+  }
+
+  struct NotedQuote {
+      bid: f64
+      note: str?
+  }
+
+  fn bid_of(bid: f64, ask: f64) -> f64 => Quote(bid: bid, ask: ask).bid
+
   fn noted(quote: NotedQuote) -> tuple<bool, bool, bool> {
       when { return (valid(quote), all_valid(quote), valid(quote.note)) }
   }
 
-  fn left_out(bid: f64) -> tuple<bool, bool, bool> => noted(unnoted(bid))
+  fn left_out(bid: f64) -> tuple<bool, bool, bool> => noted(NotedQuote(bid: bid))
 
-  fn given_null(bid: f64) -> tuple<bool, bool, bool> => noted(noted_null(bid))
+  fn given_null(bid: f64) -> tuple<bool, bool, bool> => noted(NotedQuote(bid: bid, note: null))
 
   test struct_connections {
+      assert eval bid_of(bid: [1.0, _, 3.0], ask: [_, 2.0]) == [1.0, _, 3.0]
       assert eval left_out(bid: [1.0]) == [(true, true, false)]
       assert eval given_null(bid: [1.0]) == [(true, true, true)]
   }
   ```
 
-  In `wired`, `Quote(bid: bid, ask: ask).bid` is `bid`, valid before
+  In `bid_of`, `Quote(bid: bid, ask: ask).bid` is `bid`, valid before
   `ask` is, where a value function that constructs the `Quote`, lifted,
   publishes nothing until both are valid (FN-11). Conformance planned.
 
@@ -835,8 +848,8 @@ the `...` of a `value_tuple_member` stand for.
   TYPE-5c. **A field left out, or given `null`, of such a struct.** The
   field is a constant, or it is never valid.
 
-  In the fragment of [TYPE-5b](#agreed-value-rules), the `note` of `left_out`
-  is never valid, and that of `given_null` is valid and holds null.
+  In [`examples.struct_connections`](#agreed-value-rules), the `note` of
+  `left_out` is never valid, and that of `given_null` is valid and holds null.
 
   1. A field left out is as a temporal parameter of its type left out is
      (UNIT-8). One with a default that is not null is the constant of that
@@ -869,7 +882,7 @@ the `...` of a `value_tuple_member` stand for.
 
   With `checked` a connection of `result<i64, error>`, `parsed` one of
   `result<i64?, error>` and `maybe_bid` one of `f64?`, and with the `Quote` of
-  [TYPE-5b](#agreed-value-rules)'s fragment:
+  [`examples.struct_connections`](#agreed-value-rules):
 
   | The field | Given | In a cycle in which that publishes | Holds |
   | --- | --- | --- | --- |
