@@ -523,6 +523,9 @@ Local source/native declaration matching is defined in the native chapter.
      named pack may be declared for a parameter that takes a function,
      and then takes that function's arguments, by position or by name
      (FN-8b): FN-8c gives its keys, and FN-8d its `without`.
+  8. An ordinary named pack whose type pack a function type of the same
+     declaration also writes takes exactly the names of that function's
+     parameters (FN-8e).
 
   FN-8a. **Endpoint packs of a native value function.** A native value
   function may borrow endpoints in either pack. It can then ask whether
@@ -810,6 +813,79 @@ Local source/native declaration matching is defined in the native chapter.
   no parameter `key` to give `"a"`, so the name is unknown there, as a
   call of a function with no such parameter has it (FN-8b,
   condition 1).
+
+  FN-8e. **A named pack that shares a function's type pack.** A
+  declaration may write one type pack both in a function type and as an
+  ordinary named pack, `f: const fn(...{Ks}) -> R, kwargs: ...{Ks}`.
+  `Ks` is then one set of names with their types: the parameters it
+  stands for in the function given
+  ([GEN-17](generics-and-operators.md#rules), condition 1).
+
+  1. The call gives the named pack exactly the names of those
+     parameters, in any order, and each argument is for the parameter of
+     its name. A parameter that has a default is given too.
+  2. A name that is none of them rejects (`argument.unknown`), at the
+     first such name in the order the call writes.
+  3. Where every name given is one of them and one is missing, the call
+     rejects (`argument.missing`), at the callee's name.
+  4. Either report lists the names of those parameters.
+  5. A plain function and an
+     [operator](generics-and-operators.md#terms) do the same.
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.pack_shared_with_function
+
+  const fn first(a: i64, b: i64) -> bool => a < b
+
+  const fn plain<...Ks>(f: const fn(...{Ks}) -> bool, kwargs: ...{Ks}) -> bool => f(...kwargs)
+
+  operator sample<...Ks>(f: const fn(...{Ks}) -> bool, kwargs: ...{Ks}) -> bool
+
+  impl const fn sample<...Ks>(f: const fn(...{Ks}) -> bool, kwargs: ...{Ks}) -> bool =>
+      f(...kwargs)
+
+  const fn other_names() -> bool {
+      # expect-error(name, "argument.unknown")
+      return sample(first, size: 1, side: 2)
+  }
+
+  const fn one_other() -> bool {
+      # expect-error(name, "argument.unknown")
+      return sample(first, size: 1, b: 2)
+  }
+
+  const fn one_missing() -> bool {
+      # expect-error(type, "argument.missing")
+      return sample(first, a: 1)
+  }
+
+  const fn plain_other() -> bool {
+      # expect-error(name, "argument.unknown")
+      return plain(first, size: 1, b: 2)
+  }
+
+  const fn plain_missing() -> bool {
+      # expect-error(type, "argument.missing")
+      return plain(first, a: 1)
+  }
+
+  test pack_shared_with_function {
+      assert sample(first, b: 2, a: 1)
+      assert plain(first, b: 2, a: 1)
+  }
+  ```
+
+  `first` gives `Ks` the names `a` and `b`. In
+  `sample(first, b: 2, a: 1)`, `2` is for `b` and `1` for `a`, so the
+  call computes `1 < 2`. `other_names` and `one_other` each reject at
+  `size`, the first name that `first` does not have, though `one_other`
+  also gives no `a`. `one_missing` gives no `b` and rejects at
+  `sample`. Each report lists `a` and `b`. `plain` accepts and rejects
+  as `sample` does. A pack declared for the function (FN-8b) refuses an
+  unknown name with the same code, but also takes arguments by position
+  and may leave out a parameter that has a default. Conformance planned.
 - **FN-9.** Capabilities belong to nodes: a node declares each with `inject`
   and uses it in its hooks, and a source in its body (SOURCE-1). An
   application injects `global_state`, which it uses only to set the run's

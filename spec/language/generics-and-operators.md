@@ -8896,6 +8896,10 @@ other opens what follows the `requires`: the body, in
   3. Nothing of a function is read but its parameters' names and types,
      its result type, and the laws it declares (GEN-18), and nothing is
      read while the program runs.
+  4. Where an ordinary named pack of the declaration is written of the
+     same type pack, `f: const fn(...{Ks}) -> R, kwargs: ...{Ks}`, a call
+     gives it exactly the names of those parameters
+     ([FN-8e](functions-and-phases.md#rules)).
 
   GEN-17a. **A pack's keys.** Each entry of a pack is read by its key:
   its name, or its position where it has no name.
