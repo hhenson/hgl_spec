@@ -3111,11 +3111,30 @@ holds `type(1)` once. Conformance is planned.
   [`examples.frames`](#agreed-tables), the report names `frame<Trade>`.
 - **FRAME-11.** Proposed: core's module for tables is `core.table`, and it
   exports `frame`.
-- **FRAME-12.** Proposed: for FRAME-10 a program has a table where, outside
-  core's modules, a declaration writes a type `frame<Row>` or an expression
-  has one, whether or not the run reaches it. An import of `frame` alone is no
-  table. So a program that holds [`examples.frames`](#agreed-tables) and calls
-  nothing of it is refused, at the field `trades` of `Book`.
+- **FRAME-12.** Proposed: for FRAME-10 a program has a table where its run
+  reaches one. A table that the run does not reach refuses nothing.
+
+  1. The run reaches the own statements of the application or the test that is
+     built (UNIT-14, TST-1), the adaptors bound for it (SVC-11), and each
+     declaration that something it reaches uses: a function, of an operator
+     the candidate that is selected, a constant or a type.
+  2. It reaches a table where something it reaches writes a type `frame<Row>`
+     or has an expression of one. An import of `frame` is no table.
+  3. The source and the bindings decide this, and no value does: a call in a
+     branch that is not taken is reached.
+  4. Beside what FRAME-10 asks, the report names the calls and the types by
+     which the table is reached, from the statement of the application or the
+     test on.
+
+  For a program with the module [`examples.frames`](#agreed-tables), built for
+  the HGraph target:
+
+  | What the run uses of the module | Build |
+  | --- | --- |
+  | Nothing, though the program holds `trades_of` | Accepted |
+  | `Venue` alone | Accepted |
+  | `Book` alone, whose field `trades` is a `frame<Trade>` | Refused |
+  | `trades_of`, in a branch that is not taken | Refused |
 - **FRAME-13.** Proposed: a rejection by FRAME-2 has the code
   `frame.row_type`, in category `type`, at the row type, or at the call that
   gives it (GEN-1a, GEN-7s).
