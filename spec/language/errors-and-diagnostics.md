@@ -958,8 +958,9 @@ that a value of an abstract one is (TYPE-1). Proposed:
 `store.reserved_key` is a third, a source rejection where the program's
 text fixes the key, and an execution failure where it does not: as the
 graph is built, where the key is fixed then, and as the call is evaluated,
-where the run or its time-zone provider decides it, or where an
-application's statement makes the call (TIME-15).
+where the run decides the key, where a hook evaluates what its time-zone
+provider decides, or where an application's statement makes the call
+(TIME-15).
 A failure whose code no module accepts (ERR-16) still fails;
 no `raises` names it. Delta equality/bounds checks require
 prior typing/formation; provider-backed key checks use the required run context.

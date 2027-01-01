@@ -310,12 +310,18 @@ tenor_unit = "Y" | "M" | "W" | "D" | "B" ;
   without an offset holds of it too: it is no compile-time constant, it is
   worked out as the program runs, and a failure there is an execution failure.
 
+  This goes by what is written, and not by the value: adding `0s` makes one
+  too, though the instant and its offset stay as they were. To name one, to
+  hold one in another value, to take it out again or to choose one by an `if`
+  makes none: a literal with its offset stays as known as it was.
+
   Proposed illustration and deliberate rejection, bounded fragment.
   Conformance planned:
 
   ```hgl
   const LATER: zoned_datetime = @2026-03-28T12:00+00:00[Europe/London] + 1d
   const LATER_HOUR: i64 = LATER.hour
+  const SAME_HOUR: i64 = (@2026-03-28T12:00+00:00[Europe/London] + 0s).hour
   const WRITTEN_HOUR: i64 = @2026-03-28T12:00+00:00[Europe/London].hour
 
   const fn sized(values: list<f64, WRITTEN_HOUR>) -> f64 => values[0]
@@ -325,7 +331,9 @@ tenor_unit = "Y" | "M" | "W" | "D" | "B" ;
 
   The constants are accepted. `LATER_HOUR` is 13 where the provider gives
   London `+01:00` at that instant, and 12 where it gives `+00:00`.
-  `WRITTEN_HOUR` is 12, and may be a size.
+  `WRITTEN_HOUR` is 12, and may be a size. `SAME_HOUR` is 12 too wherever it
+  is evaluated, but may not be a size: in place of `LATER_HOUR` it rejects as
+  well.
 
 Accepted illustrations, lexical fragments:
 

@@ -2606,12 +2606,19 @@ inputs publishing these values at the start, `followed` gives true and
   2. *Decided by the run's provider.* The text does not fix a value that is
      computed from a `zoned_datetime` whose offset the run's time-zone
      provider finds: one written without an offset (LEX-12), or one that a
-     computation makes, as by adding a duration (LEX-30). A written offset
-     that the provider only checks leaves the value fixed by the text. A key
-     so computed is fixed only where it is evaluated, and what evaluates it
-     fails: a statement of an application before its run (UNIT-14), the
-     building of the graph, or a call in a hook or a value function as it
-     runs.
+     computation makes, as by adding a duration, `0s` among them (LEX-30).
+     The written offset of a literal, which the provider only checks, leaves
+     the value fixed by the text. The place where the last such value on the
+     key's path is evaluated says what fails. A value function counts as
+     where its call stands, and a constant as where it is read.
+     - In a statement of an application before its run (UNIT-14), that
+       statement.
+     - In composition, or as an argument of the entry (condition 3), the
+       building of the graph. So it is where the value is given to a `const`
+       parameter and only a hook uses the key: the graph is not built, and
+       whether the hook would run makes no difference.
+     - In a hook, the call that uses the key, as it is evaluated. A hook that
+       does not run fails nothing.
   3. *An argument of an application's entry.* The check in source is of the
      argument as the application writes it, or of the default it leaves, and
      conditions 1 and 2 say whether the text fixes that one. Where the
@@ -2619,8 +2626,9 @@ inputs publishing these values at the start, `followed` gives true and
      application may also replace the argument (RUN-2), and the text fixes
      no replacement, a literal among them. The run evaluates the argument
      that it has, written, default or replacement, before it builds the
-     graph (RUN-4): a key that reads one which the text does not fix is
-     fixed as the graph is built, and building the graph fails.
+     graph (RUN-4). A key that reads one which the text does not fix is
+     fixed as the graph is built, and building the graph fails, unless a
+     hook evaluates another value of condition 2 for the key.
   4. *Any other computation.* Where one gives the key, or an argument on
      that path, the key is fixed only as the graph is built, and building
      the graph fails; but a `put` among an application's statements fails as
@@ -2721,6 +2729,30 @@ inputs publishing these values at the start, `followed` gives true and
   imported and declared as the default, `const key: str = KEY`, and
   `run save()`, it is accepted, and building its graph fails where the
   provider makes `KEY` `"run.output"`.
+
+  Proposed illustration of conditions 2 and 3, an application, a key that
+  only a hook uses. Conformance planned:
+
+  ```hgl
+  application examples.saved_later.live
+
+  use examples.key_of_a_zone::{KEY}
+
+  fn save_later(const key: str = KEY) {
+      inject alarm, global_state
+      start { schedule(alarm, 1h) }
+      when scheduled() { put(global_state, key, 1) }
+  }
+
+  run save_later()
+  ```
+
+  It is accepted. [`examples.key_of_a_zone`](#alarm-and-global-state) declares
+  `KEY`. Where the provider makes it `"run.output"`, building the graph fails,
+  also in a run that would end before the hour is over. With
+  `put(global_state, KEY, 1)` in the `when`, the hook evaluates `KEY`: the
+  graph is built, the `put` fails at the wake, and a run that ends before it
+  does not fail.
 - **TIME-18.** Proposed: two uses of one key of the store with two types
   (TIME-12, condition 4), both in one program, reject in source
   (`store.key_type`) where the program's text fixes both keys, as TIME-15
