@@ -926,7 +926,14 @@ Local source/native declaration matching is defined in the native chapter.
   `value.missing_key`, where the dictionary is an ordinary value: GEN-21
   says what a place in a connection does. A place reached through a
   `T?`, `o.x` for a `var o: P?`, is a place as well, and the call fails
-  with `value.null` where the `T?` holds null (GEN-20g). The parameter is always given: it has no default,
+  with `value.null` where the `T?` holds null (GEN-20g). A place that
+  itself holds a `T?` is one for a `var` parameter of T, `bump(o)` for a
+  `var o: i64?`: the parameter's first value is the T, read as ERR-12 has
+  it, the call fails with `value.null` where the place holds null, and what
+  the parameter holds when the function returns is written back. A place
+  that holds a T is none for a `var` parameter of `T?`, which could leave
+  a null there (`argument.place`), and one that holds a `result` is none
+  for a parameter of its T (`binding.immutable`, GEN-20g). The parameter is always given: it has no default,
   and is not left out where its type is written `T?` (UNIT-8). What is
   read-only rejects, a `let`,
   a parameter that is not `var`, a constant, or an iteration binding
@@ -2400,6 +2407,58 @@ In `grow`, `-1` selects position 1 before the append.
 The index `5` is evaluated in its turn, and `short[5]` is looked up
 once the second argument has run: the call fails there, and `seen` is
 1. Conformance planned.
+
+Accepted illustration and deliberate rejections, complete module, a place
+that holds a `T?` (FN-15, EXPR-18):
+
+```hgl
+module examples.nullable_place
+
+const fn bump(var count: i64) {
+    count = count + 1
+}
+
+const fn clear(var count: i64?) {
+    count = null
+}
+
+const fn added(p: i64?) -> i64? {
+    var o: i64? = p
+    o += 1
+    bump(o)
+    return o
+}
+
+const fn bumped(p: i64?) -> i64? {
+    var o: i64? = p
+    bump(o)
+    return o
+}
+
+const fn cleared() -> i64 {
+    var n: i64 = 1
+    # expect-error(type, "argument.place")
+    clear(n)
+    return n
+}
+
+const fn through_result(r: result<i64, error>) -> result<i64, error> {
+    var n = r
+    # expect-error(name, "binding.immutable")
+    bump(n)
+    return n
+}
+
+test nullable_place {
+    assert added(1) == 3
+    assert raises("value.null") { let lost = added(null) }
+    assert raises("value.null") { let lost = bumped(null) }
+}
+```
+
+`o += 1` and `bump(o)` each read the `i64` that `o` holds and write one
+back, and `o` is an `i64?` still. `clear` could leave a null in `n`, an
+`i64`. Conformance planned.
 
 Accepted illustration, complete module (FN-3, FN-9, TIME-10).
 Every constant of `tagged` and `labelled` counts even though each node
