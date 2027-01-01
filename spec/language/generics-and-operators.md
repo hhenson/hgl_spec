@@ -8085,12 +8085,13 @@ other opens what follows the `requires`: the body, in
   itself, and is accepted (condition 3). The candidate of `half` gives
   an `i64`, and answers `-> i64?` (condition 4).
 
-  Accepted illustration and deliberate rejection, complete module; core's
+  Accepted illustration and deliberate rejections, complete module; core's
   [OPS-3](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md#contract)
-  declares `CmpResult` and its members, and its
+  declares `CmpResult` and its members,
   [OPS-14](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md#contract)
-  the candidates of `compare_` for a struct and for a list. Conformance
-  planned:
+  the candidates of `compare_` for a struct and for a list, and
+  [COLL-1](https://github.com/hhenson/hgl_core/blob/main/spec/collection-operations.md#rules)
+  `len`. Conformance planned:
 
   ```hgl
   module examples.requirement_atomic
@@ -8130,12 +8131,22 @@ other opens what follows the `requires`: the body, in
       return sum
   }
 
+  fn reached<T>(value: T) -> i64 requires reach(T) -> i64 => reach(value)
+
+  fn by_entry(items: list<i64>) -> i64 => reached(items)
+
+  fn as_one(items: atomic<list<i64>>) -> i64 {
+      # expect-error(constraint, "requires.unmet")
+      return reached(items)
+  }
+
   test payload {
       let low = Tree(value: 0, children: [Tree(value: 1)])
       let high = Tree(value: 0, children: [Tree(value: 2)])
       assert (low <=> high) == CmpResult.less
       assert (low <=> low) == CmpResult.equivalent
       assert spans(low) == 2
+      assert eval by_entry(items: [[1, 2]]) == [2]
   }
 
   test temporal_alone {
@@ -8149,8 +8160,12 @@ other opens what follows the `requires`: the body, in
   list takes as a `list<Tree>` (condition 5). That one asks `compare_` of
   a `Tree`, the repeat, which holds (GEN-10g). `span` has a value
   candidate for a list, so `spans(low)` is accepted. The one candidate of
-  `reach` for a list is temporal: the requirement does not hold of
-  `children`, and `reaches(Tree(value: 0))` rejects (condition 6).
+  `reach` for a list is temporal, and `reaches` is a value function: its
+  requirement does not hold of `children`, and `reaches(Tree(value: 0))`
+  rejects. `reached` is a graph, so that candidate is tested for it
+  (GEN-16b, condition 1). It answers for the `list<i64>` of `by_entry`,
+  and not for the `atomic<list<i64>>` of `as_one`, which it does not take
+  as the list: `reached(items)` rejects there (condition 6).
 
   GEN-16d. **A requirement that comes back to itself.** A candidate's
   own `requires` may hold a requirement, so testing one can lead round
