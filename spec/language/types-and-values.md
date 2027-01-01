@@ -2004,7 +2004,8 @@ parameter (TYPE-26b).
 - **HINT-6.** Proposed: in the list after a field's type `key {...}` stands
   first, being part of the type, and the order of the hints after it says
   nothing. A list that breaks a rule of this section rejects where the
-  struct is declared.
+  struct is declared, but for a type that only an application gives
+  (condition 3).
 
   Proposed illustration, deliberate rejections, bounded fragments, each a
   field of a struct with the declarations of
@@ -2026,18 +2027,78 @@ parameter (TYPE-26b).
   1. A hint written twice rejects whatever its settings are, and by
      whichever name it is reached, its own or one through an alias.
   2. `key {...}` anywhere but first is `hint.order`, a second one too.
-  3. Whether a hint takes the field's type is judged where the struct is
-     declared, and never again, but for a field in a branch of a loop that
-     FN-19e, condition 6, has checked in each application. Where the type names a generic parameter of
-     the struct, the struct's `requires` makes it known that the hint takes
-     it, as a body's makes known what it applies (GEN-7c, condition 2).
-     `struct Cell<V> requires V in {str, i64} { value: V with few_values }`
-     is accepted, and without its `requires` it rejects at `few_values`
-     (`hint.type`).
+  3. Whether a hint takes the field's type is judged where the field itself
+     is checked:
+     - **Where the struct is declared**, for a field outside a loop, and for
+       one that a loop has checked there (FN-19e, condition 6). Where its type
+       names a generic parameter of the struct, the struct's `requires` makes
+       it known that the hint takes it, as a body's makes known what it
+       applies (GEN-7c, condition 2).
+       `struct Cell<V> requires V in {str, i64} { value: V with few_values }`
+       is accepted, and without its `requires` it rejects at `few_values`
+       (`hint.type`).
+     - **In each application and instance**, for a field of a loop whose list
+       names a generic parameter, or in a branch that a condition naming one
+       selects (FN-19e, condition 6). It is judged with the type that the
+       field has there, and no `requires` need prove it. A pass or a branch
+       that gives no field judges nothing. A hint that does not take the type
+       rejects with `hint.type` at the application, or, of a type that a
+       generic body writes, at the call that GEN-7p names. The report names
+       the field, its type and the hint.
+
+     Every other rule of this section is judged where the struct is declared,
+     for a field of the second kind too, as none asks for the field's type.
   4. A setting with no default that is not given is `argument.missing`, at the
      hint's name. One given what is neither a compile-time constant nor the
      name of a generic value parameter of the struct is `argument.constant`,
      and one whose evaluation fails is `constant.failure`.
+
+  Proposed illustration and deliberate rejections, complete module, which
+  imports a hint of [`examples.field_hints`](#hints-on-a-structs-field) that
+  takes a `str` and no `f64`. Its word `field_names` is proposed too (TYPE-29):
+
+  ```hgl
+  module examples.hinted_loops
+
+  use examples.field_hints::{few_values}
+
+  struct Fill {
+      venue: str
+      price: f64
+  }
+
+  struct Texts<R> {
+      for name in field_names(R) {
+          if R[name] is str { name: R[name] with few_values }
+      }
+  }
+
+  struct Every<R> {
+      for name in field_names(R) { name: R[name] with few_values }
+  }
+
+  struct Cell<V> {
+      # expect-error(type, "hint.type")
+      value: V with few_values
+  }
+
+  test hinted_loops {
+      let texts: Texts<Fill> = {venue: "x"}
+      assert texts.venue == "x"
+      let every: Every<Texts<Fill>> = {venue: "x"}
+      assert every.venue == "x"
+  }
+
+  test other_type {
+      # expect-error(type, "hint.type")
+      let every: Every<Fill> = {venue: "x", price: 1.0}
+  }
+  ```
+
+  `Texts` and `Every` are accepted where they are declared. In a
+  `Texts<Fill>` the one field that the loop gives is a `str`. An `Every<Fill>`
+  has a `price`, an `f64`, and rejects where it is applied. `Cell` has no
+  loop, and no `requires` that says what V is. Conformance planned.
 
 ## Agreed temporal shapes
 
