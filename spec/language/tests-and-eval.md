@@ -934,16 +934,17 @@ test early_input {
   Unknown selectors reject. Report executed/rejected counts
   separately; omitted cases, empty output, crashes, and infrastructure failures
   cannot prove conformance.
-  All other processing that gives a program's source meaning, past its text
-  and syntax, excludes the rejection owners too (TST-13): to check or
-  document the program, to generate code from it, to build it or to run
-  it. It checks every rejection case (TST-12) of the source it is given,
-  those that integration tests own among them. An error that an annotation
-  matches rejects nothing. Invalid metadata rejects the program, and so do
-  an annotation that no error matches and an error of a rejection case that
-  no annotation matches. Only a run of tests reports the cases as
-  conformance evidence (TST-15). Processing that reads only text or syntax,
-  such as formatting, reads an annotation as a comment.
+  All other processing that gives source meaning, past its text and syntax,
+  excludes the rejection owners of all the source compiled together
+  (TST-13): to check or document it, to generate code from it, to build it
+  or to run an application of it. It checks every rejection case (TST-12)
+  of that source, those that integration tests own among them. An error
+  that an annotation matches rejects nothing. Invalid metadata, an
+  annotation that no error matches, and an error of a rejection case that no
+  annotation matches each reject the whole: a failed case in one application
+  or module rejects the processing for every other. Only a run of tests
+  reports the cases as conformance evidence (TST-15). Processing that reads
+  only text or syntax, such as formatting, reads an annotation as a comment.
 - **TST-15.** Success requires every selected executable and required rejection
   case to pass. A rejection-only run is valid. A run with no cases succeeds
   and supplies no conformance evidence. Report each selected case's identity,
@@ -972,21 +973,23 @@ test early_input {
   always runs (TST-14), and its identity is the file and the line of its
   module line, the owner-start line (TST-15).
 - **TST-23.** Proposed: the surviving module that a rejection case is
-  checked alongside (TST-13, TST-18) is all the source given, less every
-  rejection owner: each module and application, whether or not a `use`
-  connects it to the owner's. Its named tests are part of it, integration
-  tests and the examples of documentation comments (SDOC-9) among them,
-  whatever the processing (TST-14), but for those of a module the compiler
-  supplies. A candidate that an application or a test declares is seen only
-  where UNIT-14 and TST-1 have it seen.
+  checked alongside (TST-13, TST-18) is all the source compiled together,
+  less every rejection owner: each module and application, whether or not a
+  `use` connects it to the owner's. Each application is still a program of
+  its own there (UNIT-14), and which modules a program has is unchanged
+  (GEN-39d). Every named test is part of that source, selected or not,
+  integration tests and the examples of documentation comments
+  (SDOC-9) among them, whatever the processing (TST-14), but for those of a
+  module the compiler supplies. So an error in a test that a run of tests
+  does not select is the surviving source's.
 - **TST-24.** Proposed: processing other than a run of tests (TST-14) runs
   no named test. It checks each named test that owns no rejection case, an
-  integration test among them, and an error in one rejects the program. An
-  error in an example of a documentation comment (SDOC-9) rejects the
-  program only where the program is checked or documented: to generate code,
-  build or run leaves the examples out (SDOC-6), and such an error is then
-  no rejection case's either. The tests of a module the compiler supplies
-  stay out (TST-14).
+  integration test among them, and an error in one rejects the whole. An
+  error in an example of a documentation comment (SDOC-9) rejects only
+  where the source is checked or documented: to generate code, build or run
+  leaves the examples out (SDOC-6), and such an error is then no rejection
+  case's either. The tests of a module the compiler supplies stay out
+  (TST-14).
 
 Proposed/reviewed rejection illustration, complete module:
 
@@ -1002,8 +1005,8 @@ test survives { assert true }
 The function is checked for rejection; survives runs. The expected error is
 located at the mixed-kind minimum. No executable conformance is claimed here.
 
-Accepted illustration, a program of a module and an application that does
-not import it (TST-14). Conformance planned. The module:
+Accepted illustration, a module and an application that does not import it,
+compiled together (TST-14). Conformance planned. The module:
 
 ```hgl
 module examples.unrelated_case
@@ -1024,15 +1027,15 @@ fn started() -> i64 => 1
 eval started()
 ```
 
-To check or document the two files, to generate code from them or to build
-them leaves `wrong` out. Its error matches the annotation, so the source is
-accepted. To run the application does the same, and the run's output is one
-record, of `1` (RUN-1). Were the body of `wrong` the number `1`, no error
-would match, and each of these would reject, though the application does not
-use the module.
+To check or document the two files together, to generate code from them or
+to build them leaves `wrong` out. Its error matches the annotation, so the
+source is accepted. To run the application does the same, and the run's
+output is one record, of `1` (RUN-1). Were the body of `wrong` the number
+`1`, no error would match, and each of these would reject, though the
+module is no part of the application's program.
 
 Proposed illustration, a case that a file with no `use` decides (TST-23).
-Conformance planned. The module:
+Conformance planned. Two files are compiled together. The module:
 
 ```hgl
 module examples.shared_path
