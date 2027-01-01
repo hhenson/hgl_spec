@@ -4430,8 +4430,9 @@ other opens what follows the `requires`: the body, in
      operator's declaration does not determine, is a type or a value as each
      call supplies it (GEN-13a, condition 4), as the `U` of
      `operator pick<U>(x: i64) -> i64` is. It is taken by its name as a type
-     parameter is: a candidate that declares no generic parameter of that
-     name rejects as condition 2 has it. Where the candidate's own
+     parameter is, but a candidate may declare it as a type or as a value.
+     One that declares neither of that name rejects as condition 2 has it.
+     Where the candidate's own
      declaration determines the kind, as `requires U == F<true>` makes U a
      type, a call that supplies the other kind does not admit that candidate
      (GEN-5, A3).
@@ -4493,7 +4494,10 @@ other opens what follows the `requires`: the body, in
   fragment with `pick` and `F` of `examples.candidate_type_by_name`
   ([GEN-6k](#rules)):
   `impl const fn pick<V>(x: i64) -> i64 requires V == F<true> => 2`
-  declares no `U`, and rejects where it is declared (condition 2).
+  declares no `U`, and rejects where it is declared (condition 6). With
+  `operator fixed<U>(x: i64) -> i64 requires U in {i64, str}`, whose `U` is a
+  type, `impl const fn fixed<const U: i64>(x: i64) -> i64 => 1` declares no
+  type parameter `U`, and rejects likewise (condition 2).
 - **GEN-7.** The body of a generic declaration is checked in two places:
   once where it is declared, for what holds whatever
   [generic arguments](#terms) it is given, and once in each
@@ -6744,7 +6748,15 @@ other opens what follows the `requires`: the body, in
   2. Each is the type TYPE-4 gives the field with the arguments `S` has:
      for `struct Box<T> { value: T }`, the view of a `Box<i64?>` is
      `i64?`. It is the type declared, whatever the field holds: a field
-     of an abstract struct gives that struct.
+     of an abstract struct gives that struct. It has no hint (HINT-2).
+     The parts of a key that the field writes stay with the name that the
+     `each` or the `any` binds, as with a type parameter (TYPE-25,
+     condition 7): they count where the name stands in a key, and nowhere
+     else. For the field `leg: Leg with key {.id}` of the `Trade` of
+     [`examples.field_hints`](types-and-values.md#hints-on-a-structs-field),
+     `T in {Leg}` holds. A requirement of an operator that is given
+     `set<T>` asks for a `set<Leg with key {.id}>`, where a `set<Leg>`
+     would reject for the `f64` of a `Leg` (TYPE-1).
   3. The view is written after the `in` of an `each` or an `any` in a
      `requires` (GEN-3), and nowhere else.
   4. It is given one argument, positional and written as a name: given
@@ -6963,9 +6975,10 @@ other opens what follows the `requires`: the body, in
 
   2. Under any other `requires` the `each` makes nothing known in the
      body.
-  3. The type of a field in such a loop is the one that the struct itself
-     gives it, also where an `R has S` of the `requires` gives the field
-     another by its name (GEN-59, condition 6).
+  3. Where an `R has S` of the `requires` states a field too, the value
+     that the loop binds, the `v` of `for name, v in row`, still has the
+     type that the struct itself gives. A read of the field by its name has
+     the type that S gives (GEN-59, condition 6).
 
   Accepted illustration, complete module:
 
@@ -11443,11 +11456,13 @@ other opens what follows the `requires`: the body, in
   `impl.parameter`, in the category `operator`: of one that writes for a
   parameter a type that is not the one its operator gives it (GEN-6b,
   condition 1); of one that leaves out a `const` or a `var` its
-  operator states (GEN-6c, condition 1); and of one that declares no
-  generic parameter of a name that it must (GEN-6k, conditions 2 and 6). The
-  primary location of the first two is the candidate parameter's name,
-  and of the third the candidate's name; its message names the
-  parameter that is missing.
+  operator states (GEN-6c, condition 1); and of one that does not
+  declare a parameter that it must take by its name: a type parameter of
+  that name (GEN-6k, condition 2), or, where the operator's declaration
+  determines no kind, a type or a value parameter of it (GEN-6k,
+  condition 6). The primary location of the first two is the candidate
+  parameter's name, and of the third the candidate's name; its message
+  names the parameter that is missing, and says where it must be a type.
 - **GEN-24.** Proposed: three rejections of a test of a requirement
   share the code `requires.cycle`, in the category `constraint`: of one
   that comes to a repeat with a negation on the way (GEN-16e,
@@ -13802,12 +13817,15 @@ other opens what follows the `requires`: the body, in
        in a branch that a test of a type selects (condition 9): a field
        that S has as `f64?` is read as an `f64?` also where R has an
        `f64`, which is [widened](#terms).
-     - That is of a read by the field's own name, `row.price`. In a loop
-       over the fields of an R, `for name, v in row` (CTRL-15), `v` and
-       `getattr_(row, name)` have in each pass the type that R itself gives
-       the field, one that S states too. So they are what an `each` over
-       `field_types(R)` says (GEN-10h), and `row.price` in that loop is
-       still an `f64?`.
+     - In a loop over the fields of an R, `for name, v in row` (CTRL-15),
+       `v` is no such read. In each pass it has the type that R itself gives
+       the field, whether S states that field or not, and so is what an
+       `each` over `field_types(R)` says (GEN-10h).
+     - `getattr_(row, name)` in that loop is the read by the field's name
+       (GEN-19b). Of a field that S states it has the type that S gives, as
+       `row.price` has, and of any other the type that R gives. Where the
+       body is declared it is judged as both: with the type of each field of
+       S, and with what the `each` says of the others.
      - A read of any other field rejects where the body is declared
        (`member.unknown`, GEN-7a), unless another term states that field.
        So does an assignment into a field that this relation alone
@@ -13961,6 +13979,25 @@ other opens what follows the `requires`: the body, in
       return out + form(row.price)
   }
 
+  const fn loop_reads<R>(row: R) -> str
+      requires R has struct{price: f64?} && each F in field_types(R) { F == f64 }
+  {
+      var out = ""
+      for name, v in row { out += form(v) + " " + form(getattr_(row, name)) + ", " }
+      return out
+  }
+
+  const fn loop_refused<R>(row: R) -> str
+      requires R has struct{price: f64?} && each F in field_types(R) { F in {f64, i64} }
+  {
+      var out = ""
+      for name in row {
+          # expect-error(constraint, "requires.unmet")
+          out += number(getattr_(row, name))
+      }
+      return out
+  }
+
   const fn enum_left() -> bool => Side has Priced
 
   const fn forms_is<R>(row: R) -> str requires R has struct{price: f64?} {
@@ -13990,6 +14027,8 @@ other opens what follows the `requires`: the body, in
   const fn unpriced<T>(x: T) -> bool requires !(T has Priced) => true
 
   const fn listed(limits: dict<str, i64>, name: str) -> bool => has(limits, name)
+
+  const fn flagged(has: bool) -> bool => !has
 
   operator sized<T>(value: T) -> str
 
@@ -14041,6 +14080,7 @@ other opens what follows the `requires`: the body, in
       assert forms(fill) == "f64, f64?"
       assert forms(Loose(price: 1.0, qty: 1.0)) == "none, f64?"
       assert loop_forms(Bare(price: 1.0)) == "number, f64?"
+      assert loop_reads(Pair(price: 1.0, price_right: 1.5)) == "f64 f64?, f64 f64, "
       assert !enum_left()
       assert forms_is(fill) == "f64, f64?"
       assert forms_is(Bare(price: 1.0)) == "none, f64?"
@@ -14051,6 +14091,7 @@ other opens what follows the `requires`: the body, in
       assert !split_line(7)
       assert unpriced(7)
       assert listed({"a": 1}, "a")
+      assert flagged(has: false)
       assert sized(Bare(price: 1.0)) == "price"
   }
 
@@ -14105,14 +14146,21 @@ other opens what follows the `requires`: the body, in
   inside the branch and the `f64?` of the `requires` after it, and so in
   `forms_is`, whose test is an `is`. In `loop_forms` the `v` of the loop is
   the `f64` that a `Bare` has, which `number` takes, and `row.price` the
-  `f64?` of the `requires` (condition 6). `enum_left` is false: `Side` is a
+  `f64?` of the `requires` (condition 6). In `loop_reads` both values that
+  the loop binds are `f64`. The read by the name is an `f64?` for `price`,
+  which the `has` states, and an `f64` for `price_right`, which it does not.
+  `loop_refused` rejects where it is declared: its read can be that `f64?`,
+  which `number` does not take. `enum_left` is false: `Side` is a
   type and no struct (condition 9). In `forms_nested` the read after the
   inner `if` is still in the outer branch, and is an `f64`. `repriced_fill` may assign in such a
   branch what `repriced` may not outside one: a `Spot` keeps the 1.0 that
   it has (condition 9). The `has` of `listed` is core's function, a name of the
   prelude ([UNIT-11](units-and-names.md#rules)) that core's
   [collection contract](https://github.com/hhenson/hgl_core/blob/main/spec/collection-operations.md#scope-and-api)
-  declares. Conformance planned.
+  declares. The `has` of `flagged` is its parameter, which hides that
+  function in its body. Deliberate rejection, bounded fragment: the
+  declaration `const fn has(x: i64) -> bool => x > 0` in this module takes a
+  prelude name (`name.duplicate`, UNIT-12). Conformance planned.
 
 A symbol is the call of a core identity, and a chain of `&&` or of `||`
 one call: EXPR-19 and EXPR-20 say which. GEN-19 to GEN-21 say which

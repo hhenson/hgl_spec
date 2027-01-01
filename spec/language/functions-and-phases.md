@@ -1006,11 +1006,6 @@ Local source/native declaration matching is defined in the native chapter.
   `listed` the first type of `Ks` binds K ([GEN-10b](generics-and-operators.md#rules)):
   it is the `i64` of `a`, which `mixed` declares first, though the call
   writes `b` first.
-  Bounded fragment, with that `mixed`, an input `n` of `i64` and an input
-  `text` of `str`:
-  `native const fn borrowed<K, ...Ks>(f: const fn(...{Ks}) -> bool, kwargs: ...{endpoint<Ks>}) -> list<K> requires any T in types(Ks) { T == K }`,
-  called in a hook as `borrowed(mixed, b: text, a: n)`, gives a `list<i64>`
-  likewise (condition 8).
   `default_left_out` gives no `b`, though `within` has
   a default for it (condition 1). The function type of `from_one` writes
   `a` itself, so `Ks` has the one name `b`, which the cardinality admits,
@@ -1032,6 +1027,25 @@ Local source/native declaration matching is defined in the native chapter.
   `examples.pack_for_function`, [FN-8b](#rules). Unlike this pack it also
   takes arguments by position and may leave out a parameter that has a
   default: `given(scaled, 1.0)` there. Conformance planned.
+
+  Accepted illustration, bounded fragment, a named endpoint pack
+  (condition 8). Conformance planned:
+
+  ```hgl
+  const fn mixed(a: i64, b: str) -> bool => a > 0
+
+  native const fn borrowed<K, ...Ks>(
+      f: const fn(...{Ks}) -> bool, kwargs: ...{endpoint<Ks>},
+  ) -> list<K> requires any T in types(Ks) { T == K }
+
+  fn borrows(n: i64, text: str) -> list<i64> {
+      when modified(n) { return borrowed(mixed, b: text, a: n) }
+  }
+  ```
+
+  `n` and `text` are temporal inputs of the node `borrows`, and its hook lends
+  both (TIME-9e). `Ks` is `a: i64` and then `b: str`, as `mixed` declares
+  them, so K is `i64`, though the call writes `b` first.
 - **FN-9.** Capabilities belong to nodes: a node declares each with `inject`
   and uses it in its hooks, and a source in its body (SOURCE-1). An
   application injects `global_state`, which it uses only to set the run's

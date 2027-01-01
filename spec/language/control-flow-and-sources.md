@@ -380,7 +380,9 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   connection the loop holds from before its first pass (CTRL-17),
   projected as that read projects, a
   connection of the type that the read has (EXPR-7) over a connection, and
-  an ordinary value over an ordinary struct. A read the body writes,
+  an ordinary value over an ordinary struct. Where an `R has S` of the
+  `requires` gives the read another type than the struct gives the field,
+  `value` has the struct's (GEN-59, condition 6). A read the body writes,
   `getattr_(quote, name)`
   or `quote.bid`, reads `quote` as it is at that point of the body, and
   can differ from `value` once a pass has assigned the field or rebound
