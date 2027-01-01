@@ -45,7 +45,7 @@ chapter.
   Accepted illustration and deliberate rejection, complete module:
 
   ```hgl
-  module examples.child_reads
+  module examples.admitted_reads
 
   struct Quote {
       bid: f64
@@ -69,7 +69,7 @@ chapter.
       }
   }
 
-  test child_reads {
+  test admitted_reads {
       assert eval last_ask(
           quote: [delta<Quote>(bid: 1.0), delta<Quote>(ask: 3.0), delta<Quote>(ask: 3.0)]
       ) == [_, 3.0, 3.0]
@@ -105,7 +105,8 @@ chapter.
      - `valid(parts)` admits none (TIME-4).
   3. Where the read names its child when the program is compiled, at a
      constant index or key, or a field, one that is not admitted rejects
-     (`payload.unguarded`). Condition 5 has the exception.
+     (`payload.unguarded`). One that is admitted may still be checked when it
+     runs (condition 5).
   4. Elsewhere, `parts[i]`, the read is checked when it runs. A child that is
      not valid, but for an optional one that `all_valid` of its parent admits
      (TIME-9), fails it (`value.unset_read`), or gives an `err` where its
@@ -1341,42 +1342,58 @@ chapter.
   readers follow. What the endpoint of a `ref` parameter publishes does not
   wake the node.
 
-  Accepted illustration, complete module:
+  Accepted illustration and deliberate rejections, complete module:
 
   ```hgl
-  module examples.followed_endpoint
+  module examples.references
 
-  fn best(use_ask: bool, ref bid: f64, ref ask: f64) -> ref f64 {
-      when modified(use_ask) {
-          if use_ask { return ask }
-          return bid
+  fn pick(flag: bool, ref low: f64, ref high: f64) -> ref f64 {
+      when modified(flag) {
+          if flag { return high }
+          return low
       }
   }
 
-  fn doubled(price: f64) -> f64 {
-      when { return price * 2.0 }
+  fn follow(value: f64) -> f64 {
+      when { return value }
   }
 
-  fn watched(use_ask: bool, bid: f64, ask: f64) -> f64 =>
-      doubled(best(use_ask, bid, ask))
+  fn picked(flag: bool, bid: f64, ask: f64) -> f64 =>
+      follow(pick(flag, bid, ask))
 
-  test followed_endpoint {
-      assert eval watched(
-          use_ask: [false, _, true, _],
+  test references {
+      assert eval picked(
+          flag: [false, _, true, _],
           bid: [1.0, 2.0, _, 9.0],
           ask: [5.0, _, _, 6.0]
-      ) == [2.0, 4.0, 10.0, 12.0]
+      ) == [1.0, 2.0, 5.0, 6.0]
+      assert eval picked(
+          flag: [true, true, false, _],
+          bid: [1.0, _, _, 4.0],
+          ask: [2.0, _, _, _]
+      ) == [2.0, _, 1.0, 4.0]
   }
   ```
 
-  | Cycle | `best` designates | `doubled` reads |
+  `picked` gives `pick` the connections `bid` and `ask`, of `f64`, which its
+  `ref` parameters designate (FN-16), and `follow` is an ordinary reader of the
+  result. The first trace:
+
+  | Cycle | `pick` designates | `follow` reads |
   | --- | --- | --- |
   | 1 | `bid` | 1.0 |
   | 2 | `bid`, and is not evaluated | The 2.0 that `bid` publishes |
   | 3 | `ask` | The 5.0 that `ask` holds, though `ask` is silent |
   | 4 | `ask`, and is not evaluated | The 6.0 that `ask` publishes. The 9.0 of `bid` no longer reaches it |
 
-  Conformance planned.
+  In the second trace, the return of cycle 2 gives the result the designation
+  it holds, and `follow` observes nothing. Where `low` holds no reference as
+  `flag` publishes false, `pick` still runs and returns it, and `follow` is not
+  valid until `pick` returns a parameter that holds one (FN-16).
+
+  Deliberate rejections: `pick(flag, "a", ask)`, a `str` where an `f64` is
+  taken (`type.mismatch`); and `return low + 1.0` in `pick`, a read of a `ref`
+  parameter's value (`ref.read`, FN-16). Conformance planned.
 
   1. The rules of a temporal value hold of a `ref` parameter and of a `ref`
      result (FN-16) as of any other, and what this rule and FN-16 say
@@ -1476,14 +1493,15 @@ chapter.
   | Is given the empty designation: it is valid as a reference | True |
   | Was never written, or was left invalid by `invalidate(out)` (core's END-11): it holds no reference | False |
 
-  TIME-10f. **A node that follows the designation.** These hold where a `ref`
-  parameter is active, as `when modified(low)` makes it (TIME-3).
+  TIME-10f. **A change of the designation, and expiry.** An *active `ref`
+  follower* is a node whose `ref` parameter is active, as `when modified(low)`
+  makes it (TIME-3).
 
-  1. The first publication of a designation wakes the follower once, as does a
-     change to another designation, and a repeat of the live designation
-     already held is quiet.
-  2. A handler that returns the parameter there has its readers follow each
-     change of what the parameter designates (FN-16).
+  1. The first publication of a designation wakes an active `ref` follower
+     once, as does a change to another designation, and a repeat of the live
+     designation already held is quiet.
+  2. A handler of such a follower that returns the parameter has its readers
+     follow each change of what the parameter designates (FN-16).
   3. Saved routes do not extend an expired child lifetime.
   4. Expiry of a designated endpoint is not a write and gives an active `ref`
      follower no wake by itself.
@@ -2238,44 +2256,6 @@ name the read by the path. `one_path` rejects: where `retail` is false
 nothing was tested. `other_child` rejects: one path proves `parts[0]`
 alone. `in_a_loop` rejects: `tries` may be empty, and the body then proves
 nothing. Conformance planned.
-
-Accepted illustration, complete module, an ordinary reader of a `ref`
-result (TIME-10), with connections of `f64` given to `ref` parameters of
-`f64` (FN-16):
-
-```hgl
-module examples.references
-
-fn pick(flag: bool, ref low: f64, ref high: f64) -> ref f64 {
-    when modified(flag) {
-        if flag { return high }
-        return low
-    }
-}
-
-fn follow(value: f64) -> f64 {
-    when { return value }
-}
-
-fn picked(flag: bool, bid: f64, ask: f64) -> f64 =>
-    follow(pick(flag, bid, ask))
-```
-
-`picked` gives `pick` the connections `bid` and `ask`, of `f64`, which
-its `ref` parameters designate, and `follow` reads the result as an `f64`.
-With `bid` publishing 1.0 and `ask` 2.0 in the first cycle, `flag`
-publishing true, true, false over three cycles, and `bid` publishing 4.0
-in the fourth, `follow` publishes 2.0, nothing, 1.0, 4.0. The second
-return gives the result the designation it holds, and `follow` observes
-nothing. The third designates `bid`, which does not publish in that cycle:
-`follow` ticks with the 1.0 that `bid` holds. A later tick of `ask` does
-not reach `follow`, and no tick of `bid` or `ask` wakes `pick`. Where
-`low` holds no reference as `flag` publishes false, `pick` still runs and
-returns it, and `follow` is not valid until `pick` returns a parameter
-that holds one (TIME-10, FN-16).
-Deliberate rejections: `pick(flag, "a", ask)`, a `str` where an `f64` is
-taken (`type.mismatch`); and `return low + 1.0` in `pick`, a read of a
-`ref` parameter's value (FN-16). Conformance planned.
 
 Accepted illustration, complete module, a saved reference to a built list
 and one to a `ref` result (TIME-10, FN-16):

@@ -2028,8 +2028,10 @@ Local source/native declaration matching is defined in the native chapter.
 - **FN-20.** A function or a candidate may state, after its signature and its
   `requires`, what it expects of a call:
   `expect places >= 0 raises "numeric.out_of_range"`, any number of lines.
-  Where a condition is false the call fails with the code of that line, or is
-  rejected with it where the condition is evaluated as the call is compiled.
+  As the program runs, the first line whose condition is false raises an
+  `error` of its code (ERR-5), which a value function that gives a
+  `result<U, error>` gives as its `err` (FN-20b). Where a false condition is
+  evaluated as the call is compiled, the call rejects with that code (FN-20d).
 
   Accepted illustration and deliberate rejection, complete module:
 
