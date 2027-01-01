@@ -1346,7 +1346,8 @@ parameter (TYPE-26b).
      read a field, and needs no `requires` (GEN-7b), in these places:
      - In a loop over the fields of x, `for name in x` (CTRL-15), or of
        another value of its type. The type of x may be any struct whose fields
-       a generic argument gives, a `Scored<R>` or a `Joined<L, R, on>`. The
+       a generic argument gives, a `Scored<R>` or the `Joined<L, R, on>` of
+       `examples.joined_rows` in [TYPE-26](#agreed-value-rules). The
        read has the type of that pass's field.
      - In a loop over `field_names(R)`, and in a branch that
        `name in field_names(R)` selects, `name` being any constant name, a

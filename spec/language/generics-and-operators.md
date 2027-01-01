@@ -5877,7 +5877,8 @@ other opens what follows the `requires`: the body, in
   GEN-7t. **The fields that a generic argument gives (I15).** `{...left}`,
   `struct{...L, x: f64}`, `struct{(K): i64}`, `{(K): 1}`, `Joined<L, R, on>`
   and `R[name]` have their fields, or their type, only once L, R, `K` and
-  `on` are known.
+  `on` are known. `Joined` is that of `examples.joined_rows` in
+  [TYPE-26](types-and-values.md#agreed-value-rules).
 
   1. I15 judges such a type and such a value that the body writes, as the
      same one written out with the instance's fields is judged: that S is a
@@ -5885,11 +5886,12 @@ other opens what follows the `requires`: the body, in
      required is given, and that each value fits its field.
   2. Where the body is declared, D1 judges the fields known there (TYPE-26e,
      condition 1), and a value given to one: two of them of one name reject
-     there, those of a `...Tagged<T>` of the module `examples.proved_fields`
-     (TYPE-26e) among them. A computed name that names a generic parameter
-     gives none of these. With `const K: str`,
-     `struct{(K): i64, x: str}` in a body is accepted where it is declared, and a call that gives `"x"` for `K`
-     rejects (`field.duplicate`). With `struct Pair { x: i64, y: i64 }`, so is
+     there, those of a `...Tagged<T>` among them, the `Tagged` of
+     `examples.proved_fields` in
+     [TYPE-26e](types-and-values.md#agreed-value-rules). A computed name that
+     names a generic parameter gives none of these. With `const K: str`,
+     `struct{(K): i64, x: str}` in a body is accepted where it is declared,
+     and a call that gives `"x"` for `K` rejects (`field.duplicate`). With `struct Pair { x: i64, y: i64 }`, so is
      `const fn pair<const K: str>() -> Pair => {(K): 1, x: 2}`: `pair<"y">()`
      makes a `Pair`, and `pair<"x">()` rejects (`argument.duplicate`).
   3. A type in the signature is judged by TYPE-26d, condition 3, at the same
