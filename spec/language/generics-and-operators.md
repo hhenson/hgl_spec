@@ -2722,9 +2722,9 @@ other opens what follows the `requires`: the body, in
   GEN-5g. **A list as its entries make it (R2).** Brackets written in a
   call are an inline sequence literal. It is a list whatever the
   candidates are (EXPR-9), so a set or a dictionary parameter takes
-  none (A5), and a type variable alone, `value: T`, or an `any` takes the
-  list its entries make. What R2 compares is whether another argument
-  gives that list its size.
+  none (A5). A type variable alone that nothing has resolved, `value: T`,
+  or an `any` takes the list its entries make. What R2 compares is
+  whether another argument gives that list its size.
 
   1. A candidate re-reads a literal when a type parameter that another
      argument decided gives it that argument's fixed-size list
