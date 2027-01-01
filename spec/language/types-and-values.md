@@ -3465,6 +3465,8 @@ holds `type(1)` once. Conformance is planned.
 
   fn of_square(shape: atomic<Square>) -> i64 => counted(shape)
 
+  subscribe spot_of(id: str) -> f64
+
   test type_square { assert by_type(Square(name: "a")) == 1 }
 
   test type_round { assert by_type(Round(name: "a")) == 0 }
@@ -3472,6 +3474,12 @@ holds `type(1)` once. Conformance is planned.
   test shape_square { assert eval of_square(shape: [Square(name: "a")]) == [1] }
 
   test shape_any { assert eval of_any(shape: [Square(name: "a")]) == [1] }
+
+  test bound_uncalled {
+      adaptor fixed{rows: frame<Round>? = null} serves spot_of { spot_of = {"a": 5.0} }
+      bind fixed
+      assert eval of_square(shape: [Square(name: "a")]) == [1]
+  }
   ```
 
   | Test, for the HGraph target | Build | Why |
@@ -3480,13 +3488,14 @@ holds `type(1)` once. Conformance is planned.
   | `type_round` | Refused | Its instance composes that branch |
   | `shape_square` | Accepted | The call can choose the candidate for `Square` alone |
   | `shape_any` | Refused | The call can choose the candidate for `Round`, though no `Round` is given |
+  | `bound_uncalled` | Refused | The adaptor is bound and has the option `rows`, though the `bind` leaves it out and nothing calls `spot_of` |
 
-  Each refusal stands at `frame<Round>` in the signature of `size` and names
-  the call `size(null)`. For the `hgl-rust` target all four are accepted.
-  A program that binds an adaptor with the option
-  `rows: frame<Round>? = null` is refused too, where the `bind` leaves `rows`
-  out and nothing calls what the adaptor serves. That report stands at the
-  option's type and names no call. Conformance planned.
+  The reports of `type_round` and `shape_any` stand at `frame<Round>` in the
+  signature of `size` and name the call `size(null)`. That of
+  `bound_uncalled` stands at `frame<Round>` in the option of `fixed`, which
+  the project declares, and names no call. Were `fixed` of a library outside
+  the project, it would stand at the `bind`. For the `hgl-rust` target all
+  five are accepted. Conformance planned.
 - **FRAME-13.** Proposed: a rejection by FRAME-2 has the code
   `frame.row_type`, in category `type`, at the row type, or at the call that
   gives it (GEN-1a, GEN-7s).
