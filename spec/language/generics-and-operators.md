@@ -11468,7 +11468,7 @@ other opens what follows the `requires`: the body, in
   determines no kind, a type or a value parameter of it (GEN-6k,
   condition 6). The primary location of the first two is the candidate
   parameter's name, and of the third the candidate's name; its message
-  names the parameter that is missing, and says where it must be a type.
+  names the parameter that is missing.
 - **GEN-24.** Proposed: three rejections of a test of a requirement
   share the code `requires.cycle`, in the category `constraint`: of one
   that comes to a repeat with a negation on the way (GEN-16e,
@@ -13830,8 +13830,11 @@ other opens what follows the `requires`: the body, in
        included, so both are what an `each` over `field_types(R)` says
        (GEN-10h). `row.price` and `getattr_(row, "price")` have the type
        that S gives in that loop too.
-     - A read of any other field rejects where the body is declared
+     - A read of any other field by its own name, `row.venue` or
+       `getattr_(row, "venue")`, rejects where the body is declared
        (`member.unknown`, GEN-7a), unless another term states that field.
+       The read by the name of a loop over the fields is none of these
+       (GEN-19b, condition 1).
        So does an assignment into a field that this relation alone
        states: it states reads.
      - Where several such terms state one field, the types are one, or one

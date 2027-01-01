@@ -1039,13 +1039,18 @@ Local source/native declaration matching is defined in the native chapter.
   ) -> list<K> requires any T in types(Ks) { T == K }
 
   fn borrows(n: i64, text: str) -> list<i64> {
-      when modified(n) { return borrowed(mixed, b: text, a: n) }
+      when modified(n) {
+          let none = borrowed(mixed, b: text, a: n)
+          return none
+      }
   }
   ```
 
   `n` and `text` are temporal inputs of the node `borrows`, and its hook lends
   both (TIME-9e). `Ks` is `a: i64` and then `b: str`, as `mixed` declares
-  them, so K is `i64`, though the call writes `b` first.
+  them, so K is `i64`, though the call writes `b` first. The `let` writes no
+  type, so the order alone decides K: in the order of the call it would be
+  `str`, and the `return` would reject (`type.mismatch`).
 - **FN-9.** Capabilities belong to nodes: a node declares each with `inject`
   and uses it in its hooks, and a source in its body (SOURCE-1). An
   application injects `global_state`, which it uses only to set the run's
