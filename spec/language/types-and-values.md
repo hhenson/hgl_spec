@@ -1142,8 +1142,9 @@ the `...` of a `value_tuple_member` stand for.
   `unbounded` is the size sentinel: `list<T>` and `list<T, unbounded>`
   are one type. Size participates in identity;
   a declared unsized parameter, `values: list<T>`, accepts a list of any
-  size, an ordinary value or a connection,
-  and so does one declared in a `?`, `values: list<T>?` (GEN-5d),
+  size, an ordinary value or a connection, unless it is marked
+  `var` (FN-15a), and so does one declared in a `?`,
+  `values: list<T>?` (GEN-5d),
   as does a type parameter the call writes or its place expects
   as a `list<T>`; a type parameter an argument decided as a `list<T>`
   accepts no other size (GEN-2b). This is said of the parameter's own

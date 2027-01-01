@@ -632,12 +632,14 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   the catalogue, and a code that a module it imports, directly or through
   their imports, declares (`error_code.duplicate`). The catalogue's
   execution codes, here and among a module's accepted codes, are the
-  rows of its table headed "Execution code" and no others. A code that
-  only its table of source rejections or its table headed "Warning code"
-  lists is not one: no module accepts it unless a block declares it, and
-  a block may. Two modules of which neither imports
-  the other may declare the same code, and a module that imports both
-  accepts it. A `code` argument of `error(...)` written as a string
+  rows of its table headed "Execution code" and no others. Two kinds
+  of code are none of them: one that only its table of source
+  rejections or its table headed "Warning code" lists, and one whose row
+  in the table of execution codes has a condition that begins
+  "Proposed:", until that code is agreed. No module accepts such a code
+  unless a block declares it, and a block may. Two modules of which
+  neither imports the other may declare the same code, and a module that
+  imports both accepts it. A `code` argument of `error(...)` written as a string
   literal is an accepted code of the module it is written in
   (`error_code.unknown`), and so is the code `assert raises` names
   (TST-10) and the code an `expect` lists (FN-20). A code given any other way, by a constant's name, a
@@ -841,7 +843,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | name | `argument.duplicate` | Parameter or field given twice (EXPR-2), or an option of a named operator requirement (GEN-16h); later name |
 | type | `argument.missing` | Parameter or field that may not be left out is given nothing (EXPR-2, TYPE-5); callee name |
 | type | `argument.constant` | In a hook or a value function, a `const` parameter given what is no constant expression (FN-1); argument |
-| type | `argument.place` | `var` parameter given what is no place: a literal, what a call gives, a slice (EXPR-35), or any other expression that nothing assigns, an index or a member read of one among them, `make_track()[0]` (FN-15). An index or a member read whose root is one EXPR-3 admits, a `var` or a `state`, and that reads nothing GEN-20's table has read-only, is a place, whichever candidate reads it: there, one of a type that declares the read and not the write is `operator.no_candidate` (GEN-20). One read through a `T?` is a place too (GEN-20g). FN-25 proposes this code for a place that holds a T given to a parameter of `T?`. One whose root is read-only, `row[0]` of a `let`, or that reads what the table has read-only, a delta's property, is `binding.immutable`; argument |
+| type | `argument.place` | `var` parameter given what is no place: a literal, what a call gives, a slice (EXPR-35), or any other expression that nothing assigns, an index or a member read of one among them, `make_track()[0]` (FN-15); or a list of a fixed size given to one of type `list<T>` (FN-15a). An index or a member read whose root is one EXPR-3 admits, a `var` or a `state`, and that reads nothing GEN-20's table has read-only, is a place, whichever candidate reads it: there, one of a type that declares the read and not the write is `operator.no_candidate` (GEN-20). One read through a `T?` is a place too (GEN-20g). FN-25 proposes this code for a place that holds a T given to a parameter of `T?`. One whose root is read-only, `row[0]` of a `let`, or that reads what the table has read-only, a delta's property, is `binding.immutable`; argument |
 | function-kind | `parameter.var` | `var` parameter that is no configuration parameter (FN-18): one of a temporal function, or of a temporal candidate, other than the one parameter its operator marks in a graph that is a candidate of `setitem_` or `setattr_`, and is no native one a program declares (GEN-21), or one whose type is a capability's (FN-15); `var` |
 | function-kind | `parameter.configuration` | Configuration parameter that is `ref`, `var`, a pack, or one that takes a function, in whatever declaration (FN-18); the mark, the pack, or the function type. Proposed: an `order_statement` where GEN-45 does not admit it; its place is GEN-46's |
 | function-kind | `ref.position` | `ref` on what is no configuration parameter (FN-18): on a parameter or the result of what is no node, a value function, a graph or an operator, or on a `signal` parameter (FN-16, TYPE-12), or on a parameter or a result whose type is a `rolling_window` (FN-16); `ref` |
@@ -905,7 +907,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | `impl.unmatched` | The selector of a `dispatch` (GEN-39f, GEN-42), or the key of a `mesh` (GEN-40), has a struct that the program does not know, and there is no default block |
 | `mesh.circle` | What a member of a `mesh` reads leads back to it (MESH-6, MESH-10). The member gives the `err` as its result, and nothing fails until a reader raises it (ERR-5) |
 | `store.key_type` | A `put` or a `get` of a key of the global store of another type than an earlier use of the key, where the two uses are not in one program (TIME-12, core's CAP-6) |
-| `store.reserved_key` | Proposed: a key of the global store that is the run's own, `"run.output"`, where the program's text does not fix the key and it takes that value as the graph is built, or in a call the run decides (TIME-12, core's CAP-6) |
+| `store.reserved_key` | Proposed: a key of the global store that is the run's own, `"run.output"`, where the program's text does not fix the key and it takes that value as the graph is built, or in a call the run decides (TIME-15, core's CAP-6) |
 | `numeric.division_by_zero` | A division's divisor is zero under the `fail` policy of its `zero` option, or a checked division's Err is raised, given where its value is expected (ERR-5, ERR-15); see the [core numeric contract](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md) (NUM-3) |
 | `numeric.out_of_range` | A result is outside its type's range: an `i64`, a `duration`, an instant, a `civil_datetime`, the wall clock of a `zoned_datetime` (TYPE-2) or a count of a `tenor`; or a `str` is repeated a count below zero; or a `sample` of core's `format` or `debug_print` is below 1 (core's FMT-8); or the step of a slice is 0 as the program runs, for a type whose slice is core's (EXPR-35, GEN-19f); see the core [numeric](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md), [scalar operator](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md) and [formatting](https://github.com/hhenson/hgl_core/blob/main/spec/formatting.md) contracts |
 | `numeric.invalid_tolerance` | A tolerance of `==` or `!=`, `abs` or `rel`, is negative or not finite; see the [core numeric contract](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md) |
@@ -948,7 +950,7 @@ that a value of an abstract one is (TYPE-1). Proposed:
 `store.reserved_key` is a third, a source rejection where the program's
 text fixes the key, and an execution failure where it does not: as the
 graph is built, where the key is fixed then, and as the call is evaluated,
-where the run decides it (TIME-12).
+where the run decides it (TIME-15).
 A failure whose code no module accepts (ERR-16) still fails;
 no `raises` names it. Delta equality/bounds checks require
 prior typing/formation; provider-backed key checks use the required run context.
