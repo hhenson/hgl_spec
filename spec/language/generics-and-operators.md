@@ -69,7 +69,7 @@ first uses it.
 | Condition | A `requires` clause, or a term of one: an operator's, a candidate's, a function's or a struct's | GEN-3 |
 | Widened | Of an argument taken as a wider type than its own: a T as `T?`, a delta as the delta of the nullable, a tuple of its positions' deltas as the tuple's delta, a struct as one it inherits from, any value as `any` | TYPE-14, TYPE-16, TYPE-3, TYPE-8 |
 | Read | Of an ordinary `T?` given where a T is expected, an ordinary `result<T, error>` given where a `T?` is, or an ordinary `result<T, E>` given where a T is and ERR-5 lets its failure be raised: in a value function that gives a `result<U, F>`, where E is F, and elsewhere where E is `error`. Its value is taken. A null fails the read; a failure is raised or, as a `T?`, is null. R1 counts with the reads a connection of `result<T, error>` or `result<T?, error>` given as a `T?`, though no payload is read where the graph is built | ERR-12, ERR-15, ERR-5 |
-| Whole | Of a `T?` or a `result<T, error>` operand: given as it is, and not read | ERR-12, ERR-15 |
+| Whole | Of a `T?` or a `result<T, E>` operand, E any type: given as it is, and not read | ERR-12, ERR-15 |
 | Integer literal | `1`: an `i64`, or an `f64` where its place expects one. Taking it as an `f64` is no widening: that word is for the five widenings above | EXPR-5 |
 | Inline sequence literal | Brackets written where the value is used, `[8, 13]`: a list, whatever the place expects | EXPR-9 |
 | Generic parameter | A name a declaration writes in `<...>`: a type parameter; a value parameter, `const N: i64`, which is a constant; or a type pack, `...Ts` | GEN-1, GEN-13 |
@@ -1148,7 +1148,8 @@ other opens what follows the `requires`: the body, in
      its arguments (`requires.unmet`). A candidate whose `requires`, or
      whose operator's, does not hold is not admitted (GEN-5, A6), and a
      call of the operator left with no candidate rejects
-     (`operator.no_candidate`).
+     (`operator.no_candidate`). So it is too where a constant or a size
+     makes the call and only a test declares the candidate (TST-1).
   4. The table names the sub-rules, and the rules that hold what is
      proposed.
 
@@ -2045,9 +2046,13 @@ other opens what follows the `requires`: the body, in
      [outranks](#terms) (GEN-5e), but at R6 where they do so in a circle
      (GEN-41).
   3. Exactly one candidate is selected. Where the steps leave none the
-     call rejects (`operator.no_candidate`), but where A2 gives it
-     another code (GEN-5b), or the order test does, which goes first
-     (GEN-44b). Where they leave more than one it is ambiguous
+     call rejects (`operator.no_candidate`), but where the order test
+     gives it another code (GEN-44b), or else A2 does (GEN-5b), or else
+     ERR-5 does: where a candidate would be admitted if ERR-5 let the
+     failure of each `result` operand be raised, each operand that such a
+     candidate would read against ERR-5 rejects
+     (`result.propagation_type`). That is the narrower condition (ERR-1).
+     Where they leave more than one it is ambiguous
      (`operator.ambiguous`).
   4. Library membership and registration order grant no priority. No
      other rule orders candidates: each cites a step here.
@@ -2527,6 +2532,35 @@ other opens what follows the `requires`: the body, in
       - Widening under TYPE-14 or
         [TYPE-16g](types-and-values.md#agreed-temporal-shapes) must not create
         the delta for admission, even for a sole candidate.
+
+  Accepted illustration and deliberate rejections, complete module, the
+  failure type of an operand (GEN-5, condition 3; ERR-5). Conformance
+  planned:
+
+  ```hgl
+  module examples.selection_failure_type
+
+  operator twice<T>(value: T) -> i64
+
+  impl const fn twice(value: i64) -> i64 => value * 2
+
+  const fn same_failure(r: result<i64, str>) -> result<i64, str> => ok(twice(r))
+
+  const fn other_failure(r: result<i64, error>) -> result<i64, str> {
+      # expect-error(type, "result.propagation_type")
+      return ok(twice(r))
+  }
+
+  const fn other_value(r: result<str, str>) -> result<i64, str> {
+      # expect-error(operator, "operator.no_candidate")
+      return ok(twice(r))
+  }
+  ```
+
+  In `other_failure` the candidate would take the `i64` of `r`, but for
+  its failure, an `error` where the function's is a `str`: the error is at
+  `r`. In `other_value` no candidate takes a `str`, whatever the failure:
+  the error is at `twice`.
 
   Accepted illustration and deliberate rejection, complete module, a
   connection of a nullable made a success:
@@ -8049,7 +8083,7 @@ other opens what follows the `requires`: the body, in
   | --- | --- | --- |
   | Its form, and what it is given: types | `requirement.operand`, where it is written | GEN-16a |
   | What it is tested against: the candidates that its declaration could call | | GEN-16b |
-  | Its types and its result: taken as written, [widened](#terms), never [read](#terms); an `atomic` in an argument of a value call, as the value it holds | | GEN-16c |
+  | Its types and its result: taken as written, [widened](#terms), never [read](#terms); an `atomic` in an argument of a value call, but inside the argument of a `delta`, as the value it holds | | GEN-16c |
   | A test that comes back to a candidate it is testing | `operator.no_candidate`, for a call left with no candidate | GEN-16d |
   | The same with a negation on the way | Proposed code, GEN-24, where the answer needs the repeat | GEN-16e |
   | The same where a requirement on the way holds only with the candidate left out | Proposed code, GEN-24, where the answer needs that requirement | GEN-16f |
@@ -8222,7 +8256,8 @@ other opens what follows the `requires`: the body, in
   its form. A requirement has no value to read and no place: neither an
   argument nor a candidate's result is read. Widening still applies, and
   a requirement that asks for a value call takes an `atomic`, at any depth
-  of an argument, as the value it holds.
+  of an argument but inside the argument of a `delta`, as the value it
+  holds (FN-12).
 
   1. The types are taken as supplied. A requirement gives no value to
      read: a candidate that takes a T answers no requirement of a `T?`
@@ -8250,7 +8285,10 @@ other opens what follows the `requires`: the body, in
      `compare_<V>(list<V>, list<V>)`, V being `Tree`. The whole
      argument type is converted as FN-12 converts the type of a lifted
      argument: `span(dict<str, atomic<Folder>>)` is answered by a candidate
-     for a `dict<str, Folder>`. The type that the requirement gives stays as
+     for a `dict<str, Folder>`. So the argument of a `delta` stays as it is
+     written: a candidate for a `delta<list<i64>?>` answers no requirement
+     of a `delta<atomic<list<i64>?>>`, another type (TYPE-16b). The type
+     that the requirement gives stays as
      it is written, and a result arrow is taken as condition 3 has it.
   6. A [temporal candidate](#terms) never answers a requirement through
      the payload of an `atomic`, at any depth: to it an `atomic<X>` is one
@@ -8352,6 +8390,19 @@ other opens what follows the `requires`: the body, in
       return sum
   }
 
+  operator moved<T>(change: T) -> i64
+
+  impl const fn moved(change: delta<list<i64>?>) -> i64 => 1
+
+  const fn moves<T>(change: T) -> i64 requires moved(T) -> i64 => moved(change)
+
+  const fn plain_delta(change: delta<list<i64>?>) -> i64 => moves(change)
+
+  const fn atomic_delta(change: delta<atomic<list<i64>?>>) -> i64 {
+      # expect-error(constraint, "requires.unmet")
+      return moves(change)
+  }
+
   operator reach<T>(value: T) -> i64
 
   impl const fn reach(value: i64) -> i64 => 1
@@ -8399,7 +8450,10 @@ other opens what follows the `requires`: the body, in
   a `Tree`, the repeat, which holds (GEN-10g). `span` has a value
   candidate for a list, so `spans(low)` is accepted, and one for a
   `dict<str, Folder>`, which answers for the `dict<str, atomic<Folder>>` of
-  `folders` (condition 5). The one candidate of
+  `folders` (condition 5). `moved` has one for a `delta<list<i64>?>`, which
+  answers for that type in `plain_delta` and not for the
+  `delta<atomic<list<i64>?>>` of `atomic_delta`: `moves(change)` rejects
+  there. The one candidate of
   `reach` for a list is temporal, and `reaches` is a value function: its
   requirement does not hold of `children`, and `reaches(Tree(value: 0))`
   rejects. `reached` is a graph, so that candidate is tested for it
@@ -9936,7 +9990,8 @@ other opens what follows the `requires`: the body, in
        for `(Track, Key)` before one for `(C, Key)`: both read `k`, so R4
        prefers neither, and R6 prefers the concrete one (GEN-5n).
   4. A read that no candidate admits rejects as the read of the T does
-     (GEN-19, condition 5).
+     (GEN-19, condition 5), but where the operand's failure alone rules a
+     candidate out (`result.propagation_type`; GEN-5, condition 3).
   5. A connection fits as GEN-5d has it. One of a `Track?` or of a
      `result<Track, error>` fits no parameter of type `Track`, so a
      candidate for `Track` admits no read of it, but where a null test
@@ -12557,7 +12612,8 @@ other opens what follows the `requires`: the body, in
      passes A1 to A5 and every condition of A6 but the order test, whatever
      excludes the others, A2 among it.
   2. Where none does, it has the code that GEN-5, condition 3, gives:
-     GEN-5b's where A2 gives one, and else `operator.no_candidate`, as for
+     GEN-5b's where A2 gives one, or else ERR-5's where a `result` operand
+     gives it, and else `operator.no_candidate`, as for
      an option that no candidate declares.
   3. In a generic body, a use whose candidate a call of the declaration
      decides is D2's (GEN-7b, condition 1), also where its operands name no
