@@ -138,8 +138,9 @@ endpoint delta error
   (proposed);
   `with` and `key`, together and before a `{`, after a type that stands in
   a key (TYPE-25, condition 9), after the type of the key of a `subscribe`
-  or of a `mesh` (MESH-1), after the type of a struct's field, or in a
-  generic argument;
+  or of a `mesh` (MESH-1), after the type of a struct's field or a type
+  inside it at a place that condition 9 names,
+  `legs: list<Leg with key {.id}>`, or in a generic argument;
   `with` alone, after the type of a struct's field and on the line on which
   that type ends, before a name (HINT-1), so that a `with` that begins a line
   there is a field's name;

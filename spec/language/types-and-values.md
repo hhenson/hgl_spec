@@ -620,10 +620,12 @@ the `...` of a `value_tuple_member` stand for.
        declaration writes (condition 8), and at the places in it that
        would have them if it stood in a key. That makes the field no key.
      - A struct that is a key goes, in a field so written, by the field's
-       parts (TYPE-1). With `leg: Leg with key {.id}` two trades that
-       differ in the rest of their legs alone are one member of a
-       `set<Trade>`, and are not equal. The `f64` of a `Leg` does not keep
-       a `Trade` out of a key.
+       parts (TYPE-1). With the `Trade` and the `Leg` of
+       [`examples.field_hints`](#hints-on-a-structs-field), whose hints are
+       proposed and have no part in this, and its field
+       `leg: Leg with key {.id}`, two trades that differ in the rest of
+       their legs alone are one member of a `set<Trade>`, and are not
+       equal. The `f64` of a `Leg` does not keep a `Trade` out of a key.
      - Written in no key, in no field and in no generic argument
        (condition 7), the parts are a syntax rejection,
        `let x: list<tuple<str, Option with key {.id}>>`.
@@ -1262,12 +1264,17 @@ the `...` of a `value_tuple_member` stand for.
   2. T is the field's type without its `?` and without the key's parts
      (TYPE-25, condition 7). So a hint for a `str` stands on a `str?` too,
      and one for a struct on a `Leg with key {.id}`.
-  3. A setting has a name, an ordinary value type that does not name T, and
-     a default or none. One with no default is given at every use. Its
-     default is read as a parameter's is (UNIT-7, UNIT-8).
-  4. What a field gives a setting is a compile-time constant of the
-     setting's type (UNIT-13). It may be a generic value parameter of the
-     field's struct.
+  3. A setting has a name, an ordinary value type, and a default or none.
+     One with no default is given at every use. Its name is no other
+     setting's and not T's (`name.duplicate`, at the later name). Its type
+     does not name T (`hint.setting`, at T).
+  4. What a setting is given, by a field or by its default, is a
+     compile-time constant of its type (UNIT-13), so a value computed from a
+     `zoned_datetime` written without an offset is none (LEX-12). A default
+     is judged where the hint is declared, whether a field leaves it out or
+     not, and its names resolve there (UNIT-7). One that is no such constant
+     is `argument.constant`, at the default. A field may give a generic value
+     parameter of its struct. No setting is evaluated as a program runs.
   5. `hint` has this meaning only where a top-level item of a file begins,
      after `export` there too, and a name follows it (LEX-10). It is an
      ordinary name everywhere else, `hint(1)` among them. A test declares no
@@ -1313,11 +1320,14 @@ the `...` of a `value_tuple_member` stand for.
   ```
 - **HINT-6.** Proposed: in the list after a field's type `key {...}` stands
   first, being part of the type, and the order of the hints after it says
-  nothing. A list that breaks a rule of this section rejects.
+  nothing. A list that breaks a rule of this section rejects where the
+  struct is declared.
 
   Proposed illustration, deliberate rejections, bounded fragments, each a
   field of a struct with the declarations of
-  [`examples.field_hints`](#hints-on-a-structs-field):
+  [`examples.field_hints`](#hints-on-a-structs-field). Each is a source
+  rejection, before any run: `hint.order` while the source is parsed, the
+  others while the declaration is checked. Conformance planned:
 
   | Written | Rejects with | At |
   | --- | --- | --- |
