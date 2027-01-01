@@ -1394,9 +1394,10 @@ proposed, but for the sentences of SOURCE-2 and SOURCE-3 that begin
 
 - **SOURCE-1.** A temporal `fn` whose body has a `yield` is a source: a node
   that produces its output and has no temporal parameters. It injects
-  `clock`, `logger`, and `global_state`, and not `out`,
-  `scheduler`, or `alarm`: `yield time: value` writes its output and sets
-  its next evaluation. It declares `cache` and `state` (TIME-6), which are
+  `clock`, `logger`, and `global_state`. It does not inject `out`,
+  `scheduler`, or `alarm`, as `yield time: value` writes its output and sets
+  its next evaluation, or `buffer_pool`, as no source reads a pool (TIME-13,
+  condition 4). It declares `cache` and `state` (TIME-6), which are
   what it keeps from one `yield` to the next: a `cache` is rebuilt on every
   start, and a `state` is recorded. A source with no declaration and no
   hook has a body of statements, `yield` among them. One with an `inject`,
@@ -1485,9 +1486,9 @@ to the next as a `cache`, which `stop` reads. In `replay` the block is a
 `for`, and `doubled` is a working value evaluated on each pass. Deliberate
 rejections: a `when` in a source; a `yield` in `start` or `stop`; in
 `greeting`, a `yield` outside the block, or a second block; `var seen = 0`
-in any of them; `inject out`; a temporal parameter; and a source with no
-result arrow, `fn ticking() { yield 1s: 7 }`, whose `yield` has no output
-to write (SOURCE-1; proposed: `source.result`).
+in any of them; `inject out`; `inject buffer_pool`; a temporal parameter;
+and a source with no result arrow, `fn ticking() { yield 1s: 7 }`, whose
+`yield` has no output to write (SOURCE-1; proposed: `source.result`).
 
 Proposed timing in `two_values`: the second delay is relative to the resumed
 evaluation, so publications occur one and two seconds after the initial
