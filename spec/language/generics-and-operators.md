@@ -2053,10 +2053,11 @@ other opens what follows the `requires`: the body, in
      ERR-5 does: where a candidate would be admitted if ERR-5 let the
      failure of each `result` operand be raised, the code is
      `result.propagation_type`. That is the narrower condition (ERR-1).
-     R1 to R8 then rank those candidates, and the error is at each operand
-     that the one they select would read against ERR-5, and at no other.
-     Where they leave more than one it is ambiguous
-     (`operator.ambiguous`).
+     R1 to R8 then rank those candidates, and the call reports what a
+     direct call of the one they select would: the error is at each operand
+     that it reads against ERR-5, and at no other. Where they leave more
+     than one the call is ambiguous (`operator.ambiguous`), and that is the
+     one error.
   4. Library membership and registration order grant no priority. No
      other rule orders candidates: each cites a step here.
 
@@ -2564,9 +2565,9 @@ other opens what follows the `requires`: the body, in
   impl const fn sum3(a: i64, b: i64, c: result<i64, error>) -> str => "reads two"
   impl const fn sum3(a: result<i64, error>, b: result<i64, error>, c: i64) -> str => "reads one"
 
-  const fn other_failures(r: result<i64, error>, s: result<i64, error>) -> result<str, str> {
+  const fn other_failures(r: result<i64, error>) -> result<str, str> {
       # expect-error(type, "result.propagation_type")
-      return ok(sum3(r, r, s))
+      return ok(sum3(r, r, r))
   }
   ```
 
@@ -2575,7 +2576,8 @@ other opens what follows the `requires`: the body, in
   `r`. In `other_value` no candidate takes a `str`, whatever the failure:
   the error is at `twice`. In `other_failures` both candidates of
   `sum3` would take the call but for the failure. R1 would select the
-  second, which reads the third operand alone: the one error is at `s`.
+  second, which reads the third operand alone: the one error is at the
+  third `r`.
 
   Accepted illustration and deliberate rejection, complete module, a
   connection of a nullable made a success:
