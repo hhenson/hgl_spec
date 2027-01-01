@@ -923,7 +923,7 @@ stands in the rules its row cites.
 | `pack.cardinality` | type | GEN-10, FN-8, GEN-29 | agreed; GEN-29 proposed |
 | `field_types.form` | type | GEN-10 | agreed |
 | `switch.label_constant` | type | CTRL-18, UNIT-13 | proposed |
-| `type.not_a_type` | type | UNIT-10, GEN-3 | agreed |
+| `type.not_a_type` | type | UNIT-10, GEN-3, GEN-59 | agreed |
 | `type.not_ordinary` | type | TYPE-12, TYPE-14, EXPR-34 | agreed |
 | `signal.position` | type | TYPE-12, TYPE-5, EXPR-8, EXPR-9, GEN-7 | agreed |
 | `endpoint.position` | type | TYPE-12, FN-8 | agreed |
@@ -936,7 +936,7 @@ stands in the rules its row cites.
 | `struct.inheritance_cycle` | type | TYPE-6 | agreed |
 | `field.conflict` | type | TYPE-4 | agreed |
 | `field.not_inherited` | type | TYPE-4 | agreed |
-| `field.duplicate` | type | TYPE-4, NATIVE-6 | agreed |
+| `field.duplicate` | type | TYPE-4, GEN-59, NATIVE-6 | agreed |
 | `field.recursive` | type | TYPE-6 | agreed |
 | `field.null_default` | type | TYPE-4 | agreed |
 | `enum.value` | type | TYPE-7, LEX-12 | agreed |
@@ -988,7 +988,7 @@ stands in the rules its row cites.
 | `while.condition` | phase | CTRL-12, CTRL-15 | agreed |
 | `for.sequence` | type | CTRL-19 | proposed |
 | `call.not_callable` | type | NATIVE-6 | agreed |
-| `member.unknown` | name | EXPR-7, TYPE-24, TYPE-16, TYPE-25, GEN-19, GEN-20, NATIVE-6 | agreed |
+| `member.unknown` | name | EXPR-7, TYPE-24, TYPE-16, TYPE-25, GEN-19, GEN-20, GEN-59, NATIVE-6 | agreed |
 | `operator.no_candidate` | operator | GEN-5, GEN-7, GEN-8 | agreed |
 | `operator.unordered` | operator | GEN-46, GEN-44 | proposed |
 | `operator.ambiguous` | operator | GEN-5, GEN-39, GEN-40, GEN-41, GEN-57, GEN-58, ERR-15 | agreed; GEN-57, GEN-58 proposed |

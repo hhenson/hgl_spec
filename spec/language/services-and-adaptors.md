@@ -980,7 +980,7 @@ through the channel bound at that path (SVC-12). Conformance planned.
   | `subscribe quotes(symbol: K) -> V` | `quotes.keys`, a set of K's [value type](#terms): the keys in use | A dictionary from that type to V: the stream of each key |
   | `request place(order: Req) -> response<Req, Resp>` | `place.requests`, a dictionary of requests under their [keys](#terms) (item 2) | A dictionary of outcomes under the same keys (item 3) |
   | `publish audit(event: T)` | `audit.event`, a dictionary from `requestor_id` to T: the stream of each client under its `requestor_id`. The member has the parameter's name (SVC-52) | Nothing |
-  | `channel wire(send: S) -> R`, served in HGL (SVC-28) | What is sent on it, a connection of S | A connection of R: each tick is one arrival (SVC-25), but where no call names the instance (item 7) |
+  | `channel wire(send: S) -> R`, served in HGL (SVC-28) | What is sent on it, a connection of S | A connection of R: each tick is one arrival (SVC-25), and so is its becoming not valid where it held a part (SVC-16e), but where no call names the instance (item 7) |
 
   In [`examples.services.desk`](#timing), `desk` reads `scaled.keys`, every
   key that a client of `scaled` holds, and assigns one dictionary with a
@@ -1068,7 +1068,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
   SVC-9e. **A served channel, and a `publish`.** A call's value is given
   to the adaptor whole, where it has a whole value and leaves something to
   publish. Each tick of what the adaptor assigns comes back as an arrival,
-  where a call names the instance.
+  where a call names the instance, and so do the parts it loses in becoming
+  not valid, which is no tick (SVC-16e).
 
   In [`examples.services.wire`](#simulation-and-tests), `echo` reads the 7
   that `listener` sends as `wire.send`, and assigns it back as an arrival.
@@ -1086,7 +1087,9 @@ through the channel bound at that path (SVC-12). Conformance planned.
        channel, native or HGL (core's CSVC-33).
      - No such test is made of what the adaptor assigns: each tick of it is an
        arrival, that tick's delta, whatever it leaves unset (SVC-16, item 7).
-     - The table's "each tick" has one exception. A tick is no arrival where
+     - What it assigns can become not valid, which is no tick (TIME-7). The
+       parts it held are then an arrival too, as removed (SVC-16e).
+     - The table has one exception. A tick or such a loss is no arrival where
        no call names the instance that the adaptor serves (SVC-13, item 4):
        nothing would take it, and core has the instance hold none (CSVC-39).
      - A call in a child that is not selected still names its instance, whose
@@ -1523,15 +1526,17 @@ through the channel bound at that path (SVC-12). Conformance planned.
      - Every arrival is a delta, whatever serves the channel (core's
        CSVC-20). A native adaptor offers deltas of the result type and
        nothing else (item 8).
-     - An arrival that an HGL adaptor makes is the delta of a tick of what
-       it assigns, whatever that tick leaves unset. For a struct `Pair`
+     - A tick of what an HGL adaptor assigns makes an arrival that is that
+       tick's delta, whatever the tick leaves unset. For a struct `Pair`
        that has two fields, `a` and `b`, each an `i64`, a stub whose result
        ticks `delta<Pair>(a: 1)` in one cycle and `delta<Pair>(b: 2)` in
        the next makes two arrivals, and after the first the call's result
        holds no `b`.
-     - So does a native adaptor that offers the two, where a cycle takes
-       the first before the second is accepted: one accepted while the
-       first is pending may collapse into it (item 8).
+     - SVC-16e gives the one arrival that an HGL adaptor makes with no tick.
+     - A native adaptor that offers the two deltas of `Pair` makes two
+       arrivals as well, where a cycle takes the first before the second is
+       accepted: one accepted while the first is pending may collapse into
+       it (item 8).
      - The call alone and `burst` are given the same deltas: where the
        dictionary that an HGL adaptor assigns gains `"a"` in one cycle and
        `"b"` in a later one, the call alone ticks with each, and the
@@ -1567,11 +1572,103 @@ through the channel bound at that path (SVC-12). Conformance planned.
   - What serves a channel removes a key or a member that is to go by a
     delta that names it. An HGL adaptor's graph does so wherever the
     connection it assigns loses a part.
+  - Where that connection goes from valid to not valid, which is no tick
+    (TIME-7), an arrival is made in that cycle all the same, if it held a
+    part. Its delta names as removed each key, member, field or position
+    that was held, and for a list the new size where the size changed.
+    It is held and delivered as every arrival that an HGL adaptor makes is,
+    by core's
+    [services contract](https://github.com/hhenson/hgl_core/blob/main/spec/services.md#arrivals)
+    (CSVC-3, CSVC-12, CSVC-19, CSVC-20).
+  - The receiver takes it as any arrival. Applied to a struct, a tuple or a
+    list that keeps a position, it leaves no child valid: the result of the
+    call is then not valid, and does not tick (TIME-7h). Applied to a
+    dictionary, a set or a list reduced to no position, it leaves the result
+    valid and empty. `burst` gives the delta as a member, and its list ticks.
+  - A connection that publishes whole, as a scalar or an `atomic<V>`, has no
+    part and no delta that removes one. Its becoming not valid makes no
+    arrival: the receiver holds the last value until the next replaces it.
   - A service whose values are to replace one another declares an atomic
     result. For `channel book_whole() -> atomic<dict<str, i64>>` each
     arrival is the dictionary, the delta of an atomic being its value: none
     collapses with another, each take leaves the result holding that
     dictionary alone, and `burst` gives an `atomic<list<dict<str, i64>>>`.
+
+  Accepted illustration, complete module, the last valid field removed. Its
+  cycles rest on proposed timing, that of the relative `yield` in `steps`
+  ([SOURCE-2](control-flow-and-sources.md#generators)).
+  [TYPE-16](types-and-values.md#agreed-temporal-shapes) declares `delta` and
+  its constructor. [TIME-3](temporal-model.md#rules) gives `valid` in a `when`
+  header, and [TIME-9](temporal-model.md#rules) the `valid` of an endpoint:
+
+  ```hgl
+  module examples.services.removed_part
+
+  struct Pair {
+      a: i64
+      b: i64
+  }
+
+  export feed held() -> Pair
+  export feed changes() -> atomic<list<delta<Pair>>>
+
+  channel pair_wire() -> Pair
+  channel batch_wire() -> Pair
+
+  adaptor single serves held {
+      held = pair_wire()
+  }
+
+  adaptor batched serves changes {
+      changes = burst(batch_wire())
+  }
+
+  fn steps() -> Pair {
+      yield 0s: delta<Pair>(a: 1)
+      yield 1us: delta<Pair>(removed: {"a",})
+      yield 1us: delta<Pair>(b: 2)
+  }
+
+  adaptor pair_stub serves pair_wire {
+      pair_wire = steps()
+  }
+
+  adaptor batch_stub serves batch_wire {
+      batch_wire = steps()
+  }
+
+  fn a_valid(pair: Pair) -> bool {
+      when valid([]) { return valid(pair.a) }
+  }
+
+  fn a_held() -> bool => a_valid(held())
+
+  fn pair_held() -> Pair => held()
+
+  fn pair_changes() -> atomic<list<delta<Pair>>> => changes()
+
+  test removed_part {
+      bind single
+      bind batched
+      bind pair_stub
+      bind batch_stub
+      assert eval a_held() == [_, true, false, false]
+      assert eval pair_held() == [_, delta<Pair>(a: 1), _, delta<Pair>(b: 2)]
+      assert eval pair_changes() == [
+          _, [delta<Pair>(a: 1)], [delta<Pair>(removed: {"a",})], [delta<Pair>(b: 2)],
+      ]
+  }
+  ```
+
+  | Cycle | The stub's `steps()` | The arrival taken | `held()` after it |
+  | --- | --- | --- | --- |
+  | 1 | `a` is 1 | None | Not valid |
+  | 2 | Loses `a`: not valid, and no tick | `delta<Pair>(a: 1)` | `a` is 1 |
+  | 3 | `b` is 2 | `delta<Pair>(removed: {"a",})` | Not valid, and no tick: `a_valid` wakes (TIME-3) |
+  | 4 | | `delta<Pair>(b: 2)` | `b` is 2, and `a` is not valid |
+
+  Without the arrival of the third cycle the result would hold both fields
+  in the fourth, and `a_held` would end true. Conformance planned.
 
   Expected observation, replacement: for
   `channel book_whole() -> atomic<dict<str, i64>>` with a native
@@ -2271,10 +2368,11 @@ through the channel bound at that path (SVC-12). Conformance planned.
   `failed` has ended the native one.
   Each tick of what an HGL adaptor assigns, where a call names the
   instance (SVC-9, item 7), is an arrival, whatever it leaves unset
-  (SVC-16, item 7). A publication that changes nothing is no tick
-  (TIME-7) and makes none, where a native adaptor's offer of a delta
-  that names nothing, accepted with none pending, is an arrival
-  (core's CSVC-20), which `burst` gives as a member. A call sends
+  (SVC-16, item 7), and so is its becoming not valid where it held a
+  part, though that is no tick (SVC-16e). A publication that changes
+  nothing is no tick (TIME-7) and makes none, where a native adaptor's
+  offer of a delta that names nothing, accepted with none pending, is an
+  arrival (core's CSVC-20), which `burst` gives as a member. A call sends
   only where its argument has a whole value to read (SVC-36, core's
   CSVC-20). SVC-40 says what a call in a temporal child sends.
 - **SVC-53.** What a client publishes reaches the adaptor as a key or a

@@ -562,7 +562,10 @@ struct MyFixLink : FixLinkConnector {
   an arrival. The rule of 13 Dec, that a stub's tick is an
   arrival only where it leaves a whole value to read, is dropped for
   arrivals, and stays for what a call sends. This replaces "a whole
-  value arrives as a full delta" above.
+  value arrives as a full delta" above. What a stub assigns can also
+  become not valid, which is no tick. The parts it lost are an arrival
+  all the same (SVC-16e): the next delta would otherwise join parts
+  that the stub no longer holds.
 - **An offer at the bound.** Owner (20 Dec): "We can't be sure it will
   collapse and so we have to assume it won't." A delta offered when
   the queue is at its bound is refused or waits, as any offer there,
