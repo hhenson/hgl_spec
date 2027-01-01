@@ -410,8 +410,10 @@ the `...` of a `value_tuple_member` stand for.
        that inherits from it, as the `what` of `{.what.id}` does, and
        nothing warns of it.
 
-  TYPE-25c. **Which value is held.** Two values of one key can differ, and
-  a collection holds the first.
+  TYPE-25c. **Which value is held.** Of two values of one key that come one
+  after the other, a collection holds the first for as long as the key is
+  there. It does not where an `atomic` publishes, or a variable is assigned,
+  another collection (condition 5).
 
   In [`examples.key_parts`](#agreed-value-rules), `booked(low, high)` is the
   one entry `{low: 2}`: writing under `high` changed the value, and the key is
@@ -442,7 +444,8 @@ the `...` of a `value_tuple_member` stand for.
        last, and so does a variable that is assigned another collection.
 
   TYPE-25d. **The parts in a type.** The collection's type has the
-  braces, and what a loop over it binds has not.
+  braces. What a loop over it binds has them only where a key stands inside
+  it (condition 7).
 
   In [`examples.key_parts`](#agreed-value-rules), `members(held)` is a
   `list<Option>`, and `retyped` rejects: a `set<Share with key {.id}>` is no
@@ -764,7 +767,7 @@ the `...` of a `value_tuple_member` stand for.
      connection. TYPE-5b to TYPE-5e are for one given a connection in
      composition.
 
-  TYPE-5a. **Braces in place of the name.** Where a struct is expected,
+  TYPE-5a. **Braces in place of the name.** Where a concrete struct is expected,
   `{x: 3}` can construct it with no name written.
 
   In [`examples.constructed_structs`](#agreed-value-rules),
@@ -786,39 +789,26 @@ the `...` of a `value_tuple_member` stand for.
   constructor given a connection for any field describes a connection of
   the struct (TYPE-9) whose fields are what it gives them.
 
-  Accepted illustration, complete module:
+  Accepted illustration, bounded fragment, with `Quote`, `NotedQuote`,
+  `wired`, `unnoted` and `noted_null` of the declaration fragments for TYPE-5
+  in [agreed temporal shapes](#agreed-temporal-shapes):
 
   ```hgl
-  module examples.struct_connections
-
-  struct Quote {
-      bid: f64
-      ask: f64
-  }
-
-  struct NotedQuote {
-      bid: f64
-      note: str?
-  }
-
-  fn bid_of(bid: f64, ask: f64) -> f64 => Quote(bid: bid, ask: ask).bid
-
   fn noted(quote: NotedQuote) -> tuple<bool, bool, bool> {
       when { return (valid(quote), all_valid(quote), valid(quote.note)) }
   }
 
-  fn left_out(bid: f64) -> tuple<bool, bool, bool> => noted(NotedQuote(bid: bid))
+  fn left_out(bid: f64) -> tuple<bool, bool, bool> => noted(unnoted(bid))
 
-  fn given_null(bid: f64) -> tuple<bool, bool, bool> => noted(NotedQuote(bid: bid, note: null))
+  fn given_null(bid: f64) -> tuple<bool, bool, bool> => noted(noted_null(bid))
 
   test struct_connections {
-      assert eval bid_of(bid: [1.0, _, 3.0], ask: [_, 2.0]) == [1.0, _, 3.0]
       assert eval left_out(bid: [1.0]) == [(true, true, false)]
       assert eval given_null(bid: [1.0]) == [(true, true, true)]
   }
   ```
 
-  In `bid_of`, `Quote(bid: bid, ask: ask).bid` is `bid`, valid before
+  In `wired`, `Quote(bid: bid, ask: ask).bid` is `bid`, valid before
   `ask` is, where a value function that constructs the `Quote`, lifted,
   publishes nothing until both are valid (FN-11). Conformance planned.
 
@@ -845,8 +835,8 @@ the `...` of a `value_tuple_member` stand for.
   TYPE-5c. **A field left out, or given `null`, of such a struct.** The
   field is a constant, or it is never valid.
 
-  In [`examples.struct_connections`](#agreed-value-rules), the `note` of
-  `left_out` is never valid, and that of `given_null` is valid and holds null.
+  In the fragment of [TYPE-5b](#agreed-value-rules), the `note` of `left_out`
+  is never valid, and that of `given_null` is valid and holds null.
 
   1. A field left out is as a temporal parameter of its type left out is
      (UNIT-8). One with a default that is not null is the constant of that
@@ -879,7 +869,7 @@ the `...` of a `value_tuple_member` stand for.
 
   With `checked` a connection of `result<i64, error>`, `parsed` one of
   `result<i64?, error>` and `maybe_bid` one of `f64?`, and with the `Quote` of
-  [`examples.struct_connections`](#agreed-value-rules):
+  [TYPE-5b](#agreed-value-rules)'s fragment:
 
   | The field | Given | In a cycle in which that publishes | Holds |
   | --- | --- | --- | --- |
@@ -1320,8 +1310,8 @@ the `...` of a `value_tuple_member` stand for.
      sample that holds the minimum.
   5. A window of a duration may stop being all valid at an exit.
 
-  TYPE-11g. **The value of a window.** Read as a value, a window is the list
-  of what it holds.
+  TYPE-11g. **The value of a window.** Read as a value, a window that is
+  `all_valid` is the list of what it holds.
 
   In [`examples.last_prices`](#agreed-temporal-shapes), the `return prices` of
   `listed` gives a `list<f64>`.

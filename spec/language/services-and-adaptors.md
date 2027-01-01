@@ -1003,8 +1003,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
      - Where two join it first in one cycle, it is the value of one of them,
        and which is not said.
 
-  SVC-9b. **Requests and replies.** A reply answers the request whose key it
-  is assigned under.
+  SVC-9b. **Requests and replies.** A reply answers the outstanding request
+  whose key it is assigned under. With no such request it is dropped.
 
   In [`examples.market`](#model) the key goes out with each order and comes
   back with its reply.
@@ -1063,8 +1063,10 @@ through the channel bound at that path (SVC-12). Conformance planned.
        a `request`, `dict<tuple<requestor_id, request_id>, Req>` and
        `dict<tuple<requestor_id, request_id>, result<Resp, error>>` (CSVC-6).
 
-  SVC-9e. **A served channel, and a `publish`.** What is sent is given to the
-  adaptor whole, and what it assigns comes back as arrivals.
+  SVC-9e. **A served channel, and a `publish`.** A call's value is given
+  to the adaptor whole, where it has a whole value and leaves something to
+  publish. Each tick of what the adaptor assigns comes back as an arrival,
+  where a call names the instance.
 
   In [`examples.services.wire`](#simulation-and-tests), `echo` reads the 7
   that `listener` sends as `wire.send`, and assigns it back as an arrival.
@@ -1377,9 +1379,9 @@ through the channel bound at that path (SVC-12). Conformance planned.
   calls it (SVC-16).
 - **SVC-16.** The adaptor that calls a channel chooses how its
   [arrivals](#terms) are received, where it writes the call: one in a
-  cycle, all that wait as a list, or all that wait merged into one. The
-  table writes the forms for the `fix_channel` of
-  [`examples.market`](#model).
+  cycle; all that wait, or as many as `max_burst` admits, as a list; or all
+  that wait merged into one. The table writes the forms for the `fix_channel`
+  of [`examples.market`](#model).
 
   | Use | Delivery | Type, for an output type R |
   | --- | --- | --- |
@@ -1465,7 +1467,7 @@ through the channel bound at that path (SVC-12). Conformance planned.
   In [SVC-16](#channels)'s table of `a`, `b` and `c`, `max_burst: 2` gives
   `[a, b]` in one cycle and `[c]` in the next.
 
-  2. `max_burst` is an `i64` more than zero.
+  2. `burst` takes the option `max_burst`, an `i64` more than zero.
      - A cycle then takes at most that many arrivals, the earliest.
      - The rest stay pending for the next cycle and, on a native adaptor's
        queue, count against `max_pending` (SVC-20).
@@ -1582,9 +1584,10 @@ through the channel bound at that path (SVC-12). Conformance planned.
   | `burst(book_whole())` | `[{"a": 1}, {"b": 2}]` | No tick |
   | `conflate(book_whole())` | `{"b": 2}`: the later replaced the one pending | No tick |
 
-  SVC-16f. **A native adaptor's queue collapses deltas (item 8).** An offered
-  delta of a dictionary, a struct, a set or a list joins the arrival that
-  waits last, where the two do not conflict.
+  SVC-16f. **A native adaptor's queue collapses deltas (item 8).** An
+  accepted delta of a dictionary, a struct, a set or a list joins the last
+  pending arrival, where the two do not conflict and that arrival was not
+  pending when a cycle under way began.
 
   Expected observation, deltas: for `channel book() -> dict<str, i64>`
   with a native adaptor bound, the adaptor offers
@@ -1797,8 +1800,9 @@ through the channel bound at that path (SVC-12). Conformance planned.
      and may be named `status`: `subscribe held(status: str) -> i64`
      is accepted.
 - **SVC-49.** An HGL adaptor sets the status of a channel it serves (SVC-34)
-  by assigning the channel's `status`, `wire.status = link`, the member by
-  which an adaptor that calls a channel reads it (SVC-17).
+  by assigning the channel's `status`, `wire.status = link` for a connection
+  `link`. It is the member by which an adaptor that calls a channel reads it
+  (SVC-17).
 
   Accepted illustration, complete module:
 
@@ -1870,7 +1874,7 @@ through the channel bound at that path (SVC-12). Conformance planned.
        interface it neither serves nor calls.
 
   SVC-49b. **What is assigned.** Each tick of the connection is one setting
-  of the status.
+  of the status, but for an `ok` of `failed`, which fails (item 4).
 
   Accepted illustration, bounded fragment: in
   [`examples.services.wire`](#simulation-and-tests), `echo` is
@@ -1909,7 +1913,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
   adaptor's outputs, and is none of them.
 
   For `channel sink(send: i64)`, which has no result type,
-  `sink.status = link` is the one statement its adaptor writes for `sink`.
+  `sink.status = ok(.connecting)` is the one statement its adaptor writes for
+  `sink`.
 
   5. The statement stands where an `output_assignment` stands: in an adaptor's
      body itself, in no block inside it (SVC-38), and in no other body.
@@ -1979,39 +1984,23 @@ through the channel bound at that path (SVC-12). Conformance planned.
   `switch` of the adaptor's body selects (CTRL-2). While the child is not
   selected the call sends nothing and takes nothing.
 
-  Accepted illustration, complete module:
+  Accepted illustration, bounded fragment: in
+  [`examples.services.wire`](#simulation-and-tests), `listener` is written so,
+  with `echo` bound:
 
   ```hgl
-  module examples.services.gated
-
-  feed heard() -> i64
-
-  channel wire(send: i64) -> i64
-
   fn opened(n: i64) -> bool {
       when { return n > 0 }
   }
 
-  adaptor listener serves heard {
+  export adaptor listener serves heard {
       heard = if opened(1) { wire(7) }
-  }
-
-  adaptor echo serves wire {
-      wire = wire.send
-  }
-
-  fn listened() -> i64 => heard()
-
-  test gated {
-      bind listener
-      bind echo
-      assert eval listened() == [_, 7]
   }
   ```
 
-  The branch is selected in the first cycle, and sends the 7 then. A `map`'s
-  child is built from a function, where no channel call stands (SVC-13).
-  Conformance planned.
+  The branch is selected in the first cycle, and sends the 7 then:
+  `eval listened()` is still `[_, 7]`. A `map`'s child is built from a
+  function, where no channel call stands (SVC-13). Conformance planned.
 
   The items are numbered through the sub-rules.
 
@@ -2055,8 +2044,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
   call is written first. No cycle runs.
 
   SVC-40a. **What is sent and taken as the child comes and goes.** A
-  child that starts again sends what its argument holds, and takes from
-  what waited.
+  child that starts again sends what its argument holds, where that is a
+  whole value, and takes from what waited.
 
   Accepted illustration, bounded fragment: in `listener` of
   [`examples.services.wire`](#simulation-and-tests), with
@@ -2286,10 +2275,10 @@ through the channel bound at that path (SVC-12). Conformance planned.
   only where its argument has a whole value to read (SVC-36, core's
   CSVC-20). SVC-40 says what a call in a temporal child sends.
 - **SVC-53.** What a client publishes reaches the adaptor as a key or a
-  request does (SVC-23): in the cycle it is published, or one cycle later
-  where an output that the adaptor assigns for a service depends on it. The
-  `publish`'s dictionary (SVC-52) is an input of that rule's test, as `keys`
-  and `requests` are.
+  request does (SVC-23): in the cycle it is published, or, where an output
+  that the adaptor assigns for a service depends on it, one cycle later, if a
+  cycle of the run follows. The `publish`'s dictionary (SVC-52) is an input
+  of that rule's test, as `keys` and `requests` are.
 
   Accepted illustration, bounded fragment, with the bodies of its two
   graphs left out. The result of `batch_of` is a connection of
