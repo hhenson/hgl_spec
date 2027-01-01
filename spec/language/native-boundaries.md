@@ -4,12 +4,16 @@ Status: agreed portable native authoring model. Target ABI and borrowed endpoint
 helper realization are outside this portable declaration contract. That a
 native candidate may be `final` is agreed (GEN-52). That the word follows
 `native`, and that it is matched (NATIVE-2), are proposed (GEN-53).
+NATIVE-8, a native type with type parameters, is agreed. NATIVE-9, which
+types it may be given, is proposed.
 
 ## Grammar
 
 ```ebnf
 native_type_decl = [ "export" ], "native", "type", IDENTIFIER,
+                   [ native_type_parameters ], [ requires_clause ],
                    [ native_type_body ] ;
+native_type_parameters = "<", IDENTIFIER, { ",", IDENTIFIER }, [ "," ], ">" ;
 native_type_body = "{", [ NL ],
                    [ native_property, { NL, native_property }, [ NL ] ], "}" ;
 native_property = member_name, ":", value_type ;
@@ -101,12 +105,39 @@ is in [services and adaptors](services-and-adaptors.md).
   A name the type does not declare rejects (`member.unknown`), and no
   candidate gives it one (GEN-19c).
   None is assigned, and a native type is not constructed in HGL: a call of
-  its name rejects.
+  its name rejects. NATIVE-8 says how one takes type parameters.
 - **NATIVE-7.** Checking an interface needs no executable provider loading.
   Execution requires a compatible selected provider. An absent binding is an
   implementation/admission failure, never permission to change the role or
   return an empty successful result. Portable source adds no per-tick dynamic
   symbol lookup or registry mutation.
+- **NATIVE-8.** A native type may declare type parameters and a `requires`:
+  `native type Series<T> requires T in {i64, f64}`. `Series<i64>` is then a
+  type.
+
+  1. Each parameter is a type. The grammar admits no value parameter and no
+     pack. A parameter needs no use in the declaration, as its kind is known
+     without one (GEN-13a).
+  2. The type of a property and the `requires` may name the parameters. The
+     property has that type with the arguments in place.
+  3. A use in a type position gives an argument for each parameter, and
+     another number rejects (`generic.argument_count`). Nothing is inferred
+     there, and a native type has no constructor to infer from. An argument
+     that is no type rejects as GEN-14a has it.
+  4. The `requires` is tested where the program is compiled, for each use,
+     and one that does not hold rejects (`requires.unmet`, GEN-3). In a
+     generic body it is judged as that of a struct the body applies is
+     (GEN-7c, GEN-7r).
+  5. Two uses with the same arguments are one type, in whichever modules
+     they stand (GEN-13c). Two with different arguments are two types, and
+     a value of one is none of the other (TYPE-3).
+  6. A parameter `values: Series<T>` binds T from its argument, as one of a
+     generic struct does (GEN-2, GEN-11).
+  7. None of this needs a provider (NATIVE-7). The arguments are part of the
+     type that the provider is asked for.
+- **NATIVE-9.** Proposed: each type given to a native type is an ordinary
+  value type (TYPE-12), with `?` or without. Another rejects
+  (`type.not_ordinary`), before the `requires` is tested.
 
 Accepted illustration, shared interface:
 
@@ -163,6 +194,52 @@ name of a function whose body is HGL (`name.duplicate`);
 (`native.const_inject`), and so does that body with `start;` in the
 `inject`'s place (`native.const_hook`). Conformance is
 planned.
+
+Accepted illustration and deliberate rejections, complete module, of NATIVE-8:
+
+```hgl
+module examples.native_generic
+
+export native type Series<T> requires T in {i64, f64} {
+    size: i64
+    last: T?
+}
+
+native type Link<A, B>
+
+const fn size_of(values: Series<f64>) -> i64 => values.size
+
+const fn last_of<T>(values: Series<T>) -> T? requires T in {i64, f64} => values.last
+
+const fn last_price(values: Series<f64>) -> f64? => last_of(values)
+
+const fn kept(link: Link<str, i64>) -> Link<str, i64> => link
+
+# expect-error(constraint, "requires.unmet")
+const fn of_text(values: Series<str>) -> i64 => 0
+
+# expect-error(type, "generic.argument_count")
+const fn bare(values: Series) -> i64 => 0
+
+# expect-error(type, "generic.argument_count")
+const fn half(link: Link<str>) -> i64 => 0
+
+# expect-error(type, "type.mismatch")
+const fn retyped(values: Series<i64>) -> Series<f64> => values
+
+const fn unstated<T>(value: T) -> T {
+    # expect-error(constraint, "requires.unmet")
+    let none: Series<T>? = null
+    return value
+}
+```
+
+`size_of` and `last_price` take one type, `Series<f64>`. In `last_price` T
+is `f64`, and so `last` is an `f64?`. `unstated` says nothing of its T, which
+`Series` asks for (GEN-7c). Deliberate rejection, proposed (NATIVE-9), a type
+written in that module: `Link<atomic<list<i64>>, i64>` (`type.not_ordinary`).
+`native type Sized<const N: i64>` is no declaration
+(`syntax.expected_token`). Conformance is planned.
 
 ## Core boundary
 
