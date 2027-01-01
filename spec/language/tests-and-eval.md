@@ -942,10 +942,11 @@ test early_input {
   of that source, those that integration tests own among them. An error
   that an annotation matches rejects nothing. A file fails where it holds
   invalid metadata, an annotation that no error matches, or the owner of a
-  rejection case with an error that no annotation matches. A program that
-  has a file that fails is rejected. Only a run of tests reports the cases
-  as conformance evidence (TST-15). Processing that reads only text or
-  syntax, such as formatting, reads an annotation as a comment.
+  rejection case with an error that no annotation matches. A file that fails
+  rejects its module or application, and every program that has the file
+  among its own. Only a run of tests reports the cases as conformance
+  evidence (TST-15). Processing that reads only text or syntax, such as
+  formatting, reads an annotation as a comment.
 - **TST-15.** Success requires every selected executable and required rejection
   case to pass. A rejection-only run is valid. A run with no cases succeeds
   and supplies no conformance evidence. Report each selected case's identity,
@@ -974,10 +975,11 @@ test early_input {
   always runs (TST-14), and its identity is the file and the line of its
   module line, the owner-start line (TST-15).
 - **TST-23.** Proposed: the surviving module that a rejection case is
-  checked alongside (TST-13, TST-18) is all the source compiled together,
-  less every rejection owner: each module and application, whether or not a
-  `use` connects it to the owner's. Each application is still a program of
-  its own there (UNIT-14), and which modules a program has is unchanged
+  checked alongside (TST-13, TST-18), which is the surviving source of
+  TST-14 and TST-20, is all the source compiled together, less every
+  rejection owner: each module and application, whether or not a `use`
+  connects it to the owner's. Each application is still a program of its
+  own there (UNIT-14), and which modules a program has is unchanged
   (GEN-39d). TST-24 says which named tests are part of that source.
 - **TST-24.** Proposed: the source that a rejection case is checked
   alongside (TST-23) holds every named test that owns no case, selected or
@@ -987,12 +989,14 @@ test early_input {
   processing that gives source meaning (TST-14). So a case that two of them
   check has the same outcome in both, where neither finds an error in the
   surviving source. All of that processing checks those tests, and only a
-  run of tests runs any. An error in one is the surviving source's, with one
-  exception: to generate code, to build or to run an application, an error
-  in an example is not reported, rejects nothing and is no case's (SDOC-6).
+  run of tests runs any. An error that one has with every owner left out is
+  the surviving source's, with one exception: to generate code, to build or
+  to run an application, such an error in an example is not reported,
+  rejects nothing and is no case's (SDOC-6). An error that an owner causes
+  in a test, an example among them, is that case's (TST-13).
 - **TST-25.** Proposed: outside a run of tests, a file that fails (TST-14)
-  rejects the processing of all the source compiled together, for an
-  application too whose program does not have that file.
+  also rejects the processing of everything else compiled together, an
+  application whose program does not have that file included.
 
 Proposed/reviewed rejection illustration, complete module:
 
@@ -1035,10 +1039,11 @@ to build them leaves `wrong` out. Its error matches the annotation, so the
 source is accepted. To run the application does the same, and the run's
 output is one record, of `1` (RUN-1).
 
-Proposed illustration, the same two files (TST-25). Were the body of
-`wrong` the number `1`, no error would match. Each of these would reject,
-to run the application among them, though the module is no part of the
-application's program.
+Illustration, the same two files. Were the body of `wrong` the number `1`,
+no error would match, and the module's file would fail. Accepted (TST-14):
+the module is rejected, so to check the two files rejects. Proposed
+(TST-25): to run the application rejects too, though the module is no part
+of its program.
 
 Proposed illustration, a case that a file with no `use` decides (TST-23).
 Conformance planned. Two files are compiled together. The module:
