@@ -17,7 +17,8 @@ duplicate is reported for such a file (TST-20), for that case's kind and
 identity (TST-21), and for the codes `assert raises` takes (TST-10),
 which are agreed. Proposed are TST-22, the code of one rejection of
 TST-3, TST-23, the source that a rejection case is checked alongside,
-and TST-24, the named tests outside a run of tests.
+TST-24, the named tests in that source, and TST-25, how far a failed
+case rejects.
 
 ## Grammar
 
@@ -941,10 +942,10 @@ test early_input {
   of that source, those that integration tests own among them. An error
   that an annotation matches rejects nothing. Invalid metadata, an
   annotation that no error matches, and an error of a rejection case that no
-  annotation matches each reject the whole: a failed case in one application
-  or module rejects the processing for every other. Only a run of tests
-  reports the cases as conformance evidence (TST-15). Processing that reads
-  only text or syntax, such as formatting, reads an annotation as a comment.
+  annotation matches each reject a program that has the case's file among
+  its own. Only a run of tests reports the cases as conformance evidence
+  (TST-15). Processing that reads only text or syntax, such as formatting,
+  reads an annotation as a comment.
 - **TST-15.** Success requires every selected executable and required rejection
   case to pass. A rejection-only run is valid. A run with no cases succeeds
   and supplies no conformance evidence. Report each selected case's identity,
@@ -977,19 +978,21 @@ test early_input {
   less every rejection owner: each module and application, whether or not a
   `use` connects it to the owner's. Each application is still a program of
   its own there (UNIT-14), and which modules a program has is unchanged
-  (GEN-39d). Every named test is part of that source, selected or not,
-  integration tests and the examples of documentation comments
-  (SDOC-9) among them, whatever the processing (TST-14), but for those of a
-  module the compiler supplies. So an error in a test that a run of tests
-  does not select is the surviving source's.
-- **TST-24.** Proposed: processing other than a run of tests (TST-14) runs
-  no named test. It checks each named test that owns no rejection case, an
-  integration test among them, and an error in one rejects the whole. An
-  error in an example of a documentation comment (SDOC-9) rejects only
-  where the source is checked or documented: to generate code, build or run
-  leaves the examples out (SDOC-6), and such an error is then no rejection
-  case's either. The tests of a module the compiler supplies stay out
-  (TST-14).
+  (GEN-39d). TST-24 says which named tests are part of that source.
+- **TST-24.** Proposed: the source that a rejection case is checked
+  alongside (TST-23) holds every named test that owns no case, selected or
+  not, integration tests and the examples of documentation comments
+  (SDOC-9) among them, but for those of a module the compiler supplies
+  (TST-14). It holds the same tests in a run of tests and in all other
+  processing that gives source meaning (TST-14), so a case has one outcome
+  in each. All of that processing checks those tests, and only a run of
+  tests runs any. An error in one is the surviving source's, with one
+  exception: to generate code, to build or to run an application, an error
+  in an example is not reported, rejects nothing and is no case's (SDOC-6).
+- **TST-25.** Proposed: an error that TST-14 gives a rejection case or its
+  metadata, outside a run of tests, rejects the processing of all the source
+  compiled together, for an application too whose program does not have the
+  file that holds the case.
 
 Proposed/reviewed rejection illustration, complete module:
 
@@ -1030,9 +1033,12 @@ eval started()
 To check or document the two files together, to generate code from them or
 to build them leaves `wrong` out. Its error matches the annotation, so the
 source is accepted. To run the application does the same, and the run's
-output is one record, of `1` (RUN-1). Were the body of `wrong` the number
-`1`, no error would match, and each of these would reject, though the
-module is no part of the application's program.
+output is one record, of `1` (RUN-1).
+
+Proposed illustration, the same two files (TST-25). Were the body of
+`wrong` the number `1`, no error would match. Each of these would reject,
+to run the application among them, though the module is no part of the
+application's program.
 
 Proposed illustration, a case that a file with no `use` decides (TST-23).
 Conformance planned. Two files are compiled together. The module:
@@ -1060,19 +1066,29 @@ the error is reported and the annotation is matched. Checked only alongside
 the modules that a `use` connects to it, the file would report no error,
 and the case would fail.
 
-Proposed illustration, complete module, a test outside a run of tests
-(TST-24). Conformance planned.
+Proposed illustration, complete module, a test and an example outside a run
+of tests (TST-24). Conformance planned.
 
 ```hgl
 module examples.test_outside_run
 
-const fn one() -> i64 => 1
+/**
+Give one.
+
+Examples:
+    ~~~hgl
+    assert one()
+    ~~~
+*/
+export const fn one() -> i64 => 1
 
 test fails { assert one() == 2 }
 ```
 
-To build the module accepts it: `fails` is checked and not run. Were its
-assertion `assert one()`, which is no `bool` (TST-4), the build would reject.
+The example's assertion is no `bool` (TST-4). To check or document the
+module reports that error and rejects. To generate code from it or to build
+it does not, and accepts the module. `fails` is checked in each and run in
+none. Were its assertion `assert one()` too, each would reject.
 
 Accepted illustration, declaration fragment of a module, a documented
 constant (TST-12):
