@@ -61,7 +61,7 @@ first uses it.
 | Value code | A test's statements outside the call an `eval` or a `run` takes, and an application's statements, the arguments of its run statement's call among them but not that call itself, which is composition | TST-3, UNIT-14 |
 | Lifted | Of a value function or a value candidate called in composition with a temporal argument: it becomes a node, and its temporal arguments the node's inputs | FN-6 |
 | Admit | A candidate admits a call where it passes A1 to A6 | GEN-5 |
-| Outrank | At a rank step, R1 to R8, the candidate the step prefers outranks the other, which is discarded | GEN-5 |
+| Outrank | At a rank step, R1 to R8, the candidate the step prefers outranks the other, which is discarded, but in a circle at R6 (GEN-41) | GEN-5 |
 | Requested output | The result type a call asks for, where it asks for one: what the generic arguments it writes say of the result, `parsed<i64>("a")`, then what its place expects of it. For an operator given as a function, the function type's result | GEN-2, GEN-8, FN-17 |
 | Option | What a call gives by name beyond the operator's parameters: a generic value parameter, which can select among candidates, or a parameter a candidate declares of its own, in its braces or in its parentheses. The call writes it in braces after the callee or after a symbol, `opt{fast: true}(1)`, `a /{zero: .ieee} b`, or, but for one declared in braces, as a named argument, `ratio(a, b, zero: .error)`. A named operator requirement writes one in its braces alone | GEN-6, GEN-8, GEN-16, FN-18, EXPR-10, EXPR-14 |
 | Condition | A `requires` clause, or a term of one: an operator's, a candidate's, a function's or a struct's | GEN-3 |
@@ -1990,7 +1990,8 @@ other opens what follows the `requires`: the body, in
      A6 alone excludes.
   2. R1 to R8 rank those admitted. Each is applied to the candidates the
      steps before it left, and discards each one that another
-     [outranks](#terms) (GEN-5e).
+     [outranks](#terms) (GEN-5e), but at R6 where they do so in a circle
+     (GEN-41).
   3. Exactly one candidate is selected. Where the steps leave none the
      call rejects (`operator.no_candidate`), but where A2 gives it
      another code (GEN-5b), or the order test does, which goes first
@@ -11990,6 +11991,50 @@ other opens what follows the `requires`: the body, in
 
   Both candidates take a `Square` as a parent of it, and `Flat` inherits
   from `Shape`.
+
+  Since unrelated parents are equal, three or more candidates can outrank
+  one another in a circle, each at another parameter. Outranking that is
+  part of a circle prefers nobody: R6 discards no candidate for it. Where
+  the steps leave more than one, the call is ambiguous
+  (`operator.ambiguous`, GEN-5), in whatever order the candidates are
+  declared.
+
+  Deliberate rejection, complete module. Conformance planned:
+
+  ```hgl
+  module examples.parent_circle
+
+  abstract struct XFar {}
+  abstract struct XNear : XFar {}
+  abstract struct XOther {}
+  struct X : XNear, XOther {}
+
+  abstract struct YFar {}
+  abstract struct YNear : YFar {}
+  abstract struct YOther {}
+  struct Y : YNear, YOther {}
+
+  abstract struct ZFar {}
+  abstract struct ZNear : ZFar {}
+  abstract struct ZOther {}
+  struct Z : ZNear, ZOther {}
+
+  operator placed<A, B, C>(a: A, b: B, c: C) -> str
+
+  impl const fn placed(a: XNear, b: YOther, c: ZFar) -> str => "first"
+  impl const fn placed(a: XFar, b: YNear, c: ZOther) -> str => "second"
+  impl const fn placed(a: XOther, b: YFar, c: ZNear) -> str => "third"
+
+  test circle {
+      # expect-error(operator, "operator.ambiguous")
+      assert placed(X(), Y(), Z()) == "first"
+  }
+  ```
+
+  Each candidate widens all three arguments, so R5 leaves them all. The
+  first outranks the second at `a`, the second the third at `b`, and the
+  third the first at `c`; at the other two parameters each pair is equal.
+  R6 discards none, and no later step parts them.
 
   A parent written out goes before one with a generic parameter in it
   (GEN-5n, condition 1), also where that one is the nearer. Bounded
