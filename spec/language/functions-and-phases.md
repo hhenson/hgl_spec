@@ -505,7 +505,8 @@ Local source/native declaration matching is defined in the native chapter.
   `two_packs` has two positional packs, and in `late` a fixed parameter
   follows a pack.
 
-  1. Packs capture, in order, the arguments the fixed parameters leave.
+  1. Packs capture the arguments the fixed parameters leave, in the order
+     of the call, but for the pack of condition 8.
   2. `...T` captures the positional ones: all of type T, or each of its
      own type when T is a declared [type pack](#terms).
   3. An ordinary named pack `...{Fields}` captures each entry under its
@@ -526,9 +527,9 @@ Local source/native declaration matching is defined in the native chapter.
      named pack may be declared for a parameter that takes a function,
      and then takes that function's arguments, by position or by name
      (FN-8b): FN-8c gives its keys, and FN-8d its `without`.
-  8. An ordinary named pack whose type pack a function type of the same
-     declaration also writes takes exactly the names that the type pack
-     has from the function given (FN-8e).
+  8. FN-8e says what an ordinary named pack takes, and in which order,
+     where a function type of the same declaration also writes its type
+     pack.
 
   FN-8a. **Endpoint packs of a native value function.** A native value
   function may borrow endpoints in either pack. It can then ask whether
@@ -826,7 +827,10 @@ Local source/native declaration matching is defined in the native chapter.
 
   1. The call gives the named pack exactly the names of those
      parameters, in any order, and each argument is for the parameter of
-     its name. A parameter that has a default is given too.
+     its name. A parameter that has a default is given too. `Ks` and the
+     pack have the order in which the function given declares them,
+     whatever order the call writes. The arguments are evaluated in the
+     order written (EXPR-2).
   2. A name that is none of them rejects (`argument.unknown`), at the
      first such name in the order the call writes.
   3. Where every name given is one of them and one is missing, the call
@@ -850,7 +854,15 @@ Local source/native declaration matching is defined in the native chapter.
      given a second time it rejects as EXPR-2 has it
      (`argument.duplicate`), and else the pack lacks the name
      (`argument.missing`). A pack declared for the function takes such a
-     name (FN-18a, condition 5).
+     name (FN-18a, condition 5). GEN-57 proposes whose options count
+     where a candidate is `final`.
+  7. A cardinality of the pack or of `Ks`
+     ([GEN-10c](generics-and-operators.md#rules)) is tested only where the
+     names given are exactly those. So a call that leaves one out rejects
+     by condition 3, and one that gives every name rejects with
+     `pack.cardinality` where `Ks` has more or fewer names than the
+     cardinality admits. A parameter that the function type writes itself is
+     none of them.
 
   Accepted illustration and deliberate rejections, complete module:
 
@@ -869,6 +881,16 @@ Local source/native declaration matching is defined in the native chapter.
 
   const fn plain<...Ks>(f: const fn(...{Ks}) -> bool, kwargs: ...{Ks}) -> bool => f(...kwargs)
 
+  const fn single(a: i64) -> bool => a > 0
+
+  const fn two<...Ks>(f: const fn(...{Ks}) -> bool, kwargs: ...{Ks}{2}) -> bool => f(...kwargs)
+
+  const fn order<...Ks>(f: const fn(...{Ks}) -> bool, kwargs: ...{Ks}) -> str {
+      var out = ""
+      for arg in arg_keys(Ks) { out += arg + " " }
+      return out
+  }
+
   operator sample<...Ks>(f: const fn(...{Ks}) -> bool, kwargs: ...{Ks}) -> bool
 
   impl const fn sample<const exact: bool = false, ...Ks>(
@@ -879,7 +901,12 @@ Local source/native declaration matching is defined in the native chapter.
 
   impl const fn described<...Ks>(f: const fn(...{Ks}) -> bool, kwargs: ...{Ks}) -> str => "shared"
 
-  const fn from_one<...Ks>(f: const fn(a: i64, ...{Ks}) -> bool, kwargs: ...{Ks}) -> bool =>
+  const fn listed<K, ...Ks>(f: const fn(...{Ks}) -> bool, kwargs: ...{Ks}) -> list<K>
+      requires any T in types(Ks) { T == K } => []
+
+  const fn mixed(a: i64, b: str) -> bool => a > 0
+
+  const fn from_one<...Ks>(f: const fn(a: i64, ...{Ks}) -> bool, kwargs: ...{Ks}{1}) -> bool =>
       f(1, ...kwargs)
 
   const fn other_names() -> bool {
@@ -905,6 +932,16 @@ Local source/native declaration matching is defined in the native chapter.
   const fn plain_missing() -> bool {
       # expect-error(type, "argument.missing")
       return plain(first, a: 1)
+  }
+
+  const fn two_missing() -> bool {
+      # expect-error(type, "argument.missing")
+      return two(first, a: 1)
+  }
+
+  const fn two_of_one() -> bool {
+      # expect-error(type, "pack.cardinality")
+      return two(single, a: 1)
   }
 
   const fn default_left_out() -> bool {
@@ -940,6 +977,9 @@ Local source/native declaration matching is defined in the native chapter.
   test pack_shared_with_function {
       assert sample(first, b: 2, a: 1)
       assert plain(first, b: 2, a: 1)
+      assert two(first, b: 2, a: 1)
+      assert order(first, b: 2, a: 1) == "a b "
+      assert type(listed(mixed, b: "x", a: 1)) == type([1])
       assert sample(within, a: 1, b: 10)
       assert from_one(first, b: 2)
       assert sample(first, a: 2, b: 1, exact: true)
@@ -954,10 +994,16 @@ Local source/native declaration matching is defined in the native chapter.
   `size`, the first name that `first` does not have, though `one_other`
   also gives no `a`. `one_missing` gives no `b` and rejects at
   `sample`. Each report lists `a` and `b`. `plain` accepts and rejects
-  as `sample` does. `default_left_out` gives no `b`, though `within` has
+  as `sample` does. `two_missing` gives no `b`. `two_of_one` gives every
+  name that `single` has, one where the pack takes two (condition 7).
+  `order` gives the names as `first` declares them (condition 1). In
+  `listed` the first type of `Ks` binds K ([GEN-10b](generics-and-operators.md#rules)):
+  it is the `i64` of `a`, which `mixed` declares first, though the call
+  writes `b` first.
+  `default_left_out` gives no `b`, though `within` has
   a default for it (condition 1). The function type of `from_one` writes
-  `a` itself, so `Ks` has the one name `b`, and `fixed_by_type` rejects
-  at `a`. `compare` has a parameter `f`, the name of `sample`'s own first
+  `a` itself, so `Ks` has the one name `b`, which the cardinality admits,
+  and `fixed_by_type` rejects at `a`. `compare` has a parameter `f`, the name of `sample`'s own first
   parameter: `name_taken` gives the pack no `f`, and in `name_twice` the
   `f: 1` is for `sample`'s `f`, which has `compare` already (condition 6).
 
