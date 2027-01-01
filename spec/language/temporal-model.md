@@ -4,8 +4,9 @@ Status: agreed publication, handler, state/cache, and capability baseline.
 TIME-11, the alarm, and TIME-12, the run-wide keyed store, are agreed.
 The validity of a type with children, with `all_valid` (TIME-9), and the
 read of its child and of it whole (TIME-1) are agreed. TIME-14, a child of
-`out` given to an endpoint parameter, and TIME-15, where a use of the run's
-own key rejects, are proposed.
+`out` given to an endpoint parameter, TIME-15, where a use of the run's
+own key rejects, and TIME-18, where two types of a key reject that the
+program's text does not fix, are proposed.
 
 ## Grammar
 
@@ -2457,7 +2458,8 @@ inputs publishing these values at the start, `followed` gives true and
   3. Nothing outside the program puts a value in it.
   4. All uses of a key bind the same exact ordinary type: a use of another
      type rejects where the two uses are in one program, and fails as it runs
-     where they are not, each with `store.key_type`.
+     where they are not, each with `store.key_type`. TIME-18 proposes what
+     holds in one program whose text does not fix both keys.
   5. Binding alone does not initialize a value.
   6. `get` of an absent entry can fail and says so: it takes its form from its
      place (ERR-15), and its failure has the code a dictionary's has,
@@ -2591,29 +2593,43 @@ inputs publishing these values at the start, `followed` gives true and
   endpoint pack. So `valid(out.bid)` guards a write of that place (EXPR-18).
   A `var` endpoint takes such a place already (TIME-9e, condition 2).
 - **TIME-15.** Proposed: a use of the run's own key (TIME-12b) rejects in
-  source (`store.reserved_key`) where the program's text fixes the key:
-  the key is a constant expression (FN-1), and so is the argument of each
-  `const` parameter or generic value parameter it reads, back through the
-  calls that reach it, and none of them is computed from a `zoned_datetime`
-  written without an offset, which the run's provider resolves (LEX-12).
-  One so computed is fixed only where it is evaluated, and what evaluates
-  it fails with that code: a statement of an application before its run
-  (UNIT-14), the building of the graph, or a call in a hook or a value
-  function as it runs. Where any other computation gives the key, or an
-  argument on that path, the key is fixed only as the graph is built, and
-  building the graph fails with that code; but a `put` among an
-  application's statements fails as it is evaluated, before the graph is
-  built. Where a function calls itself, directly or
-  through other functions, and the key can differ between the calls on the way
-  round, each call's key is fixed and the run decides how many calls there
-  are, whatever the first call is given. Neither the text nor the building of
-  the graph fixes which key is used, and the call that uses it fails with that
-  code as it is evaluated. The key differs where it is computed from a `const`
-  parameter, `key + ".output"`, a constant expression FN-1 admits. It differs
-  where it is another `const` parameter, as two exchanged on the way round
-  are. And it differs where a call on the way round gives it anew, by a
-  literal or by leaving it to a default. A key handed round unchanged is as
-  fixed as in a function that does not call itself.
+  source (`store.reserved_key`) where the program's text fixes the key, and
+  fails with that code as the program runs where it does not.
+
+  1. *Fixed by the text.* The key is a constant expression (FN-1), and so is
+     the argument of each `const` parameter or generic value parameter it
+     reads, back through the calls that reach it, but as conditions 2, 3
+     and 5 have it.
+  2. *Decided by the run's provider.* The text does not fix a value that is
+     computed from an offset that no literal writes, and that the run's
+     time-zone provider finds: that of a `zoned_datetime` written without
+     one (LEX-12), or that of a zone at an instant that is itself computed.
+     The `hour` of a `zoned_datetime` plus a duration needs such an offset
+     (TYPE-2). A written offset that the provider only checks leaves the
+     value fixed by the text. A key so computed is fixed only where it is
+     evaluated, and what evaluates it fails: a statement of an application
+     before its run (UNIT-14), the building of the graph, or a call in a
+     hook or a value function as it runs.
+  3. *Given at the start.* The text fixes an argument of an application's
+     entry as the application writes it or leaves it to its default, and the
+     check in source is of that one. What starts the application may replace
+     it (RUN-2), also with a literal. A key that reads the replacement is
+     fixed only as the graph is built, and building the graph fails.
+  4. *Any other computation.* Where one gives the key, or an argument on
+     that path, the key is fixed only as the graph is built, and building
+     the graph fails; but a `put` among an application's statements fails as
+     it is evaluated, before the graph is built.
+  5. *A function that calls itself*, directly or through other functions,
+     where the key can differ between the calls on the way round. Each
+     call's key is fixed and the run decides how many calls there are,
+     whatever the first call is given. Neither the text nor the building of
+     the graph fixes which key is used, and the call that uses it fails as
+     it is evaluated. The key differs where it is computed from a `const`
+     parameter, `key + ".output"`, a constant expression FN-1 admits. It
+     differs where it is another `const` parameter, as two exchanged on the
+     way round are. And it differs where a call on the way round gives it
+     anew, by a literal or by leaving it to a default. A key handed round
+     unchanged is as fixed as in a function that does not call itself.
 
   Proposed illustration, a module and an application, a key that the run's
   provider decides. Conformance planned:
@@ -2648,12 +2664,79 @@ inputs publishing these values at the start, `followed` gives true and
   run started()
   ```
 
-  Both are accepted. Where the provider gives London `+01:00` on that day,
-  the two times are equal. The application's `put` then fails as it is
-  evaluated (`store.reserved_key`), before its graph is built: nothing runs,
-  and `started` does not call `kept`. In another run, whose graph calls
-  `kept`, the `put` of `kept` fails with that code in its `when`, at the
+  Both are accepted. [`examples.key_of_a_zone`](#alarm-and-global-state)
+  declares the `KEY` of the application. Where the provider gives London
+  `+01:00` on that day, the two times are equal. The application's `put` then
+  fails as it is evaluated (`store.reserved_key`), before its graph is built,
+  and nothing runs. The `put` of `kept` is another case: in a test of the
+  module, `eval kept(x: [1])` fails with that code in the `when`, at the
   first tick of `x`.
+
+  Of condition 2 too, a bounded fragment of that module:
+
+  ```hgl
+  const NEXT: zoned_datetime = @2026-03-28T12:00+00:00[Europe/London] + 1d
+  const NEXT_KEY: str = if NEXT.hour == 13 { "run.output" } else { "other" }
+  ```
+
+  A use of `NEXT_KEY` is accepted, though the offset is written: the hour is
+  13 only where the provider's clocks go forward in that night. Without the
+  `+ 1d` the text fixes the hour, 12, and with it the key, `"other"`.
+
+  Proposed illustration of condition 3, an application. Conformance planned:
+
+  ```hgl
+  application examples.saved.live
+
+  fn save(const key: str) {
+      inject global_state
+      put(global_state, key, 1)
+  }
+
+  run save("other")
+  ```
+
+  It is accepted. Started with `"run.output"` in place of `"other"`, it fails
+  as its graph is built (`store.reserved_key`). With
+  `run save("run.output")` it rejects in source, whatever it would be started
+  with.
+- **TIME-18.** Proposed: two uses of one key of the store with two types
+  (TIME-12, condition 4), both in one program, reject in source
+  (`store.key_type`) where the program's text fixes both keys, as TIME-15
+  says of the run's own key. Where it does not fix both, the program is
+  accepted, and only a run in which the two keys are equal fails, with that
+  code.
+
+  1. The use whose key is fixed later fails, where TIME-15 has a use of the
+     run's own key fail: a statement of an application as it is evaluated, the
+     building of the graph, or a call as it is evaluated. It fails whether or
+     not the other use has been evaluated.
+  2. Of two keys fixed as the graph is built, building the graph fails. Of
+     two fixed only where a call evaluates them, the call evaluated later
+     fails.
+
+  Proposed illustration, an application. Conformance planned:
+
+  ```hgl
+  application examples.key_types.live
+
+  const MOVED: zoned_datetime = @2026-03-29T01:30[Europe/London]
+  const KEY: str = if MOVED.hour == 2 { "a" } else { "b" }
+
+  fn started() -> i64 => 1
+
+  inject global_state
+  put(global_state, "a", 1)
+  put(global_state, KEY, "one")
+
+  run started()
+  ```
+
+  It is accepted. Where the provider's clocks go forward in that hour, `KEY`
+  is `"a"`, and the second `put` fails as it is evaluated
+  (`store.key_type`), before the graph is built. Where they do not, `KEY` is
+  `"b"`, and the application runs. With `"a"` written in place of `KEY` it
+  rejects in source, at the second `put`.
 
 Accepted illustration, complete module:
 
