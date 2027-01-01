@@ -505,7 +505,8 @@ Local source/native declaration matching is defined in the native chapter.
   `two_packs` has two positional packs, and in `late` a fixed parameter
   follows a pack.
 
-  1. Packs capture, in order, the arguments the fixed parameters leave.
+  1. Packs capture the arguments the fixed parameters leave, in the order
+     of the call, but for the pack of condition 8.
   2. `...T` captures the positional ones: all of type T, or each of its
      own type when T is a declared [type pack](#terms).
   3. An ordinary named pack `...{Fields}` captures each entry under its
@@ -854,13 +855,14 @@ Local source/native declaration matching is defined in the native chapter.
      (`argument.duplicate`), and else the pack lacks the name
      (`argument.missing`). A pack declared for the function takes such a
      name (FN-18a, condition 5). GEN-57 proposes whose options count
-     beside a `final` candidate.
+     where a candidate is `final`.
   7. A cardinality of the pack or of `Ks`
      ([GEN-10c](generics-and-operators.md#rules)) is tested only where the
      names given are exactly those. So a call that leaves one out rejects
      by condition 3, and one that gives every name rejects with
-     `pack.cardinality` where the function has more or fewer parameters
-     than the cardinality admits.
+     `pack.cardinality` where `Ks` has more or fewer names than the
+     cardinality admits. A parameter that the function type writes itself is
+     none of them.
 
   Accepted illustration and deliberate rejections, complete module:
 
@@ -899,7 +901,12 @@ Local source/native declaration matching is defined in the native chapter.
 
   impl const fn described<...Ks>(f: const fn(...{Ks}) -> bool, kwargs: ...{Ks}) -> str => "shared"
 
-  const fn from_one<...Ks>(f: const fn(a: i64, ...{Ks}) -> bool, kwargs: ...{Ks}) -> bool =>
+  const fn listed<K, ...Ks>(f: const fn(...{Ks}) -> bool, kwargs: ...{Ks}) -> list<K>
+      requires any T in types(Ks) { T == K } => []
+
+  const fn mixed(a: i64, b: str) -> bool => a > 0
+
+  const fn from_one<...Ks>(f: const fn(a: i64, ...{Ks}) -> bool, kwargs: ...{Ks}{1}) -> bool =>
       f(1, ...kwargs)
 
   const fn other_names() -> bool {
@@ -972,6 +979,7 @@ Local source/native declaration matching is defined in the native chapter.
       assert plain(first, b: 2, a: 1)
       assert two(first, b: 2, a: 1)
       assert order(first, b: 2, a: 1) == "a b "
+      assert type(listed(mixed, b: "x", a: 1)) == type([1])
       assert sample(within, a: 1, b: 10)
       assert from_one(first, b: 2)
       assert sample(first, a: 2, b: 1, exact: true)
@@ -988,11 +996,14 @@ Local source/native declaration matching is defined in the native chapter.
   `sample`. Each report lists `a` and `b`. `plain` accepts and rejects
   as `sample` does. `two_missing` gives no `b`. `two_of_one` gives every
   name that `single` has, one where the pack takes two (condition 7).
-  `order` gives the names as `first` declares them (condition 1).
+  `order` gives the names as `first` declares them (condition 1). In
+  `listed` the first type of `Ks` binds K ([GEN-10b](generics-and-operators.md#rules)):
+  it is the `i64` of `a`, which `mixed` declares first, though the call
+  writes `b` first.
   `default_left_out` gives no `b`, though `within` has
   a default for it (condition 1). The function type of `from_one` writes
-  `a` itself, so `Ks` has the one name `b`, and `fixed_by_type` rejects
-  at `a`. `compare` has a parameter `f`, the name of `sample`'s own first
+  `a` itself, so `Ks` has the one name `b`, which the cardinality admits,
+  and `fixed_by_type` rejects at `a`. `compare` has a parameter `f`, the name of `sample`'s own first
   parameter: `name_taken` gives the pack no `f`, and in `name_twice` the
   `f: 1` is for `sample`'s `f`, which has `compare` already (condition 6).
 
@@ -1178,7 +1189,7 @@ Local source/native declaration matching is defined in the native chapter.
   | A place reached through a `T?`, `o.x` for a `var o: P?` | It is a place as well, and the call fails with `value.null` where the `T?` holds null (GEN-20g) |
   | What is read-only: a `let`, a parameter that is not `var`, a constant, or an iteration binding | It rejects (`binding.immutable`) |
   | What is no place: a literal or what a call gives | It rejects (`argument.place`) |
-  | A list of a fixed size, a `var pair: list<i64, 2>`, for a `var xs: list<i64>` | It rejects (`argument.place`), whatever the function does with it: the parameter's type is another, and could leave a list of another size there (EXPR-3). A parameter that is not `var` takes it (TYPE-10) |
+  | A list of a fixed size, a `var pair: list<i64, 2>`, for a `var xs: list<i64>` | It rejects (`argument.place`), whatever the function does with it: the parameter's type is another, and could leave a list of another size there (EXPR-3). A parameter that is not `var` takes it (TYPE-10). A read-only one, a `let pair`, is the row of what is read-only: it rejects with `binding.immutable` alone |
 
   FN-25 proposes what a place that itself holds a `T?` or a `result` is.
 
@@ -2870,7 +2881,7 @@ function (`parameter.var`); and, for
 Executable conformance is planned.
 
 Accepted declaration fragments, bounded (FN-15, EXPR-7), a place looked
-up after every argument, with a deliberate rejection in `fixed_size`:
+up after every argument, with deliberate rejections in `fixed_size`:
 
 ```hgl
 const fn grow(var xs: list<i64>, var elem: i64) {
@@ -2889,6 +2900,9 @@ test fixed_size {
     var last = 0
     # expect-error(type, "argument.place")
     grow(pair, last)
+    let held: list<i64, 2> = [1, 2]
+    # expect-error(name, "binding.immutable")
+    grow(held, last)
 }
 
 const fn set_flag_with(var flag: bool, value: bool) {
@@ -2909,7 +2923,8 @@ test place_after_arguments {
 ```
 
 In `grow`, `-1` selects position 1 before the append. `pair` has a fixed
-size, and is no place for `xs`, which may take any (FN-15a).
+size, and is no place for `xs`, which may take any (FN-15a). `held` is
+read-only, and that decides its code.
 The index `5` is evaluated in its turn, and `short[5]` is looked up
 once the second argument has run: the call fails there, and `seen` is
 1. Conformance planned.
