@@ -3655,7 +3655,7 @@ other opens what follows the `requires`: the body, in
   | State each `const` and `var` its operator states | Proposed code, GEN-23 | GEN-6c |
   | Give the result its operator's declaration gives for its parameters | `impl.result` | GEN-6d |
   | Not declare as a parameter an option that another candidate of its operator declares as a generic value parameter | `impl.option_kind` | GEN-6e |
-  | Declare, by its name, each type parameter of its operator that stands in neither the operator's parameters nor its result | Proposed code, GEN-23 | GEN-6k |
+  | Declare, by its name, each type parameter of its operator that GEN-6k has it take by name | Proposed code, GEN-23 | GEN-6k |
 
   | Of a candidate | Detail |
   | --- | --- |
@@ -4323,9 +4323,10 @@ other opens what follows the `requires`: the body, in
   result. No match binds it, so a candidate takes it by its name, as it
   takes a generic value parameter of the operator (GEN-8d).
 
-  1. What the call gives for such a type parameter is what the
-     candidate's type parameter of that name is, and the candidate's
-     `requires` is tested with it.
+  1. What the operator's type parameter is for the call, written there or
+     bound by the operator's `requires` (GEN-3c), the candidate's of that
+     name is too. That is settled before the candidate's `requires` is
+     tested, which tests it and binds no other.
   2. A candidate that declares no type parameter of that name rejects
      where it is declared. GEN-23 proposes the diagnostic code.
   3. A type parameter that stands in a parameter or in the result is
@@ -4351,9 +4352,14 @@ other opens what follows the `requires`: the body, in
 
   impl const fn shown<W>(x: W) -> i64 => 3
 
+  operator bound<U>(x: i64) -> i64 requires U == i64
+
+  impl const fn bound<U>(x: i64) -> i64 requires U in {i64, f64} => 4
+
   test by_name {
       assert pick<F<true>>(1) == 1
       assert shown<str>("a") == 3
+      assert bound(1) == 4
   }
 
   test no_candidate {
@@ -4364,9 +4370,12 @@ other opens what follows the `requires`: the body, in
 
   In `pick<F<false>>(1)` the candidate's `U` is `F<false>`, so its
   `requires` does not hold and the call has no candidate (condition 1).
-  The `T` of `shown` stands in a parameter, and the candidate names it
-  `W` (condition 3). Deliberate rejection, bounded fragment of that
-  module (GEN-23, proposed: `impl.parameter`):
+  In `bound(1)` the operator's `requires` binds `U` as `i64`, and the
+  candidate's `U` is that (condition 1). The `T` of `shown` stands in a
+  parameter, and the candidate names it `W` (condition 3). Deliberate
+  rejection (GEN-23, proposed: `impl.parameter`), bounded fragment with
+  `pick` and `F` of `examples.candidate_type_by_name`
+  ([GEN-6k](#rules)):
   `impl const fn pick<V>(x: i64) -> i64 requires V == F<true> => 2`
   declares no `U`, and rejects where it is declared (condition 2).
 - **GEN-7.** The body of a generic declaration is checked in two places:
