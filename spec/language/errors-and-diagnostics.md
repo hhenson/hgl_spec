@@ -897,7 +897,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | phase | `test.statement_phase` | Node/lifecycle/return statement in test; keyword |
 | phase | `yield.in_value` | A `yield` inside a block or an `if` whose value is used, under SOURCE-4, which is a proposed rule: the rejection is proposed with it, and so is this code; the `yield` |
 | phase | `yield.outside_source` | Proposed: a `yield` directly in a `const fn`, or inside an anonymous function, whatever function encloses it: neither is a source's own body (SOURCE-1, FN-1, FN-14); the `yield` |
-| build | `frame.target` | Proposed: a program whose run reaches a table is built for the HGraph target, which has none (FRAME-10, FRAME-12, FRAME-14); the type `frame<Row>` where it is written, and else the expression that has it. The report names the type with its arguments, and the calls and types by which the run reaches it |
+| build | `frame.target` | Proposed: a program whose run reaches a table is built for the HGraph target, which has none (FRAME-10, FRAME-12, FRAME-14); the first place in the program's own source that leads to the table. The report names the table's type with its arguments, and the call that reached it |
 
 | Execution code | Required condition |
 | --- | --- |

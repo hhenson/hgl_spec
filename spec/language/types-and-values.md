@@ -3100,9 +3100,9 @@ holds `type(1)` once. Conformance is planned.
   none. A program with a table is refused when it is built for the HGraph
   target.
 
-  1. The report names the table's type with its arguments, and its place:
-     the type where it is written, and else the expression that has it. It
-     says that this target has no tables, and that `hgl-rust` has.
+  1. The report names the table's type with its arguments, and its place in
+     the program. It says that this target has no tables, and that `hgl-rust`
+     has.
   2. The source is not at fault. The same program is accepted for the
      `hgl-rust` target. Nothing else is put in the table's place, and no part
      of the program runs (NATIVE-7).
@@ -3117,29 +3117,69 @@ holds `type(1)` once. Conformance is planned.
   1. The run reaches the own statements of the application or the test that is
      built (UNIT-14, TST-1), the adaptors bound for it (SVC-11), and each
      declaration that something it reaches uses: a function, of an operator
-     the candidate that is selected, a constant or a type.
-  2. It reaches a table where something it reaches writes a type `frame<Row>`
-     or has an expression of one. An import of `frame` is no table.
+     the candidate that is selected, a constant or a type. Of a generic
+     declaration it reaches the instances that are used.
+  2. It reaches a table where something it reaches has one as a value, a
+     parameter, a result, a struct's field or an element, as in
+     `list<frame<Row>>`. An import of `frame` is no table.
   3. The source and the bindings decide this, and no value does: a call in a
      branch that is not taken is reached.
-  4. Beside what FRAME-10 asks, the report names the calls and the types by
-     which the table is reached, from the statement of the application or the
-     test on.
+  4. The program is refused before any part of it is built. A check of the
+     source for no target reports no table.
+  5. The report stands at the first place in the program's own source, that
+     of its project (GEN-4d), that leads to the table: a type `frame<Row>`
+     that is written, an expression that has a table, or a use of a
+     declaration from outside the project that reaches one. First is by the
+     order of the statements, with each use followed before what comes after
+     it.
+  6. Beside the table's type the report names the call by which the run
+     reached that place, where there is one.
 
-  For a program with the module [`examples.frames`](#agreed-tables), built for
-  the HGraph target:
+  Proposed illustration, a complete module and two complete applications,
+  built for the HGraph target. The name `core.table` is FRAME-11's:
 
-  | What the run uses of the module | Build |
-  | --- | --- |
-  | Nothing, though the program holds `trades_of` | Accepted |
-  | `Venue` alone | Accepted |
-  | `Book` alone, whose field `trades` is a `frame<Trade>` | Refused |
-  | `trades_of`, in a branch that is not taken | Refused |
+  ```hgl
+  module examples.frame_reach
+
+  use core.table::{frame}
+
+  struct Bid { price: f64 }
+
+  const fn size(bids: frame<Bid>?) -> i64 => 0
+
+  const fn one() -> i64 => 1
+
+  export fn plain() -> i64 => one()
+
+  export fn listed() -> i64 => size(null)
+  ```
+
+  ```hgl
+  application examples.frame_reach.accepted
+
+  use examples.frame_reach::{plain}
+
+  eval plain()
+  ```
+
+  ```hgl
+  application examples.frame_reach.refused
+
+  use examples.frame_reach::{listed}
+
+  eval listed()
+  ```
+
+  The first is accepted, though its program holds `size` and `listed`. The
+  second is refused: the report stands at `frame<Bid>` in the signature of
+  `size` and names the call `size(null)`. Were the module of a library outside
+  the project, it would stand at the call `listed()`. For the `hgl-rust`
+  target both are accepted. Conformance planned.
 - **FRAME-13.** Proposed: a rejection by FRAME-2 has the code
   `frame.row_type`, in category `type`, at the row type, or at the call that
   gives it (GEN-1a, GEN-7s).
 - **FRAME-14.** Proposed: the refusal of FRAME-10 has the code `frame.target`,
-  in category `build`, at the place that the report names.
+  in category `build`, at the place that FRAME-12 gives.
 
 Proposed illustration, deliberate rejections, complete module. The name
 `core.table` is FRAME-11's, and each expectation of `frame.row_type` is
