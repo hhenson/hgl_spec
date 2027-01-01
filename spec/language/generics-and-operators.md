@@ -6736,7 +6736,15 @@ other opens what follows the `requires`: the body, in
   2. Each is the type TYPE-4 gives the field with the arguments `S` has:
      for `struct Box<T> { value: T }`, the view of a `Box<i64?>` is
      `i64?`. It is the type declared, whatever the field holds: a field
-     of an abstract struct gives that struct.
+     of an abstract struct gives that struct. It has no hint (HINT-2).
+     The parts of a key that the field writes stay with the name that the
+     `each` or the `any` binds, as with a type parameter (TYPE-25,
+     condition 7): they count where the name stands in a key, and nowhere
+     else. For the field `leg: Leg with key {.id}` of the `Trade` of
+     [`examples.field_hints`](types-and-values.md#hints-on-a-structs-field),
+     `T in {Leg}` holds. A requirement of an operator that is given
+     `set<T>` asks for a `set<Leg with key {.id}>`, where a `set<Leg>`
+     would reject for the `f64` of a `Leg` (TYPE-1).
   3. The view is written after the `in` of an `each` or an `any` in a
      `requires` (GEN-3), and nowhere else.
   4. It is given one argument, positional and written as a name: given
