@@ -153,9 +153,7 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
 
   - `result.propagation_type`: the result, or the `expect` line where FN-20
     gives the code. Of an operator's operands it is each one read against this
-    rule, where exactly one candidate would be admitted, by one choice, if
-    their failures could be raised (GEN-5, condition 3). GEN-58 proposes the
-    code and its place where more than one candidate or choice would be.
+    rule, where GEN-5, condition 3, gives the code, or GEN-58, as it proposes.
 
 - **ERR-6.** Brackets on an ordinary or atomic dictionary are a strict
   point-in-time read: absence fails (`value.missing_key`). Core's
@@ -768,8 +766,10 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   program and an execution failure where they are not (TIME-12), and
   `key.unstable`, a source rejection where a type says it, that of the key or
   of what is given as one, and an execution failure for what an `any` holds
-  and for the struct that a value of an abstract one is (TYPE-1). TIME-15
-  proposes `store.reserved_key` as a third.
+  and for the struct that a value of an abstract one is (TYPE-1). TIME-18
+  proposes that `store.key_type` is an execution failure in one program too,
+  where its text does not fix both keys. TIME-15 proposes
+  `store.reserved_key` as a third.
 
   1. A failure whose code no module accepts (ERR-16) still fails; no `raises`
      names it.
@@ -818,7 +818,7 @@ stands in the rules its row cites.
 | `module.duplicate_part` | module | UNIT-1, TST-20 | agreed |
 | `import.misplaced` | module | UNIT-2 | agreed |
 | `import.unknown_module` | module | UNIT-2 | agreed |
-| `doc.unknown_key` | name | SDOC-11 | proposed |
+| `doc.unknown_key` | name | SDOC-11, HINT-5 | proposed |
 | `import.unknown_name` | name | UNIT-2 | agreed |
 | `import.private` | module | UNIT-2 | agreed |
 | `import.cycle` | module | UNIT-3 | agreed |
@@ -832,14 +832,14 @@ stands in the rules its row cites.
 | `cache.input_read` | phase | TIME-16 | proposed |
 | `run.position` | phase | RUN-3 | agreed |
 | `assert.position` | phase | TST-22 | proposed |
-| `constant.failure` | type | UNIT-13, UNIT-8, FN-1, GEN-2, GEN-8, LEX-12 | agreed |
+| `constant.failure` | type | UNIT-13, UNIT-8, FN-1, GEN-2, GEN-8, LEX-12, HINT-5, HINT-6 | agreed; HINT-5, HINT-6 proposed |
 | `run.entry` | type | RUN-1 | agreed |
 | `run.configuration` | phase | RUN-6 | agreed |
-| `name.duplicate` | name | UNIT-12, NATIVE-2 | agreed |
+| `name.duplicate` | name | UNIT-12, NATIVE-2, HINT-5 | agreed; HINT-5 proposed |
 | `name.used_before_declaration` | name | UNIT-10 | agreed |
 | `constant.cycle` | name | UNIT-13 | agreed |
 | `default.cycle` | name | UNIT-8 | agreed |
-| `name.reserved` | name | UNIT-18 | proposed |
+| `name.reserved` | name | UNIT-18, HINT-5 | proposed |
 | `name.test_only` | name | TST-2 | agreed |
 | `name.captured` | name | FN-14 | agreed |
 | `default.formal_argument` | name | UNIT-7 | agreed |
@@ -885,7 +885,7 @@ stands in the rules its row cites.
 | `inject.configuration` | injectable | RUN-6 | agreed |
 | `inject.no_scheduler` | injectable | TIME-9 | agreed |
 | `store.reserved_key` | injectable | TIME-12, TIME-15 | agreed; TIME-15 proposed |
-| `store.key_type` | injectable | TIME-12 | agreed |
+| `store.key_type` | injectable | TIME-12, TIME-18 | agreed; TIME-18 proposed |
 | `node.nested` | phase | TIME-5 | agreed |
 | `node.in_value_function` | phase | FN-1, NATIVE-3 | agreed |
 | `node.in_composition` | phase | FN-17, SVC-10 | agreed |
@@ -939,6 +939,12 @@ stands in the rules its row cites.
 | `field.duplicate` | type | TYPE-4, GEN-59, NATIVE-6 | agreed |
 | `field.recursive` | type | TYPE-6 | agreed |
 | `field.null_default` | type | TYPE-4 | agreed |
+| `hint.unknown` | name | HINT-6 | proposed |
+| `hint.type` | type | HINT-6 | proposed |
+| `hint.requirement` | constraint | HINT-5 | proposed |
+| `hint.setting` | type | HINT-5 | proposed |
+| `hint.duplicate` | type | HINT-6 | proposed |
+| `hint.order` | parse | HINT-6 | proposed |
 | `enum.value` | type | TYPE-7, LEX-12 | agreed |
 | `enum.duplicate_value` | type | TYPE-7 | agreed |
 | `enum.overflow` | type | TYPE-7 | agreed |
@@ -974,13 +980,13 @@ stands in the rules its row cites.
 | `binding.category` | type | EXPR-4, CTRL-14 | agreed |
 | `argument.order` | type | EXPR-2 | agreed |
 | `argument.unexpected` | type | EXPR-2 | agreed |
-| `argument.unknown` | name | EXPR-2, FN-8, GEN-16, TST-4 | agreed |
-| `argument.duplicate` | name | EXPR-2, FN-8, GEN-16 | agreed |
-| `argument.missing` | type | EXPR-2, FN-8 | agreed |
-| `argument.constant` | type | FN-1 | agreed |
+| `argument.unknown` | name | EXPR-2, FN-8, GEN-16, TST-4, HINT-6 | agreed; HINT-6 proposed |
+| `argument.duplicate` | name | EXPR-2, FN-8, GEN-16, HINT-6 | agreed; HINT-6 proposed |
+| `argument.missing` | type | EXPR-2, FN-8, HINT-6 | agreed; HINT-6 proposed |
+| `argument.constant` | type | FN-1, HINT-5, HINT-6 | agreed; HINT-5, HINT-6 proposed |
 | `argument.place` | type | FN-15, EXPR-35, FN-25 | agreed; FN-25 proposed |
 | `parameter.var` | function-kind | FN-18, GEN-21, FN-15 | agreed |
-| `parameter.configuration` | function-kind | FN-18, GEN-45, GEN-46 | agreed; GEN-46 proposed |
+| `parameter.configuration` | function-kind | FN-18, GEN-45, GEN-46 | agreed; GEN-45, GEN-46 proposed |
 | `ref.position` | function-kind | FN-16 | agreed |
 | `call.role` | function-kind | FN-3, TST-3, UNIT-14 | agreed |
 | `return.missing` | type | FN-7, CTRL-14, FN-17 | agreed |
@@ -1035,7 +1041,7 @@ stands in the rules its row cites.
 | `switch.unmatched` | CTRL-6 | agreed |
 | `impl.unmatched` | GEN-42, GEN-39, GEN-40 | agreed |
 | `mesh.circle` | MESH-10, MESH-6 | agreed |
-| `store.key_type` | TIME-12 | agreed |
+| `store.key_type` | TIME-12, TIME-18 | agreed; TIME-18 proposed |
 | `store.reserved_key` | TIME-15 | proposed |
 | `numeric.division_by_zero` | core [NUM-3](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md) | agreed |
 | `numeric.out_of_range` | EXPR-35, TYPE-2; core [NUM-2](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md), [OPS-1](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md), [OPS-10](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md), [TEN-2](https://github.com/hhenson/hgl_core/blob/main/spec/tenor-operations.md), [TEN-4](https://github.com/hhenson/hgl_core/blob/main/spec/tenor-operations.md), [FMT-8](https://github.com/hhenson/hgl_core/blob/main/spec/formatting.md) | agreed |

@@ -22,7 +22,7 @@ top_level_item = use_decl | declaration | store_statement | bind_statement
                | run_statement ;
 store_statement = inject_decl | IDENTIFIER, call_suffix ;
 declaration = function_decl | struct_decl | enum_decl | operator_decl
-            | dispatch_decl | mesh_decl
+            | hint_decl | dispatch_decl | mesh_decl
             | instantiate_decl | native_type_decl | native_function_decl
             | constant_decl | test_decl | test_context | error_codes_decl
             | interface_decl | adaptor_decl | native_adaptor_decl ;
@@ -108,7 +108,7 @@ admits one as a member name.
   implementations are candidates under the generic chapter. A temporal and a
   value function may share a name under [role selection](functions-and-phases.md).
   No other two declarations bind the same name; an operator and a function
-  do not.
+  do not. HINT-5 proposes that the name of a hint is apart from all others.
 - **UNIT-6.** Module declarations and shared test helpers may be referenced
   forward. Ordinary block locals become visible after declaration. A test is
   not a callable value, and its name is not a binding. Test-only declarations
@@ -293,7 +293,8 @@ admits one as a member name.
   parameter requires one (FN-1), and a compile-time constant where a generic
   value argument (GEN-8) or a `switch` label (CTRL-12) requires one. One that
   is, holds or is computed from a `zoned_datetime` written without an offset
-  is no compile-time constant (LEX-12). What
+  is no compile-time constant (LEX-12). LEX-30 proposes the same of one that
+  a computation makes. What
   a constant may hold may be written in its place in two of those: the
   argument of a `const` parameter in a hook or a value function (FN-1) and
   the value a call gives a generic value parameter (GEN-8c) each take a

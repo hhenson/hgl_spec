@@ -1169,10 +1169,11 @@ other opens what follows the `requires`: the body, in
      its arguments (`requires.unmet`). A candidate whose `requires`, or
      whose operator's, does not hold is not admitted (GEN-5, A6), and a
      call of the operator left with no candidate rejects
-     (`operator.no_candidate`). A constant or a size that needs a
-     candidate which only a test declares is judged without it (TST-1): a
-     function whose `requires` then does not hold is `requires.unmet`, and
-     a call of the operator is as GEN-5, condition 3, has it.
+     (`operator.no_candidate`). A module's constant, or a size in what a
+     module declares, that needs a candidate which only a test declares is
+     judged without it (TST-1): a function whose `requires` then does not
+     hold is `requires.unmet`, and a call of the operator is as GEN-5,
+     condition 3, has it. What a test itself declares is judged with it.
   4. The table names the sub-rules, GEN-59, and the rules that hold what
      is proposed.
 
@@ -2091,9 +2092,12 @@ other opens what follows the `requires`: the body, in
      gives it another code (GEN-44b), or else A2 does (GEN-5b), or else
      ERR-5 does. That is where exactly one candidate would be admitted, by
      one choice of the operands to take the T of (ERR-15), if ERR-5 let the
-     failure of each `result` operand be raised: the code is
-     `result.propagation_type`, the narrower condition (ERR-1), at each
-     operand read against ERR-5. Where more than one candidate or choice
+     failure of each `result` operand be raised, and R3 would leave it: the
+     code is `result.propagation_type`, the narrower condition (ERR-1), at
+     each operand read against ERR-5. Where R3 would discard it for a
+     candidate that its conditions alone exclude (GEN-5i), the failure type
+     is not the reason that the call has none, and the code stays
+     `operator.no_candidate`. Where more than one candidate or choice
      would be, GEN-58 proposes the code and its place. Where the steps
      leave more than one candidate the call is ambiguous
      (`operator.ambiguous`).
@@ -2611,12 +2615,30 @@ other opens what follows the `requires`: the body, in
       # expect-error(operator, "operator.no_candidate")
       return ok(twice(r))
   }
+
+  operator nth<R, N>(r: R, n: N) -> i64
+
+  impl const fn nth<const fast: bool = false>(r: i64, n: i64) -> i64 requires fast == true => n
+  impl const fn nth(r: i64, n: f64) -> i64 => r
+
+  const fn real_given(r: result<i64, str>) -> i64 {
+      # expect-error(type, "result.propagation_type")
+      return nth(r, 1.0)
+  }
+
+  const fn literal_given(r: result<i64, str>) -> i64 {
+      # expect-error(operator, "operator.no_candidate")
+      return nth(r, 1)
+  }
   ```
 
   In `other_failure` the candidate would take the `i64` of `r`, but for
   its failure, an `error` where the function's is a `str`: the error is at
   `r`. In `other_value` no candidate takes a `str`, whatever the failure:
-  the error is at `twice`.
+  the error is at `twice`. In `real_given` the failure of `r` alone keeps
+  the second candidate of `nth` out. In `literal_given` the first would
+  discard it at R3 though the failure were raised (GEN-5i), so the error is
+  at `nth`.
 
   Accepted illustration and deliberate rejection, complete module, a
   connection of a nullable made a success:
@@ -3700,12 +3722,9 @@ other opens what follows the `requires`: the body, in
 
   - `operator.no_candidate`: the operator's symbol or name, where it is called
     or given, one given where a function type is expected among them (FN-17).
-    Where ERR-5 alone rules out the one candidate that would be admitted, by
-    its one choice of operands, it is `result.propagation_type` instead, at
-    each operand read against ERR-5 (condition 3). Where more than one
-    candidate or choice would be admitted, GEN-58 proposes the code and its
-    place: the operands of the one that ranking leaves, or the operator where
-    it leaves more.
+    Where condition 3 gives `result.propagation_type` instead, it is at each
+    operand read against ERR-5. Where more than one candidate or choice would
+    be admitted, GEN-58 proposes the code and its place.
   - `operator.ambiguous`: the operator. Of two candidates of a `dispatch` or a
     `mesh` that take one struct equally (GEN-39c, GEN-40), and of two of a
     `mesh` that are for one set of generic arguments (GEN-40), it is the name
@@ -4104,13 +4123,16 @@ other opens what follows the `requires`: the body, in
      it, but for a compound assignment into `out`, whose options are
      those of the payload's candidate (EXPR-18). GEN-57 proposes whose
      options are none beside a `final` candidate.
-  3. An option the call omits takes its candidate's default, and a
-     candidate whose option has none is admitted only when the call
-     gives it. A call omits a generic value parameter that it does not
-     give and that neither its place nor its arguments resolve (GEN-2b).
-     - The candidate's `requires` gives such an option no value: an
-       equality or an `any` there tests the default and binds no other.
-       A candidate whose `requires` does not hold of it is not admitted.
+  3. An option the call omits takes its candidate's default. Where an
+     omitted option has none, the candidate is admitted only when its
+     `requires` binds the option (GEN-3c); otherwise the call has to give
+     it. A call omits a generic value parameter that it does not give and
+     that neither its place nor its arguments resolve (GEN-2b).
+     - The candidate's `requires` gives an omitted option that takes its
+       default no value: an equality or an `any` there tests the default
+       and binds no other value for that option. From the default it may
+       bind another parameter, as the next item says. A candidate whose
+       `requires` does not hold of the default is not admitted.
      - A default that names other generic parameters is of what those
        take (GEN-2d, condition 3), a binding that the `requires` gives
        one of them included. It is known data (GEN-3c, condition 1) once
@@ -4158,7 +4180,8 @@ other opens what follows the `requires`: the body, in
   `padded`, and selects the second (condition 3).
 
   Accepted illustration and deliberate rejections of condition 3, an
-  equality and an `any` on an option with a default, complete module; core's
+  equality and an `any` on an option with a default and an equality on one
+  without, complete module; core's
   [OPS-3](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md#contract)
   declares `CmpResult` and its members. Conformance planned:
 
@@ -4184,6 +4207,16 @@ other opens what follows the `requires`: the body, in
 
   impl const fn paired<const m: i64 = 0, const n: i64 = m>(value: i64) -> i64 requires n == 1 => value + m
 
+  operator op(x: i64) -> i64
+
+  impl const fn op<const a: i64, const b: i64 = 3>(x: i64) -> i64
+      requires a == b => a
+
+  operator unbound(x: i64) -> i64
+
+  impl const fn unbound<const a: i64, const b: i64 = 3>(x: i64) -> i64
+      requires b == 3 => a
+
   test option_omitted {
       let a = Mark(id: 1)
       let b = Mark(id: 2)
@@ -4200,6 +4233,16 @@ other opens what follows the `requires`: the body, in
       let two: list<i64, 2> = [1, 2]
       assert held{n: 2}(two) == "held"
       assert paired(1, m: 1) == 2
+      assert unbound(1, a: 4) == 4
+  }
+
+  test option_bound {
+      assert op(1) == 3
+  }
+
+  test option_unbound {
+      # expect-error(operator, "operator.no_candidate")
+      assert unbound(1) == 3
   }
 
   test any_binds_no_option {
@@ -4223,6 +4266,9 @@ other opens what follows the `requires`: the body, in
   alone. In `held(two)` the `any` would hold with `n` as 2, but it tests
   the default 3 and does not hold. In `paired` the default of `n` is what
   `m` takes: 1 where the call gives `m: 1`, and 0 where it gives neither.
+  In `op(1)` the option `b` takes its default 3, and the equality binds
+  `a`, which has none, as 3. In `unbound(1)` nothing binds `a`, so the
+  candidate is not admitted; `a: 4` admits it.
 
   GEN-6g. **Defaults.** A candidate may give any of its inputs a
   default. For a parameter its operator declares, it takes the
@@ -6782,7 +6828,15 @@ other opens what follows the `requires`: the body, in
   2. Each is the type TYPE-4 gives the field with the arguments `S` has:
      for `struct Box<T> { value: T }`, the view of a `Box<i64?>` is
      `i64?`. It is the type declared, whatever the field holds: a field
-     of an abstract struct gives that struct.
+     of an abstract struct gives that struct. It has no hint (HINT-2).
+     The parts of a key that the field writes stay with the name that the
+     `each` or the `any` binds, as with a type parameter (TYPE-25,
+     condition 7): they count where the name stands in a key, and nowhere
+     else. For the field `leg: Leg with key {.id}` of the `Trade` of
+     [`examples.field_hints`](types-and-values.md#hints-on-a-structs-field),
+     `T in {Leg}` holds. A requirement of an operator that is given
+     `set<T>` asks for a `set<Leg with key {.id}>`, where a `set<Leg>`
+     would reject for the `f64` of a `Leg` (TYPE-1).
   3. The view is written after the `in` of an `each` or an `any` in a
      `requires` (GEN-3), and nowhere else.
   4. It is given one argument, positional and written as a name: given
@@ -10220,8 +10274,8 @@ other opens what follows the `requires`: the body, in
        for `(Track, Key)` before one for `(C, Key)`: both read `k`, so R4
        prefers neither, and R6 prefers the concrete one (GEN-5n).
   4. A read that no candidate admits rejects as the read of the T does
-     (GEN-19, condition 5), but where the operand's failure alone rules a
-     candidate out (`result.propagation_type`; GEN-5, condition 3).
+     (GEN-19, condition 5), but where the operand's failure alone is why
+     there is none (`result.propagation_type`; GEN-5, condition 3).
   5. A connection fits as GEN-5d has it. One of a `Track?` or of a
      `result<Track, error>` fits no parameter of type `Track`, so a
      candidate for `Track` admits no read of it, but where a null test
@@ -13788,6 +13842,9 @@ other opens what follows the `requires`: the body, in
   2. Where it leaves more than one candidate, or more than one choice of
      one candidate, the call is ambiguous: `operator.ambiguous` at the
      operator, and no other error.
+  3. Where it leaves none, since R3 discards each of them for a candidate
+     that its conditions alone exclude (GEN-5i), the failure type is not the
+     reason: `operator.no_candidate` at the operator, and no other error.
 
   Proposed illustration, deliberate rejections, complete module.
   Conformance planned:
@@ -13801,8 +13858,12 @@ other opens what follows the `requires`: the body, in
   impl const fn sum3(a: result<i64, error>, b: result<i64, error>, c: i64) -> str => "reads one"
 
   const fn one_left(r: result<i64, error>) -> result<str, str> {
-      # expect-error(type, "result.propagation_type")
-      return ok(sum3(r, r, r))
+      return ok(sum3(
+          r,
+          r,
+          # expect-error(type, "result.propagation_type")
+          r,
+      ))
   }
 
   operator either_one<X, Y>(left: X, right: Y) -> i64
@@ -13825,13 +13886,26 @@ other opens what follows the `requires`: the body, in
       # expect-error(operator, "operator.ambiguous")
       return ok(read_one(r, r))
   }
+
+  operator nth<R, N>(r: R, n: N) -> i64
+
+  impl const fn nth<const fast: bool = false>(r: i64, n: i64) -> i64 requires fast == true => n
+  impl const fn nth(r: i64, n: f64) -> i64 => r
+  impl const fn nth(r: i64, n: f64?) -> i64 => r
+
+  const fn none_left(r: result<i64, str>) -> i64 {
+      # expect-error(operator, "operator.no_candidate")
+      return nth(r, 1)
+  }
   ```
 
   In `one_left` R1 would select the second candidate of `sum3`, which takes
   the T of the third operand alone: the one error is at the third `r`. In
   `two_candidates` each candidate takes the T of one operand, and neither
   outranks the other. In `two_choices` the one candidate could take the T of
-  either operand. Each of these two has its one error at the operator.
+  either operand. Each of these two has its one error at the operator. In
+  `none_left` the second and the third candidate of `nth` take `1` as an
+  `f64`, and the first, which its option alone excludes, discards both at R3.
 - **GEN-59.** `R has S`, a struct that has the fields of another, holds
   where the type R is a struct and each field of the struct type S is, by
   its name, a field of R. It is a relation of a `requires` (GEN-3). R need

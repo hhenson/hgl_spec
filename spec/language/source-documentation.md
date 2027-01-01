@@ -11,9 +11,10 @@ This is source-language documentation, distinct from specification authoring.
   (MESH-1), constant, struct, field, enum, enum member, native type, a
   native type's property, a code in a module's `errors` block (ERR-16), an
   interface, an adaptor, a native adaptor (SVC-2, SVC-10, SVC-30), or
-  test documents that declaration. Only whitespace may intervene. Ordinary comments remain
-  comments. Repeated/unattached documentation or a body comment claiming a
-  later declaration is rejected.
+  test documents that declaration. HINT-5 proposes the same of a hint. Only
+  whitespace may intervene. Ordinary comments remain comments.
+  Repeated/unattached documentation or a body comment claiming a later
+  declaration is rejected.
 
   Codes, each with its primary location:
 
@@ -35,6 +36,7 @@ This is source-language documentation, distinct from specification authoring.
   key is the declared name of a property the operator's clauses record
   (GEN-9). The `Args:` of a dispatch name its selector, its other
   parameters and its options, and those of a mesh its key and its options.
+  HINT-5 proposes that those of a hint name its settings.
   A struct field is documented by its own comment only (SDOC-1).
   Missing descriptions are permitted. Documentation declares no new type,
   capability, property, constraint, or runtime behavior.
