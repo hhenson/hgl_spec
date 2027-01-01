@@ -524,8 +524,8 @@ Local source/native declaration matching is defined in the native chapter.
      and then takes that function's arguments, by position or by name
      (FN-8b): FN-8c gives its keys, and FN-8d its `without`.
   8. An ordinary named pack whose type pack a function type of the same
-     declaration also writes takes exactly the names of that function's
-     parameters (FN-8e).
+     declaration also writes takes exactly the names that the type pack
+     has from the function given (FN-8e).
 
   FN-8a. **Endpoint packs of a native value function.** A native value
   function may borrow endpoints in either pack. It can then ask whether
@@ -830,7 +830,19 @@ Local source/native declaration matching is defined in the native chapter.
      rejects (`argument.missing`), at the callee's name.
   4. Either report lists the names of those parameters.
   5. A plain function and an
-     [operator](generics-and-operators.md#terms) do the same.
+     [operator](generics-and-operators.md#terms) do the same. Where the
+     operator's own declaration shares the type pack, the names are
+     checked against it before a candidate is selected, so a wrong name
+     has the code above and not `operator.no_candidate`
+     ([GEN-5](generics-and-operators.md#rules), condition 5).
+  6. A name that the declaration takes itself, a fixed parameter's, a
+     generic value parameter's or an option's (EXPR-2), is given to that
+     and never to the pack. So a call cannot give a function that has a
+     parameter of such a name among those `Ks` stands for: with the name
+     given a second time it rejects as EXPR-2 has it
+     (`argument.duplicate`), and else the pack lacks the name
+     (`argument.missing`). A pack declared for the function takes such a
+     name (FN-18a, condition 5).
 
   Accepted illustration and deliberate rejections, complete module:
 
@@ -839,12 +851,19 @@ Local source/native declaration matching is defined in the native chapter.
 
   const fn first(a: i64, b: i64) -> bool => a < b
 
+  const fn within(a: i64, b: i64 = 10) -> bool => a < b
+
+  const fn compare(f: i64, b: i64) -> bool => f < b
+
   const fn plain<...Ks>(f: const fn(...{Ks}) -> bool, kwargs: ...{Ks}) -> bool => f(...kwargs)
 
   operator sample<...Ks>(f: const fn(...{Ks}) -> bool, kwargs: ...{Ks}) -> bool
 
   impl const fn sample<...Ks>(f: const fn(...{Ks}) -> bool, kwargs: ...{Ks}) -> bool =>
       f(...kwargs)
+
+  const fn from_one<...Ks>(f: const fn(a: i64, ...{Ks}) -> bool, kwargs: ...{Ks}) -> bool =>
+      f(1, ...kwargs)
 
   const fn other_names() -> bool {
       # expect-error(name, "argument.unknown")
@@ -871,9 +890,31 @@ Local source/native declaration matching is defined in the native chapter.
       return plain(first, a: 1)
   }
 
+  const fn default_left_out() -> bool {
+      # expect-error(type, "argument.missing")
+      return sample(within, a: 1)
+  }
+
+  const fn fixed_by_type() -> bool {
+      # expect-error(name, "argument.unknown")
+      return from_one(first, a: 1, b: 2)
+  }
+
+  const fn name_taken() -> bool {
+      # expect-error(type, "argument.missing")
+      return sample(compare, b: 2)
+  }
+
+  const fn name_twice() -> bool {
+      # expect-error(name, "argument.duplicate")
+      return sample(compare, f: 1, b: 2)
+  }
+
   test pack_shared_with_function {
       assert sample(first, b: 2, a: 1)
       assert plain(first, b: 2, a: 1)
+      assert sample(within, a: 1, b: 10)
+      assert from_one(first, b: 2)
   }
   ```
 
@@ -883,9 +924,18 @@ Local source/native declaration matching is defined in the native chapter.
   `size`, the first name that `first` does not have, though `one_other`
   also gives no `a`. `one_missing` gives no `b` and rejects at
   `sample`. Each report lists `a` and `b`. `plain` accepts and rejects
-  as `sample` does. A pack declared for the function (FN-8b) refuses an
-  unknown name with the same code, but also takes arguments by position
-  and may leave out a parameter that has a default. Conformance planned.
+  as `sample` does. `default_left_out` gives no `b`, though `within` has
+  a default for it (condition 1). The function type of `from_one` writes
+  `a` itself, so `Ks` has the one name `b`, and `fixed_by_type` rejects
+  at `a`. `compare` has a parameter `f`, the name of `sample`'s own first
+  parameter: `name_taken` gives the pack no `f`, and in `name_twice` the
+  `f: 1` is for `sample`'s `f`, which has `compare` already (condition 6).
+
+  A pack declared for the function refuses an unknown name with the same
+  code: `fits(scaled, rate: 1.0)`, in `unknown` of the module
+  `examples.pack_for_function`, [FN-8b](#rules). Unlike this pack it also
+  takes arguments by position and may leave out a parameter that has a
+  default: `given(scaled, 1.0)` there. Conformance planned.
 - **FN-9.** Capabilities belong to nodes: a node declares each with `inject`
   and uses it in its hooks, and a source in its body (SOURCE-1). An
   application injects `global_state`, which it uses only to set the run's
