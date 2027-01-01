@@ -38,79 +38,146 @@ publication a reader sees is a tick. The two words mean the same in every
 chapter.
 
 - **TIME-1.** A temporal endpoint has validity, modification at the current
-  evaluation time, retained data, and publication-delta observations. Silence
-  is not a value. An equal publication may still be a new tick; TIME-7
-  gives which publications are none. A payload read requires
-  admission/readability; metadata may observe an invalid endpoint.
-  A child of a type with children (TIME-9), an element, a field or an entry, is an
-  endpoint whether or not it is valid: `parts[1]` is given to `valid` and
-  passed on as a connection while it is invalid. In a hook, a read of a
-  child's value, or of its `delta_value`, requires that child's admission:
-  `all_valid(parts)` admits every child, but for one read whole as a
-  struct, a tuple or a fixed list (below), `valid(parts[1])` or
-  `valid(quote.bid)` that one, and `valid(parts)` none (TIME-4). Where the
-  read names its child when the program is compiled, at a constant index
-  or key, or a field, one that is not admitted rejects (`payload.unguarded`).
-  Elsewhere, `parts[i]`, it is checked when it runs: a child that is not
-  valid, but for an optional one that `all_valid` of its parent admits
-  (TIME-9), fails it (`value.unset_read`), or gives an `err` where its place
-  takes a `result` and null where it takes a `T?` (ERR-14). An entry of
-  a dictionary and a position of an unsized list are checked when they
-  run at a constant key or index too, where `all_valid` of the parent is
-  what admits them: `all_valid(book)` admits the entries `book` holds,
-  and cannot show that `book["a"]` is among them. `valid(book["a"])`
-  shows it, and a read it guards is checked no further. A child is
-  read only where a value is required of it: a `let` that writes no
-  type, `let entry = parts[i]`, holds the endpoint and reads nothing,
-  and a hook's `var`, `var entry = parts[i]`, requires a value and
-  reads it there (ERR-14). A whole input is held so too,
-  `let held = parts`, and a child reached through that name, `held[1]`,
-  is `parts[1]` and requires its admission as that does (ERR-14).
-  A place that requires a value of an input
-  converts the temporal value to a constant, the value that an `atomic`
-  of it holds. For a struct, a tuple or a fixed list that takes every
-  part: a read of one whole, `label(order)` or `var held = quote`,
-  requires `all_valid` of it. So does one of a child
-  that is a struct, a tuple or a fixed list: `var first = rows[0]`, for
-  `rows: list<Quote, 2>`, requires `all_valid(rows[0])`, which
-  `all_valid(rows)`, one level deep, does not give. An input passed on
-  (TIME-7) converts nothing and is no such read: `return quote` to a
-  `Quote` result publishes the delta that `quote` received and requires
-  the admission of `quote` and no `all_valid`, and `return rows[0]`
-  requires `valid(rows[0])` or `all_valid(rows)`, as `delta_value(rows[0])`
-  does, and no `all_valid(rows[0])`. In the value a whole read gives,
-  an optional child (TIME-9) that is not valid is null, and `valid` of that
-  child tells it from a published null (TYPE-15). Where such a read is
-  seen when the program is compiled and `all_valid` does not admit it, it
-  rejects (`payload.unguarded`). Elsewhere, `rows[i]` read whole, it is
-  checked when it runs: one that is not all valid, though a field or a
-  position of it is valid, fails it (`value.unset_read`), or gives an
-  `err` where its place takes a `result` and null where it takes a `T?`
-  (ERR-14). A dictionary
-  and an unsized list hold what they hold: a read of one whole requires
-  its `valid` and no more. A dictionary read whole holds the entries that
-  have a value: a key whose entry is not valid is left out. An entry that
-  is valid and not all valid, a struct, a tuple or a fixed list with a
-  part that has no value, or a window that holds less than its minimum
-  (TYPE-11), is not left out: the read of the dictionary
-  whole fails as the read of that entry whole does (`value.unset_read`),
-  or gives the form its place takes (ERR-14). A position of an
-  unsized list that holds no value, a gap or one removed (TYPE-16), reads
-  in the whole value as the table below has it for the element type: as
-  that type's value for "not set" where it has one. Where it has none the
-  read fails (`value.unset_read`), or gives an `err` where its place takes
-  a `result`, as a child's read checked when it runs does (ERR-14).
-  `valid` of the position tells a value published there from none: a
-  published NaN from a gap. So `updated: {3: 5.0}` on a `list<f64>` that
-  holds `[1.0, 2.0]` leaves one read whole as `[1.0, 2.0, NaN, 5.0]`, and
-  `updated: {3: 5}` on a `list<i64>` that holds `[1, 2]` leaves one whose
-  whole read fails.
+  evaluation time, retained data, and publication-delta observations. This
+  rule says what has to be known valid before a hook reads a value, or a part
+  of one.
 
-  | Element type | A position that holds no value reads as |
-  | --- | --- |
-  | `f64` | NaN |
-  | `V?` | Null, as an optional child that is not valid is in any whole value (TYPE-15) |
-  | Any other: `i64`, `bool`, `str`, `bytes`, a time scalar, a `tenor`, an enum, a struct, a collection | Nothing: the read fails |
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.child_reads
+
+  struct Quote {
+      bid: f64
+      ask: f64
+  }
+
+  const fn width(quote: Quote) -> f64 => quote.ask - quote.bid
+
+  fn last_ask(quote: Quote) -> f64 {
+      when valid(quote.ask) { return quote.ask }
+  }
+
+  fn spread(quote: Quote) -> f64 {
+      when all_valid(quote) { return width(quote) }
+  }
+
+  fn early(quote: Quote) -> f64 {
+      when {
+          # expect-error(phase, "payload.unguarded")
+          return quote.ask
+      }
+  }
+
+  test child_reads {
+      assert eval last_ask(
+          quote: [delta<Quote>(bid: 1.0), delta<Quote>(ask: 3.0), delta<Quote>(ask: 3.0)]
+      ) == [_, 3.0, 3.0]
+      assert eval spread(
+          quote: [delta<Quote>(bid: 1.0), delta<Quote>(ask: 3.0), delta<Quote>(ask: 3.0)]
+      ) == [_, 2.0, 2.0]
+  }
+  ```
+
+  In the first cycle `quote` is valid and `quote.ask` is not, so neither node
+  publishes. `last_ask` needs the one child it reads. `spread` gives `quote`
+  whole to `width` and needs every child. The third cycle publishes an equal
+  `ask`, and both nodes publish again. `early` rejects: its header asks for
+  `valid(quote)` alone, which admits no child. Conformance planned.
+
+  1. Silence is not a value.
+  2. An equal publication may still be a new tick; TIME-7 gives which
+     publications are none.
+  3. A payload read requires admission/readability; metadata may observe an
+     invalid endpoint.
+
+  TIME-1a. **A child.** A child is an element, a field or an entry of a type
+  with children (TIME-9).
+
+  1. A child is an endpoint whether or not it is valid: `parts[1]` is given to
+     `valid` and passed on as a connection while it is invalid.
+  2. In a hook, a read of a child's value, or of its `delta_value`, requires
+     that child's admission:
+
+     - `all_valid(parts)` admits every child, but for one read whole as a
+       struct, a tuple or a fixed list (TIME-1b, condition 2);
+     - `valid(parts[1])` or `valid(quote.bid)` admits that one;
+     - `valid(parts)` admits none (TIME-4).
+  3. Where the read names its child when the program is compiled, at a
+     constant index or key, or a field, one that is not admitted rejects
+     (`payload.unguarded`). Condition 5 has the exception.
+  4. Elsewhere, `parts[i]`, the read is checked when it runs. A child that is
+     not valid, but for an optional one that `all_valid` of its parent admits
+     (TIME-9), fails it (`value.unset_read`), or gives an `err` where its
+     place takes a `result` and null where it takes a `T?` (ERR-14).
+  5. Where `all_valid` of the parent is what admits it, an entry of a
+     dictionary or a position of an unsized list is checked when it runs at a
+     constant key or index too: `all_valid(book)` admits the entries `book`
+     holds, and cannot show that `book["a"]` is among them. `valid(book["a"])`
+     shows it, and a read it guards is checked no further.
+  6. A child is read only where a value is required of it. A `let` that writes
+     no type, `let entry = parts[i]`, holds the endpoint and reads nothing. A
+     hook's `var`, `var entry = parts[i]`, requires a value and reads it there
+     (ERR-14).
+  7. A whole input is held so too, `let held = parts`. A child reached through
+     that name, `held[1]`, is `parts[1]` and requires its admission as that
+     does (ERR-14).
+
+  TIME-1b. **An input read whole.** A place that requires a value of an input
+  converts the temporal value to a constant, the value that an `atomic` of it
+  holds.
+
+  1. That conversion takes every part of a struct, a tuple or a fixed list: a
+     read of one whole, `label(order)` or `var held = quote`, requires
+     `all_valid` of it.
+  2. A read of a child that is a struct, a tuple or a fixed list requires
+     `all_valid` of that child. `var first = rows[0]`, for
+     `rows: list<Quote, 2>`, requires `all_valid(rows[0])`, which
+     `all_valid(rows)`, one level deep, does not give.
+  3. Where such a read is seen when the program is compiled and `all_valid`
+     does not admit it, it rejects (`payload.unguarded`).
+  4. Elsewhere, `rows[i]` read whole, it is checked when it runs. One that is
+     not all valid, though a field or a position of it is valid, fails it
+     (`value.unset_read`), or gives an `err` where its place takes a `result`
+     and null where it takes a `T?` (ERR-14).
+  5. In the value a whole read gives, an optional child (TIME-9) that is not
+     valid is null, and `valid` of that child tells it from a published null
+     (TYPE-15).
+  6. An input passed on (TIME-7) converts nothing and is no such read.
+     `return quote` to a `Quote` result publishes the delta that `quote`
+     received and requires the admission of `quote` and no `all_valid`.
+     `return rows[0]` requires `valid(rows[0])` or `all_valid(rows)`, as
+     `delta_value(rows[0])` does, and no `all_valid(rows[0])`.
+
+  TIME-1c. **A dictionary or an unsized list read whole.** The two hold what
+  they hold: a read of one whole requires its `valid` and no more.
+
+  1. A dictionary read whole holds the entries that have a value: a key whose
+     entry is not valid is left out.
+  2. An entry that is valid and not all valid is not left out. It is a struct,
+     a tuple or a fixed list with a part that has no value, or a window that
+     holds less than its minimum (TYPE-11). The read of the dictionary whole
+     then fails as the read of that entry whole does (`value.unset_read`), or
+     gives the form its place takes (ERR-14).
+  3. A position of an unsized list that holds no value, a gap or one removed
+     (TYPE-16), reads in the whole value as the table has it for the element
+     type: as that type's value for "not set" where it has one.
+
+     | Element type | A position that holds no value reads as |
+     | --- | --- |
+     | `f64` | NaN |
+     | `V?` | Null, as an optional child that is not valid is in any whole value (TYPE-15) |
+     | Any other: `i64`, `bool`, `str`, `bytes`, a time scalar, a `tenor`, an enum, a struct, a collection | Nothing: the read fails |
+
+  4. Where the element type has none the read fails (`value.unset_read`), or
+     gives an `err` where its place takes a `result` and null where it takes a
+     `T?`, as a child's read checked when it runs does (ERR-14).
+  5. `valid` of the position tells a value published there from none: a
+     published NaN from a gap.
+
+  So `updated: {3: 5.0}` on a `list<f64>` that holds `[1.0, 2.0]` leaves one
+  read whole as `[1.0, 2.0, NaN, 5.0]`, and `updated: {3: 5}` on a `list<i64>`
+  that holds `[1, 2]` leaves one whose whole read fails.
 - **TIME-2.** Composition describes a typed graph without reading live
   payloads. Evaluation propagates changes in dependency order, at most once
   per node per cycle. A node's rank is one more than the greatest rank of
@@ -153,118 +220,209 @@ chapter.
   5. Between the members of one `map` no order is promised, and they may
      run at the same time (core's MAP-12). MESH-5 says it of the members of a
      mesh, of which one may read another.
-- **TIME-3.** Function-level `when` conditions are checked in source order,
-  after the node's `expect` lines that read an input (FN-20).
-  The first satisfied condition runs its body first. If that body completes
-  without returning, checking continues with the next condition. A `return`
-  exits the function's current evaluation; later handlers are not reached
-  (FN-7). A handler with no `modified` selector subscribes to every temporal
-  input. On an input wake it checks its admission and condition without
-  requiring a publication. An active input's transition to invalid wakes
-  the node, so `when valid([])` can inspect the cleared endpoint.
-  An explicit `modified()` also subscribes to every temporal input and
-  requires at least one of them to have published this cycle.
-  `modified(a, b)` subscribes to the named inputs and requires a publication
-  on at least one of them. An input that counts as modified when its
-  branch starts (CTRL-2), a sampled window and a duration window at an exit
-  (TYPE-11) each satisfy these tests and wake an active reader as a
-  publication does. Invalidation of an active or passive input never
-  satisfies a modification test for that input.
-  Passivating an input removes it as a wake source. If a probe wakes the
-  node in a cycle when passive `data` publishes, `when modified(data)`
-  matches. `when modified(data) && is_active(data)` additionally requires
-  the input to be active. The empty selection `modified([])` makes every
-  temporal input passive for its handler: it subscribes to none, and
-  selects a wake from the node's scheduler or alarm. In that handler's
-  body `modified([])`, as a bool, is true, at a wake that lands with an
-  input's tick included: what the header selected is taken as nothing
-  modified. Elsewhere, in another body or under a negation or a
-  disjunction, it is true in a cycle where no temporal input was modified,
-  and so false where one counts as modified as its branch starts.
-  A wake by the scheduler or alarm wakes the handlers that subscribe to no
-  input and those whose header has `scheduled()` (TIME-9) alone or as a
-  top-level conjunct. Such a wake alone runs no other handler: one with no
-  `modified` selector subscribes to every temporal input, and is run by an
-  input's wake.
-  Where the node injects neither, or uses the one it injects neither in
-  `start` nor in a handler whose header subscribes to an input and has no
-  `scheduled()` alone or as a top-level conjunct, nothing wakes the
-  handler of an empty selection: that handler is dormant, and the selector
-  is warned of (`node.no_activation`, ERR-10). An input's wake checks such
-  a header with no wake of the scheduler or alarm due, so a use under it
-  can ask for the first. The header's selectors alone are read. The
-  handler's admission, the rest of its condition and an earlier handler's
-  `return` decide whether its body runs, and are not followed; nor is what
-  the use does, or what a function given the capability does with it. Any
-  use in either place counts. A node that has a dormant handler by design
-  acknowledges the warning. `valid()`
-  requires all temporal inputs to be valid;
-  `valid(a, b)` requires both named inputs, and similarly for more inputs.
-  Omitting the validity selector requires all temporal inputs to be valid,
-  but for a `ref` parameter that holds no reference (TIME-10).
-  A header that is `scheduled()` alone is the exception: it requires no
-  input to be valid, as one that writes `valid([])` does, since it runs at
-  the wake whatever the inputs hold.
-  `valid([])` requires no inputs to be valid. The validity selector is
-  `valid` of inputs by their names, of every input or of none. An entry
-  of a pack of temporal inputs is an input, and `valid(args[0])` names
-  it. A `valid`
-  that names no input, `valid(out)` or `valid(parts[1])`, a child, is
-  not one, and neither is `all_valid` of anything: it is a condition of
-  the handler and a guard of what it names (TIME-4), and sets no
-  admission: with no validity selector beside it, the default stands.
-  So `when valid(out)` requires every temporal input
-  to be valid, and a handler that runs while one is not writes
-  `when valid(out) && valid([])`. `valid(out, a)` names an input: it
-  requires `out` and `a`, and no other input. A selector sets subscription or admission
-  when it stands alone in the header or appears as a top-level conjunct.
-  Selectors under negation or disjunction leave the default in place.
-  An operand of an `&&` that carries a configuration is no conjunct
-  (EXPR-20), so a selector there leaves it in place too.
-  A `when` nested in another block is rejected.
-- **TIME-4.** Aggregate subscriptions cover every handler. Node-wide validity
-  includes only requirements common to executable handlers; other guards stay
-  per-handler. An `expect` line that reads an input (FN-20) counts
-  here with the handlers, the inputs it reads being what it requires:
-  node-wide validity includes no input that such a line does not read,
-  so the line is checked at a wake where those inputs are valid and a
-  handler's are not. It adds no subscription. A payload read under manual admission must be dominated by a
-  successful guard. A guard is a test of `valid(input)` or of
-  `modified(input)`, on the input by its
-  name, that holds where the read stands: in the branch it holds for, in the
-  right operand of the `&&` it guards, and after a branch that returns, the
-  paths a null test is followed along (ERR-12). It holds too where paths
-  meet, when every path that reaches the read has passed a guard of that
-  read that held (ERR-3), as after an `if` each of whose branches returns
-  where the input is not valid, and after a block that does. One path
-  with no guard leaves the read unguarded, and a guard in code that may
-  not run, the body of a loop, guards nothing after it. An input is not modified
-  without being valid, so `modified` of it guards what `valid` of it does;
-  `modified(a, b)`, which holds where either is, guards neither. A saved
-  bool proves nothing.
-  `valid` and `all_valid` retain distinct child-validity rules. A child's
-  guard is a test of `all_valid` of its input, or of `valid` or `modified`
-  of the child as the read names it, `valid(parts[1])` for `parts[1]`
-  (TIME-1). Where paths meet, each path's guard is one of that read:
-  `all_valid(parts)` on one and `valid(parts[1])` on the other guard a
-  read of `parts[1]`, and `valid(parts[0])` on one of them does not.
-  A name that holds an endpoint, `entry` after `let entry = parts[1]`
-  (ERR-14), stands for that endpoint in a guard and in a read alike:
-  `valid(entry)` guards a read of `parts[1]`, and `valid(parts[1])` one
-  of `entry`. A position counted from the end is the position it counts
-  to where the type gives the size: of a tuple or a fixed list of two,
-  `valid(parts[1])` guards a read of `parts[-1]`. Of an unsized list it
-  does not. The
-  guard of a whole read of a struct, a tuple or a fixed list, a child
-  among them, is a test of `all_valid` of what it reads, `all_valid(quote)`
-  for `quote` and `all_valid(rows[0])` for `rows[0]`; of a
-  dictionary or an unsized list, `valid` or `modified` of it, as of any
-  input. An input passed on (TIME-7) is no whole read: its guard is that
-  of any input, `valid(quote)` or `modified(quote)` for `return quote`,
-  and for a child that of the child (TIME-1). A `when`
-  header that has the test alone or as a top-level
-  conjunct guards its body, `when all_valid(quote)` and
-  `when modified(a) && valid([])`.
+- **TIME-3.** A `when` header says which inputs wake its handler and which
+  have to be valid before its body runs. Function-level `when` conditions are
+  checked in source order, and the first satisfied condition runs its body
+  first.
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.handler_order
+
+  fn priced(price: f64, size: f64) -> f64 {
+      inject out
+      when modified(price) && valid(price) {
+          if price < 0.0 { return 0.0 }
+          out = price
+      }
+      when valid(size) && size > 10.0 { return size }
+  }
+
+  test handler_order {
+      assert eval priced(price: [1.0, 2.0, -1.0, _], size: [_, 20.0, _, 30.0]) ==
+          [1.0, 20.0, 0.0, 30.0]
+  }
+  ```
+
+  | Cycle | `price` | `size` | What runs | Published |
+  | --- | --- | --- | --- | --- |
+  | 1 | 1.0 | | The first body. `size` is not valid, so the second does not run | 1.0 |
+  | 2 | 2.0 | 20.0 | The first body writes 2.0 and does not return, so the second runs and writes 20.0 | 20.0 |
+  | 3 | -1.0 | | The first body returns, and the second header is not reached | 0.0 |
+  | 4 | | 30.0 | `price` has not published, so the second body alone | 30.0 |
+
+  The first header names one input in each selector, so it waits for no
+  `size`. Conformance planned.
+
+  1. The conditions are checked after the node's `expect` lines that read an
+     input (FN-20).
+  2. If the first body completes without returning, checking continues with
+     the next condition.
+  3. A `return` exits the function's current evaluation; later handlers are
+     not reached (FN-7).
+  4. A `when` nested in another block is rejected.
+  5. A selector sets subscription or admission when it stands alone in the
+     header or appears as a top-level conjunct. Selectors under negation or
+     disjunction leave the default in place.
+  6. An operand of an `&&` that carries a configuration is no conjunct
+     (EXPR-20), so a selector there leaves the default in place too.
+
+  TIME-3a. **What wakes a handler: `modified`.**
+
+  | Selector in the header | What the handler subscribes to | What the selector asks |
+  | --- | --- | --- |
+  | None | Every temporal input | No publication: on an input wake the handler checks its admission and condition |
+  | `modified()` | Every temporal input | At least one of them has published this cycle |
+  | `modified(a, b)` | The named inputs | A publication on at least one of them |
+  | `modified([])` | No input: every temporal input is passive for the handler | A wake from the node's scheduler or alarm |
+
+  1. An active input's transition to invalid wakes the node, so
+     `when valid([])` can inspect the cleared endpoint.
+  2. Each of these satisfies `modified()` and `modified(a, b)`, and wakes an
+     active reader, as a publication does: an input that counts as modified
+     when its branch starts (CTRL-2), a sampled window, and a duration window
+     at an exit (TYPE-11).
+  3. Invalidation of an active or passive input never satisfies a modification
+     test for that input.
+  4. Passivating an input removes it as a wake source. If a probe wakes the
+     node in a cycle when passive `data` publishes, `when modified(data)`
+     matches. `when modified(data) && is_active(data)` additionally requires
+     the input to be active.
+  5. In the body of a handler that `modified([])` selects, `modified([])`, as
+     a bool, is true, at a wake that lands with an input's tick included: what
+     the header selected is taken as nothing modified.
+  6. Elsewhere, in another body or under a negation or a disjunction,
+     `modified([])` is true in a cycle where no temporal input was modified,
+     and so false where one counts as modified as its branch starts.
+
+  TIME-3b. **A wake by the scheduler or alarm.**
+
+  1. It wakes the handlers that subscribe to no input and those whose header
+     has `scheduled()` (TIME-9) alone or as a top-level conjunct.
+  2. Such a wake alone runs no other handler: one with no `modified` selector
+     subscribes to every temporal input, and is run by an input's wake.
+  3. A handler of an empty selection, `modified([])`, is *dormant* where
+     nothing wakes it. That is so where the node injects neither a scheduler
+     nor an alarm. It is so too where the node uses the one it injects neither
+     in `start` nor in a handler whose header subscribes to an input and has
+     no `scheduled()` alone or as a top-level conjunct.
+  4. The selector of a dormant handler is warned of (`node.no_activation`,
+     ERR-10). A node that has a dormant handler by design acknowledges the
+     warning.
+  5. An input's wake checks a header that subscribes to an input and has no
+     such `scheduled()` even when no wake of the scheduler or alarm is due, so
+     a use under it can ask for the first wake.
+  6. The header's selectors alone are read. The handler's admission, the rest
+     of its condition and an earlier handler's `return` decide whether its body
+     runs, and are not followed; nor is what the use does, or what a function
+     given the capability does with it. Any use in `start` or under a header of
+     condition 5 counts.
+
+  TIME-3c. **What has to be valid: `valid`.** The validity selector is `valid`
+  of inputs by their names, of every input or of none.
+
+  | Selector in the header | What has to be valid |
+  | --- | --- |
+  | None | Every temporal input, but for a `ref` parameter that holds no reference (TIME-10) |
+  | `valid()` | Every temporal input |
+  | `valid(a, b)` | Both named inputs, and similarly for more inputs |
+  | `valid([])` | No input |
+  | None, in a header that is `scheduled()` alone | No input, as with `valid([])`, since it runs at the wake whatever the inputs hold |
+
+  1. An entry of a pack of temporal inputs is an input, and `valid(args[0])`
+     names it.
+  2. A `valid` that names no input, `valid(out)` or `valid(parts[1])`, a
+     child, is no validity selector, and neither is `all_valid` of anything.
+     It is a condition of the handler and a guard of what it names (TIME-4),
+     and sets no admission: with no validity selector beside it, the default
+     stands.
+  3. So `when valid(out)` requires every temporal input to be valid, and a
+     handler that runs while one is not writes `when valid(out) && valid([])`.
+  4. `valid(out, a)` names an input: it requires `out` and `a`, and no other
+     input.
+- **TIME-4.** A guard is a test, passed on every path to a read, that shows
+  that what is read is valid. This rule says which tests are guards, and what
+  the handlers of one node ask of its inputs together.
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.guarded_reads
+
+  fn or_zero(price: f64) -> f64 {
+      when valid([]) {
+          if !valid(price) { return 0.0 }
+          return price
+      }
+  }
+
+  fn saved(price: f64) -> f64 {
+      when valid([]) {
+          let known = valid(price)
+          if !known { return 0.0 }
+          # expect-error(phase, "payload.unguarded")
+          return price
+      }
+  }
+  ```
+
+  In `or_zero` the branch for an invalid `price` returns, so the read after it
+  is reached only where `price` is valid. `saved` rejects (TIME-4a,
+  condition 5). Conformance planned.
+
+  1. Aggregate subscriptions cover every handler.
+  2. Node-wide validity includes only requirements common to executable
+     handlers; other guards stay per-handler.
+  3. An `expect` line that reads an input (FN-20) counts here with the
+     handlers, the inputs it reads being what it requires. Node-wide validity
+     includes no input that such a line does not read, so the line is checked
+     at a wake where those inputs are valid and a handler's are not. It adds
+     no subscription.
+  4. A payload read under manual admission must be dominated by a successful
+     guard.
+
+  TIME-4a. **What a guard is.** A guard of an input is a test of `valid(input)`
+  or of `modified(input)`, on the input by its name, that holds where the read
+  stands. TIME-4b has the guard of a child and of a whole read.
+
+  1. The read may stand in the branch that the test holds for, in the right
+     operand of the `&&` it guards, or after a branch that returns: the paths a
+     null test is followed along (ERR-12).
+  2. The test holds too where paths meet, when every path that reaches the read
+     has passed a guard of that read that held (ERR-3), as after an `if` each
+     of whose branches returns where the input is not valid, and after a block
+     that returns where it is not. One path with no guard leaves the read
+     unguarded.
+  3. A guard in code that may not run, the body of a loop, guards nothing
+     after it.
+  4. An input is not modified without being valid, so `modified` of it guards
+     what `valid` of it does. `modified(a, b)`, which holds where either is,
+     guards neither.
+  5. A saved bool proves nothing.
+  6. A `when` header that has the test alone or as a top-level conjunct guards
+     its body, `when all_valid(quote)` and `when modified(a) && valid([])`.
+
+  TIME-4b. **The guard of a child, and of a whole read.** `valid` and
+  `all_valid` retain distinct child-validity rules.
+
+  | What is read | Its guard |
+  | --- | --- |
+  | A child, `parts[1]` (TIME-1) | A test of `all_valid` of its input, or of `valid` or `modified` of the child as the read names it, `valid(parts[1])` |
+  | A struct, a tuple or a fixed list whole, a child among them | A test of `all_valid` of what it reads: `all_valid(quote)` for `quote`, `all_valid(rows[0])` for `rows[0]` |
+  | A dictionary or an unsized list whole | `valid` or `modified` of it, as of any input |
+  | An input passed on (TIME-7), which is no whole read | That of any input, `valid(quote)` or `modified(quote)` for `return quote`, and for a child that of the child (TIME-1) |
+
+  1. Where paths meet, each path's guard is one of that read:
+     `all_valid(parts)` on one and `valid(parts[1])` on the other guard a read
+     of `parts[1]`, and `valid(parts[0])` on one of them does not.
+  2. A name that holds an endpoint, `entry` after `let entry = parts[1]`
+     (ERR-14), stands for that endpoint in a guard and in a read alike:
+     `valid(entry)` guards a read of `parts[1]`, and `valid(parts[1])` one of
+     `entry`.
+  3. A position counted from the end is the position it counts to where the
+     type gives the size: of a tuple or a fixed list of two, `valid(parts[1])`
+     guards a read of `parts[-1]`. Of an unsized list it does not.
 - **TIME-5.** State/cache/inject declarations precede executable hooks. At most
   one start and one stop are admitted. State initializers cannot read current
   temporal inputs. `start` reads no temporal input and gives none to an
@@ -280,424 +438,502 @@ chapter.
   initialized on every start using available restored state. Checkpoint support
   is an additional runtime facility, not a promise that every run persists.
   Arbitrary opaque resources are not ordinary state/cache values.
-- **TIME-7.** A runtime return publishes to its result. `inject out` exposes that
-  same result for reads, assignment, and admitted piecewise mutation. It adds
-  no second output and is rejected for outputless functions. `out` is read
-  in a `when` and in `stop`, and written only in a `when`: `start` neither
-  reads nor writes it, and a `return` with a value stands in neither `start`
-  nor `stop`. A node that publishes when the graph starts schedules itself
-  in `start` and writes in its first scheduled evaluation. No write means no
-  tick; whole-output invalidation is explicit and distinct from silence. A
-  cycle is one change of the result. The writes of one evaluation
-  accumulate into the value the result holds when the evaluation ends,
-  and a read of `out` between them gives what the writes so far have
-  made. The result has at most one delta in the cycle, and no delta
-  records the writes one by one. The delta is given by what the result
-  held before the evaluation and what it holds after it, and by one
-  thing more for what carries a value (core's END-5 gives it for each
-  type). Where the result or a part of it publishes whole, is written
-  in the evaluation and ends valid, its delta is that of the last value
-  written (TYPE-16), even where that value equals the one held before
-  (TIME-1).
-  A dictionary entry, list or tuple position, or struct field that
-  ends valid is in the parent's delta as set, with its own delta,
-  where that delta names a change or makes the child valid. These rules
-  apply at each level. Writing 7 and then null to key 0 of a `dict<i64, i64?>`
-  gives `updated: {0: delta<i64?>()}`. A null written last to an
-  `atomic<list<i64>?>` gives `delta<atomic<list<i64>?>>()` (TYPE-16g).
-  A key whose `Pair` has `a` set to 1 and loses a valid `b` carries
-  `delta<Pair>(a: 1, removed: {"b",})` (TYPE-16c).
-  A new key 1 given an empty `set<i64>` is in `updated` as
-  `1: delta<set<i64>>()` even in a dictionary that was already valid.
-  Giving that key the empty set again changes nothing. A key, a
-  position or a field is in the delta as removed where it held a value
-  before the evaluation and holds none after it. A set's member is in it as
-  added where the set did not hold it before and holds it after, as
-  removed where the set held it before and does not hold it after, and
-  else not at all. So what was not held before, and one write adds and
-  a later one removes, is not in the delta. Added again after that, it
-  is: a valid empty set given 2, losing 2 and given 2 again publishes
-  `added: {2,}`. What one write removes and a later one sets again is no
-  error. Where it is still held when the evaluation ends, a
-  dictionary's key, a list's or a tuple's position and a field are in
-  the delta as set, and a set's member that was held before is in it
-  neither as added nor as removed. Removed once more, it is in the
-  delta as removed: a set that held 2, losing 2, given 2 and losing it
-  again publishes `removed: {2,}`. An
-  evaluation whose writes so leave nothing to publish and change no
-  validity publishes nothing, is no tick, and wakes no reader. Validity
-  is part of what the result holds: a set that was not valid, given a
-  member and then losing it, ends valid and empty, and ticks once. No
-  write follows an `invalidate` in one evaluation.
-  After `invalidate(p)`, of `out` or of a place in it, a write that
-  gives a value to `p` or to a part of `p` is an error: it would make
-  valid again what the evaluation has invalidated. A write to a whole
-  that holds `p` is that error where the value written gives `p` one. A
-  complete value gives a value to each part it has. A delta gives one
-  to what it sets, and none to what it names in `removed` or leaves
-  out. One that names no change (TYPE-16h) makes a wholly invalidated
-  `list<V>`, dictionary or set valid and empty, and so gives it one. An
-  assignment, a compound one among them, and a `return` with a value
-  are writes, and so is a call that takes the place as a `var` endpoint
-  (FN-15) where it gives a value; a second `invalidate` gives none. An
-  input passed on (below) writes the delta it received, and none where
-  it received none.
-  For a `ref` result, `return x` and `out = x` each give `out` a
-  designation, even an empty or expired one (FN-16, TIME-10). After
-  `invalidate(out)` in the same evaluation either is the error, whatever
-  `x` designates and whatever the endpoint designated holds.
-  For a struct result with the fields `bid` and `ask`: after
-  `invalidate(out.bid)`, `out.ask = 1.0` and
-  `out = delta<Quote>(ask: 1.0, removed: {"bid",})` are written, and
-  `out.bid = 2.0`, `out = Quote(bid: 2.0, ask: 1.0)` and
-  `out = delta<Quote>(bid: 2.0)` are the error. After `invalidate(out)`
-  of a `set<i64>` result, `out = delta<set<i64>>(removed: {1,})` is the
-  error; of that struct result, `out = delta<Quote>()` is written.
-  The compiler rejects an assignment or a `return`
-  (`out.write_after_invalidate`) where it and the `invalidate` stand in
-  one handler, every path to it passes the `invalidate`, and what is
-  written shows that it gives `p` or a part of `p` a value, whatever
-  the program decides as it runs. That takes two things. What is
-  written fixes that the place written and `p` meet: no index or key
-  that is no constant (UNIT-13) decides it, and no index that counts
-  from the end of a list that grows (EXPR-7), as `out[-1]` does after
-  `invalidate(out[0])`. And the value gives that value whatever it
-  holds: a complete value, to the place it is given to and to each
-  part its type always has, as a `Quote` has its `bid`, and not to what
-  a `Quote?`, a `list<V>` or a dictionary may leave out; a delta
-  written out, `delta<T>(...)`, where no entry that is no
-  [constant](types-and-values.md#terms) and no entry's value that may
-  be null decides it, and no held delta, which an input passed on is
-  (below); a compound assignment, to its
-  place and to nothing else. A designation always gives the whole
-  `ref` result a value for this check, so only the handler and the
-  paths to the write decide whether the compiler rejects it.
+- **TIME-7.** A runtime return publishes to its result. `inject out` exposes
+  that same result for reads, assignment, and admitted piecewise mutation. All
+  that a node writes in one evaluation is one change of the result.
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.one_change
+
+  struct Quote {
+      bid: f64
+      ask: f64
+  }
+
+  fn taken(step: i64) -> set<i64> {
+      inject out
+      when {
+          if step == 1 { return {1,} }
+          if step == 2 {
+              out = delta<set<i64>>(added: {2, 3})
+              out = delta<set<i64>>(removed: {2,})
+          }
+      }
+  }
+
+  fn relayed(quote: Quote) -> Quote {
+      when { return quote }
+  }
+
+  test one_change {
+      assert eval taken(step: [1, 2, 3]) == [{1,}, delta<set<i64>>(added: {3,}), _]
+      assert eval relayed(quote: [delta<Quote>(bid: 1.0), delta<Quote>(ask: 3.0)]) ==
+          [delta<Quote>(bid: 1.0), delta<Quote>(ask: 3.0)]
+  }
+  ```
+
+  In its second cycle `taken` writes twice. The set did not hold 2 before the
+  evaluation and does not hold it after, so the cycle's one delta names 3
+  alone. In the third cycle nothing is written, and there is no tick.
+  `relayed` passes its input on: it publishes the delta that `quote` received,
+  and needs no `all_valid`. Conformance planned.
+
+  1. `inject out` adds no second output and is rejected for outputless
+     functions.
+  2. `out` is read in a `when` and in `stop`, and written only in a `when`:
+     `start` neither reads nor writes it.
+  3. A `return` with a value stands in neither `start` nor `stop`.
+  4. A node that publishes when the graph starts schedules itself in `start`
+     and writes in its first scheduled evaluation.
+  5. No write means no tick; whole-output invalidation is explicit and
+     distinct from silence.
+  6. A `return` with no value publishes nothing (FN-7).
+
+  TIME-7a. **One evaluation, one change.** A cycle is one change of the
+  result. The writes of one evaluation accumulate into the value the result
+  holds when the evaluation ends, and a read of `out` between them gives what
+  the writes so far have made.
+
+  1. The result has at most one delta in the cycle, and no delta records the
+     writes one by one.
+  2. The delta is given by what the result held before the evaluation and what
+     it holds after it, and by one thing more for what carries a value (core's
+     END-5 gives it for each type).
+  3. Where the result or a part of it publishes whole, is written in the
+     evaluation and ends valid, its delta is that of the last value written
+     (TYPE-16), even where that value equals the one held before (TIME-1).
+  4. A dictionary entry, list or tuple position, or struct field that ends
+     valid is in the parent's delta as set, with its own delta, where that
+     delta names a change or makes the child valid.
+  5. These rules apply at each level.
+  6. A key, a position or a field is in the delta as removed where it held a
+     value before the evaluation and holds none after it.
+  7. A set's member is in it as added where the set did not hold it before and
+     holds it after, as removed where the set held it before and does not hold
+     it after, and else not at all.
+  8. So what was not held before, and one write adds and a later one removes,
+     is not in the delta. Added again after that, it is.
+  9. What one write removes and a later one sets again is no error. Where it
+     is still held when the evaluation ends, a dictionary's key, a list's or a
+     tuple's position and a field are in the delta as set, and a set's member
+     that was held before is in it neither as added nor as removed. Removed
+     once more, it is in the delta as removed.
+  10. An evaluation whose writes so leave nothing to publish and change no
+      validity publishes nothing, is no tick, and wakes no reader.
+  11. Validity is part of what the result holds: a set that was not valid,
+      given a member and then losing it, ends valid and empty, and ticks once.
+
+  | The result | Written in one evaluation | Its delta |
+  | --- | --- | --- |
+  | A `dict<i64, i64?>` | 7 and then null to key 0 | `updated: {0: delta<i64?>()}` |
+  | An `atomic<list<i64>?>` | A null, written last | `delta<atomic<list<i64>?>>()` (TYPE-16g) |
+  | A dictionary with a key whose `Pair` has a valid `b` | `a` of that `Pair` set to 1, and its `b` lost | The key carries `delta<Pair>(a: 1, removed: {"b",})` (TYPE-16c) |
+  | A dictionary of `set<i64>`, one already valid too | An empty `set<i64>` to a new key 1 | `1: delta<set<i64>>()` in `updated` |
+  | The same, afterwards | The empty set to key 1 again | Nothing changes |
+  | A valid empty set | 2 given, lost and given again | `added: {2,}` |
+  | A set that held 2 | 2 lost, given and lost again | `removed: {2,}` |
+
+  TIME-7b. **No write after an `invalidate`.** No write follows an
+  `invalidate` in one evaluation. After `invalidate(p)`, of `out` or of a
+  place in it, a write that gives a value to `p` or to a part of `p` is an
+  error: it would make valid again what the evaluation has invalidated.
+
+  1. A write to a whole that holds `p` is that error where the value written
+     gives `p` one.
+  2. A complete value gives a value to each part it has.
+  3. A delta gives one to what it sets, and none to what it names in `removed`
+     or leaves out.
+  4. A delta that names no change (TYPE-16h) makes a wholly invalidated
+     `list<V>`, dictionary or set valid and empty, and so gives it one.
+  5. An assignment, a compound one among them, and a `return` with a value are
+     writes, and so is a call that takes the place as a `var` endpoint (FN-15)
+     where it gives a value; a second `invalidate` gives none.
+  6. An input passed on (TIME-7e) writes the delta it received, and none where
+     it received none.
+  7. For a `ref` result, `return x` and `out = x` each give `out` a
+     designation, even an empty or expired one (FN-16, TIME-10). After
+     `invalidate(out)` in the same evaluation either is the error, whatever
+     `x` designates and whatever the endpoint designated holds.
+  8. A write and then an `invalidate` is no error: the place ends not valid,
+     and what was written is not published (core's END-4). That is the cycle's
+     change where the place was valid before the evaluation. Where it was not,
+     the place has not changed, and the two wake no reader of it; what else
+     the evaluation writes is published as it is.
+  9. To end with one field set and another not valid, the node sets the one
+     and invalidates the other, `out.ask = 1.0` and `invalidate(out.bid)`
+     (core's END-11). The cycle's delta names `ask` as set and, where `bid`
+     was valid before the evaluation, `bid` as removed (TYPE-16i).
+
+  The rows with a `Quote` are of a struct result with the fields `bid` and
+  `ask`:
+
+  | After | Is written | Is the error |
+  | --- | --- | --- |
+  | `invalidate(out.bid)` | `out.ask = 1.0`, `out = delta<Quote>(ask: 1.0, removed: {"bid",})` | `out.bid = 2.0`, `out = Quote(bid: 2.0, ask: 1.0)`, `out = delta<Quote>(bid: 2.0)` |
+  | `invalidate(out)` of the `Quote` | `out = delta<Quote>()` | |
+  | `invalidate(out)` of a `set<i64>` result | | `out = delta<set<i64>>(removed: {1,})` |
+
+  TIME-7c. **Where that error is found.** The compiler rejects an assignment
+  or a `return` (`out.write_after_invalidate`) where conditions 1 and 2 hold:
+
+  1. It and the `invalidate` stand in one handler, and every path to it passes
+     the `invalidate`.
+  2. What is written shows that it gives `p` or a part of `p` a value,
+     whatever the program decides as it runs. That takes conditions 3 and 4.
+  3. What is written fixes that the place written and `p` meet: no index or
+     key that is no constant (UNIT-13) decides it, and no index that counts
+     from the end of a list that grows (EXPR-7), as `out[-1]` does after
+     `invalidate(out[0])`.
+  4. The value gives that value whatever it holds. Three do:
+
+     - a complete value, to the place it is given to and to each part its type
+       always has, as a `Quote` has its `bid`, and not to what a `Quote?`, a
+       `list<V>` or a dictionary may leave out;
+     - a delta written out, `delta<T>(...)`, where neither an entry that is no
+       [constant](types-and-values.md#terms) nor an entry's value that may be
+       null decides it;
+     - a compound assignment, to its place and to nothing else.
+
+     A held delta, which an input passed on is (TIME-7e), is none of the
+     three.
+  5. A designation always gives the whole `ref` result a value for this check,
+     so only the handler and the paths to the write decide whether the
+     compiler rejects it.
+
   Any other violation fails at the write as the program runs
   (`value.write_after_invalidate`). This includes a write after an
-  `invalidate` on only some paths to it or in an earlier handler of
-  the evaluation (TIME-3), a write whose overlap is known only at run
-  time and a write by a call that takes the place as a `var` endpoint. A
-  write and then an `invalidate` is no error: the place ends not valid,
-  and what was written is not published (core's END-4). That is the
-  cycle's change where the place was valid before the evaluation. Where
-  it was not, the place has not changed, and the two wake no reader of
-  it; what else the evaluation writes is published as it is. To end
-  with one field set and another not valid, the node sets the one and
-  invalidates the other, `out.ask = 1.0` and `invalidate(out.bid)`
-  (core's END-11), and the cycle's delta names `ask` as set and, where
-  `bid` was valid before the evaluation, `bid` as removed (TYPE-16i). In
-  a hook, `return value` and `out = value` take a complete value of the
-  result's type T, published whole, or a `delta<T>` (TYPE-16), published as
-  that change; so does a source's `yield` (SOURCE-1). The place expects T
-  (EXPR-5), so a value that is a T is published whole: `return []` for a
-  `list<i64>` result publishes the empty list, and `return null` for an
-  `i64?` result a null, as `return delta<i64?>()` does. A value that is no
-  T is taken as where a `delta<T>` is expected (EXPR-5), and is
-  published as that change: `return delta<list<i64>>(updated: {0: 5})`,
-  and, for a `tuple<f64, i64>` result, a `tuple<f64?, i64?>`, written
-  out as `(1.0, null)` or held, which is that delta's `updated`
-  (TYPE-16d). Where TYPE-16 gives
-  `delta<T>` as T itself, as it does for a scalar, `delta<T>` is T and the
-  two are one.
-  An input passed on is published as the delta it received, and is the
-  one value of T that is not published whole. In a handler, a `return`
-  or an assignment with `=` to `out` or to a place in it passes an
-  input on where three things hold. Its expression names a temporal input of the
-  node that is not marked `ref`, or a child of one, `quote`, `rows[0]`
-  or `quote.inner`, by its name, by a `let` that holds the endpoint
-  (ERR-14), or by the name that a `for` binds to a child (TIME-9a,
-  condition 3). The type of what
-  it names has children, membership or arrivals: a struct, a tuple, a
-  list, a dictionary, a set or the nullable of one (TYPE-9), or a
-  window (TYPE-11). And the place written has that type, or the
-  nullable of it: `out.quote = q` passes a `Quote` on to a field
-  `quote: Quote?`, which publishes the delta a `Quote` does (TYPE-9,
-  TYPE-16g). It publishes
-  what `delta_value` of that endpoint gives in the cycle (TYPE-16). It
-  converts nothing: no value is read, so it requires the admission that
-  `delta_value` requires and no `all_valid` (TIME-1, TIME-4). Where the
-  endpoint has no delta in the cycle it writes nothing and nothing
-  fails: another
-  input woke the node, a window ticked with no arrival (TYPE-11), or a
-  child read at an index that is no constant has none. `delta_value`
-  written out in a place for the delta alone fails there (ERR-14), and
-  of a window of a duration it rejects (`payload.unguarded`, TYPE-11).
-  Such a window is passed on as any other is: `return prices`, for
-  `prices` and the result each a `rolling_window<f64, 3s>`, publishes
-  each arrival and nothing at an exit. A delta the
-  input received in an earlier cycle, where no handler passed it on, is
-  not published later, so the result may then hold less than the input
-  does. Nor is a change that leaves the input not valid passed on: no
-  handler that has the input's admission runs for it (TIME-3, TIME-4).
-  Every other `return`
-  and assignment writes a value. That is so for an input whose type
-  publishes whole, an `i64`, an `error` or an `atomic<Quote>`: its
-  value is written at every wake, an equal one included (TIME-1). It is
-  so for a place of any other type, `atomic<Quote>` or
-  `result<Quote, error>` for a `Quote`, which takes the input whole
-  (TIME-1); for a hook's `var`, which holds a value, so that
-  `var held = quote` and then `return held` writes the whole; and for
-  what is no input, `Quote(bid: 1.0, ask: 2.0)` or what a call gives. A
-  `ref` result takes a designation and no delta (FN-16). Nor is a
-  `ref` input passed on, or a child of one: `return quote` of one to a
-  result with no mark is a read of its value, and rejects (`ref.read`,
-  FN-16). For an input
-  whose type names a type parameter, `return a` for `a: T`, each instance
-  does what its type does, and none rejects for it (GEN-7q).
-  A delta that names no change, `delta<set<i64>>()`,
-  `delta<dict<str, i64>>()` or `delta<list<i64>>()`, ticks only where it
-  changes validity. For a never-published or wholly invalidated `list<V>`,
-  dictionary or set, it publishes a valid empty value. What a delta
-  does to a valid list follows from what it leaves. One that leaves the
-  list, sized or not, with a position and with none that is valid
-  invalidates it and is no tick: it satisfies no `modified` of it
-  (TIME-3), so an input is still not modified without being valid
-  (TIME-4). After `[10, 20]`, `delta<list<i64>>(removed: {0, 1})` runs no
-  `when modified(xs)`, and `valid(xs)` is false from then; so it is where
-  a reduction of the size drops the last valid position and leaves a
-  position, `size_modified: 1` on a list of two whose second position
-  alone is valid. One that gives a position a value leaves the list
-  valid, and ticks. So does one that reduces a `list<V>` that has a
-  position to none, `delta<list<i64>>(removed: {0, 1}, size_modified: 0)`
-  after `[10, 20]` or `size_modified: 0` after `[10]`: it publishes a
-  valid empty list. One that names no change on a valid empty list
-  leaves it as it is, and is no tick, as below. A growing list whose
-  last valid position loses its value keeps its size. While it still has
-  positions, a delta that names no change leaves it invalid and wakes no
-  subscriber. Writing `size_modified: 0` or publishing `[]` whole then
-  truncates it and publishes a valid empty list. On a collection already
-  valid, writing a delta that names no change contributes no tick of its
-  own: by itself the write marks nothing `modified` and wakes no
-  subscriber. A child can still tick in that cycle, as when a value
-  leaves a window (TYPE-11). A recording of the collection has a tuple
-  for that cycle only where the collection has a delta in it, which may
-  itself name no change (TST-16). A struct, a tuple and a `list<V, N>`
-  are valid where a child is (TIME-9), and such a delta of one,
-  `delta<Quote>()`, sets no child and removes none: it changes no
-  validity, and by itself is never a tick.
-  A delta that removes a valid field of a struct or a valid position of
-  a tuple (TYPE-16i) and leaves a child valid ticks. One that leaves no child
-  valid invalidates the struct or the tuple and is no tick, as of a
-  list. One that has no
-  child, `tuple<>`, a struct with no field or a `list<V, 0>`, is
-  as an empty collection is: its value given whole, or its delta, makes it valid
-  and ticks where it is not valid, and is no tick where it is.
-  `delta<tuple<>>` is `tuple<>` (TYPE-16): `()` is the value and its delta
-  alike. A delta whose every
-  entry is ignored, the removal of a key, a member or a position that is
-  not held or of a field that is not valid (TYPE-16), names no change too, and ticks only where it makes
-  the value valid: `delta<set<i64>>(removed: {9,})` on a valid set that
-  does not hold 9 is no tick. A collection published whole is published
-  as its change from what the result holds. Each entry of a dictionary and
-  each position of a list that it gives is published, the same value again
-  included, as an equal scalar is (TIME-1); a key, a member or a position
-  that it leaves out is removed. Where that leaves nothing to publish, a
-  set given the members it holds, or an empty list or dictionary given to
-  a valid empty one, the value is unchanged, and it is no tick. Where a
-  `list<V>`, a dictionary or a set is not valid, an empty one given whole
-  makes it valid and ticks.
-  A `return` with no value publishes nothing (FN-7). A result of
-  `atomic<V>` takes a V. A result of `atomic<W?>` takes its delta as well
-  (TYPE-16): `delta<atomic<W?>>()` publishes a null and
-  `delta<atomic<W?>>(value: x)` the value x, as a nullable's result takes
-  `delta<i64?>()` and `delta<i64?>(value: 7)`. A result of
-  `rolling_window<V, Max, Min>` takes a V, which arrives, or an input
-  passed on (above), and nothing else
-  (TYPE-11): for a nullable V, `return null` is a null that arrives. `out`
-  of it, read after a write in the same evaluation, holds that arrival.
-  One of a nullable V takes its delta as well, `delta<f64?>(value: 1.0)`
-  or `delta<f64?>()` for a scalar V and
-  `delta<atomic<list<i64>?>>(value: [1, 2])` or
-  `delta<atomic<list<i64>?>>()` for a composite one, as the arrival it
-  holds, which is how a replay publishes a recorded one. A
-  `ref` result takes no value: a `return` to it names an endpoint, which
-  it designates, and `out` of it is as FN-16 gives it. For the rule
-  against a write after `invalidate`, the designation counts as its value.
-- **TIME-8.** The injectables are `out`, `logger`, `clock`, `scheduler`,
-  `alarm`, `global_state`, `run_config`, and `buffer_pool`; `inject` names
-  no other. `out` is the node's
-  result (TIME-7). `inject` binds each of the others to a local of its
-  capability's type, which core declares and names as the capability with a
-  capital: `Logger`, `Clock`, `Scheduler`, `Alarm`, `GlobalState`,
-  `RunConfig`, `BufferPool`. TIME-13 has what a program may do with a
-  `BufferPool` beyond this rule. A
-  capability type is written only as the type of a parameter of a `const fn`
-  or of a native value function, and as a member of the set of types in
-  a membership of an operator's declaration (GEN-3), which names the type
-  and holds no capability:
-  `operator schedule<C, W>(capability: C, at: W) requires C in {Scheduler, Alarm}`.
-  A capability is used within the node that
-  injects it, or, for `global_state`, in the graph that injects it, where
-  the graph is built (FN-9), and in the statements an application sets its
-  run's store with (UNIT-14); `run_config` is an application's and an
-  integration test's, and no function's (RUN-6). A capability is not
-  retained: it is not the value of a `state` or a
-  `cache`, an entry of a tuple, list, set, dictionary, or struct, what a
-  function returns, what a node publishes, or a capture of an anonymous
-  function (FN-14). Binding one to a `let` and giving one to a parameter of
-  its type are uses. A parameter written as a generic parameter or `any`
-  takes none, and no generic argument is a capability type. Its properties
-  are read-only, `clock.evaluation_time`,
-  and its operations are functions that take it first,
-  `schedule(scheduler, delay)`, with no method-call aliases. A node injects
-  `alarm` or `scheduler`, not both. What may be asked of the scheduler may
-  be asked of the alarm alike, and each rule on a wake that follows holds
-  of both. In `start` the evaluation time is the engine time of the cycle
-  in which the graph starts (core's
+  `invalidate` on only some paths to it or in an earlier handler of the
+  evaluation (TIME-3), a write whose overlap is known only at run time and a
+  write by a call that takes the place as a `var` endpoint.
+
+  TIME-7d. **What a `return` and an assignment take.** In a hook,
+  `return value` and `out = value` take a complete value of the result's type
+  T, published whole, or a `delta<T>` (TYPE-16), published as that change; so
+  does a source's `yield` (SOURCE-1).
+
+  1. The place expects T (EXPR-5), so a value that is a T is published whole:
+     `return []` for a `list<i64>` result publishes the empty list, and
+     `return null` for an `i64?` result a null, as `return delta<i64?>()`
+     does.
+  2. A value that is no T is taken as where a `delta<T>` is expected (EXPR-5),
+     and is published as that change:
+     `return delta<list<i64>>(updated: {0: 5})`, and, for a `tuple<f64, i64>`
+     result, a `tuple<f64?, i64?>`, written out as `(1.0, null)` or held,
+     which is that delta's `updated` (TYPE-16d).
+  3. Where TYPE-16 gives `delta<T>` as T itself, as it does for a scalar,
+     `delta<T>` is T and the two are one.
+  4. An input passed on is published as the delta it received, and is the one
+     value of T that is not published whole (TIME-7e).
+  5. A result of `atomic<V>` takes a V. A result of `atomic<W?>` takes its
+     delta as well (TYPE-16): `delta<atomic<W?>>()` publishes a null and
+     `delta<atomic<W?>>(value: x)` the value x, as a nullable's result takes
+     `delta<i64?>()` and `delta<i64?>(value: 7)`.
+  6. A result of `rolling_window<V, Max, Min>` takes a V, which arrives, or an
+     input passed on (TIME-7e), and nothing else (TYPE-11): for a nullable V,
+     `return null` is a null that arrives. `out` of it, read after a write in
+     the same evaluation, holds that arrival.
+  7. A window result of a nullable V takes its delta as well, as the arrival
+     it holds, which is how a replay publishes a recorded one. That is
+     `delta<f64?>(value: 1.0)` or `delta<f64?>()` for a scalar V, and
+     `delta<atomic<list<i64>?>>(value: [1, 2])` or
+     `delta<atomic<list<i64>?>>()` for a composite one.
+  8. A `ref` result takes no value: a `return` to it names an endpoint, which
+     it designates, and `out` of it is as FN-16 gives it. For the rule against
+     a write after `invalidate` (TIME-7b), the designation counts as its
+     value.
+
+  TIME-7e. **An input passed on.** In a handler, a `return` or an assignment
+  with `=` to `out` or to a place in it passes an input on where three things
+  hold:
+
+  1. Its expression names a temporal input of the node that is not marked
+     `ref`, or a child of one, `quote`, `rows[0]` or `quote.inner`. It does so
+     by its name, by a `let` that holds the endpoint (ERR-14), or by the name
+     that a `for` binds to a child (TIME-9a, condition 3).
+  2. The type of what it names has children, membership or arrivals: a struct,
+     a tuple, a list, a dictionary, a set or the nullable of one (TYPE-9), or
+     a window (TYPE-11).
+  3. The place written has that type, or the nullable of it: `out.quote = q`
+     passes a `Quote` on to a field `quote: Quote?`, which publishes the delta
+     a `Quote` does (TYPE-9, TYPE-16g).
+
+  What it then does:
+
+  4. It publishes what `delta_value` of that endpoint gives in the cycle
+     (TYPE-16).
+  5. It converts nothing: no value is read, so it requires the admission that
+     `delta_value` requires and no `all_valid` (TIME-1, TIME-4).
+  6. Where the endpoint has no delta in the cycle it writes nothing and nothing
+     fails: another input woke the node, a window ticked with no arrival
+     (TYPE-11), or a child read at an index that is no constant has none.
+     `delta_value` written out fails there where its place takes the delta
+     alone (ERR-14), and `delta_value` of a window of a duration rejects there
+     (`payload.unguarded`, TYPE-11).
+  7. A window of a duration is passed on as any other is: `return prices`, for
+     `prices` and the result each a `rolling_window<f64, 3s>`, publishes each
+     arrival and nothing at an exit.
+  8. A delta the input received in an earlier cycle, where no handler passed
+     it on, is not published later, so the result may then hold less than the
+     input does.
+  9. Nor is a change that leaves the input not valid passed on: no handler
+     that has the input's admission runs for it (TIME-3, TIME-4).
+
+  TIME-7f. **A value written.** Every other `return` and assignment than those
+  of TIME-7e writes a value.
+
+  1. That is so for an input whose type publishes whole, an `i64`, an `error`
+     or an `atomic<Quote>`: its value is written at every wake, an equal one
+     included (TIME-1).
+  2. It is so for a place of any other type, `atomic<Quote>` or
+     `result<Quote, error>` for a `Quote`, which takes the input whole
+     (TIME-1).
+  3. It is so for a hook's `var`, which holds a value, so that
+     `var held = quote` and then `return held` writes the whole.
+  4. It is so for what is no input, `Quote(bid: 1.0, ask: 2.0)` or what a call
+     gives.
+  5. A `ref` result takes a designation and no delta (FN-16). Nor is a `ref`
+     input passed on, or a child of one: `return quote` of one to a result
+     with no mark is a read of its value, and rejects (`ref.read`, FN-16).
+  6. For an input whose type names a type parameter, `return a` for `a: T`,
+     each instance does what its type does, and none rejects for it (GEN-7q).
+
+  TIME-7g. **A delta that names no change.** `delta<set<i64>>()`,
+  `delta<dict<str, i64>>()` or `delta<list<i64>>()` ticks only where it
+  changes validity.
+
+  1. For a never-published or wholly invalidated `list<V>`, dictionary or set,
+     it publishes a valid empty value.
+  2. On a collection already valid, writing one contributes no tick of its
+     own: by itself the write marks nothing `modified` and wakes no
+     subscriber. A child can still tick in that cycle, as when a value leaves
+     a window (TYPE-11).
+  3. A recording of the collection has a tuple for that cycle only where the
+     collection has a delta in it, which may itself name no change (TST-16).
+  4. A delta whose every entry is ignored, the removal of a key, a member or a
+     position that is not held or of a field that is not valid (TYPE-16),
+     names no change too, and ticks only where it makes the value valid:
+     `delta<set<i64>>(removed: {9,})` on a valid set that does not hold 9 is
+     no tick.
+  5. A struct, a tuple and a `list<V, N>` are valid where a child is (TIME-9),
+     and such a delta of one, `delta<Quote>()`, sets no child and removes
+     none: it changes no validity, and by itself is never a tick.
+  6. One of these three that has no child, `tuple<>`, a struct with no field
+     or a `list<V, 0>`, is as an empty collection is: its value given whole,
+     or its delta, makes it valid and ticks where it is not valid, and is no
+     tick where it is. `delta<tuple<>>` is `tuple<>` (TYPE-16): `()` is the
+     value and its delta alike.
+
+  TIME-7h. **A delta that leaves no child valid.** What a delta does to a
+  valid list follows from what it leaves.
+
+  1. One that leaves the list, sized or not, with a position and with none
+     that is valid invalidates it and is no tick: it satisfies no `modified`
+     of it (TIME-3), so an input is still not modified without being valid
+     (TIME-4).
+  2. One that gives a position a value leaves the list valid, and ticks.
+  3. So does one that reduces a `list<V>` that has a position to none: it
+     publishes a valid empty list.
+  4. One that names no change on a valid empty list leaves it as it is, and is
+     no tick (TIME-7g, condition 2).
+  5. A growing list whose last valid position loses its value keeps its size.
+     While it still has positions, a delta that names no change leaves it
+     invalid and wakes no subscriber. Writing `size_modified: 0` or publishing
+     `[]` whole then truncates it and publishes a valid empty list.
+  6. A delta that removes a valid field of a struct or a valid position of a
+     tuple (TYPE-16i) and leaves a child valid ticks. One that leaves no child
+     valid invalidates the struct or the tuple and is no tick, as of a list.
+
+  | The list before | The delta | After it |
+  | --- | --- | --- |
+  | `[10, 20]` | `delta<list<i64>>(removed: {0, 1})` | Not valid: `valid(xs)` is false from then, and no `when modified(xs)` runs |
+  | Two positions, the second alone valid | `size_modified: 1`, which drops the last valid position and leaves a position | Not valid, and no tick |
+  | `[10, 20]` | `delta<list<i64>>(removed: {0, 1}, size_modified: 0)` | Valid and empty, and a tick |
+  | `[10]` | `size_modified: 0` | Valid and empty, and a tick |
+
+  TIME-7i. **A collection published whole.** It is published as its change
+  from what the result holds.
+
+  1. Each entry of a dictionary and each position of a list that it gives is
+     published, the same value again included, as an equal scalar is (TIME-1).
+  2. A key, a member or a position that it leaves out is removed.
+  3. Where that leaves nothing to publish, a set given the members it holds,
+     or an empty list or dictionary given to a valid empty one, the value is
+     unchanged, and it is no tick.
+  4. Where a `list<V>`, a dictionary or a set is not valid, an empty one given
+     whole makes it valid and ticks.
+- **TIME-8.** An injectable is a name that a body asks for with `inject`: its
+  node's own result, or a facility of the run such as its clock or its log.
+  The injectables are `out`, `logger`, `clock`, `scheduler`, `alarm`,
+  `global_state`, `run_config`, and `buffer_pool`; `inject` names no other.
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.wake_later
+
+  fn later(price: f64) -> f64 {
+      inject scheduler
+      when modified(price) { schedule(scheduler, 2s) }
+      when scheduled() && valid(price) { return price }
+  }
+
+  fn at_once(price: f64) -> f64 {
+      inject scheduler
+      when modified(price) {
+          # expect-error(type, "schedule.duration_bounds")
+          schedule(scheduler, 0s)
+      }
+      when scheduled() && valid(price) { return price }
+  }
+  ```
+
+  With `price` publishing 7.0 at 1s and nothing after it, `later` publishes
+  7.0 at 3s. `at_once` rejects: outside `start` a delay is more than zero
+  (TIME-8d). Conformance planned.
+
+  TIME-8a. **What `inject` binds.**
+
+  1. `out` is the node's result (TIME-7).
+  2. `inject` binds each of the others to a local of its capability's type,
+     which core declares and names as the capability with a capital: `Logger`,
+     `Clock`, `Scheduler`, `Alarm`, `GlobalState`, `RunConfig`, `BufferPool`.
+  3. A capability's properties are read-only, `clock.evaluation_time`, and its
+     operations are functions that take it first,
+     `schedule(scheduler, delay)`, with no method-call aliases.
+  4. A node injects `alarm` or `scheduler`, not both. What may be asked of the
+     scheduler may be asked of the alarm alike, and each rule of TIME-8c and
+     TIME-8d on a wake holds of both.
+  5. What a program may do with a `BufferPool` beyond this rule, TIME-13 has.
+
+  TIME-8b. **Where a capability may stand.**
+
+  1. A capability is used within the node that injects it. The exceptions are
+     `global_state`, used also in the graph that injects it, where the graph
+     is built (FN-9), and in the statements an application sets its run's
+     store with (UNIT-14); and `run_config`, which is an application's and an
+     integration test's, and no function's (RUN-6).
+  2. A capability type is written only as the type of a parameter of a
+     `const fn` or of a native value function, and as a member of the set of
+     types in a membership of an operator's declaration (GEN-3), which names
+     the type and holds no capability:
+     `operator schedule<C, W>(capability: C, at: W) requires C in {Scheduler, Alarm}`.
+  3. A capability is not retained: it is not the value of a `state` or a
+     `cache`, an entry of a tuple, list, set, dictionary, or struct, what a
+     function returns, what a node publishes, or a capture of an anonymous
+     function (FN-14).
+  4. Binding one to a `let` and giving one to a parameter of its type are
+     uses.
+  5. A parameter written as a generic parameter or `any` takes none, and no
+     generic argument is a capability type.
+
+  TIME-8c. **The evaluation time in `start`.** In `start` the evaluation time
+  is the engine time of the cycle in which the graph starts (core's
   [CAP-8](https://github.com/hhenson/hgl_core/blob/main/spec/capabilities.md#what-each-member-observes)),
-  and a wake asked for there with a `duration` counts from it. The root
-  graph starts with the run. A child graph that starts 2us into the run
-  reads the run's start time plus 2us, as every graph in that cycle does,
-  and its
-  `schedule(scheduler, 1us)` in `start` is due 3us into the run. Core's
+  and a wake asked for there with a `duration` counts from it.
+
+  1. The root graph starts with the run.
+  2. A child graph that starts 2us into the run reads the run's start time
+     plus 2us, as every graph in that cycle does, and its
+     `schedule(scheduler, 1us)` in `start` is due 3us into the run.
+
+  Core's
   [capability cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/capability_members.hgl)
   check both times, in `a_branch_times_its_wake_from_each_start`.
-  A wake asked for with a `duration` takes one more than zero, but
-  in `start`, which takes zero too: `schedule(scheduler, 0s)` there asks
-  for a wake at the start, the node's first evaluation. A duration that is
-  not admitted, a negative one in `start` included, rejects where the compiler
-  sees its value, a literal or a constant (UNIT-13), with
-  `schedule.duration_bounds`, and elsewhere fails the call as the program
-  runs, with `schedule.non_positive_duration`. A wake asked for at a `datetime`
-  before the evaluation time is dropped: there is no wake and no failure,
-  and the run's log has a warning of it.
-  One at the evaluation time is asked for in `start` alone, where it asks
-  for a wake at the start, the node's first evaluation, as `0s` does.
-  Outside `start` it is dropped with that warning, as an earlier one is.
-  Apply these checks against evaluation time even for
-  `on_wall_clock: true`, before deciding whether a wake is due (CAP-4).
-  A node is warned of once each time it starts, at its first dropped
-  wake, and the warning names the node and the time the wake was asked
-  for; where it had more, their count is logged when the node stops.
-  A wake cancelled or replaced before it is due wakes nothing (core's CAP-4).
+
+  TIME-8d. **Which wakes may be asked for.**
+
+  | Asked for with | In `start` | Elsewhere |
+  | --- | --- | --- |
+  | A `duration` more than zero | A wake | A wake |
+  | A `duration` of zero, `0s` | A wake at the start, the node's first evaluation | Not admitted |
+  | A negative `duration` | Not admitted | Not admitted |
+  | A `datetime` at the evaluation time | A wake at the start, the node's first evaluation | Dropped |
+  | A `datetime` before the evaluation time | Dropped | Dropped |
+
+  1. A duration that is not admitted rejects where the compiler sees its
+     value, a literal or a constant (UNIT-13), with
+     `schedule.duration_bounds`. Elsewhere it fails the call as the program
+     runs, with `schedule.non_positive_duration`.
+  2. Where a wake is dropped there is no wake and no failure, and the run's
+     log has a warning of it.
+  3. A node is warned of once each time it starts, at its first dropped wake,
+     and the warning names the node and the time the wake was asked for. Where
+     it had more, their count is logged when the node stops.
+  4. Apply these checks against evaluation time even for
+     `on_wall_clock: true`, before deciding whether a wake is due (CAP-4).
+  5. A wake cancelled or replaced before it is due wakes nothing (core's
+     CAP-4).
+
   Core's capability contract has the rest of what a wake is.
-- **TIME-9.** `endpoint<T>` is the type of the endpoint of a temporal value
-  of T, for a function that takes the endpoint and not its payload
-  (TYPE-12). Core supplies the native endpoint operations
-  `valid`, `all_valid`, `modified`, `delta_value`,
-  `removed_value`, `last_modified`, `invalidate`, `is_active`, `activate`,
-  and `passivate`. `removed_value` takes a window (TYPE-11), and nothing
-  else.
-  A type with children is one whose temporal form has children valid on
-  their own (TYPE-9): a list, a tuple, a struct and a dictionary, and the
-  nullable of one, `Quote?`, whose children are its V's. A set
-  has none: it is a collection, as a list and a dictionary are (TIME-7,
-  TYPE-6), and no type with children. `valid` of a
-  type with children is true where any element, field or entry is valid: work is
-  possible on a partly populated value. It admits no child's read, and
-  `all_valid` admits the read of the whole and of every child, but for a
-  child read whole as a struct, a tuple or a fixed list, which needs its
-  own `all_valid` (TIME-1).
-  A published empty list or dictionary, or one that a delta naming no
-  change makes valid (TIME-7), has no element and is valid. So is a
-  published struct, tuple or `list<V, N>` that has no child.
-  `all_valid` is true where every one is, by its own `valid`, one level
-  deep, an optional child aside: one whose type is `T?`, or a field that
-  TYPE-4 makes optional, is not asked. For a list of lists, each contained
-  list is present and has a valid element or is a published empty list.
-  It is true of a valid one that has no child. `all_valid` of one that
-  is not valid is false. Read as the child under `all_valid`, an optional
-  child that is not valid and that the whole value keeps, a field,
-  `order.note`, or a position the parent holds, `parts[1]` or `parts[i]`,
-  is null, as it is in the whole value. A child that is itself a struct, a
-  tuple or a fixed list, or the nullable of one, is not admitted by it to a
-  whole read (TIME-1), so an unset `rows[0]` of a `list<Quote?, 2>` is not
-  read as null there: its whole read needs `all_valid(rows[0])`. An entry
-  of a dictionary that is not valid is left out of the whole value
-  (TIME-1), and a position past the end of an unsized list is not in it: a
-  read of either is a read of a child that is not valid (ERR-14), whatever
-  the child's type. A window is valid and all valid as TYPE-11 has it.
-  The nullable of a type with children that holds a published null
-  (TYPE-9) is valid and all valid, though no child of it is valid: read
-  whole, it is that null. A value required of a child of it (ERR-14),
-  `quote.ask` or `rows[i]`, is read through the nullable: the `Quote?` is
-  read where a `Quote` is expected, and the null fails that read with
-  `value.null` (ERR-12), whatever its place expects. No child is reached:
-  the read is none of a child that is not valid (TIME-1) and takes none
-  of ERR-14's forms. `all_valid(quote)` admits the read and proves no
-  `Quote`. A test of `quote` against null proves one on the paths ERR-12
-  follows it along, and the read there does not fail; nor does one under
-  `valid(quote.ask)`, since no child of a held null is valid. Given to
-  `valid` or passed on as a connection, the child is an endpoint that is
-  not valid, and nothing is read (TIME-1). When a parent publishes null,
-  each previously valid child is invalidated (TYPE-9), which is that
-  child's transition to invalid (TIME-3). At the node level, an active
-  input bound to that child wakes a node subscribed to it (TIME-3,
-  TIME-4) with no tick of the child, and `modified(child)` is false
-  there (TIME-3). At the handler level, wake-up is distinct from
-  admission and condition (TIME-3): a handler that requires the child to
-  be valid (by default validity or with `valid(child)`) is not admitted,
-  one with `valid([])` and no `modified` selector is admitted to inspect
-  the cleared endpoint (`valid(child)` is false), and one with
-  `modified(child)` alone or as a top-level conjunct has that test
-  evaluate to false so its body does not run.
-  One that holds no null is valid and all valid
-  as its V is, and what TIME-1, FN-11 and FN-12 say of a struct, a tuple, a
-  list or a dictionary read whole or lifted, they say of the nullable of
-  one: a `Quote?` whose `bid` alone is valid is valid and not all valid.
-  `all_valid` takes only a type with children or a window; another
-  endpoint, a set's among them, is rejected (`endpoint.argument`). An
-  input whose type names a type parameter is one only where its
-  declaration makes it one: by the declared type, `list<T, 2>`, or by
-  the `requires`, `S in struct`, `S in abstract struct`, `S == Quote` or
-  `S is Shape` (GEN-3e) where the type on the right is one, or a
-  membership whose every type is one. For `a: T` with nothing said of
-  `T`, or with `requires T in {i64, Quote}`,
-  `all_valid(a)` rejects where the body is declared, whatever a call
-  gives (GEN-7, D1), and each instance is judged for the whole read
-  that such a body cannot guard (GEN-7q). A hook gives a fixed endpoint parameter
-  or an entry of a native endpoint pack (FN-8) a temporal input of its
-  node, a child of one (`parts[1]`, `quote.bid` or `parts[i]`), or `out`.
-  Proposed: or a child of `out`, `out.bid`, so that `valid(out.bid)`
-  guards a write of that place (EXPR-18).
-  A parameter marked `var`, `var target: endpoint<T>`, takes `out` or a
-  place in it and no input: the mark says the function writes the output
-  (FN-15).
-  A node does not read its own result's tick. Whether the cycle has a
-  delta, and what it is, is settled when the evaluation ends (TIME-7),
-  so `delta_value` and `modified` reject for `out` and for a place in it
-  (`out.tick_read`), in a handler's condition, in its body and in
-  `stop`, and `removed_value` of a window that is `out` or a place in
-  it rejects with them. A read rejected with `out.tick_read` has that
-  code alone, whatever its guard or place. The admission checks
-  (TIME-1, TIME-4, TIME-5) and the checks on the place of a window's
-  `delta_value` or `removed_value` (TYPE-11) apply only to reads the
-  endpoint otherwise permits.
-  `out` of a `ref` result is no exception for `modified`.
-  `delta_value` of it or of a place in it, and `removed_value` of a
-  window that is a child of it, reject as FN-16 has them (`ref.read`):
-  a reference has no delta in any evaluation. `last_modified(out)`
-  is not moved by the writes of the evaluation that reads it. `out`, a
-  part of it, `valid(out)` and `all_valid(out)` read what the writes so
-  far have made.
-  An entry of the node's own temporal input pack designates that input
-  when forwarded (FN-19). Binding an endpoint requires no validity guard.
-  The native may use it during this synchronous call and must not retain it.
-  A literal, an ordinary local or a computed payload given to a borrowed
-  position rejects (`endpoint.argument`). A scalar given in composition
-  to a temporal input is a connection that publishes once (FN-3). The
-  hook may borrow that input with its own validity and tick history.
-  An ordinary parameter of a value function takes the payload in a
-  hook. A temporal `fn` is not called there. `is_active(input)`, `activate(input)` and `passivate(input)` operate
-  on direct temporal inputs. `is_active` is a boolean predicate in a handler
-  condition. It reads the binding's current activity without setting a
-  subscription or validity requirement. Core's endpoint contract says what each returns. `scheduled()` is
-  the handler selector for a wake by the node's scheduler or alarm. In a
-  node that injects `scheduler` it is the scheduler's `is_scheduled_now`
-  (core's capability contract): a wake asked of the scheduler is due in this
-  evaluation, whether or not a temporal input has ticked. It stays true for
-  the rest of the evaluation after `un_schedule` or `reset` in it. In a node
-  that injects `alarm` it holds where the node is evaluated and no temporal input
-  has woken it, by a tick or by an active input's transition to invalid
-  (TIME-3, TIME-11). A node that injects neither
-  rejects it (`inject.no_scheduler`),
-  and so do `start` and `stop` (`scheduled.lifecycle`).
-  `modified` and `valid` are selectors in a `when` header (TIME-3): there
-  they are forms of the language, which set subscription and admission.
-  None of `scheduled`, `modified`, and `valid` is hidden by a local, a
-  parameter, or a generic parameter (UNIT-12).
-  A value function injects no
-  capability and has no output or schedule of its own (FN-9).
+- **TIME-9.** `endpoint<T>` is the type of the endpoint of a temporal value of
+  T, for a function that takes the endpoint and not its payload (TYPE-12).
+  This rule says which operations take an endpoint, when a value with parts is
+  valid, and what a node may ask of its own result.
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.endpoint_operations
+
+  struct Quote {
+      bid: f64
+      ask: f64
+  }
+
+  fn any_part(quote: Quote) -> bool {
+      when valid([]) { return valid(quote) }
+  }
+
+  fn every_part(quote: Quote) -> bool {
+      when valid([]) { return all_valid(quote) }
+  }
+
+  fn of_a_value(price: f64) -> bool {
+      # expect-error(phase, "endpoint.argument")
+      when valid([]) { return all_valid(price) }
+  }
+
+  fn own_tick(price: f64) -> f64 {
+      inject out
+      when {
+          out = price
+          # expect-error(phase, "out.tick_read")
+          if modified(out) { out = 0.0 }
+      }
+  }
+
+  test endpoint_operations {
+      assert eval any_part(quote: [delta<Quote>(bid: 1.0), delta<Quote>(ask: 3.0)]) ==
+          [true, true]
+      assert eval every_part(quote: [delta<Quote>(bid: 1.0), delta<Quote>(ask: 3.0)]) ==
+          [false, true]
+  }
+  ```
+
+  Once `bid` alone has published, `valid(quote)` is true and
+  `all_valid(quote)` false. `of_a_value` rejects: an `f64` has no children.
+  `own_tick` rejects: a node does not read its own result's tick. Conformance
+  planned.
+
+  1. Core supplies the native endpoint operations `valid`, `all_valid`,
+     `modified`, `delta_value`, `removed_value`, `last_modified`,
+     `invalidate`, `is_active`, `activate`, and `passivate`.
+  2. `removed_value` takes a window (TYPE-11), and nothing else.
+  3. `is_active(input)`, `activate(input)` and `passivate(input)` operate on
+     direct temporal inputs. `is_active` is a boolean predicate in a handler
+     condition. It reads the binding's current activity without setting a
+     subscription or validity requirement. Core's endpoint contract says what
+     each returns.
+  4. `modified` and `valid` are selectors in a `when` header (TIME-3): there
+     they are forms of the language, which set subscription and admission.
+  5. None of `scheduled`, `modified`, and `valid` is hidden by a local, a
+     parameter, or a generic parameter (UNIT-12).
+  6. An ordinary parameter of a value function takes the payload in a hook. A
+     temporal `fn` is not called there.
+  7. A value function injects no capability and has no output or schedule of
+     its own (FN-9).
 
   TIME-9a. **A connection given as an abstract struct.** A graph passes on
   the connection that it is given, whatever type it declares for it. A
@@ -958,106 +1194,308 @@ chapter.
      `Round`, `fn kept(round: Round) -> atomic<Round>`.
 
   Conformance planned.
-- **TIME-10.** A reference is a temporal value whose payload is a
-  designation: the endpoint it points at. The rules of a temporal value
-  hold of a `ref` parameter and of a `ref` result (FN-16) as of any other,
-  and what this rule and FN-16 say otherwise is all that is their own. Two
-  conversions are a reference's own: a connection given to a `ref`
-  parameter becomes the designation of that connection's endpoint, and a
-  `ref` result given to an ordinary reader binds the reader to the
-  endpoint designated, which it then observes in place of the reference.
-  The endpoint of a list, a tuple, a struct or a dictionary that a graph
-  builds from connections with no node (EXPR-9, EXPR-8, TYPE-5) is that
-  whole: a reference to it
-  keeps the whole, and its readers follow each part. Where a part is a
-  `ref` result, readers of that part follow the endpoint the result
-  currently designates, and follow the new one when that changes. A `ref`
-  result given alone to a `ref` parameter gives its current designation,
-  which a node that returns the parameter samples (FN-16).
-  The language fixes what the use of a reference produces, the ticks that
-  reach a reader and what wakes a node, and not how a reference is
-  carried between them.
-  A reader of a `ref` result is an ordinary input given that result, one
-  that is no `ref` parameter. It observes the endpoint designated as if
-  wired to it: it is valid where that endpoint is, and ticks where that
-  endpoint publishes. Where the result
-  comes to designate another endpoint, the reader observes that one from
-  that cycle: it ticks there
-  with the value that endpoint holds, whether or not the endpoint
-  publishes in that cycle, and with the delta that CTRL-13 gives a sample:
-  the one from what the reader held before the cycle to what it holds now,
-  with what it lost as removed; where the endpoint holds none, the reader is
-  not valid, and is silent, until the endpoint publishes, as the endpoint
-  itself is not valid until then; and a publication of the endpoint
-  left behind no longer reaches it. Where the result is given the empty
-  designation (FN-16), an ordinary reader is not valid and gets no tick
-  until the result is given a live designation. Where the result is given
-  the live designation it holds, that gives the reader no tick: it goes on
-  observing the endpoint, a publication of it in that cycle included.
-  An ordinary reader observes a child selected by core's temporal
-  candidate as it observes a designated endpoint (GEN-21a). For
-  structural dictionaries and growing lists this holds whether the
-  key or index is constant or is itself a connection. For fixed lists
-  it holds when the index is a connection. An invalid key or index,
-  a missing key or an index outside a growing list gives the empty
-  designation.
-  A selection has its first designation in the cycle in which its own
-  graph starts, whether or not the key, the index or the collection
-  has published. That is the child selected in that cycle, with no
-  empty designation before it, or the empty designation where none is
-  selected. Once the designation is empty, a publication of the key, the
-  index or the collection that still selects no child leaves it as it
-  is, and is quiet.
-  Neither holds of an index that is a connection and is outside a
-  `list<V, N>`: it fails the read in each such cycle, the one in which
-  the graph starts included (GEN-21b).
-  A selection's designation can change when the key or index changes
-  or becomes valid, when a dictionary entry appears or reappears,
-  or when a growing list brings an index into bounds or shifts it
-  to another position, as with `xs[-1]` when `xs` grows.
-  When a selection or a `ref` result first designates an endpoint or
-  changes to it from another endpoint or the empty designation, the
-  reader ticks with its held state if the endpoint is valid, with that
-  same delta. The
-  reader samples every valid window at any depth in that state,
-  whether it observes the endpoint itself or projects a child
-  (TYPE-11, FN-16).
-  Setting or clearing the value of an in-bounds list position does
-  not by itself change the designation (TIME-1). While the reader
-  follows the same endpoint, an ordinary arrival that makes a window
-  valid keeps its delta. The window may be the endpoint itself or a
-  child at any depth.
-  In a node, a `ref` parameter is passive to what it designates: a
-  publication of that endpoint does not wake the node and satisfies no
-  test of the parameter, and the endpoint operations given the parameter
-  (FN-16) observe the reference, not the endpoint: `valid` of a `ref`
-  parameter is whether a reference is present, whatever the endpoint it
-  designates holds, and nothing of that endpoint is seen through it. One
-  that holds no reference does not hold back the default admission
-  (TIME-3): a handler that writes no validity selector is admitted by the
-  validity of the node's other inputs, and a `return` of the parameter
-  there gives the result the empty designation (FN-16).
-  The empty designation is a reference that designates nothing. A
-  result given it is valid as a reference, so `valid` of a `ref`
-  parameter given that result is true. A result never written or
-  left invalid by `invalidate(out)` (core's END-11) holds no reference,
-  so `valid` of that parameter is false.
-  Where a `ref` parameter is active, as `when modified(low)` makes it
-  (TIME-3), the first publication of a designation wakes the follower once,
-  as does a change to another designation, and a repeat of the live
-  designation already held is quiet; a handler that returns the parameter
-  there has its readers follow each change of what the parameter
-  designates (FN-16). Saved routes do not extend an expired child
-  lifetime. Expiry of a designated endpoint is not a write and gives an
-  active `ref` follower no wake by itself. After the designated endpoint
-  expires, the first write of the result, whether of the empty
-  designation or of the expired designation, is a change from what was
-  published: it wakes an active `ref` follower once and satisfies
-  `modified` on that parameter, while an ordinary reader is not valid and
-  gets no tick. Later writes of the same are repeats, giving neither an
-  active `ref` follower a wake nor an ordinary reader a tick. Structural
-  child membership, child validity, and child publications are separate
-  observations supplied by core.
+
+  TIME-9b. **`valid` and `all_valid` of a type with children.** A *type with
+  children* is one whose temporal form has children valid on their own
+  (TYPE-9): a list, a tuple, a struct and a dictionary, and the nullable of
+  one, `Quote?`, whose children are its V's. A set has none: it is a
+  collection, as a list and a dictionary are (TIME-7, TYPE-6), and no type
+  with children.
+
+  1. `valid` of a type with children is true where any element, field or entry
+     is valid: work is possible on a partly populated value. It admits no
+     child's read.
+  2. A published empty list or dictionary, or one that a delta naming no
+     change makes valid (TIME-7), has no element and is valid. So is a
+     published struct, tuple or `list<V, N>` that has no child.
+  3. `all_valid` is true where every one is, by its own `valid`, one level
+     deep, an optional child aside: one whose type is `T?`, or a field that
+     TYPE-4 makes optional, is not asked. For a list of lists, each contained
+     list is present and has a valid element or is a published empty list.
+  4. `all_valid` is true of a valid one that has no child. `all_valid` of one
+     that is not valid is false.
+  5. `all_valid` admits the read of the whole and of every child, but for a
+     child read whole as a struct, a tuple or a fixed list, or the nullable of
+     one, which needs its own `all_valid` (TIME-1). So an unset `rows[0]` of a
+     `list<Quote?, 2>` is not read as null under `all_valid(rows)`: its whole
+     read needs `all_valid(rows[0])`.
+  6. Any other optional child that is not valid and that the whole value keeps,
+     a field, `order.note`, or a position the parent holds, `parts[1]` or
+     `parts[i]`, is null when read as the child under `all_valid`, as it is in
+     the whole value.
+  7. An entry of a dictionary that is not valid is left out of the whole value
+     (TIME-1), and a position past the end of an unsized list is not in it: a
+     read of either is a read of a child that is not valid (ERR-14), whatever
+     the child's type.
+  8. A window is valid and all valid as TYPE-11 has it.
+
+  TIME-9c. **The nullable of a type with children.** One that holds no null is
+  valid and all valid as its V is, and what TIME-1, FN-11 and FN-12 say of a
+  struct, a tuple, a list or a dictionary read whole or lifted, they say of
+  the nullable of one: a `Quote?` whose `bid` alone is valid is valid and not
+  all valid. One that holds a published null (TYPE-9) is valid and all valid,
+  though no child of it is valid: read whole, it is that null.
+
+  1. A value required of a child of it (ERR-14), `quote.ask` or `rows[i]`, is
+     read through the nullable: the `Quote?` is read where a `Quote` is
+     expected, and the null fails that read with `value.null` (ERR-12),
+     whatever its place expects.
+  2. No child is reached: the read is none of a child that is not valid
+     (TIME-1) and takes none of ERR-14's forms.
+  3. `all_valid(quote)` admits the read and proves no `Quote`. A test of
+     `quote` against null proves one on the paths ERR-12 follows it along, and
+     the read there does not fail; nor does one under `valid(quote.ask)`,
+     since no child of a held null is valid.
+  4. Given to `valid` or passed on as a connection, the child is an endpoint
+     that is not valid, and nothing is read (TIME-1).
+  5. When a parent publishes null, each previously valid child is invalidated
+     (TYPE-9), which is that child's transition to invalid (TIME-3). At the
+     node level, an active input bound to that child wakes a node subscribed
+     to it (TIME-3, TIME-4) with no tick of the child, and `modified(child)`
+     is false there (TIME-3).
+  6. At the handler level, wake-up is distinct from admission and condition
+     (TIME-3):
+
+     | The handler | At that wake |
+     | --- | --- |
+     | Requires the child to be valid, by default validity or with `valid(child)` | It is not admitted |
+     | Has `valid([])` and no `modified` selector | It is admitted to inspect the cleared endpoint: `valid(child)` is false |
+     | Has `modified(child)` alone or as a top-level conjunct | That test evaluates to false, so its body does not run |
+
+  TIME-9d. **What `all_valid` takes.** `all_valid` takes only a type with
+  children or a window; another endpoint, a set's among them, is rejected
+  (`endpoint.argument`).
+
+  1. An input whose type names a type parameter is one only where its
+     declaration makes it one:
+
+     - by the declared type, `list<T, 2>`; or
+     - by the `requires`: `S in struct`, `S in abstract struct`, `S == Quote`
+       or `S is Shape` (GEN-3e) where the type on the right is one, or a
+       membership whose every type is one.
+  2. For `a: T` with nothing said of `T`, or with
+     `requires T in {i64, Quote}`, `all_valid(a)` rejects where the body is
+     declared, whatever a call gives (GEN-7, D1), and each instance is judged
+     for the whole read that such a body cannot guard (GEN-7q).
+
+  TIME-9e. **What an endpoint parameter is given.** A hook gives a fixed
+  endpoint parameter or an entry of a native endpoint pack (FN-8) one of
+  these:
+
+  1. A temporal input of its node, a child of one (`parts[1]`, `quote.bid` or
+     `parts[i]`), or `out`.
+  2. Proposed: or a child of `out`, `out.bid`, so that `valid(out.bid)` guards
+     a write of that place (EXPR-18).
+
+  Beyond that:
+
+  3. A parameter marked `var`, `var target: endpoint<T>`, takes `out` or a
+     place in it and no input: the mark says the function writes the output
+     (FN-15).
+  4. An entry of the node's own temporal input pack designates that input when
+     forwarded (FN-19).
+  5. Binding an endpoint requires no validity guard. The native may use it
+     during this synchronous call and must not retain it.
+  6. A literal, an ordinary local or a computed payload given to a borrowed
+     position rejects (`endpoint.argument`).
+  7. A scalar given in composition to a temporal input is a connection that
+     publishes once (FN-3). The hook may borrow that input with its own
+     validity and tick history.
+
+  TIME-9f. **A node's own result.** A node does not read its own result's
+  tick. Whether the cycle has a delta, and what it is, is settled when the
+  evaluation ends (TIME-7).
+
+  1. So `delta_value` and `modified` reject for `out` and for a place in it
+     (`out.tick_read`), in a handler's condition, in its body and in `stop`,
+     and `removed_value` of a window that is `out` or a place in it rejects
+     with them.
+  2. A read rejected with `out.tick_read` has that code alone, whatever its
+     guard or place. The admission checks (TIME-1, TIME-4, TIME-5) and the
+     checks on the place of a window's `delta_value` or `removed_value`
+     (TYPE-11) apply only to reads the endpoint otherwise permits.
+  3. `out` of a `ref` result is no exception for `modified`. `delta_value` of
+     it or of a place in it, and `removed_value` of a window that is a child
+     of it, reject as FN-16 has them (`ref.read`): a reference has no delta in
+     any evaluation.
+  4. `last_modified(out)` is not moved by the writes of the evaluation that
+     reads it.
+  5. `out`, a part of it, `valid(out)` and `all_valid(out)` read what the
+     writes so far have made.
+
+  TIME-9g. **`scheduled()`** is the handler selector for a wake by the node's
+  scheduler or alarm.
+
+  1. In a node that injects `scheduler` it is the scheduler's
+     `is_scheduled_now` (core's capability contract): a wake asked of the
+     scheduler is due in this evaluation, whether or not a temporal input has
+     ticked. It stays true for the rest of the evaluation after `un_schedule`
+     or `reset` in it.
+  2. In a node that injects `alarm` it holds where the node is evaluated and
+     no temporal input has woken it, by a tick or by an active input's
+     transition to invalid (TIME-3, TIME-11).
+  3. A node that injects neither rejects it (`inject.no_scheduler`), and so do
+     `start` and `stop` (`scheduled.lifecycle`).
+- **TIME-10.** A reference is a temporal value whose payload is a designation:
+  the endpoint it points at. A node that returns one picks which endpoint its
+  readers follow. What the endpoint of a `ref` parameter publishes does not
+  wake the node.
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.followed_endpoint
+
+  fn best(use_ask: bool, ref bid: f64, ref ask: f64) -> ref f64 {
+      when modified(use_ask) {
+          if use_ask { return ask }
+          return bid
+      }
+  }
+
+  fn doubled(price: f64) -> f64 {
+      when { return price * 2.0 }
+  }
+
+  fn watched(use_ask: bool, bid: f64, ask: f64) -> f64 =>
+      doubled(best(use_ask, bid, ask))
+
+  test followed_endpoint {
+      assert eval watched(
+          use_ask: [false, _, true, _],
+          bid: [1.0, 2.0, _, 9.0],
+          ask: [5.0, _, _, 6.0]
+      ) == [2.0, 4.0, 10.0, 12.0]
+  }
+  ```
+
+  | Cycle | `best` designates | `doubled` reads |
+  | --- | --- | --- |
+  | 1 | `bid` | 1.0 |
+  | 2 | `bid`, and is not evaluated | The 2.0 that `bid` publishes |
+  | 3 | `ask` | The 5.0 that `ask` holds, though `ask` is silent |
+  | 4 | `ask`, and is not evaluated | The 6.0 that `ask` publishes. The 9.0 of `bid` no longer reaches it |
+
+  Conformance planned.
+
+  1. The rules of a temporal value hold of a `ref` parameter and of a `ref`
+     result (FN-16) as of any other, and what this rule and FN-16 say
+     otherwise is all that is their own.
+  2. Two conversions are a reference's own. A connection given to a `ref`
+     parameter becomes the designation of that connection's endpoint. A `ref`
+     result given to an ordinary reader binds the reader to the endpoint
+     designated, which it then observes in place of the reference.
+  3. A `ref` result given alone to a `ref` parameter gives its current
+     designation, which a node that returns the parameter samples (FN-16).
+  4. The endpoint of a list, a tuple, a struct or a dictionary that a graph
+     builds from connections with no node (EXPR-9, EXPR-8, TYPE-5) is that
+     whole: a reference to it keeps the whole, and its readers follow each
+     part. Where a part is a `ref` result, readers of that part follow the
+     endpoint the result currently designates, and follow the new one when
+     that changes.
+  5. The *empty designation* is a reference that designates nothing
+     (TIME-10e).
+  6. The language fixes what the use of a reference produces, the ticks that
+     reach a reader and what wakes a node, and not how a reference is carried
+     between them.
+
+  TIME-10a. **An ordinary reader.** A reader of a `ref` result is an ordinary
+  input given that result, one that is no `ref` parameter. It observes the
+  endpoint designated as if wired to it: it is valid where that endpoint is,
+  and ticks where that endpoint publishes.
+
+  1. Where the result comes to designate another endpoint, the reader observes
+     that one from that cycle. It ticks there with the value that endpoint
+     holds, whether or not the endpoint publishes in that cycle, and with the
+     delta that CTRL-13 gives a sample: the one from what the reader held
+     before the cycle to what it holds now, with what it lost as removed.
+  2. Where the endpoint holds none, the reader is not valid, and is silent,
+     until the endpoint publishes, as the endpoint itself is not valid until
+     then.
+  3. A publication of the endpoint left behind no longer reaches it.
+  4. Where the result is given the empty designation (FN-16), an ordinary
+     reader is not valid and gets no tick until the result is given a live
+     designation.
+  5. Where the result is given the live designation it holds, that gives the
+     reader no tick: it goes on observing the endpoint, a publication of it in
+     that cycle included.
+
+  TIME-10b. **A child that a key or an index selects.** An ordinary reader
+  observes a child selected by core's temporal candidate as it observes a
+  designated endpoint (GEN-21a).
+
+  1. For structural dictionaries and growing lists this holds whether the key
+     or index is constant or is itself a connection. For fixed lists it holds
+     when the index is a connection.
+  2. An invalid key or index, a missing key or an index outside a growing list
+     gives the empty designation.
+  3. A selection has its first designation in the cycle in which its own graph
+     starts, whether or not the key, the index or the collection has
+     published. That is the child selected in that cycle, with no empty
+     designation before it, or the empty designation where none is selected.
+  4. Once the designation is empty, a publication of the key, the index or the
+     collection that still selects no child leaves it as it is, and is quiet.
+  5. Neither condition 3 nor condition 4 holds of an index that is a
+     connection and is outside a `list<V, N>`: it fails the read in each such
+     cycle, the one in which the graph starts included (GEN-21b).
+  6. A selection's designation can change when the key or index changes or
+     becomes valid, when a dictionary entry appears or reappears, or when a
+     growing list brings an index into bounds or shifts it to another
+     position, as with `xs[-1]` when `xs` grows.
+  7. Setting or clearing the value of an in-bounds list position does not by
+     itself change the designation (TIME-1).
+
+  TIME-10c. **The first tick from an endpoint.** When a selection or a `ref`
+  result first designates an endpoint or changes to it from another endpoint
+  or the empty designation, the reader ticks with its held state if the
+  endpoint is valid, with that same delta (TIME-10a, condition 1).
+
+  1. The reader samples every valid window at any depth in that state, whether
+     it observes the endpoint itself or projects a child (TYPE-11, FN-16).
+  2. While the reader follows the same endpoint, an ordinary arrival that
+     makes a window valid keeps its delta. The window may be the endpoint
+     itself or a child at any depth.
+
+  TIME-10d. **A `ref` parameter in its node.** There a `ref` parameter is
+  passive to what it designates: a publication of that endpoint does not wake
+  the node and satisfies no test of the parameter.
+
+  1. The endpoint operations given the parameter (FN-16) observe the
+     reference, not the endpoint: `valid` of a `ref` parameter is whether a
+     reference is present, whatever the endpoint it designates holds, and
+     nothing of that endpoint is seen through it.
+  2. One that holds no reference does not hold back the default admission
+     (TIME-3): a handler that writes no validity selector is admitted by the
+     validity of the node's other inputs, and a `return` of the parameter
+     there gives the result the empty designation (FN-16).
+
+  TIME-10e. **The empty designation, and no reference.**
+
+  | The result | `valid` of a `ref` parameter given it |
+  | --- | --- |
+  | Is given the empty designation: it is valid as a reference | True |
+  | Was never written, or was left invalid by `invalidate(out)` (core's END-11): it holds no reference | False |
+
+  TIME-10f. **A node that follows the designation.** These hold where a `ref`
+  parameter is active, as `when modified(low)` makes it (TIME-3).
+
+  1. The first publication of a designation wakes the follower once, as does a
+     change to another designation, and a repeat of the live designation
+     already held is quiet.
+  2. A handler that returns the parameter there has its readers follow each
+     change of what the parameter designates (FN-16).
+  3. Saved routes do not extend an expired child lifetime.
+  4. Expiry of a designated endpoint is not a write and gives an active `ref`
+     follower no wake by itself.
+  5. After the designated endpoint expires, the first write of the result,
+     whether of the empty designation or of the expired designation, is a
+     change from what was published. It wakes an active `ref` follower once
+     and satisfies `modified` on that parameter, while an ordinary reader is
+     not valid and gets no tick.
+  6. Later writes of the same are repeats, giving neither an active `ref`
+     follower a wake nor an ordinary reader a tick.
+  7. Structural child membership, child validity, and child publications are
+     separate observations supplied by core.
 
 Accepted illustration, complete module:
 
@@ -1979,42 +2417,81 @@ inputs publishing these values at the start, `followed` gives true and
   [generator form](control-flow-and-sources.md) owns its own wake
   mechanism.
 - **TIME-12.** `global_state` is a run-wide typed store with const string
-  keys. Before the graph is built it holds what the run's application put
-  there (UNIT-14), and nothing else. A graph that injects it puts values
-  there as it is built (FN-9), before any node of that graph starts.
-  Nothing outside the program puts a value in it. All uses of a key bind
-  the same exact ordinary type: a use of another type rejects where the
-  two uses are in one program, and fails as it runs where they are not,
-  each with `store.key_type`. Binding alone does not initialize a value.
-  `get` of an absent entry can fail and says so: it takes its form from
-  its place (ERR-15), and its failure has the code a dictionary's has,
-  `value.missing_key` (ERR-6). A write preserves the type. Writable
-  borrows are hook-scoped; retained results own independent values.
-  Storage access adds no activation dependency or temporal endpoint type,
-  and so no rank (TIME-2): a `put` is seen by what is evaluated after it,
-  and what a node sees of a `put` by a node of its own rank in the same
-  cycle is undefined. A program that shares a key between two such nodes
-  takes that order on itself. A `put` in a child graph is seen by the nodes
-  outside it as one by its host is (TIME-2). Core's CAP-6 says what the
-  members of one `map` see of each other's. The key `"run.output"` is the run's own,
+  keys. A value that one part of a program puts under a key is read by that
+  key in another, with no connection between the two.
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.run_store
+
+  fn keep(limit: i64) {
+      inject global_state
+      when modified(limit) { put(global_state, "limits.size", limit) }
+  }
+
+  fn allowed(size: i64) -> bool {
+      inject global_state
+      when modified(size) {
+          let limit: i64? = get<i64>(global_state, "limits.size")
+          if limit == null { return false }
+          return size <= limit
+      }
+  }
+  ```
+
+  `allowed` reads the limit at a tick of `size`. A `put` by `keep` does not
+  wake it: the store adds no dependency. Until something is put under
+  `"limits.size"`, `get` gives the null that its place asks for. Conformance
+  planned.
+
+  1. Before the graph is built it holds what the run's application put there
+     (UNIT-14), and nothing else.
+  2. A graph that injects it puts values there as it is built (FN-9), before
+     any node of that graph starts.
+  3. Nothing outside the program puts a value in it.
+  4. All uses of a key bind the same exact ordinary type: a use of another
+     type rejects where the two uses are in one program, and fails as it runs
+     where they are not, each with `store.key_type`.
+  5. Binding alone does not initialize a value.
+  6. `get` of an absent entry can fail and says so: it takes its form from its
+     place (ERR-15), and its failure has the code a dictionary's has,
+     `value.missing_key` (ERR-6).
+  7. A write preserves the type.
+  8. Writable borrows are hook-scoped; retained results own independent
+     values.
+
+  TIME-12a. **Who sees a `put`.** Storage access adds no activation dependency
+  or temporal endpoint type, and so no rank (TIME-2).
+
+  1. A `put` is seen by what is evaluated after it.
+  2. What a node sees of a `put` by a node of its own rank in the same cycle
+     is undefined. A program that shares a key between two such nodes takes
+     that order on itself.
+  3. A `put` in a child graph is seen by the nodes outside it as one by its
+     host is (TIME-2). Core's CAP-6 says what the members of one `map` see of
+     each other's.
+
+  TIME-12b. **The run's own key.** The key `"run.output"` is the run's own,
   where it keeps its output: a program that names it rejects
-  (`store.reserved_key`). Proposed: the rejection is in source where the
-  program's text fixes the key: the key is a constant expression (FN-1),
-  and so is the argument of each `const` parameter or generic value
-  parameter it reads, back through the calls that reach it. Where a
-  computation gives the key, or an argument on that path, the key is
-  fixed only as the graph is built, and building the graph fails with
-  that code. Where a function calls itself, directly or through other
-  functions, and the key can differ between the calls on the way round,
-  each call's key is fixed and the run decides how many calls there are,
-  whatever the first is given: neither the text nor the building of the
-  graph fixes which key is used, and the call that uses it fails with
-  that code as it is evaluated. The key differs where it is computed
-  from a `const` parameter, `key + ".output"`, a constant expression FN-1
-  admits, where it is another `const` parameter, as two exchanged on the
-  way round are, and where a call on the way round gives it anew, by a
-  literal or by leaving it to a default. A key handed round unchanged is
-  as fixed as in a function that does not call itself.
+  (`store.reserved_key`).
+
+  Proposed: the rejection is in source where the program's text fixes the key:
+  the key is a constant expression (FN-1), and so is the argument of each
+  `const` parameter or generic value parameter it reads, back through the
+  calls that reach it. Where a computation gives the key, or an argument on
+  that path, the key is fixed only as the graph is built, and building the
+  graph fails with that code. Where a function calls itself, directly or
+  through other functions, and the key can differ between the calls on the way
+  round, each call's key is fixed and the run decides how many calls there
+  are, whatever the first call is given. Neither the text nor the building of
+  the graph fixes which key is used, and the call that uses it fails with that
+  code as it is evaluated. The key differs where it is computed from a `const`
+  parameter, `key + ".output"`, a constant expression FN-1 admits. It differs
+  where it is another `const` parameter, as two exchanged on the way round
+  are. And it differs where a call on the way round gives it anew, by a
+  literal or by leaving it to a default. A key handed round unchanged is as
+  fixed as in a function that does not call itself.
 - **TIME-13.** `buffer_pool` is the run's own buffer pool, which blocks of
   `bytes` (TYPE-24) take their memory from. Core's capability contract says
   which blocks do. It is a capability (TIME-8) of core's type `BufferPool`.
