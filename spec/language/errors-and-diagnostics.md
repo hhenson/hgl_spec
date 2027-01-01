@@ -1032,7 +1032,7 @@ warning_annotation = "@", "suppress_warning", "(", STRING_LITERAL, ")" ;
 | `requires.incomplete` | Use of an operator in a body whose `requires` states the use and leaves out an option it gives, or names one it does not give, or gives an option another type or constant (GEN-16i); the operator's symbol or name |
 | `requires.unused` | Named operator requirement of a declaration that is no candidate: one that states no use of its operator in the body, or names the options of no use that it states, where another names those of each (GEN-16i); the requirement |
 | `statement.no_effect` | Expression statement that holds no call, assignment, or `return`, its value dropped; the expression. In a graph, a call written as a statement that has a result and holds no assignment or `return` at any depth, where of the statement and all that it calls none is a sink, a call or an ask of FN-3, item 4, a value function or a value candidate that wiring evaluates, or an `expect` that wiring checks (ERR-10); the call |
-| `switch.return_value` | A `return` before a label on its line takes a name as its value, `return case default:`, where the program would be accepted too with the `return` ended before that name (CTRL-6); the name |
+| `switch.return_value` | A `return` takes a name as its value, with a label behind it on the same line, as in `return case default:`, wherever it stands (CTRL-6); the name |
 
 Accepted illustration, complete module:
 
