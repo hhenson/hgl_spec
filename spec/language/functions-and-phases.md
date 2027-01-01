@@ -978,6 +978,7 @@ Local source/native declaration matching is defined in the native chapter.
   | A place reached through a `T?`, `o.x` for a `var o: P?` | It is a place as well, and the call fails with `value.null` where the `T?` holds null (GEN-20g) |
   | What is read-only: a `let`, a parameter that is not `var`, a constant, or an iteration binding | It rejects (`binding.immutable`) |
   | What is no place: a literal or what a call gives | It rejects (`argument.place`) |
+  | A list of a fixed size, a `var pair: list<i64, 2>`, for a `var xs: list<i64>` | It rejects (`argument.place`), whatever the function does with it: the parameter's type is another, and could leave a list of another size there (EXPR-3). A parameter that is not `var` takes it (TYPE-10) |
 
   FN-25 proposes what a place that itself holds a `T?` or a `result` is.
 
@@ -2669,7 +2670,7 @@ function (`parameter.var`); and, for
 Executable conformance is planned.
 
 Accepted declaration fragments, bounded (FN-15, EXPR-7), a place looked
-up after every argument:
+up after every argument, with a deliberate rejection in `fixed_size`:
 
 ```hgl
 const fn grow(var xs: list<i64>, var elem: i64) {
@@ -2681,6 +2682,13 @@ test position {
     var xs: list<i64> = [1, 2]
     grow(xs, xs[-1])
     assert xs == [1, 42, 99]
+}
+
+test fixed_size {
+    var pair: list<i64, 2> = [1, 2]
+    var last = 0
+    # expect-error(type, "argument.place")
+    grow(pair, last)
 }
 
 const fn set_flag_with(var flag: bool, value: bool) {
@@ -2700,7 +2708,8 @@ test place_after_arguments {
 }
 ```
 
-In `grow`, `-1` selects position 1 before the append.
+In `grow`, `-1` selects position 1 before the append. `pair` has a fixed
+size, and is no place for `xs`, which may take any (FN-15a).
 The index `5` is evaluated in its turn, and `short[5]` is looked up
 once the second argument has run: the call fails there, and `seen` is
 1. Conformance planned.
