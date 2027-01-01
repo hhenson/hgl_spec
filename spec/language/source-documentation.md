@@ -1,6 +1,7 @@
 # Source documentation
 
 Status: agreed documentation-comment and declaration-formatting contracts.
+SDOC-11 proposes a diagnostic code.
 This is source-language documentation, distinct from specification authoring.
 
 ## Rules
@@ -13,6 +14,14 @@ This is source-language documentation, distinct from specification authoring.
   test documents that declaration. Only whitespace may intervene. Ordinary comments remain
   comments. Repeated/unattached documentation or a body comment claiming a
   later declaration is rejected.
+
+  Codes, each with its primary location:
+
+  - `doc.unattached`: a documentation comment that documents no declaration;
+    the comment.
+  - `doc.repeated`: a documentation comment before the one that a declaration
+    has; the earlier comment.
+
 - **SDOC-2.** Write a short summary followed by structured sections. Their
   text is Markdown (SDOC-7). Remove delimiters, outer blank lines, and common
   indentation; preserve internal spacing, Unicode, escapes, and relative
@@ -81,6 +90,10 @@ This is source-language documentation, distinct from specification authoring.
 - **SDOC-10.** A module's documented interface is the declarations it
   exports (UNIT-3), each with its comment. A tool that presents
   documentation presents those, and the rest where it is asked to.
+- **SDOC-11.** Proposed: a key of a documentation comment's `Args:` or `Type
+  Args:` section that names no parameter, or no generic parameter, of the
+  declaration it documents (SDOC-3) has the code `doc.unknown_key`, in the
+  category `name`. Its primary location is the key.
 
 | Section | Contents |
 | --- | --- |

@@ -3,7 +3,8 @@
 Status: agreed conditionals, switch design, and phase-dependent
 iteration, unrolled in composition where the graph is built. A sentence
 of CTRL-15 that begins "Proposed:" is proposed.
-CTRL-16 and CTRL-17 are agreed.
+CTRL-16 and CTRL-17 are agreed. CTRL-18 and SOURCE-5 to SOURCE-7 propose
+diagnostic codes.
 Generator syntax and the shape of a source's body are agreed.
 The sentences of SOURCE-2 and SOURCE-3 that begin "Agreed:" are
 agreed. The rest of the timing of a `yield` is proposed.
@@ -135,6 +136,12 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   returns `case`, and suggests that name in parentheses, with the label as
   it stands: `return (case) case -1:` for the first of these, and
   `return (case) default:` for the second.
+
+  Codes, each with its primary location:
+
+  - `switch.duplicate_label`: a label that has the value of an earlier one;
+    the later label.
+
 - **CTRL-7.** A composition loop is unrolled where the graph is built
   (CTRL-15). Over an ordinary value it receives values; over a
   connection of a fixed-size list, child connections; over a struct, the
@@ -229,6 +236,12 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   constant index outside a list of a fixed size with `list.index` alone
   (EXPR-7; the code is GEN-33's, proposed). A `switch` is a statement and
   has no value.
+
+  Codes, each with its primary location:
+
+  - `while.condition`: a `while` with no condition in a value function; the
+    `while`.
+
 - **CTRL-13.** In composition the condition of an `if` is a `bool`, an
   ordinary value or a connection (CTRL-1). An ordinary `bool?` there is
   read where the graph is built, a null failing that phase (ERR-5,
@@ -347,6 +360,14 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   follow the binding selected as the `if`'s value follows its branch's
   result, with the same sample (CTRL-13).
   With no branch selected, neither is valid.
+
+  Codes, each with its primary location:
+
+  - `binding.category`: under a temporal `if` or `switch`, an assignment in a
+    branch to a `var` declared before it that holds an ordinary value; the
+    value.
+  - `return.missing`: the function's name.
+
 - **CTRL-15.** In composition a `switch` over an ordinary value composes the
   one case selected, and over a connection each case is a child graph
   selected at runtime. The selector is a `bool`, `i64`, `str`, or enum value
@@ -398,10 +419,16 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   rejects,
   and so it does over one of `list<T>`, `set<T>`, or `dict<K, V>`, whose
   members change while the program runs (CTRL-7). Proposed: these reject
-  with the code `for.sequence`. The
+  with the code `for.sequence`, at the sequence. The
   condition of a `while` is an ordinary `bool`, tested while the graph is
   built: a connection there rejects (FN-3), and the form with no condition
   is a source's (SOURCE-4).
+
+  Codes, each with its primary location:
+
+  - `while.condition`: a `while` with no condition in composition; the
+    `while`.
+
 - **CTRL-16.** Where a loop is unrolled over what is known when the
   program is compiled, the keys of a pack (GEN-17), the names of a
   struct's fields (CTRL-15), or a range whose bounds are compile-time
@@ -463,6 +490,9 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   Over a connection, a composition loop's passes are over the connection
   the expression gave: a body that rebinds the `var` it read rebinds the
   `var` and no pass (EXPR-15).
+- **CTRL-18.** Proposed: a `switch` label that is no compile-time constant
+  (CTRL-12, UNIT-13) has the code `switch.label_constant`, in the category
+  `type`. Its primary location is the label.
 
 Accepted illustrations, statement fragments with `ready` a bool, `items` a
 list, `step` a function in scope, and `scaled` a value function with signature
@@ -1407,9 +1437,20 @@ proposed, but for the sentences of SOURCE-2 and SOURCE-3 that begin
   a loop, and a `for` evaluates the expression after `in` once
   (CTRL-17); a source declares no `var`. A source has no `when`. A source
   declares a result, which is what it exists to publish: one with no
-  result arrow rejects. Proposed: with the code `source.result`. `stop`, where
+  result arrow rejects. Proposed: with the code `source.result`, at the source's
+  name. `stop`, where
   present, always runs when the node ends, whatever state the generator is
   in: finished, suspended at a `yield`, or not yet begun.
+
+  Codes, each with its primary location:
+
+  - `source.statement`: in a source with a declaration or a hook, a statement
+    outside its one block, a second block, a hook out of order, or a `yield`
+    in a hook; in any source, a `var`, or an `inject` of `out`, `scheduler` or
+    `alarm`; the statement.
+  - `source.when`: a `when` in a source; the `when`.
+  - `source.input`: a temporal parameter of a source; the parameter.
+
 - **SOURCE-2.** The first evaluation begins the body. Yield evaluates its time
   once, then payload once, before target validation. A duration is relative to
   current evaluation time; a datetime is absolute. Negative duration fails.
@@ -1419,6 +1460,14 @@ proposed, but for the sentences of SOURCE-2 and SOURCE-3 that begin
   `requires T == duration` or `requires T in {duration, datetime}`: the
   body is judged under what it requires (GEN-7, D1), and each instance has
   one of the two.
+
+  Codes, each with its primary location:
+
+  - `yield.time_type`: a time of a type that this rule does not admit; the
+    time.
+  - `yield.negative_duration`: a negative duration, once both operands of the
+    `yield` have been evaluated.
+
 - **SOURCE-3.** Targets strictly increase across the invocation, including
   skipped past targets. The first has no predecessor. Agreed: a past
   absolute target is skipped, nothing is published for it and the body
@@ -1431,10 +1480,26 @@ proposed, but for the sentences of SOURCE-2 and SOURCE-3 that begin
   a publication it had still to make, in that cycle or later, is not made
   (ERR-8); in a new part its body begins again; a source that is captured
   itself takes no connection, so its failure is its end.
+
+  Codes, each with its primary location:
+
+  - `yield.non_increasing_time`: a target that does not exceed the one before
+    it.
+
 - **SOURCE-4.** A bare return or body completion finishes the source. Locals
   survive suspension but are reconstructible, not recorded state. After restore
   the body restarts. A valued return and yield inside a value expression reject.
   While repeats while its condition holds; omitted condition is unbounded.
+- **SOURCE-5.** Proposed: a `return` with a value in a source has the code
+  `source.return_value`, in the category `phase`. Its primary location is the
+  value. The rejection, SOURCE-4's, is proposed too.
+- **SOURCE-6.** Proposed: a `yield` inside a block or an `if` whose value is
+  used has the code `yield.in_value`, in the category `phase`. Its primary
+  location is the `yield`. The rejection, SOURCE-4's, is proposed too.
+- **SOURCE-7.** Proposed: a `yield` directly in a `const fn`, or inside an
+  anonymous function, whatever function encloses it, has the code
+  `yield.outside_source`, in the category `phase`: neither is a source's own
+  body (SOURCE-1, FN-1, FN-14). Its primary location is the `yield`.
 
 Accepted illustration of SOURCE-1, complete module:
 

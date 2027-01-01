@@ -124,6 +124,20 @@ argument for a parameter that takes a function (SVC-3a).
   gives another order keeps it, as `&&` and `||` (EXPR-6), an assignment
   (GEN-20) and a compound one (EXPR-18) do. Of two operations that would
   fail, the first in this order is the one that fails (ERR-17).
+
+  Codes, each with its primary location:
+
+  - `argument.order`: an argument with no name after a named one; the
+    argument.
+  - `argument.unexpected`: a positional argument that no parameter is left to
+    take, any given to a struct's constructor (TYPE-5), or a second given to
+    an enum's (TYPE-7); the argument.
+  - `argument.unknown`: a named argument that names no parameter or field; the
+    name.
+  - `argument.duplicate`: a parameter or a field given twice; the later name.
+  - `argument.missing`: a parameter or a field that may not be left out and is
+    given nothing (TYPE-5); the callee's name.
+
 - **EXPR-3.** Initialization fixes a binding's value/connection category and
   type; an annotation checks that category rather than changing it. `let` is
   immutable, and so is a parameter that is not `var` (FN-15); `var` may be
@@ -157,12 +171,37 @@ argument for a parameter that takes a function (SVC-3a).
   The assignment of a served interface's output in an adaptor's body,
   `ticks = x`, is none of this rule's: its name is no binding and no
   place, and SVC-10 gives it.
+
+  Codes, each with its primary location:
+
+  - `binding.unassigned`: a `var` read on a path that gives it no value; the
+    read.
+  - `binding.immutable`: an assignment to what is read-only, or one given to a
+    `var` parameter, a temporal input given to a `var` endpoint parameter
+    among them (FN-15); the target. Read-only are a `let`, a parameter that is
+    not `var`, an iteration binding, and a field or an element of one; a date
+    or clock property (TYPE-2); `is_contiguous` of a `bytes` (TYPE-24); an
+    element of a `str`, of a `bytes` or, in composition, of a window
+    (GEN-20b); a property of a capability (TIME-8), of a native type
+    (NATIVE-6) or of a delta (TYPE-16); a field of an `error` (ERR-4);
+    `.value` or `.error` of a result or a capture, and a member or an index
+    read through a result (GEN-20, GEN-20g); a part of `out` of a `ref`
+    result, `out.bid = x` (FN-16); and, in a `when`, a value that a window in
+    `out` holds, at any depth and with any assignment operator (TYPE-11,
+    GEN-20b).
+
 - **EXPR-4.** Ordinary values and temporal connections remain distinct. A graph
   binding denotes a connection without reading a payload. Reassigning a graph
   var changes the described connection; it creates neither mutable per-tick
   scalar storage nor feedback. Earlier aliases/consumers keep their original
   connection. Scalar/connection reassignment across categories rejects.
   Persistent runtime history uses state/cache.
+
+  Codes, each with its primary location:
+
+  - `binding.category`: an assignment of a connection to a `var` that holds an
+    ordinary value, or the reverse; the value.
+
 - **EXPR-5.** An expected type contextualizes literals, constructors, a
   child of a type with children read where that is checked when it runs
   (ERR-14), and
@@ -198,6 +237,31 @@ argument for a parameter that takes a function (SVC-3a).
   function's for a body or a parameter's default and the struct's for a
   field's default: `const fn deep() -> i64 => wrap([wrap([wrap([1])])])`,
   nested far enough, at `deep`.
+
+  Codes, each with its primary location:
+
+  - `type.mismatch`: a value whose type is not the one its place expects, nor
+    a `T?` the place reads (ERR-12) or a result whose form it takes (ERR-5,
+    ERR-15); the value. The place is an annotation, a `var`, a result, an
+    operand, an element or an argument. Among its cases are these. A
+    connection that ERR-15's table rejects, its T not nullable, where no
+    operator's candidates are selected among (GEN-5); a `result<T, error>`
+    given to a `result<T, error>?` is taken whole and is no such one. A `null`
+    where the type has no `?` (TYPE-14), but as the default of a `signal`
+    input (TYPE-12, UNIT-8) and as the argument of an optional one, which is
+    omission (UNIT-8). A `return` that does not fit its function (FN-7), a
+    value among them where a `ref` result takes an endpoint (FN-16). A list of
+    another length than the size expected (TYPE-10). A list, a set or a
+    dictionary written out where another of the three is expected (EXPR-9). In
+    a trace given to a parameter or a pack entry of `signal`, a cell that is
+    not `true` or `_`, and such a trace itself where it is not written out
+    (TST-5). A `for` or a loop form with the wrong number of names, or whose
+    value after `in` is of no iterable type (CTRL-12, EXPR-16, EXPR-17). A
+    test `x is S` or a cast `x as S` that can never hold (EXPR-34). A value
+    required, a test or a cast of a node's endpoint whose type has a plain
+    abstract struct in it (TIME-9a), and a cell written as a value, `null`
+    aside, where a result of such a type is expected (TST-5).
+
 - **EXPR-6.** In value/runtime contexts, Boolean connectives short-circuit left
   to right, a link and a chain alike. A link that carries a configuration
   does not: it evaluates both its operands (EXPR-20). The operands of
@@ -265,6 +329,33 @@ argument for a parameter that takes a function (SVC-3a).
   index is a compile-time constant, since each position has a type of its
   own: `pair[-1]` has the last one's. One outside the tuple, as every
   index of `()` is, rejects (`tuple.index`).
+
+  Codes, each with its primary location:
+
+  - `member.unknown`: a name that the type read or assigned does not have: no
+    field of a struct or of an `error`, no date or clock property (TYPE-2), no
+    property of a `bytes` (TYPE-24), of a native type (NATIVE-6) or of a delta
+    that is a type of its own (TYPE-16c), and no member of an enum, the
+    constant number or name that an enum is constructed from among them
+    (TYPE-7); a constant name in `removed` of a struct's delta (TYPE-16) or a
+    part of a key (TYPE-25) that is no field of the struct; and a member, by
+    the dot or by a written call with a constant name, of a language type that
+    has none, where no candidate of `getattr_` or `setattr_` takes it (GEN-19,
+    GEN-19b, GEN-20); the name or the constant.
+  - `tuple.index`: an index of a tuple that is no compile-time constant
+    (LEX-12), or is outside the tuple, counted from either end; the index. A
+    connection given as one is `connection.as_constant` (FN-3).
+  - `value.index_out_of_range`: also an index outside a window's values. In a
+    graph, of a structural list that grows, only a write before its first
+    position has this code: a write past its end extends it, and a read
+    outside it is not valid. A write into an atomic list is of its ordinary
+    payload and fails outside it (GEN-21). A write that TYPE-16 fails for a
+    position of a list's delta or of a tuple's `removed` fails so where the
+    delta is published: a position made as the program runs that is below zero
+    or outside a fixed list or a tuple, and, where the compiler rejects none
+    (`delta.index_bounds`), an `updated` position, constant or not, at or past
+    the size that a `size_modified` of the same delta gives.
+
 - **EXPR-8.** Ordinary tuples may contain runtime payload expressions.
   `()` is the empty tuple of type `tuple<>`, `(a,)` is a singleton tuple,
   and `(a)` groups an expression. A call `f(())` supplies one empty tuple;
@@ -292,6 +383,12 @@ argument for a parameter that takes a function (SVC-3a).
   position, it rejects as a value of another type does
   (`type.mismatch`). A tuple with no entry that is a connection is an
   ordinary value there, as anywhere.
+
+  Codes, each with its primary location:
+
+  - `trace.placeholder`: a `_` outside a trace of a test; the `_`.
+  - `signal.position`: the entry. TYPE-12 has the code's other places.
+
 - **EXPR-9.** Brackets write a list, and braces a set or a dictionary.
   What is written says which of the three it is, and no place makes one
   of another: a set or a dictionary is written in braces also where one
@@ -399,6 +496,15 @@ argument for a parameter that takes a function (SVC-3a).
   `{tick, tick}`, `{"a": tick}` (`signal.position`). A set or a
   dictionary with no entry that is a connection is an ordinary value
   there, as anywhere.
+
+  Codes, each with its primary location:
+
+  - `sequence.context_type`: a list, a set or a dictionary written out whose
+    entries give no type, `[]`, `{,}` and `{:}` among them, where none is
+    expected, a part of an argument that decides no generic parameter among
+    them (GEN-2b); the literal.
+  - `dict.duplicate_key`: the later key.
+
 - **EXPR-10.** A symbol operator may carry named configuration immediately
   after its token: `a /{zero: .ieee} b`. The brace is the next token; spaces
   may stand between. Bind these arguments to the same core identity as the
@@ -1239,9 +1345,18 @@ argument for a parameter that takes a function (SVC-3a).
   member's, `xs[p.a::b]`, it is a slice.
   `xs[a: :b]` and `xs[(a)::b]` are always the slice, and `xs[(a::b)]`
   always the name.
+
+  Codes, each with its primary location:
+
+  - `slice.step`: a constant step of 0, in brackets or in a written call of
+    `slice`, for a pack or a type whose slice is core's (GEN-19f); the step.
+  - `tuple.index`: an end, the step or the `closed` of a tuple's slice that is
+    no compile-time constant, a connection aside, as for an index (EXPR-7);
+    the end, the step or the value given for `closed`.
+
 - **EXPR-22.** Proposed: two entries that make a set and are the same
   constant, or constants of one key (TYPE-25), reject with the code
-  `set.duplicate_member` (EXPR-9).
+  `set.duplicate_member` (EXPR-9), at the later entry.
 - **EXPR-23.** Proposed: of a compound assignment whose place has `out`
   as its root (EXPR-18), a place that is no endpoint of its own, a field
   of an `atomic<S>` output, rejects.

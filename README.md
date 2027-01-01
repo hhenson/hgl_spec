@@ -30,3 +30,8 @@ writes the placeholder `ID`. Run `python3 -B scripts/test_check_rule_heads.py`
 for the in-process unit suite and
 `python3 -B scripts/test_check_rule_heads_integration.py` for the CLI
 integration suite.
+
+Run `python3 -B scripts/check_catalog.py` to require that the diagnostic catalog
+is an index: each row gives a code, its category, rules and status, and each
+rule it cites names the code. Rules of `hgl_core` are checked for the form of
+their link alone. `python3 -B scripts/test_check_catalog.py` tests the check.

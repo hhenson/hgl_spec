@@ -36,6 +36,12 @@ nowhere else (TST-17).
   [execution contract](https://github.com/hhenson/hgl_core/blob/main/spec/execution.md)
   gives its type and what it holds (CRUN-8); in a test it is a trace
   (TST-16).
+
+  Codes, each with its primary location:
+
+  - `run.entry`: the call of an application's run statement that is of no
+    entry; the call.
+
 - **RUN-2.** Resolve and type-check the entry's arguments, the
   configuration, required interfaces, and selected native providers before
   starting the graph. The adaptor bound to each instance of a service or
@@ -67,6 +73,11 @@ nowhere else (TST-17).
   step between two cycles (CRUN-3); and when a cycle runs, in simulation
   (CRUN-4) and in real time (CRUN-5). A source file does not read the host
   clock to choose its own semantics.
+
+  Codes, each with its primary location:
+
+  - `run.position`: the word.
+
 - **RUN-4.** Each run has independent runtime-owned state, captures,
   capabilities, store, and lifecycle. For each run, the configuration and
   bounds are checked, then the entry's `const` arguments, explicit and
@@ -123,6 +134,12 @@ nowhere else (TST-17).
   and so do braces on an `inject` of any other capability
   (`inject.configuration`) and a configuration on an application's run
   statement (`run.configuration`).
+
+  Codes, each with its primary location:
+
+  - `run.configuration`: the brace.
+  - `inject.position`: the name `run_config`.
+  - `inject.configuration`: the brace.
 
 Accepted illustration, a module and two applications over its entry:
 
