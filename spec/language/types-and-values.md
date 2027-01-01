@@ -3379,7 +3379,9 @@ holds `type(1)` once. Conformance is planned.
   2. It reaches a table where something it reaches has one as a value, a
      parameter, a result, a struct's field or an element, as in
      `list<frame<Row>>`. An import of `frame` is no table.
-  3. The source and the bindings decide this, and no value of the run does.
+  3. The source and the bindings decide this, and no value of the run does. A
+     use of a type or a constant counts in the branches in which a call counts
+     (GEN-39d, condition 5).
   4. The program is refused before any part of it is built. A check of the
      source for no target reports no table.
   5. The report stands at the first place in the program's own source, that
