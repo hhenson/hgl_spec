@@ -1703,19 +1703,32 @@ other opens what follows the `requires`: the body, in
      missing, or that has another type, with the type that R has and the
      one that S gives. It names R where R is no struct.
   9. **As a test.** `R has S` stands in an expression too, at the tier of a
-     comparison (EXPR-1). Its left is a type, as EXPR-34 has the T of
-     `T is S`; a value there rejects (`type.not_a_type`). It is a
-     compile-time `bool`. An `if` on it composes the branch that it
-     selects, in a loop over the keys of a pack too, `if Ps[k] has Priced`
-     (CTRL-16). In an instance that branch is checked as written with the
-     instance's types (GEN-7j), so a field there has the type that the
-     struct itself gives it. Its negation is `!(R has S)`, here and in a
-     `requires`. In the header of an `if` one with fields written out
-     stands in parentheses (CTRL-9): `if (R has struct{price: f64}) { ... }`.
+     comparison (EXPR-1), and is a compile-time `bool`.
+     - Its left is one of the three that EXPR-34 has as the T of `T is S`:
+       a type parameter, a struct's name with its generic arguments, or a
+       pack's member, `Ps[k]`. Each is read as an expression of that form
+       is, and names a type. One that names a value rejects
+       (`type.not_a_type`). Any other type, `i64` or `Fill?`, is the left
+       in a `requires` alone: in an expression it rejects in parsing
+       (`syntax.expected_token`). A type parameter may stand for it, and
+       the test is then false.
+     - An `if` on it composes the branch that it selects, in a loop over
+       the keys of a pack too, `if Ps[k] has Priced` (CTRL-16). In an
+       instance that branch is checked as written with the instance's types
+       (GEN-7j). There, and there alone, condition 6 does not hold: each
+       field of R is read, and assigned, with the type that the struct
+       itself gives it, one that the `requires` states too. What follows
+       the `if` is under condition 6 again.
+     - Its negation is `!(R has S)`, here and in a `requires`.
+     - In the header of an `if` one with fields written out stands in
+       parentheses (CTRL-9): `if (R has struct{price: f64}) { ... }`.
   10. **The word** `has` is reserved nowhere. It is this relation only
-      between two operands, the left before it on its line (LEX-10).
-      `has(d, key)` is a call of core's function, and a declaration may be
-      named `has`.
+      between two operands, the left before it on its line. A line break
+      that is ignored inside parentheses, brackets, an angle-bracketed list
+      or a list's braces (LEX-5), or continued by `\` (LEX-26), begins no
+      line for this, as for `in` (EXPR-21): `(R` and then a line
+      `has Priced)` is the test. `has(d, key)` is a call of core's
+      function, and a declaration may be named `has`.
 
   Accepted illustration and deliberate rejections, complete module:
 
@@ -1781,6 +1794,28 @@ other opens what follows the `requires`: the body, in
       return 0.0
   }
 
+  const fn priced_sum<...Ts>(items: ...Ts) -> f64 {
+      var sum = 0.0
+      for k in arg_keys(Ts) {
+          if Ts[k] has Priced { sum += items[k].price }
+      }
+      return sum
+  }
+
+  operator form<T>(value: T) -> str
+
+  impl const fn form(value: f64) -> str => "f64"
+  impl const fn form(value: f64?) -> str => "f64?"
+
+  const fn forms<R>(row: R) -> str requires R has struct{price: f64?} {
+      var inside = "none"
+      if R has Priced { inside = form(row.price) }
+      return inside + ", " + form(row.price)
+  }
+
+  const fn split_line<T>(x: T) -> bool => (T
+      has Priced)
+
   const fn unpriced<T>(x: T) -> bool requires !(T has Priced) => true
 
   const fn listed(limits: dict<str, i64>, name: str) -> bool => has(limits, name)
@@ -1795,6 +1830,13 @@ other opens what follows the `requires`: the body, in
 
   # expect-error(name, "member.unknown")
   const fn other_field<R>(row: R) -> str requires R has Priced => row.venue
+
+  const fn repriced<R>(row: R) -> R requires R has Priced {
+      var next = row
+      # expect-error(name, "member.unknown")
+      next.price = 2.0
+      return next
+  }
 
   # expect-error(type, "type.mismatch")
   const fn as_parent<R>(row: R) -> Priced requires R has Priced => row
@@ -1814,6 +1856,11 @@ other opens what follows the `requires`: the body, in
       assert venue == "x"
       assert price_if_any(fill) == 1.5
       assert price_if_any(7) == 0.0
+      assert priced_sum(fill, 7, Bare(price: 9.0), spot) == 3.5
+      assert forms(fill) == "f64, f64?"
+      assert forms(Loose(price: 1.0, qty: 1.0)) == "none, f64?"
+      assert split_line(fill)
+      assert !split_line(7)
       assert unpriced(7)
       assert listed({"a": 1}, "a")
       assert sized(Bare(price: 1.0)) == "price"
@@ -1859,8 +1906,17 @@ other opens what follows the `requires`: the body, in
   tests name `notional` and `R has Priced`, and then `qty`, which a `Bare`
   has not; `price`, an `f64?` where an `f64` is asked; and `price`, an
   `i64` where an `f64` is. `other_field` reads a field that its `requires`
-  does not state, though a `Fill` has it. All reject in compilation.
-  Conformance planned.
+  does not state, though a `Fill` has it, and `repriced` assigns one that
+  it states for reads alone. All reject in compilation.
+
+  `priced_sum` has a pass for each of its four arguments, and composes the
+  read in the first and the last: 1.5 and 2.0. An `i64` is no struct, and
+  a `Bare` has no `qty`. In `forms` the price of a `Fill` is its own `f64`
+  inside the branch and the `f64?` of the `requires` after it
+  (condition 9). The `has` of `listed` is core's function, a name of the
+  prelude ([UNIT-11](units-and-names.md#rules)) that core's
+  [collection contract](https://github.com/hhenson/hgl_core/blob/main/spec/collection-operations.md#scope-and-api)
+  declares. Conformance planned.
 - **GEN-4.** An [operator](#terms) is a name with a signature and no
   body. Its [candidates](#terms), each declared with `impl`, are the
   implementations a call of it selects among. This rule says what an
