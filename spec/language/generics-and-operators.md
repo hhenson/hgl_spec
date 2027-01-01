@@ -830,11 +830,11 @@ other opens what follows the `requires`: the body, in
   5. So the order parameters are declared in never changes whether a call is
      admitted or what it resolves.
   6. A type parameter and a pack have none.
-  7. **A default that fails for some calls.** A default that names a generic
-     parameter may fail for one call and not for another. Where its evaluation
-     fails, or gives no compile-time constant (LEX-12), and its value is
-     required, the call or the application that takes it rejects at the name
-     of the callee or of the struct (`generic.argument_constant`, GEN-8c).
+  7. **A default that names a generic parameter** may fail for one call and
+     not for another. Where its evaluation fails, or gives no compile-time
+     constant (LEX-12), and its value is required, the call or the application
+     that takes it rejects at the name of the callee or of the struct
+     (`generic.argument_constant`, GEN-8c).
      - **A function or a struct.** A call of a function and an application of
        a struct always require it, whatever the answer of a `requires` needs.
        Where the default fails or gives no such constant, that is the one
@@ -845,8 +845,8 @@ other opens what follows the `requires`: the body, in
        and where the candidate is selected. Elsewhere it is not evaluated.
      - An operator's candidate is neither passed over nor selected for it: it
        is ranked as if the default had a value.
-  8. **A default that fails for every call.** A default that names no generic
-     parameter has one value, whatever a call or an application gives.
+  8. **A default that names no generic parameter** has one value, whatever a
+     call or an application gives.
      - Where its evaluation fails it rejects at its expression, where it is
        declared, as a parameter's default does (`constant.failure`, UNIT-8),
        whether anything takes it or not.
@@ -946,20 +946,23 @@ other opens what follows the `requires`: the body, in
     which is declared after it: `a` is `10 // 5`, and `10 // 2` given `b: 2`.
     The defaults of `ring` name each other, so `ring()` resolves neither, and
     `ring(a: 1)` gives one, which the other takes.
-  - **Failing for one call.** `share<5>()` takes the default `100 // 5`. In
-    `share<0>()` the default divides by zero, and the call that takes it
+  - **Failing where it is taken.** `share<5>()` takes the default `100 // 5`.
+    In `share<0>()` the default divides by zero, and the call that takes it
     rejects. `Split`, named with no arguments in `first_part`, takes both of
     its defaults, and the second divides by zero: the application rejects at
     the struct's name. `Split<4, 25>` writes both and takes no default.
-  - **Failing for every call.** The default of `always` names no parameter, so
-    it rejects once, in its declaration.
+  - **Failing where it is declared.** The default of `always` names no
+    parameter, so it rejects once, in its declaration.
   - **Of a candidate.** With `parts: 0` the default of the first candidate of
     `portion` would divide by zero. `!(parts == 0)` does not hold, so the
     answer of its `requires` does not need the default: the candidate is not
-    admitted, and the second takes the call. Deliberate rejection, bounded
-    fragment: with `requires !(each_part == 3)` alone on the first,
-    `portion(7, parts: 0)` rejects (`generic.argument_constant`), and the
-    second does not take it.
+    admitted, and the second takes the call.
+
+  Deliberate rejection, bounded fragment of the module
+  `examples.generic_defaults` ([GEN-2d](#rules)): with
+  `requires !(each_part == 3)` alone on the first candidate of `portion`,
+  `portion(7, parts: 0)` rejects (`generic.argument_constant`), and the second
+  does not take it.
 
   Deliberate rejections (`generic.argument_constant`), with the constant
   `hour` of [LEX-12](source-text.md#temporal-literals), which is no
@@ -8674,8 +8677,9 @@ other opens what follows the `requires`: the body, in
   condition 4). Conformance planned.
 
   GEN-16i. **A `requires` that does not match its body.** A `requires` states
-  what the body itself uses, and all of it. The compiler warns of one that
-  does not, and accepts it.
+  what the body itself uses, and all of it. One that differs from its body in
+  a way of the table below is accepted, and the compiler warns of it, as
+  conditions 2 to 6 say.
 
   Accepted illustration, complete module:
 
@@ -8738,7 +8742,7 @@ other opens what follows the `requires`: the body, in
        has `requires.incomplete` and `requires.excluded` as a function has.
      - A declaration with no HGL body (GEN-16b, condition 2) has none of the
        three.
-  6. **A type that every call rejects.** A type or a value that a membership
+  6. **A type or a value that every call rejects.** One that a membership
      lists, and that every call rejects for what a called function, or an
      applied struct, requires of an operator, is a warning
      (`requires.excluded`), at that type or value.
@@ -8807,16 +8811,18 @@ other opens what follows the `requires`: the body, in
   }
   ```
 
-  - **Warned of.** The `requires` of `near` leaves out `abs`. In `near_plain` the plain `eq_(T, T) -> bool` names the options of
-    no use it states, while `eq_{abs: f64}(T, T) -> bool` names those of the
-    `==`. `either` lists a `bool` and calls `twice`, which calls `total`, and
-    a `bool` has no `+`: `either(2)` gives 4, and the compiler warns of the
-    `bool`, the report naming `total` and `add_(T, T) -> T`.
+  - **Warned of.** The `requires` of `near` leaves out `abs`. In `near_plain`
+    the plain `eq_(T, T) -> bool` names the options of no use it states, while
+    `eq_{abs: f64}(T, T) -> bool` names those of the `==`. `either`
+    lists a `bool` and calls `twice`, which calls `total`, and a `bool` has no
+    `+`: `either(2)` gives 4, and the compiler warns of the `bool`, the report
+    naming `total` and `add_(T, T) -> T`.
   - **Not warned of.** In `near_or_exact` the body uses both, in `listed` the
     membership makes the `==` known with its option, and `summed` is a
     candidate.
 
-  Deliberate rejection, bounded fragment of that module: `either(true)`
+  Deliberate rejection, bounded fragment of the module
+  `examples.requirement_matches_body` ([GEN-16i](#rules)): `either(true)`
   rejects at that call (`requires.unmet`, GEN-7r). Conformance planned.
 - **GEN-17.** A declaration that takes a function can read that
   function's parameters as a named pack, so that one declaration serves
@@ -9450,7 +9456,8 @@ other opens what follows the `requires`: the body, in
   ```
 
   Accepted illustration and deliberate rejection of condition 6, a fragment,
-  with `Quote` above. Conformance planned:
+  with the `Quote` of `examples.index_and_member_reads` ([GEN-19](#rules)).
+  Conformance planned:
 
   ```hgl
   enum Side { buy, sell }
@@ -11945,38 +11952,20 @@ other opens what follows the `requires`: the body, in
   each of its legs. A value is finite, so this ends. Any other way back
   rejects.
 
-  Accepted illustration, complete module. Conformance planned:
+  Accepted illustration, bounded fragment, a named test in the module
+  `examples.dispatch_parts` ([GEN-39g](#rules)). Conformance planned:
 
   ```hgl
-  module examples.dispatch_again
-
-  abstract struct Instrument { id: str }
-
-  struct Share : Instrument {}
-
-  struct Option : Instrument {
-      strike: f64
-      on: atomic<Instrument?> = null
-  }
-
-  dispatch worth(what: atomic<Instrument>, spot: f64) -> f64 {
-      return spot
-  }
-
-  impl fn worth(what: atomic<Option>, spot: f64) -> f64 =>
-      worth(not_null(what.on), spot) - what.strike
-
-  fn book(what: atomic<Instrument>, spot: f64) -> f64 => worth(what, spot)
-
   test again {
       let option = Option(id: "b", strike: 2.0, on: Share(id: "a"))
       assert eval book(what: [option], spot: [5.0]) == [3.0]
   }
   ```
 
-  The candidate for an `Option` calls `worth` again on `what.on`, a part of
-  its own selector. That part is a `Share`, which takes the block: 5.0, less
-  the strike.
+  The candidate for an `Option` gives
+  `worth(not_null(what.on), spot) - what.strike`: it calls `worth` again on
+  `what.on`, a part of its own selector. That part is a `Share`, which
+  takes the block: 5.0, less the strike.
 
   1. **A part.** A part of the selector is a field, an entry or a position of
      it, at any depth. A key or an index may be a connection. It is a part
