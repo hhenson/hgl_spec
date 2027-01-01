@@ -3724,7 +3724,7 @@ other opens what follows the `requires`: the body, in
   | State each `const` and `var` its operator states | Proposed code, GEN-23 | GEN-6c |
   | Give the result its operator's declaration gives for its parameters | `impl.result` | GEN-6d |
   | Not declare as a parameter an option that another candidate of its operator declares as a generic value parameter | `impl.option_kind` | GEN-6e |
-  | Declare, by its name, each type parameter of its operator that GEN-6k has it take by name | Proposed code, GEN-23 | GEN-6k |
+  | Declare, by its name, each parameter of its operator that GEN-6k has it take by name | Proposed code, GEN-23 | GEN-6k |
 
   | Of a candidate | Detail |
   | --- | --- |
@@ -4426,6 +4426,15 @@ other opens what follows the `requires`: the body, in
   5. What a call writes for a type parameter so tied is not lost: the
      operator's `requires` is tested with it (GEN-5, A6), also where the
      call writes the result's type.
+  6. A parameter written with neither `const` nor `...`, whose kind the
+     operator's declaration does not determine, is a type or a value as each
+     call supplies it (GEN-13a, condition 4), as the `U` of
+     `operator pick<U>(x: i64) -> i64` is. It is taken by its name as a type
+     parameter is: a candidate that declares no generic parameter of that
+     name rejects as condition 2 has it. Where the candidate's own
+     declaration determines the kind, as `requires U == F<true>` makes U a
+     type, a call that supplies the other kind does not admit that candidate
+     (GEN-5, A3).
 
   Accepted illustration and deliberate rejection, complete module.
   Conformance planned:
@@ -4462,10 +4471,17 @@ other opens what follows the `requires`: the body, in
       # expect-error(operator, "operator.no_candidate")
       assert pick<F<false>>(1) == 1
   }
+
+  test other_kind {
+      # expect-error(operator, "operator.no_candidate")
+      assert pick<3>(1) == 1
+  }
   ```
 
   In `pick<F<false>>(1)` the candidate's `U` is `F<false>`, so its
   `requires` does not hold and the call has no candidate (condition 1).
+  `pick<3>(1)` supplies a value, and the candidate's `U` is a type
+  (condition 6).
   In `bound(1)` the operator's `requires` binds `U` as `i64`, and the
   candidate's `U` is that, which its own membership tests and would not
   bind (condition 1). The `T` of `shown` stands in a
@@ -6947,6 +6963,9 @@ other opens what follows the `requires`: the body, in
 
   2. Under any other `requires` the `each` makes nothing known in the
      body.
+  3. The type of a field in such a loop is the one that the struct itself
+     gives it, also where an `R has S` of the `requires` gives the field
+     another by its name (GEN-59, condition 6).
 
   Accepted illustration, complete module:
 
@@ -7410,9 +7429,11 @@ other opens what follows the `requires`: the body, in
   3. Reject conflicting kinds (`generic.kind_conflict`), and a struct's
      parameter whose kind no field or constraint determines
      (`generic.kind_unresolved`).
-  4. A function whose signature determines no kind for a parameter is
-     accepted: a call supplies the parameter, and one that does not
-     rejects (`generic.unresolved`).
+  4. A function or an [operator](#terms) whose signature and constraints
+     determine no kind for a parameter is accepted: a call supplies the
+     parameter, a type or a value, and one that does not rejects
+     (`generic.unresolved`). GEN-6k, condition 6, says what a candidate of
+     such an operator declares.
 
   Accepted illustration and deliberate rejections, complete module:
 
@@ -11423,9 +11444,9 @@ other opens what follows the `requires`: the body, in
   parameter a type that is not the one its operator gives it (GEN-6b,
   condition 1); of one that leaves out a `const` or a `var` its
   operator states (GEN-6c, condition 1); and of one that declares no
-  type parameter of a name that it must (GEN-6k, condition 2). The
+  generic parameter of a name that it must (GEN-6k, conditions 2 and 6). The
   primary location of the first two is the candidate parameter's name,
-  and of the third the candidate's name; its message names the type
+  and of the third the candidate's name; its message names the
   parameter that is missing.
 - **GEN-24.** Proposed: three rejections of a test of a requirement
   share the code `requires.cycle`, in the category `constraint`: of one
@@ -11582,7 +11603,11 @@ other opens what follows the `requires`: the body, in
      given an entry more or fewer rejects (`pack.cardinality`), one
      given an entry of another type rejects (`type.mismatch`), and a
      function whose parameters are not of those types, in that order,
-     does not fit the function type (FN-17).
+     does not fit the function type (FN-17). Of a named pack that shares a
+     function's type pack, the names are tested first
+     ([FN-8e](functions-and-phases.md#rules), conditions 2 and 3): one that
+     is missing rejects with `argument.missing`, and one that the function
+     has not with `argument.unknown`, neither with `pack.cardinality`.
   5. An entry that neither gives a name keeps its position as its key
      (GEN-17).
   6. The form in braces, `...{Ks}`, which gives each entry under its
@@ -11590,6 +11615,13 @@ other opens what follows the `requires`: the body, in
      (FN-8, GEN-17), is no type argument, since none is given by name:
      `tuple<...{Ks}>` rejects where it is parsed
      (`syntax.expected_token`).
+
+  Proposed illustration, deliberate rejections, bounded fragment, with
+  `const fn first(a: i64, b: i64) -> bool => a < b` and
+  `const fn paired<...Ks>(pair: tuple<...Ks>, f: const fn(...{Ks}) -> bool, kwargs: ...{Ks}) -> bool => f(...kwargs)`:
+  `paired((1, 2), first, a: 1)` gives no `b` (`argument.missing`), and
+  `paired((1, 2), first, a: 1, b: 2, c: 3)` rejects at `c`
+  (`argument.unknown`, condition 4). Conformance planned.
 - **GEN-33.** Proposed: the rejection of a constant index outside a
   `list<V, N>`, or outside the payload of an `atomic<list<V, N>>`, read
   (EXPR-7) or assigned (EXPR-7; GEN-20c; core's IDX-7), whatever
@@ -13338,8 +13370,9 @@ other opens what follows the `requires`: the body, in
   The `worth` of `examples.final_library` for every list takes a `list<Share>`
   too (condition 3). Without `final` the candidate is accepted.
 - **GEN-55.** Proposed: two candidates *overlap* unless their declarations show
-  that no call fits both. They show it at one parameter that the operator
-  declares, where no argument fits both of its types.
+  them apart. They show it at one parameter that the operator declares, where
+  the two types are apart as condition 4 has it. An argument that takes its
+  type from its place may still fit both (GEN-57).
 
   1. The two types are taken in their plain form (GEN-44a, condition 1), which
      keeps each `?` and each `result`, and compared part by part. At each part,
@@ -13361,8 +13394,7 @@ other opens what follows the `requires`: the body, in
      in an `||` or under a `!`. Conditions that cannot be compared so leave the
      two overlapping.
   4. Two types at a part are *apart* only where the table says so. Any other
-     two overlap: the table does not show that no argument fits both, and need
-     not name one that does. So a type parameter that nothing narrows
+     two overlap, whether or not an argument is known that fits both. So a type parameter that nothing narrows
      (condition 2), `any`, `signal`, `endpoint`, and a `delta` that is of a
      type parameter or is a type of its own (TYPE-16) are apart from no type: a
      `signal` takes a connection of `i64` (TYPE-12), and a `delta` a tuple
@@ -13675,9 +13707,10 @@ other opens what follows the `requires`: the body, in
 
   With the project's `pick` written `final` too, both hold
   `pick(parsed("a"), bond)`. The project's module sees the library's, so the
-  result is the same (condition 2). Deliberate rejection, described: where a
-  third module declares `pick`, and two libraries that do not see each other
-  declare these two candidates, a program that holds both rejects that call
+  result is the same (condition 2). Deliberate rejection, described: a
+  third module, of the library that declares the first candidate (GEN-4d),
+  declares `pick`, and the modules of the two candidates each import it and do
+  not see each other. A program that holds both rejects that call
   (`operator.ambiguous`). Without `final` on the second, it gives `"library"`.
 - **GEN-58.** Proposed: what a call of an [operator](#terms) reports where
   it admits no candidate, and more than one would be admitted, or one by
@@ -13769,6 +13802,12 @@ other opens what follows the `requires`: the body, in
        in a branch that a test of a type selects (condition 9): a field
        that S has as `f64?` is read as an `f64?` also where R has an
        `f64`, which is [widened](#terms).
+     - That is of a read by the field's own name, `row.price`. In a loop
+       over the fields of an R, `for name, v in row` (CTRL-15), `v` and
+       `getattr_(row, name)` have in each pass the type that R itself gives
+       the field, one that S states too. So they are what an `each` over
+       `field_types(R)` says (GEN-10h), and `row.price` in that loop is
+       still an `f64?`.
      - A read of any other field rejects where the body is declared
        (`member.unknown`, GEN-7a), unless another term states that field.
        So does an assignment into a field that this relation alone
@@ -13791,12 +13830,14 @@ other opens what follows the `requires`: the body, in
      comparison (EXPR-1), and is a compile-time `bool`.
      - Its left is one of the three that EXPR-34 has as the T of `T is S`:
        a type parameter, a struct's name with its generic arguments, or a
-       pack's member, `Ps[k]`. Each is read as an expression of that form
-       is, and names a type.
+       pack's member, `Ps[k]`; or it is the name of an enum or of a native
+       type. Each is read as an expression of that form is, and names a
+       type. Of an enum or a native type, which is no struct, the test is
+       false (condition 1).
      - The grammar takes any additive expression there (EXPR-1). One that
-       is none of the three, as `1`, `a + b` or a call, and one of their
-       form that names a value, rejects as a type error at that operand
-       (`type.not_a_type`).
+       is none of these, as `1`, `a + b` or a call, and one of their
+       form that names no type, as the name of a value, rejects as a type
+       error at that operand (`type.not_a_type`).
      - Any other type, `i64` or `Fill?`, is the left in a `requires` alone.
        In an expression it is no operand of the grammar, and rejects in
        parsing (`syntax.expected_token`). A type parameter may stand for
@@ -13822,7 +13863,8 @@ other opens what follows the `requires`: the body, in
       or a list's braces (LEX-5), or continued by `\` (LEX-26), begins no
       line for this, as for `in` (EXPR-21): `(R` and then a line
       `has Priced)` is the test. `has(d, key)` is a call of core's
-      function, and a declaration may be named `has`.
+      function. A parameter may be named `has`, and a declaration outside
+      core's mandatory module may not, as of any prelude name (UNIT-12).
 
   Accepted illustration and deliberate rejections, complete module:
 
@@ -13860,6 +13902,8 @@ other opens what follows the `requires`: the body, in
   }
 
   struct Keyed<K> { venue: K }
+
+  enum Side { buy, sell }
 
   const fn notional<R>(rows: list<R>) -> f64 requires R has Priced {
       var sum = 0.0
@@ -13906,6 +13950,18 @@ other opens what follows the `requires`: the body, in
       if R has Priced { inside = form(row.price) }
       return inside + ", " + form(row.price)
   }
+
+  const fn number<T>(x: T) -> str requires T in {f64, i64} => "number"
+
+  const fn loop_forms<R>(row: R) -> str
+      requires R has struct{price: f64?} && each F in field_types(R) { F in {f64, i64} }
+  {
+      var out = ""
+      for name, v in row { out += number(v) + ", " }
+      return out + form(row.price)
+  }
+
+  const fn enum_left() -> bool => Side has Priced
 
   const fn forms_is<R>(row: R) -> str requires R has struct{price: f64?} {
       var inside = "none"
@@ -13984,6 +14040,8 @@ other opens what follows the `requires`: the body, in
       assert priced_sum(fill, 7, Bare(price: 9.0), spot) == 3.5
       assert forms(fill) == "f64, f64?"
       assert forms(Loose(price: 1.0, qty: 1.0)) == "none, f64?"
+      assert loop_forms(Bare(price: 1.0)) == "number, f64?"
+      assert !enum_left()
       assert forms_is(fill) == "f64, f64?"
       assert forms_is(Bare(price: 1.0)) == "none, f64?"
       assert forms_nested(fill) == "f64, f64?"
@@ -14045,7 +14103,10 @@ other opens what follows the `requires`: the body, in
   read in the first and the last: 1.5 and 2.0. An `i64` is no struct, and
   a `Bare` has no `qty`. In `forms` the price of a `Fill` is its own `f64`
   inside the branch and the `f64?` of the `requires` after it, and so in
-  `forms_is`, whose test is an `is`. In `forms_nested` the read after the
+  `forms_is`, whose test is an `is`. In `loop_forms` the `v` of the loop is
+  the `f64` that a `Bare` has, which `number` takes, and `row.price` the
+  `f64?` of the `requires` (condition 6). `enum_left` is false: `Side` is a
+  type and no struct (condition 9). In `forms_nested` the read after the
   inner `if` is still in the outer branch, and is an `f64`. `repriced_fill` may assign in such a
   branch what `repriced` may not outside one: a `Spot` keeps the 1.0 that
   it has (condition 9). The `has` of `listed` is core's function, a name of the
