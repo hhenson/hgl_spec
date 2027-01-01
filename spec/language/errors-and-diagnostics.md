@@ -765,7 +765,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | phase | `node.statement` | Statement of a node's body that is no declaration and no hook, in a node that is no source (FN-2); the statement |
 | phase | `scheduled.outside_node` | Proposed: `scheduled()` in a value function, a graph or a test, which has no schedule of its own, or in an anonymous function, whatever function encloses it (FN-9, FN-14, TIME-9); the selector |
 | phase | `source.return_value` | A source's `return` has a value, under SOURCE-4, which is a proposed rule: the rejection is proposed with it, and so is this code; the value |
-| phase | `source.statement` | In a source with a declaration or a hook: a statement outside its one block, a second block, a hook out of order, or a `yield` in a hook. In any source: a `var`, or an `inject` of `out`, `scheduler`, or `alarm` (SOURCE-1); the statement |
+| phase | `source.statement` | In a source with a declaration or a hook: a statement outside its one block, a second block, a hook out of order, or a `yield` in a hook. In any source: a `var`, or an `inject` of `out`, `scheduler`, `alarm`, or `buffer_pool` (SOURCE-1); the statement |
 | phase | `source.when` | `when` in a source (SOURCE-1); `when` |
 | phase | `source.input` | Temporal parameter of a source (SOURCE-1); the parameter |
 | phase | `source.result` | Proposed: a source with no result arrow (SOURCE-1); the source's name |
