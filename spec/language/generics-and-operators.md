@@ -1148,8 +1148,10 @@ other opens what follows the `requires`: the body, in
      its arguments (`requires.unmet`). A candidate whose `requires`, or
      whose operator's, does not hold is not admitted (GEN-5, A6), and a
      call of the operator left with no candidate rejects
-     (`operator.no_candidate`). So it is too where a constant or a size
-     makes the call and only a test declares the candidate (TST-1).
+     (`operator.no_candidate`). A constant or a size that needs a
+     candidate which only a test declares is judged without it (TST-1): a
+     function whose `requires` then does not hold is `requires.unmet`, and
+     a call of the operator is as GEN-5, condition 3, has it.
   4. The table names the sub-rules, and the rules that hold what is
      proposed.
 
@@ -2049,9 +2051,9 @@ other opens what follows the `requires`: the body, in
      call rejects (`operator.no_candidate`), but where the order test
      gives it another code (GEN-44b), or else A2 does (GEN-5b), or else
      ERR-5 does: where a candidate would be admitted if ERR-5 let the
-     failure of each `result` operand be raised, each operand that such a
-     candidate would read against ERR-5 rejects
-     (`result.propagation_type`). That is the narrower condition (ERR-1).
+     failure of each `result` operand be raised, the code is
+     `result.propagation_type`, at an operand that such a candidate would
+     read against ERR-5. That is the narrower condition (ERR-1).
      Where they leave more than one it is ambiguous
      (`operator.ambiguous`).
   4. Library membership and registration order grant no priority. No

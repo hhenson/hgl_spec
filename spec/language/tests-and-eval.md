@@ -84,8 +84,8 @@ and the configuration, where one is written, the run's (RUN-6).
   This rule does not say it of a module's defaults, nor of a const
   expression given to a parameter: TST-26 proposes what holds of those.
   A constant or a size that needs a candidate which only a test declares
-  rejects as it does with no test: a call of the operator with
-  `operator.no_candidate`, and a call of a function whose requirement does
+  rejects as it does with no test: a call of the operator as GEN-5,
+  condition 3, has it, and a call of a function whose requirement does
   not hold without that candidate with `requires.unmet`, at that call
   (GEN-3, condition 3). What a test
   itself declares is worked out with the candidates of tests.
@@ -534,8 +534,8 @@ test own_candidate {
 }
 ```
 
-Neither constant has the test's candidate. `DIRECT` calls the operator, and
-`THROUGH` a function whose requirement does not hold.
+Neither constant has the test's candidate. `DIRECT` calls the operator, which
+has no other, and `THROUGH` a function whose requirement does not hold.
 
 Proposed illustration, a fragment of `examples.lots`
 ([eval contract](#eval-contract)), for TST-26. Conformance planned. With

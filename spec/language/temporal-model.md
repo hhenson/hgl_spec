@@ -2596,12 +2596,14 @@ inputs publishing these values at the start, `followed` gives true and
   `const` parameter or generic value parameter it reads, back through the
   calls that reach it, and none of them is computed from a `zoned_datetime`
   written without an offset, which the run's provider resolves (LEX-12).
-  One so computed is fixed only where it is evaluated: as the graph is
-  built, and building the graph fails with that code, or in a hook or a
-  value function as it runs, and the call that uses the key fails with it.
-  Where a computation gives the key, or an argument on
-  that path, the key is fixed only as the graph is built, and building the
-  graph fails with that code. Where a function calls itself, directly or
+  One so computed is fixed only where it is evaluated, and what evaluates
+  it fails with that code: a statement of an application before its run
+  (UNIT-14), the building of the graph, or a call in a hook or a value
+  function as it runs. Where any other computation gives the key, or an
+  argument on that path, the key is fixed only as the graph is built, and
+  building the graph fails with that code; but a `put` among an
+  application's statements fails as it is evaluated, before the graph is
+  built. Where a function calls itself, directly or
   through other functions, and the key can differ between the calls on the way
   round, each call's key is fixed and the run decides how many calls there
   are, whatever the first call is given. Neither the text nor the building of
@@ -2613,8 +2615,8 @@ inputs publishing these values at the start, `followed` gives true and
   literal or by leaving it to a default. A key handed round unchanged is as
   fixed as in a function that does not call itself.
 
-  Proposed illustration, complete module, a key that the run's provider
-  decides. Conformance planned:
+  Proposed illustration, a module and an application, a key that the run's
+  provider decides. Conformance planned:
 
   ```hgl
   module examples.key_of_a_zone
@@ -2622,7 +2624,7 @@ inputs publishing these values at the start, `followed` gives true and
   const SUMMER: bool =
       @2026-09-03T09:30[Europe/London] == @2026-09-03T09:30+01:00[Europe/London]
 
-  const KEY: str = if SUMMER { "run.output" } else { "other" }
+  export const KEY: str = if SUMMER { "run.output" } else { "other" }
 
   fn kept(x: i64) -> i64 {
       inject global_state
@@ -2633,9 +2635,23 @@ inputs publishing these values at the start, `followed` gives true and
   }
   ```
 
-  The module is accepted. Where the provider gives London `+01:00` on that
-  day, the two are equal, and the `put` fails as it is evaluated
-  (`store.reserved_key`).
+  ```hgl
+  application examples.key_of_a_zone.live
+
+  use examples.key_of_a_zone::{KEY}
+
+  fn started() -> i64 => 1
+
+  inject global_state
+  put(global_state, KEY, 1)
+
+  run started()
+  ```
+
+  Both are accepted. Where the provider gives London `+01:00` on that day,
+  the two times are equal, and each `put` fails as it is evaluated
+  (`store.reserved_key`): that of `kept` in its hook, and the application's
+  before its graph is built.
 
 Accepted illustration, complete module:
 
