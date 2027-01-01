@@ -1,7 +1,9 @@
 # Native boundaries
 
 Status: agreed portable native authoring model. Target ABI and borrowed endpoint
-helper realization are outside this portable declaration contract.
+helper realization are outside this portable declaration contract. That a
+native candidate may be `final` is agreed (GEN-52). That the word follows
+`native`, and that it is matched (NATIVE-2), are proposed (GEN-53).
 
 ## Grammar
 
@@ -15,7 +17,7 @@ native_function_decl = [ "export" ], "native", [ "const" ], "fn",
                        callable_name, [ generic_parameters ],
                        [ configuration_parameters ],
                        function_signature, [ requires_clause ]
-                     | "native", [ "impl" ], [ "const" ], "fn", callable_name,
+                     | "native", [ [ "final" ], "impl" ], [ "const" ], "fn", callable_name,
                        [ generic_parameters ], [ configuration_parameters ],
                        function_signature,
                        [ requires_clause ], [ native_contract_body ] ;
@@ -26,6 +28,7 @@ native_hook = ( "start" | "when" | "stop" ), ";" ;
 
 The optional semicolon here belongs to the native contract grammar, not to
 ordinary HGL statements. Target-specific bodies are separate provider artifacts.
+GEN-52 has `final`, and GEN-53, proposed, its place after `native`.
 `native_adaptor_decl`, a native adaptor's declaration and its implementation,
 is in [services and adaptors](services-and-adaptors.md).
 
@@ -47,7 +50,8 @@ is in [services and adaptors](services-and-adaptors.md).
 - **NATIVE-2.** A selected implementation part completes exactly one shared
   declaration. Match name, public parameters/order and their `var` and
   `ref` marks (FN-15, FN-16), roles, generics, complete result type and its
-  `ref` mark, constraints, and admitted failures. Native implicit conversions
+  `ref` mark, constraints, and admitted failures. GEN-53 proposes that the
+  `final` of a candidate is matched too. Native implicit conversions
   cannot satisfy an incompatible contract. Duplicate declarations or selected
   implementations are errors, not overloads. An implementation with no
   native declaration of its name and role in its module rejects, selected
