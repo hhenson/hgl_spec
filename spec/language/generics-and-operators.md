@@ -39,8 +39,8 @@ GEN-51, that a candidate of `getattr_` or `setattr_` for a delta rejects
 where it is declared, is proposed.
 GEN-52, that a candidate declared `final` admits no more refined one from
 outside, is agreed. GEN-53, the rest of its syntax, GEN-54, which
-of two candidates rejects, GEN-55, when two overlap, and GEN-56, the code,
-are proposed.
+of two candidates rejects, GEN-55, when two overlap, GEN-56, the code, and
+GEN-57, what a literal in braces is beside a `final` candidate, are proposed.
 [Meshes](meshes.md) has the other rules of a mesh.
 GEN-38, the code of the rejection of a candidate of `getitem_` or
 `setitem_` declared outside core's mandatory module for a list, a
@@ -2535,9 +2535,8 @@ other opens what follows the `requires`: the body, in
       - Widening under TYPE-14 or
         [TYPE-16g](types-and-values.md#agreed-temporal-shapes) must not create
         the delta for admission, even for a sole candidate.
-  12. **Beside a `final` candidate.** GEN-55, condition 9, proposes which
-      candidate a literal in braces fits that is a struct for one and a
-      dictionary for another.
+  12. **Beside a `final` candidate.** GEN-57 proposes which candidate a literal
+      in braces fits that is a struct for one and a dictionary for another.
 
   Accepted illustration and deliberate rejection, complete module, a
   connection of a nullable made a success:
@@ -12982,7 +12981,8 @@ other opens what follows the `requires`: the body, in
   3. The library or the project that declares the `final` candidate may still
      declare narrower ones. What counts is the library or the project, as in
      GEN-4d, conditions 2 and 3, and not the module.
-  4. Beside a candidate that is not `final`, GEN-4d alone decides.
+  4. Where neither of two candidates is `final`, this rule adds no
+     restriction, and GEN-4d alone decides.
 
   Accepted illustration, complete module, of a library of its own.
   Conformance planned:
@@ -13188,7 +13188,7 @@ other opens what follows the `requires`: the body, in
      | Two abstract structs, neither inheriting from the other | Yes: a struct may inherit from both |
      | Two other concrete structs, or one generic struct twice | Where each field that either must be given is a field of both, and one argument fits both of its types: `{face: 1.0}` (TYPE-5a) |
      | Two function types | Yes |
-     | A concrete struct and a dictionary | No, by condition 9 |
+     | A concrete struct and a dictionary | Yes where both candidates are `final`. Else no: GEN-57 says which of them `{face: 1.0}` fits |
      | Any other two | No |
 
   5. A parameter shows nothing apart where a call may leave it out of both:
@@ -13203,20 +13203,17 @@ other opens what follows the `requires`: the body, in
      value or a temporal one show nothing apart.
   8. *Of a `dispatch` and of a `mesh`* a call is matched against the
      declaration, which settles its generic arguments before a candidate is
-     chosen (GEN-39c, GEN-40). So conditions 1, 4 to 6 and 9 do not hold. The two are
-     apart where no struct can be taken by both selectors, or keys, or where,
-     for one generic parameter of the declaration, no type or value is one that
-     both are for: a `final` one of `mesh quote<T>(id: str) -> result<T, error>`
-     for `f64`, and one for a `Bond`. Conditions 2 and 3 say what a candidate
-     is for.
-  9. *A literal in braces* can fit a struct and a dictionary both:
-     `{face: 1.0}` is a `Bond`, and with a `str` named `face` a
-     `dict<str, f64>` (TYPE-5a, EXPR-9). Where an argument is or holds such a
-     literal, and F takes the call, a C outside is none for it (GEN-5d). So the
-     literal stays what it is for F, and the struct is written with its name,
-     `Bond(face: 1.0)`. The two do not overlap for it: a struct around a
-     dictionary has to stay possible beside a `final` candidate for every
-     dictionary (GEN-56, condition 2).
+     chosen (GEN-39c, GEN-40). So conditions 1 and 4 to 6 do not hold.
+     The two are apart in two cases alone, and conditions 2 and 3 say what each is for:
+     - For one generic parameter of the declaration, no type or value is one
+       that both are for. A `final` candidate of
+       `mesh quote<T>(id: str) -> result<T, error>` for `f64` and one for a
+       `Bond` are apart. One with `T in enum` and one for an enum overlap.
+     - No struct can be taken by both selectors, or by both keys. This is of a
+       `dispatch`, and of a mesh whose key is the `atomic` of an abstract
+       struct. Two abstract structs can have a struct in common, whether or not
+       one is declared. Any other key chooses nothing (GEN-40), and shows
+       nothing apart.
 
   Proposed illustration. Each row has a `final` candidate of an operator, of
   another library, that C's module sees. That module declares
@@ -13234,7 +13231,8 @@ other opens what follows the `requires`: the body, in
   | `list<str, 2>` | `list<Bond, 2>` | Accepted |
   | `list<str?, 2>` | `list<Bond?, 2>` | Rejects: `[null, null]` fits both |
   | `i64?` | `Bond?` | Rejects: `null` fits both |
-  | `dict<K, V>` | `Bond` | Accepted: `{face: 1.0}` stays a dictionary (condition 9) |
+  | `dict<K, V>` | `Bond` | Accepted: `{face: 1.0}` stays a dictionary (GEN-57) |
+  | `dict<K, V>` | `Bond`, and is `final` too | Rejects (condition 4) |
   | T | `Bond` | Rejects, as every C outside does |
   | T, with `T in enum` | `Bond` | Accepted |
   | T, with `add_(T, T) -> T` | `Bond`, which has no `+` | Rejects (condition 3) |
@@ -13247,7 +13245,7 @@ other opens what follows the `requires`: the body, in
 
   1. Its primary location is the name of the candidate that rejects: C, or F
      where F rejects for a C that its module sees. Where a program rejects, it
-     is C's.
+     is C's, and where both are `final`, the name of each.
   2. The report names the operator, the `final` candidate, and the library or
      project that declares it. It says what to do: a function with a name of
      its own, or a struct around the value. Where F rejects, it names C and
@@ -13264,6 +13262,50 @@ other opens what follows the `requires`: the body, in
      of GEN-52: beside them a candidate whose first parameter is a type
      parameter alone may stand (GEN-19d, condition 4), which a `final` one for
      a list would reject.
+- **GEN-57.** Proposed: a literal in braces can be a struct for one candidate
+  and a dictionary for another. `{face: 1.0}` is a `Bond`, and with a `str`
+  named `face` a `dict<str, f64>` (TYPE-5a, EXPR-9). Beside a `final` candidate
+  F it stays what it is for F.
+
+  1. Where an argument is or holds such a literal, and F admits the call, a
+     candidate that is outside (GEN-54) and takes the literal as the other of
+     the two does not fit it (GEN-5d). Whether F admits the call is judged on F
+     alone (GEN-5), so the order of the candidates makes no difference.
+  2. Two that are both `final`, each outside for the other, never meet in such
+     a call: they overlap, and reject by GEN-54 (GEN-55, condition 4).
+  3. The outside candidate is called with the struct's name, `Bond(face: 1.0)`.
+     So a struct around a dictionary stays possible beside a `final` candidate
+     for every dictionary (GEN-56, condition 2).
+  4. Where F does not admit the call, the literal fits as GEN-5d has it.
+
+  Proposed illustration, two complete modules, each of a library of its own.
+  Conformance planned:
+
+  ```hgl
+  module examples.final_entries
+
+  export operator entries<T>(what: T) -> str
+
+  final impl const fn entries<K, V>(what: dict<K, V>) -> str => "dictionary"
+  ```
+
+  ```hgl
+  module examples.final_braces
+
+  use examples.final_entries::{entries}
+
+  struct Bond { face: f64 }
+
+  impl const fn entries(what: Bond) -> str => "bond"
+
+  test braces {
+      let face = "a"
+      assert entries({face: 1.0}) == "dictionary"
+      assert entries(Bond(face: 1.0)) == "bond"
+  }
+  ```
+
+  Without the candidate for a `Bond` the first call gives `"dictionary"` too.
 
 A symbol is the call of a core identity, and a chain of `&&` or of `||`
 one call: EXPR-19 and EXPR-20 say which. GEN-19 to GEN-21 say which
