@@ -835,9 +835,14 @@ Local source/native declaration matching is defined in the native chapter.
      checked against it before a candidate is selected, so a wrong name
      has the code above and not `operator.no_candidate`
      ([GEN-5](generics-and-operators.md#rules), condition 5).
-  6. A name that the declaration takes itself, a fixed parameter's, a
-     generic value parameter's or an option's (EXPR-2), is given to that
-     and never to the pack. So a call cannot give a function that has a
+  6. A name that the callee takes itself, a fixed parameter's or a
+     generic value parameter's (EXPR-2), is given to that and never to
+     the pack. An operator's are the names that its own declaration
+     writes, whatever a candidate calls the same parameter
+     ([GEN-4c](generics-and-operators.md#rules)), and every
+     [option](generics-and-operators.md#terms) of any of its candidates
+     that a named argument may give, which one declared in braces is not
+     (FN-18, condition 1). So a call cannot give a function that has a
      parameter of such a name among those `Ks` stands for: with the name
      given a second time it rejects as EXPR-2 has it
      (`argument.duplicate`), and else the pack lacks the name
@@ -855,12 +860,21 @@ Local source/native declaration matching is defined in the native chapter.
 
   const fn compare(f: i64, b: i64) -> bool => f < b
 
+  const fn relayed(callback: i64, b: i64) -> bool => callback < b
+
+  const fn strict(exact: bool, b: i64) -> bool => exact
+
   const fn plain<...Ks>(f: const fn(...{Ks}) -> bool, kwargs: ...{Ks}) -> bool => f(...kwargs)
 
   operator sample<...Ks>(f: const fn(...{Ks}) -> bool, kwargs: ...{Ks}) -> bool
 
-  impl const fn sample<...Ks>(f: const fn(...{Ks}) -> bool, kwargs: ...{Ks}) -> bool =>
-      f(...kwargs)
+  impl const fn sample<const exact: bool = false, ...Ks>(
+      callback: const fn(...{Ks}) -> bool, kwargs: ...{Ks},
+  ) -> bool => exact || callback(...kwargs)
+
+  operator described<...Fs, ...Ks>(f: const fn(...{Fs}) -> bool, kwargs: ...{Ks}) -> str
+
+  impl const fn described<...Ks>(f: const fn(...{Ks}) -> bool, kwargs: ...{Ks}) -> str => "shared"
 
   const fn from_one<...Ks>(f: const fn(a: i64, ...{Ks}) -> bool, kwargs: ...{Ks}) -> bool =>
       f(1, ...kwargs)
@@ -910,11 +924,24 @@ Local source/native declaration matching is defined in the native chapter.
       return sample(compare, f: 1, b: 2)
   }
 
+  const fn option_taken() -> bool {
+      # expect-error(type, "argument.missing")
+      return sample(strict, exact: true, b: 2)
+  }
+
+  const fn candidate_shares() -> str {
+      # expect-error(operator, "operator.no_candidate")
+      return described(first, size: 1, b: 2)
+  }
+
   test pack_shared_with_function {
       assert sample(first, b: 2, a: 1)
       assert plain(first, b: 2, a: 1)
       assert sample(within, a: 1, b: 10)
       assert from_one(first, b: 2)
+      assert sample(first, a: 2, b: 1, exact: true)
+      assert sample(relayed, callback: 1, b: 2)
+      assert described(first, b: 2, a: 1) == "shared"
   }
   ```
 
@@ -930,6 +957,15 @@ Local source/native declaration matching is defined in the native chapter.
   at `a`. `compare` has a parameter `f`, the name of `sample`'s own first
   parameter: `name_taken` gives the pack no `f`, and in `name_twice` the
   `f: 1` is for `sample`'s `f`, which has `compare` already (condition 6).
+
+  `exact` is an option of `sample`'s candidate: in
+  `sample(first, a: 2, b: 1, exact: true)` it is no name of the pack, and
+  the result is true though `2 < 1` is not. In `option_taken` it is the
+  option again, so the pack lacks the `exact` of `strict`. `callback` is
+  only the candidate's name for `f`, so `sample(relayed, callback: 1, b: 2)`
+  gives it to the pack. `described` declares two type packs and its
+  candidate one: the candidate is admitted where the names are those of
+  `first`, and `candidate_shares` leaves none (GEN-5, condition 5).
 
   A pack declared for the function refuses an unknown name with the same
   code: `fits(scaled, rate: 1.0)`, in `unknown` of the module

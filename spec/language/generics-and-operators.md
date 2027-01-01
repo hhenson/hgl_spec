@@ -2053,10 +2053,14 @@ other opens what follows the `requires`: the body, in
      other rule orders candidates: each cites a step here.
   5. Where the operator's own declaration has a named pack that shares a
      function's type pack, the names the call gives that pack are
-     checked against the declaration before A1. A call that fails there
+     checked before A1. They are the names left once those that the
+     operator takes itself, its candidates' options among them, are
+     taken out (FN-8e, condition 6). A call that fails there
      drops no candidate: it rejects with the code of
      [FN-8e](functions-and-phases.md#rules). Where a candidate's
-     declaration alone shares them, A3 drops that candidate.
+     declaration shares the type pack and the operator's does not, the
+     same check is part of A3 for that candidate, which is dropped only
+     where the names fail it.
 
   | Step | A candidate is admitted where | Detail |
   | --- | --- | --- |
