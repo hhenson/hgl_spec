@@ -1617,10 +1617,6 @@ through the channel bound at that path (SVC-12). Conformance planned.
   8. A native adaptor offers deltas of the result type, and nothing else
      (core's CSVC-20): for a scalar, and for an `atomic<V>` whose V is not
      nullable, the delta is the value.
-     - Its queue collapses deltas as it fills, as CSVC-20, item 5, has it.
-     - So in the example the two deltas that name different keys are one
-       arrival, and the third, which names one of those keys again, is a
-       second.
 
   SVC-16g. **What does not collapse, and what a call publishes (item 8).**
   Collapsing is for a native adaptor's queue alone.
@@ -1628,8 +1624,6 @@ through the channel bound at that path (SVC-12). Conformance planned.
   Each of the two offers on `book_whole` in [SVC-16e](#channels), whose result
   is atomic, is an arrival of its own.
 
-  - Core's CSVC-20 says which types' deltas collapse, and when a pending
-    arrival takes no more.
   - No arrival that an HGL adaptor makes collapses: collapsing is the
     queue's, and an HGL adaptor has none (core's CSVC-12).
   - Under `conflate` arrivals merge instead, conflict or none, until the
