@@ -8,7 +8,7 @@ membership included, GEN-3's `strip_null`, and the law predicates of
 GEN-18. GEN-34 and GEN-35, of a membership that gives alternatives for
 a parameter's type, and GEN-36, what `!=` is in a `requires`, are
 proposed.
-GEN-22 and GEN-23, the codes of three rejections of GEN-6, are proposed.
+GEN-22 and GEN-23, the codes of four rejections of GEN-6, are proposed.
 GEN-24, the code of two rejections of GEN-16 and one of GEN-10, and
 GEN-25, that a modifier stands nowhere else in a constraint call, are
 proposed. GEN-28, the code of a rejection of GEN-10, and GEN-29 to
@@ -3706,7 +3706,7 @@ other opens what follows the `requires`: the body, in
 
   1. An operator declares the parameters every candidate takes.
   2. A candidate that does not match its operator rejects where it is
-     declared, in the five ways of the first table.
+     declared, in the six ways of the first table.
   3. The second table names the sub-rules for what a candidate may add
      and how a call is matched against it.
 
@@ -3717,6 +3717,7 @@ other opens what follows the `requires`: the body, in
   | State each `const` and `var` its operator states | Proposed code, GEN-23 | GEN-6c |
   | Give the result its operator's declaration gives for its parameters | `impl.result` | GEN-6d |
   | Not declare as a parameter an option that another candidate of its operator declares as a generic value parameter | `impl.option_kind` | GEN-6e |
+  | Declare, by its name, each type parameter of its operator that GEN-6k has it take by name | Proposed code, GEN-23 | GEN-6k |
 
   | Of a candidate | Detail |
   | --- | --- |
@@ -4379,6 +4380,97 @@ other opens what follows the `requires`: the body, in
   (condition 3): `applied(inc, 1)` in a test the value candidate, and
   `applied(inc, count)` in [composition](#terms) the temporal one, which
   lifts `inc`.
+
+  GEN-6k. **A type parameter that nothing else determines.** An
+  operator's type parameter may stand in neither its parameters nor its
+  result, with no condition that ties it to one of them. No match
+  determines it, so a candidate takes it by its name, as it takes a
+  generic value parameter of the operator (GEN-8d).
+
+  1. What the operator's type parameter is for the call, written there or
+     bound by the operator's `requires` (GEN-3c), the candidate's of that
+     name is too. That is settled before the candidate's `requires` is
+     tested, which tests it and does not bind it anew. It is known data
+     there, from which that `requires` may bind another generic parameter
+     (GEN-3c).
+  2. A candidate that declares no type parameter of that name rejects
+     where it is declared. GEN-23 proposes the diagnostic code.
+  3. A type parameter that stands in a parameter or in the result is
+     bound by the match, and its name in a candidate is free.
+  4. So is the name of one that a conjunct of the operator's `requires`
+     ties to a parameter or to the result, and a candidate need not
+     declare it. A conjunct ties it where it determines it, in one of
+     three ways:
+     - An equality binds it from type parameters of condition 3 (GEN-3c,
+       condition 1), as `U == list<T>` does for a parameter of type T.
+       `U == i64` ties it to none.
+     - An `any` binds it from them (GEN-10b), and for every call that the
+       candidate takes, the `requires` holds with one type for it alone.
+       `any F in field_types(S) { U == F }`, for a parameter of type S, so
+       ties U for a candidate that takes a struct whose one field is an
+       `i64`. It does not for one that takes a struct with an `i64` and a
+       `str`, where U can be either: that one takes U by its name.
+     - A membership lists what the result can be (GEN-5c, condition 5),
+       and each type listed that the candidate's own result can be is
+       written with it. `O in {T, result<T, error>}` so ties T for every
+       candidate. `O in {T, i64}` ties it for one that gives a `str`, and
+       not for one that gives an `i64`, which fits whatever T is: that one
+       takes T by its name.
+  5. What a call writes for a type parameter so tied is not lost: the
+     operator's `requires` is tested with it (GEN-5, A6), also where the
+     call writes the result's type.
+
+  Accepted illustration and deliberate rejection, complete module.
+  Conformance planned:
+
+  ```hgl
+  module examples.candidate_type_by_name
+
+  struct F<const on: bool> { z: i64 = 0 }
+
+  operator pick<U>(x: i64) -> i64
+
+  impl const fn pick<U>(x: i64) -> i64 requires U == F<true> => 1
+
+  operator shown<T>(x: T) -> i64
+
+  impl const fn shown<W>(x: W) -> i64 => 3
+
+  operator bound<U>(x: i64) -> i64 requires U == i64
+
+  impl const fn bound<U>(x: i64) -> i64 requires U in {i64} => 4
+
+  operator turned_into<T, V, O>(value: V) -> O requires O in {T, result<T, error>}
+
+  impl const fn turned_into(value: i64) -> str => "n"
+
+  test by_name {
+      assert pick<F<true>>(1) == 1
+      assert shown<str>("a") == 3
+      assert bound(1) == 4
+      assert turned_into<str>(1) == "n"
+  }
+
+  test no_candidate {
+      # expect-error(operator, "operator.no_candidate")
+      assert pick<F<false>>(1) == 1
+  }
+  ```
+
+  In `pick<F<false>>(1)` the candidate's `U` is `F<false>`, so its
+  `requires` does not hold and the call has no candidate (condition 1).
+  In `bound(1)` the operator's `requires` binds `U` as `i64`, and the
+  candidate's `U` is that, which its own membership tests and would not
+  bind (condition 1). The `T` of `shown` stands in a
+  parameter, and the candidate names it `W` (condition 3). The `T` of
+  `turned_into` is tied to the result, and the candidate, which gives a
+  `str`, declares none (condition 4).
+
+  Deliberate rejection (GEN-23, proposed: `impl.parameter`), bounded
+  fragment with `pick` and `F` of `examples.candidate_type_by_name`
+  ([GEN-6k](#rules)):
+  `impl const fn pick<V>(x: i64) -> i64 requires V == F<true> => 2`
+  declares no `U`, and rejects where it is declared (condition 2).
 - **GEN-7.** The body of a generic declaration is checked in two places:
   once where it is declared, for what holds whatever
   [generic arguments](#terms) it is given, and once in each
@@ -11325,12 +11417,15 @@ other opens what follows the `requires`: the body, in
   fixed parameter where its operator declares a pack (GEN-6a,
   condition 1) has the code `impl.pack`, in the category `operator`.
   Its primary location is the candidate parameter's name.
-- **GEN-23.** Proposed: two rejections of a candidate share the code
+- **GEN-23.** Proposed: three rejections of a candidate share the code
   `impl.parameter`, in the category `operator`: of one that writes for a
   parameter a type that is not the one its operator gives it (GEN-6b,
-  condition 1), and of one that leaves out a `const` or a `var` its
-  operator states (GEN-6c, condition 1). The primary location of each
-  is the candidate parameter's name.
+  condition 1); of one that leaves out a `const` or a `var` its
+  operator states (GEN-6c, condition 1); and of one that declares no
+  type parameter of a name that it must (GEN-6k, condition 2). The
+  primary location of the first two is the candidate parameter's name,
+  and of the third the candidate's name; its message names the type
+  parameter that is missing.
 - **GEN-24.** Proposed: three rejections of a test of a requirement
   share the code `requires.cycle`, in the category `constraint`: of one
   that comes to a repeat with a negation on the way (GEN-16e,

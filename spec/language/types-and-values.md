@@ -1273,26 +1273,34 @@ the `...` of a `value_tuple_member` stand for.
      `zoned_datetime` written without an offset is none (LEX-12). A default
      is judged where the hint is declared, whether a field leaves it out or
      not, and its names resolve there (UNIT-7). One that is no such constant
-     is `argument.constant`, at the default. A field may give a generic value
-     parameter of its struct. No setting is evaluated as a program runs.
-  5. `hint` has this meaning only where a top-level item of a file begins,
+     is `argument.constant`, at the default. No setting is evaluated as a
+     program runs.
+  5. A field may also give a generic value parameter of its struct, by its
+     name alone. With the `few_values` of
+     [`examples.field_hints`](#hints-on-a-structs-field), each `Row` of
+     `struct Row<const N: i64> { x: str with few_values{bits: N} }` has the
+     N it is applied with. What is worked out from a
+     generic parameter, `N + 1`, is `argument.constant`, at the expression.
+     So no fault of a setting waits for the struct's arguments, and each is
+     found where the struct is declared.
+  6. `hint` has this meaning only where a top-level item of a file begins,
      after `export` there too, and a name follows it (LEX-10). It is an
      ordinary name everywhere else, `hint(1)` among them. A test declares no
      hint.
-  6. The name of a hint is looked up only after the `with` of a field, and
+  7. The name of a hint is looked up only after the `with` of a field, and
      no other name is. So a hint takes no name from a program: one module may
      have a hint and a function, a struct or a constant of one name, and a
      program may use the name of a hint that it imports, or that the prelude
      has, for a declaration or a local of its own.
-  7. Among hints, a name is private unless exported, is imported by `use`, is
+  8. Among hints, a name is private unless exported, is imported by `use`, is
      reached through an alias, `held::few_values`, and is taken once, as
      UNIT-2, UNIT-3, UNIT-5, UNIT-10 and UNIT-12 have it (`name.duplicate`).
      A `use` of a name that a module exports for a hint and for another
      declaration binds both.
-  8. A hint is no part of a type, so a struct that is exported may use one
+  9. A hint is no part of a type, so a struct that is exported may use one
      that is private.
-  9. No hint is named `key` (`name.reserved`).
-  10. A documentation comment documents a hint, and its `Args:` name the
+  10. No hint is named `key` (`name.reserved`).
+  11. A documentation comment documents a hint, and its `Args:` name the
       settings (SDOC-1, SDOC-3).
 
   Proposed illustration, complete module, which imports a hint of
@@ -1338,6 +1346,7 @@ the `...` of a `value_tuple_member` stand for.
   | `symbol: str with few_values{bit: 4}` | `argument.unknown` | `bit` |
   | `symbol: str with few_values{bits: 4, bits: 5}` | `argument.duplicate` | The second `bits` |
   | `symbol: str with few_values{bits: "a"}` | `type.mismatch` | `"a"` |
+  | `symbol: str with few_values{bits: N + 1}`, for a `const N: i64` of the struct | `argument.constant` | `N + 1` |
 
   1. A hint written twice rejects whatever its settings are, and by
      whichever name it is reached, its own or one through an alias.
@@ -1350,8 +1359,9 @@ the `...` of a `value_tuple_member` stand for.
      is accepted, and without its `requires` it rejects at `few_values`
      (`hint.type`).
   4. A setting with no default that is not given is `argument.missing`, at the
-     hint's name. One given what is no compile-time constant is
-     `argument.constant`, and one whose evaluation fails `constant.failure`.
+     hint's name. One given what is neither a compile-time constant nor the
+     name of a generic value parameter of the struct is `argument.constant`,
+     and one whose evaluation fails is `constant.failure`.
 
 ## Agreed temporal shapes
 

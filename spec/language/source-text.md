@@ -140,7 +140,9 @@ endpoint delta error
   a key (TYPE-25, condition 9), after the type of the key of a `subscribe`
   or of a `mesh` (MESH-1), after the type of a struct's field or a type
   inside it at a place that condition 9 names,
-  `legs: list<Leg with key {.id}>`, or in a generic argument;
+  `legs: list<Leg with key {.id}>` with the `Leg` of
+  [`examples.field_hints`](types-and-values.md#hints-on-a-structs-field), or
+  in a generic argument;
   `with` alone, after the type of a struct's field and on the line on which
   that type ends, before a name (HINT-1), so that a `with` that begins a line
   there is a field's name;
