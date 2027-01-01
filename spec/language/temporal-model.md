@@ -745,6 +745,8 @@ chapter.
   6. A delta that removes a valid field of a struct or a valid position of a
      tuple (TYPE-16i) and leaves a child valid ticks. One that leaves no child
      valid invalidates the struct or the tuple and is no tick, as of a list.
+  7. Where an HGL adaptor assigns the value to a channel, such a loss still
+     crosses it, as an arrival ([SVC-16e](services-and-adaptors.md#channels)).
 
   | The list before | The delta | After it |
   | --- | --- | --- |
@@ -1299,7 +1301,8 @@ chapter.
 
      - by the declared type, `list<T, 2>`; or
      - by the `requires`: `S in struct`, `S in abstract struct`, `S == Quote`
-       or `S is Shape` (GEN-3e) where the type on the right is one, or a
+       or `S is Shape` (GEN-3e) where the type on the right is one,
+       `S has Quote` (GEN-59), or a
        membership whose every type is one.
   2. For `a: T` with nothing said of `T`, or with
      `requires T in {i64, Quote}`, `all_valid(a)` rejects where the body is
@@ -2601,20 +2604,23 @@ inputs publishing these values at the start, `followed` gives true and
      reads, back through the calls that reach it, but as conditions 2, 3
      and 5 have it.
   2. *Decided by the run's provider.* The text does not fix a value that is
-     computed from an offset that no literal writes, and that the run's
-     time-zone provider finds: that of a `zoned_datetime` written without
-     one (LEX-12), or that of a zone at an instant that is itself computed.
-     The `hour` of a `zoned_datetime` plus a duration needs such an offset
-     (TYPE-2). A written offset that the provider only checks leaves the
-     value fixed by the text. A key so computed is fixed only where it is
+     computed from a `zoned_datetime` whose offset the run's time-zone
+     provider finds: one written without an offset (LEX-12), or one that a
+     computation makes, as by adding a duration (LEX-30). A written offset
+     that the provider only checks leaves the value fixed by the text. A key
+     so computed is fixed only where it is
      evaluated, and what evaluates it fails: a statement of an application
      before its run (UNIT-14), the building of the graph, or a call in a
      hook or a value function as it runs.
-  3. *Given at the start.* The text fixes an argument of an application's
-     entry as the application writes it or leaves it to its default, and the
-     check in source is of that one. What starts the application may replace
-     it (RUN-2), also with a literal. A key that reads the replacement is
-     fixed only as the graph is built, and building the graph fails.
+  3. *An argument of an application's entry.* The check in source is of the
+     argument as the application writes it, or of the default it leaves, and
+     conditions 1 and 2 say whether the text fixes that one. Where the
+     run's provider decides it, source rejects nothing. What starts the
+     application may also replace the argument (RUN-2), and the text fixes
+     no replacement, a literal among them. The run evaluates the argument
+     that it has, written, default or replacement, before it builds the
+     graph (RUN-4): a key that reads one which the text does not fix is
+     fixed as the graph is built, and building the graph fails.
   4. *Any other computation.* Where one gives the key, or an argument on
      that path, the key is fixed only as the graph is built, and building
      the graph fails; but a `put` among an application's statements fails as
@@ -2677,11 +2683,23 @@ inputs publishing these values at the start, `followed` gives true and
   ```hgl
   const NEXT: zoned_datetime = @2026-03-28T12:00+00:00[Europe/London] + 1d
   const NEXT_KEY: str = if NEXT.hour == 13 { "run.output" } else { "other" }
+
+  fn kept_next(x: i64) -> i64 {
+      inject global_state
+      when {
+          put(global_state, NEXT_KEY, 1)
+          return x
+      }
+  }
   ```
 
-  A use of `NEXT_KEY` is accepted, though the offset is written: the hour is
-  13 only where the provider's clocks go forward in that night. Without the
-  `+ 1d` the text fixes the hour, 12, and with it the key, `"other"`.
+  It is accepted, though the literal writes its offset: `NEXT` is the instant
+  `@2026-03-29T12:00Z`, and its offset is the provider's to find (LEX-30).
+  Where that is `+01:00` the hour is 13, and in a test of the module
+  `eval kept_next(x: [1])` fails with `store.reserved_key` in the `when`, at
+  the first tick of `x`. Where it is `+00:00` the hour is 12, the key is
+  `"other"`, and the `put` is done. Without the `+ 1d` the text fixes the
+  hour, 12, and with it the key, `"other"`.
 
   Proposed illustration of condition 3, an application. Conformance planned:
 
@@ -2699,7 +2717,10 @@ inputs publishing these values at the start, `followed` gives true and
   It is accepted. Started with `"run.output"` in place of `"other"`, it fails
   as its graph is built (`store.reserved_key`). With
   `run save("run.output")` it rejects in source, whatever it would be started
-  with.
+  with. With the `KEY` of [`examples.key_of_a_zone`](#alarm-and-global-state)
+  imported and declared as the default, `const key: str = KEY`, and
+  `run save()`, it is accepted, and building its graph fails where the
+  provider makes `KEY` `"run.output"`.
 - **TIME-18.** Proposed: two uses of one key of the store with two types
   (TIME-12, condition 4), both in one program, reject in source
   (`store.key_type`) where the program's text fixes both keys, as TIME-15

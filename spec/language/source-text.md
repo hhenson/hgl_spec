@@ -2,7 +2,9 @@
 
 Status: agreed lexical baseline carried forward. Literal-domain and contextual
 admission rules are completed by the linked chapters. That `final` is a
-contextual name (LEX-10) is proposed (GEN-53).
+contextual name (LEX-10) is proposed (GEN-53). LEX-30, that a
+`zoned_datetime` which a computation makes is not known where the program is
+compiled, is proposed.
 
 ## Grammar
 
@@ -57,7 +59,8 @@ A lone `_` is classified as a placeholder token, not an identifier.
   can end. Ignore it inside parentheses, brackets, and angle-bracketed lists,
   and inside braces that hold a list rather than statements or members:
   set and dictionary literals and struct values (EXPR-9), import sets,
-  constraint sets and `each` constraints, operator property lists, pack
+  constraint sets and `each` constraints, the fields written after
+  `has struct` (GEN-59), operator property lists, pack
   types, operator configuration (EXPR-10), and the option of a
   `capture` (ERR-8). Elsewhere, ignore
   the one line break between two tokens where the declaration or statement
@@ -76,10 +79,10 @@ A lone `_` is classified as a placeholder token, not an identifier.
   membership word (EXPR-21) continues onto a new line only inside the
   parentheses, brackets, lists and braces above, or after `\` (LEX-26):
   after an incomplete declaration or statement too, `in` first on its
-  line is none. Two or more line breaks between two tokens,
-  as around a blank line, always separate. A body's opening brace
-  continues its header across one line break: the header is incomplete
-  without its body.
+  line is none. So it is with the relation word `has` (GEN-59). Two or
+  more line breaks between two tokens, as around a blank line, always
+  separate. A body's opening brace continues its header across one line
+  break: the header is incomplete without its body.
 - **LEX-6.** Inside blocks, indentation alone cannot join statements. Two
   ordinary statements on one physical line are rejected. An inject list may
   continue after a comma when the next line begins with a name.
@@ -159,6 +162,10 @@ endpoint delta error
   (SVC-16);
   `arg_keys`, as the pack's keys written `arg_keys(Ps)` after `in` (GEN-17),
   and `strip_null`, as the type `strip_null(T)` in a `requires` (GEN-3d);
+  `has`, directly after a complete operand on its line, whatever the
+  operand is, a line break that LEX-5 ignores inside delimiters or that
+  LEX-26 continues beginning no line (GEN-59): `has(d, key)`, which
+  follows none, is a call of an ordinary name;
   the capability names (TIME-8); and the result forms `ok`, `err`, `is_ok`,
   `is_err`, and `capture` (ERR-13). Each acquires its special meaning only in
   its defined positions. A contextual spelling is not globally reserved.
@@ -239,7 +246,8 @@ tenor_unit = "Y" | "M" | "W" | "D" | "B" ;
   changes included.
 
   A value that is, or holds, a `zoned_datetime` written without an offset is
-  not known where the program is compiled. Neither such a value nor a constant
+  not known where the program is compiled. LEX-30 proposes the same of one that
+  a computation makes. Neither such a value nor a constant
   computed from one is a compile-time constant. Where one is required it
   rejects with that place's code: for a generic value parameter (GEN-8c,
   `generic.argument_constant`) or its default (GEN-2d, the same code), a
@@ -293,6 +301,31 @@ tenor_unit = "Y" | "M" | "W" | "D" | "B" ;
 - **LEX-29.** `..<` is one token, the range's (EXPR-16). A digit
   run directly followed by `..<` is an integer, and its `.` begins no
   fraction: `0..<n` is a range from 0.
+- **LEX-30.** Proposed: a `zoned_datetime` that a computation makes, as by
+  adding a duration to one, is not known where the program is compiled,
+  though each literal in the computation writes its offset. The run's provider
+  finds the offset of the zone at the new instant (TYPE-2), and its data may
+  be newer than the compiler's. What LEX-12 and UNIT-13 say of a value or a
+  constant that is, holds or is computed from a `zoned_datetime` written
+  without an offset holds of it too: it is no compile-time constant, it is
+  worked out as the program runs, and a failure there is an execution failure.
+
+  Proposed illustration and deliberate rejection, bounded fragment.
+  Conformance planned:
+
+  ```hgl
+  const LATER: zoned_datetime = @2026-03-28T12:00+00:00[Europe/London] + 1d
+  const LATER_HOUR: i64 = LATER.hour
+  const WRITTEN_HOUR: i64 = @2026-03-28T12:00+00:00[Europe/London].hour
+
+  const fn sized(values: list<f64, WRITTEN_HOUR>) -> f64 => values[0]
+  # expect-error(type, "list.size")
+  const fn unsized(values: list<f64, LATER_HOUR>) -> f64 => values[0]
+  ```
+
+  The constants are accepted. `LATER_HOUR` is 13 where the provider gives
+  London `+01:00` at that instant, and 12 where it gives `+00:00`.
+  `WRITTEN_HOUR` is 12, and may be a size.
 
 Accepted illustrations, lexical fragments:
 

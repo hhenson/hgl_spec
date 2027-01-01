@@ -232,7 +232,8 @@ admits one as a member name.
   parameter requires one (FN-1), and a compile-time constant where a generic
   value argument (GEN-8) or a `switch` label (CTRL-12) requires one. One that
   is, holds or is computed from a `zoned_datetime` written without an offset
-  is no compile-time constant (LEX-12). What
+  is no compile-time constant (LEX-12). LEX-30 proposes the same of one that
+  a computation makes. What
   a constant may hold may be written in its place in two of those: the
   argument of a `const` parameter in a hook or a value function (FN-1) and
   the value a call gives a generic value parameter (GEN-8c) each take a
