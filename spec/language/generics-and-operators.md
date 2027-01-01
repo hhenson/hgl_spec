@@ -102,7 +102,10 @@ constraint_term = "!", constraint_term | "(", constraint_expression, ")"
                 | constraint_relation | constraint_call | IDENTIFIER
                 | ( "each" | "any" ), IDENTIFIER, "in", constraint_operand,
                   "{", constraint_expression, "}" ;
-constraint_relation = constraint_operand, ( "==" | "!=" | "in" | "is" ), constraint_operand ;
+constraint_relation = constraint_operand, ( "==" | "!=" | "in" | "is" ), constraint_operand
+                    | constraint_operand, "has", required_fields ;
+required_fields = type | "struct", "{", [ required_field, { ",", required_field }, [ "," ] ], "}" ;
+required_field = member_name, ":", type ;
 constraint_operand = type | additive_expr | constraint_set | type_category ;
 type_category = "struct" | "abstract", "struct" | "enum" ;
 constraint_set = "{", constraint_operand, { ",", constraint_operand }, [ "," ], "}" ;
@@ -133,7 +136,8 @@ operator signatures. This is a restricted compile-time language.
 Unparenthesized relations and Boolean connectives belong to the constraint
 expression; group a constant expression that uses them as operand data.
 A `{` after a name in a `requires` opens `constraint_options` only where a
-`(` directly follows its `}` (LEX-27), as in `eq_{abs: f64}(T, T)`. Any
+`(` directly follows its `}` (LEX-27), as in `eq_{abs: f64}(T, T)`. One
+after the `struct` of a `has` opens `required_fields` (GEN-3f). Any
 other opens what follows the `requires`: the body, in
 `requires stable { return 1 }`.
 
@@ -1137,7 +1141,8 @@ other opens what follows the `requires`: the body, in
 
   1. `requires` may use type/category [membership](#terms), equalities
      and inequalities, the relation `T is S` between two types
-     (GEN-3e), the membership of a constant in a set of
+     (GEN-3e), the relation `R has S` between two (GEN-3f), the
+     membership of a constant in a set of
      constants, field/pack reflection (GEN-10), and
      [named operator requirements](#terms) (GEN-16).
   2. It cannot inspect temporal values or call arbitrary language
@@ -1159,6 +1164,7 @@ other opens what follows the `requires`: the body, in
   | What a `requires` binds, and an equality of constants | `generic.unresolved`, `requires.unmet`; of an operator, `operator.no_candidate` | GEN-3c |
   | `strip_null`, a type without its `?` | `type.not_a_type` | GEN-3d |
   | `T is S`: a struct, or one that inherits from it | `requires.unmet`; of an operator, `operator.no_candidate` | GEN-3e |
+  | `R has S`: a struct with the fields of S | `requires.unmet`; of an operator, `operator.no_candidate` | GEN-3f |
   | A membership that gives alternatives for a parameter's type | | Proposed: GEN-34, GEN-35 |
   | What `!=` is | | Proposed: GEN-36 |
 
@@ -1647,6 +1653,214 @@ other opens what follows the `requires`: the body, in
   holds, whatever T is (condition 5). So does `parent_only`: the
   candidate of `open_kind` takes a `Shape` and no `Round`, and a T may be
   either (GEN-7b). Conformance planned.
+  GEN-3f. **A struct that has the fields of another.** `R has S` holds
+  where the type R is a struct and each field of the struct type S is, by
+  its name, a field of R. R need not inherit from S or name it: `R is S`
+  (GEN-3e) asks that.
+
+  1. **S.** It is a concrete or an abstract struct with its generic
+     arguments, or fields written in its place,
+     `struct{price: f64, qty: f64}`: each a name once (`field.duplicate`)
+     and a type, with no default. Of an S that is no struct, as of an R
+     that is none, the relation does not hold, and it rejects nothing. An
+     S with no field holds of every struct.
+  2. **The fields.** Those that a struct has from its parents are its own,
+     in R and in S. R may have more, and its order is free. A default
+     counts for nothing: a field of S that has one is still asked of R.
+  3. **Their types.** The field of R has the type that S gives (GEN-13c),
+     or is a T where S says `T?`. There is no other widening and no
+     conversion: an `i64` is not taken for an `f64`, a `T?` for a T, a
+     `Round` for a `Shape`, nor a `list<T>` for a `list<T?>`.
+  4. **R.** It is taken as written, as the T of GEN-3e, condition 2, is: a
+     `Fill?` or an `atomic<Fill>` is no struct. It stays the whole type: a
+     result of R has every field that the argument had.
+  5. **It binds nothing**, as `T is S` does not (GEN-3e, condition 4). A
+     generic parameter that S names is resolved by the call, an argument,
+     the place or another conjunct, and else rejects
+     (`generic.unresolved`, GEN-2).
+  6. **What it states in the body**, where the whole `requires` cannot
+     hold unless it does (GEN-3e, condition 5, an `each` included):
+     - R is a struct, and each field of S is read of an R with the type
+       that S gives. That is its type in each [instance](#terms) too: a
+       field that S has as `f64?` is read as an `f64?` also where R has an
+       `f64`, which is [widened](#terms).
+     - A read of any other field rejects where the body is declared
+       (`member.unknown`, GEN-7a), unless another term states that field.
+       So does an assignment into a field that this relation alone
+       states: it states reads.
+     - Where several such terms state one field, the types are one, or one
+       is the T of the others' `T?`, and the read is the T. Where they
+       differ otherwise none of them states the field.
+     - An R is no S: it is not given where an S is expected
+       (`type.mismatch`).
+     - It makes `R has U` known for each U of which `S has U` holds
+       (GEN-7c). `T is S` makes `T has U` known for the same U.
+  7. **It admits and does not rank**, as every `requires` (GEN-5). Two
+     [candidates](#terms) alike but for the fields that they ask for are
+     ambiguous for a struct that has both (`operator.ambiguous`).
+  8. **The report** of a call or an application that it rejects names the
+     function or the struct and the requirement, and each field that is
+     missing, or that has another type, with the type that R has and the
+     one that S gives. It names R where R is no struct.
+  9. **As a test.** `R has S` stands in an expression too, at the tier of a
+     comparison (EXPR-1). Its left is a type, as EXPR-34 has the T of
+     `T is S`; a value there rejects (`type.not_a_type`). It is a
+     compile-time `bool`. An `if` on it composes the branch that it
+     selects, in a loop over the keys of a pack too, `if Ps[k] has Priced`
+     (CTRL-16). In an instance that branch is checked as written with the
+     instance's types (GEN-7j), so a field there has the type that the
+     struct itself gives it. Its negation is `!(R has S)`, here and in a
+     `requires`. In the header of an `if` one with fields written out
+     stands in parentheses (CTRL-9): `if (R has struct{price: f64}) { ... }`.
+  10. **The word** `has` is reserved nowhere. It is this relation only
+      between two operands, the left before it on its line (LEX-10).
+      `has(d, key)` is a call of core's function, and a declaration may be
+      named `has`.
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.requires_fields
+
+  abstract struct Priced {
+      price: f64
+      qty: f64
+  }
+
+  struct Fill {
+      venue: str
+      qty: f64
+      price: f64
+  }
+
+  struct Spot : Priced { at: str }
+
+  struct Bare { price: f64 }
+
+  struct Loose {
+      price: f64?
+      qty: f64
+  }
+
+  struct Whole {
+      price: i64
+      qty: f64
+  }
+
+  struct Pair {
+      price: f64
+      price_right: f64
+  }
+
+  struct Keyed<K> { venue: K }
+
+  const fn notional<R>(rows: list<R>) -> f64 requires R has Priced {
+      var sum = 0.0
+      for row in rows { sum += row.price * row.qty }
+      return sum
+  }
+
+  const fn slip<R>(row: R) -> f64 requires R has struct{price: f64, price_right: f64} => row.price_right - row.price
+
+  const fn kept<R>(row: R) -> R requires R has Priced => row
+
+  const fn price_or_zero<R>(row: R) -> f64 requires R has struct{price: f64?} {
+      let price = row.price
+      if price == null { return 0.0 }
+      return price
+  }
+
+  const fn relay<R>(rows: list<R>) -> f64 requires R has Priced => notional(rows)
+
+  const fn parent_relay<R>(rows: list<R>) -> f64 requires R is Priced => notional(rows)
+
+  const fn venue_of<R, K>(row: R) -> K requires R has Keyed<K> => row.venue
+
+  const fn price_if_any<T>(x: T) -> f64 {
+      if T has Priced { return x.price }
+      return 0.0
+  }
+
+  const fn unpriced<T>(x: T) -> bool requires !(T has Priced) => true
+
+  const fn listed(limits: dict<str, i64>, name: str) -> bool => has(limits, name)
+
+  operator sized<T>(value: T) -> str
+
+  impl const fn sized<T>(value: T) -> str requires T has struct{price: f64} => "price"
+  impl const fn sized<T>(value: T) -> str requires T has struct{qty: f64} => "qty"
+
+  # expect-error(constraint, "requires.unmet")
+  const fn bare_relay<R>(rows: list<R>) -> f64 => notional(rows)
+
+  # expect-error(name, "member.unknown")
+  const fn other_field<R>(row: R) -> str requires R has Priced => row.venue
+
+  # expect-error(type, "type.mismatch")
+  const fn as_parent<R>(row: R) -> Priced requires R has Priced => row
+
+  test fields {
+      let fill = Fill(venue: "x", qty: 2.0, price: 1.5)
+      let spot = Spot(price: 2.0, qty: 1.0, at: "noon")
+      assert notional([fill, fill]) == 6.0
+      assert notional([spot]) == 2.0
+      assert slip(Pair(price: 1.0, price_right: 1.5)) == 0.5
+      assert kept(fill).venue == "x"
+      assert price_or_zero(fill) == 1.5
+      assert price_or_zero(Loose(price: null, qty: 1.0)) == 0.0
+      assert relay([fill]) == 3.0
+      assert parent_relay([spot]) == 2.0
+      let venue: str = venue_of(fill)
+      assert venue == "x"
+      assert price_if_any(fill) == 1.5
+      assert price_if_any(7) == 0.0
+      assert unpriced(7)
+      assert listed({"a": 1}, "a")
+      assert sized(Bare(price: 1.0)) == "price"
+  }
+
+  test missing_field {
+      # expect-error(constraint, "requires.unmet")
+      assert notional([Bare(price: 1.0)]) == 1.0
+  }
+
+  test nullable_field {
+      # expect-error(constraint, "requires.unmet")
+      assert notional([Loose(price: 1.0, qty: 1.0)]) == 1.0
+  }
+
+  test other_number {
+      # expect-error(constraint, "requires.unmet")
+      assert notional([Whole(price: 1, qty: 1.0)]) == 1.0
+  }
+
+  test has_them {
+      # expect-error(constraint, "requires.unmet")
+      assert unpriced(Fill(venue: "x", qty: 2.0, price: 1.5))
+  }
+
+  test open_argument {
+      # expect-error(type, "generic.unresolved")
+      let venue = venue_of(Fill(venue: "x", qty: 2.0, price: 1.5))
+  }
+
+  test both_fit {
+      # expect-error(operator, "operator.ambiguous")
+      assert sized(Fill(venue: "x", qty: 2.0, price: 1.5)) == "price"
+  }
+  ```
+
+  A `Fill` names no `Priced` and has its two fields, in another order and
+  with a third, which `kept` gives back. A `Spot` has them from its
+  parent. In `price_or_zero` the price is an `f64?`, the `Fill`'s too
+  (condition 6). `relay` states what `notional` asks, and so does
+  `parent_relay`. The place gives `venue_of` its K, which the relation
+  does not (condition 5). The reports of the first three rejections in
+  tests name `notional` and `R has Priced`, and then `qty`, which a `Bare`
+  has not; `price`, an `f64?` where an `f64` is asked; and `price`, an
+  `i64` where an `f64` is. `other_field` reads a field that its `requires`
+  does not state, though a `Fill` has it. All reject in compilation.
+  Conformance planned.
 - **GEN-4.** An [operator](#terms) is a name with a signature and no
   body. Its [candidates](#terms), each declared with `impl`, are the
   implementations a call of it selects among. This rule says what an
@@ -3148,7 +3362,7 @@ other opens what follows the `requires`: the body, in
 
   | A condition | At R3 |
   | --- | --- |
-  | On a type: a relation between types (`T == U`, `T != U`, `T is S`), a membership, a named operator requirement (GEN-3, GEN-16) or the order test (GEN-44a) | Is counted with the types: a candidate whose condition on a type forbids the `i64` does not take the literal as one, and is not compared |
+  | On a type: a relation between types (`T == U`, `T != U`, `T is S`, `T has S`), a membership, a named operator requirement (GEN-3, GEN-16) or the order test (GEN-44a) | Is counted with the types: a candidate whose condition on a type forbids the `i64` does not take the literal as one, and is not compared |
   | On a generic value parameter that a parameter's type writes or that the result type writes where the call states the result type. A list's size (`N == 2` for `xs: list<i64, N>` or `-> list<f64, N>`) or a struct's value argument (`K == 2` for `x: Grid<K>`) is part of the type (TYPE-10, GEN-13c). The argument's type or the requested result type fixes it (GEN-5c.1) | Is counted with the types too: a candidate whose condition forbids the size, or the value argument, of the type given does not take the call's literals at all, and is not compared |
   | On an option (GEN-6), or quantified over a pack or over a struct's fields (GEN-10) | Is not counted with them: GEN-5i applies |
 
@@ -4437,8 +4651,8 @@ other opens what follows the `requires`: the body, in
   4. What names no generic parameter is judged as in a declaration that
      has none: a loop unrolled over what is known where the program is
      compiled and names none has its passes here, and a constant `if` in
-     a pass, or on a test of a type (EXPR-34), where its condition names
-     none, composes the branch it selects (CTRL-16). A loop whose number
+     a pass, or on a test of a type (EXPR-34, GEN-3f), where its
+     condition names none, composes the branch it selects (CTRL-16). A loop whose number
      of passes is known only when the graph is built (EXPR-17) has no
      pass to judge, here or in an instance: its names are ordinary
      values (CTRL-15, CTRL-16), and its body is judged once, as that of
@@ -4719,7 +4933,8 @@ other opens what follows the `requires`: the body, in
      (FN-19b) alike.
   2. They make it known where it holds for everything they admit: under
      a membership, for each listed type or value, under `T is S`, for
-     S and for every struct that may inherit from it (GEN-3e), each that
+     S and for every struct that may inherit from it (GEN-3e), under
+     `R has S`, for every struct with the fields of S (GEN-3f), each that
      the rest of the `requires` does not rule out (GEN-3b), and under
      `||`, where it holds on each side (as GEN-7b, condition 2, has it
      for an operator). The type
@@ -5142,7 +5357,7 @@ other opens what follows the `requires`: the body, in
   (condition 4).
 
   The branch of a constant `if` in such a pass, on `key in arg_keys(Ps)` or on
-  `T is S`, is checked in the instance too. So are a pack given to a call,
+  `T is S` or `T has S`, is checked in the instance too. So are a pack given to a call,
   what the `requires` of a callee asks of the loop's name, and what a slice
   takes.
 
@@ -5164,7 +5379,7 @@ other opens what follows the `requires`: the body, in
        name of such a loop
      - In a pass or outside one, by `key in arg_keys(Ps)` for such a pack
      - In a pass or outside one, by a constant condition that holds a `T is S`
-       naming a generic parameter (EXPR-34, CTRL-16)
+       or a `T has S` naming a generic parameter (EXPR-34, GEN-3f, CTRL-16)
 
      Where such a test of a type selects, D1 to D4 judge neither branch. The
      one selected is judged here alone, its operators, its conversions and the
@@ -5612,7 +5827,8 @@ other opens what follows the `requires`: the body, in
      `Quote?`. An instance in which it is any other type is accepted.
   4. Where the declared type or the `requires` makes the input a type
      with children, `list<T, 2>`, `requires S in struct`,
-     `requires S is Shape` (GEN-3e) or `requires S == Quote`, the body
+     `requires S is Shape` (GEN-3e), `requires S has Quote` (GEN-3f) or
+     `requires S == Quote`, the body
      can write `all_valid(a)`. D1 judges its guard where it is
      declared, as in a declaration that has no generic parameter, and
      I12 judges the first two sentences of condition 3 alone. Under a
