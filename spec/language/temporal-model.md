@@ -966,8 +966,9 @@ chapter.
   parameter becomes the designation of that connection's endpoint, and a
   `ref` result given to an ordinary reader binds the reader to the
   endpoint designated, which it then observes in place of the reference.
-  The endpoint of a list, a tuple or a struct that a graph builds from
-  connections (EXPR-9, EXPR-8, TYPE-5) is that whole: a reference to it
+  The endpoint of a list, a tuple, a struct or a dictionary that a graph
+  builds from connections with no node (EXPR-9, EXPR-8, TYPE-5) is that
+  whole: a reference to it
   keeps the whole, and its readers follow each part. Where a part is a
   `ref` result, readers of that part follow the endpoint the result
   currently designates, and follow the new one when that changes. A `ref`
@@ -1875,8 +1876,9 @@ fn row(take: bool, go: bool, a: i64, b: i64, o: i64) -> list<i64, 2> {
 `hold` runs in cycle 2 alone. In `one` it samples what `quote` then
 designates, `a`, and stays there when `quote` moves to `b`. In `row` it
 designates the list `q`, whose position 0 is the result of `quote` and
-follows it to `b`. The same holds of a tuple `(quote(go, a, b), o)` and
-of a struct with such a field. Conformance planned.
+follows it to `b`. The same holds of a tuple `(quote(go, a, b), o)`, of
+a struct with such a field and of a dictionary
+`{"q": quote(go, a, b), "o": o}`. Conformance planned.
 
 Accepted illustration, complete module, an active `ref` follower after
 expiry (TIME-10, FN-16):
