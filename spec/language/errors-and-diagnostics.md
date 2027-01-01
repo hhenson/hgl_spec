@@ -677,12 +677,14 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   the catalogue, and a code that a module it imports, directly or through
   their imports, declares (`error_code.duplicate`). The catalogue's
   execution codes, here and among a module's accepted codes, are the
-  rows of its table headed "Execution code" and no others. A code that
-  only its table of source rejections or its table headed "Warning code"
-  lists is not one: no module accepts it unless a block declares it, and
-  a block may. Two modules of which neither imports
-  the other may declare the same code, and a module that imports both
-  accepts it. A `code` argument of `error(...)` written as a string
+  rows of its table headed "Execution code" and no others. Two kinds
+  of code are none of them: one that only its table of source
+  rejections or its table headed "Warning code" lists, and one whose row
+  in the table of execution codes has the status `proposed`, until that
+  code is agreed. No module accepts such a code
+  unless a block declares it, and a block may. Two modules of which
+  neither imports the other may declare the same code, and a module that
+  imports both accepts it. A `code` argument of `error(...)` written as a string
   literal is an accepted code of the module it is written in
   (`error_code.unknown`), and so is the code `assert raises` names
   (TST-10) and the code an `expect` lists (FN-20). A code given any other way, by a constant's name, a
@@ -772,7 +774,9 @@ proposal named adds cases.
 | `application.export` | module | UNIT-14 | agreed |
 | `application.run_count` | module | UNIT-14 | agreed |
 | `application.statement` | phase | UNIT-14, SVC-11 | agreed |
-| `cache.input_read` | phase | TIME-14 | proposed |
+| `application.implementation` | operator | UNIT-16 | proposed |
+| `application.operator` | operator | UNIT-17 | proposed |
+| `cache.input_read` | phase | TIME-16 | proposed |
 | `run.position` | phase | RUN-3 | agreed |
 | `assert.position` | phase | TST-22 | proposed |
 | `constant.failure` | type | UNIT-13, UNIT-8, FN-1, GEN-2, GEN-8, LEX-12 | agreed |
@@ -782,7 +786,7 @@ proposal named adds cases.
 | `name.used_before_declaration` | name | UNIT-10 | agreed |
 | `constant.cycle` | name | UNIT-13 | agreed |
 | `default.cycle` | name | UNIT-8 | agreed |
-| `name.reserved` | name | UNIT-16 | proposed |
+| `name.reserved` | name | UNIT-18 | proposed |
 | `name.test_only` | name | TST-2 | agreed |
 | `name.captured` | name | FN-14 | agreed |
 | `default.formal_argument` | name | UNIT-7 | agreed |
@@ -826,7 +830,7 @@ proposal named adds cases.
 | `inject.position` | injectable | RUN-6 | agreed |
 | `inject.configuration` | injectable | RUN-6 | agreed |
 | `inject.no_scheduler` | injectable | TIME-9 | agreed |
-| `store.reserved_key` | injectable | TIME-12 | agreed |
+| `store.reserved_key` | injectable | TIME-12, TIME-15 | agreed; TIME-15 proposed |
 | `store.key_type` | injectable | TIME-12 | agreed |
 | `node.nested` | phase | TIME-5 | agreed |
 | `node.in_value_function` | phase | FN-1, NATIVE-3 | agreed |
@@ -834,7 +838,7 @@ proposal named adds cases.
 | `node.declaration_order` | phase | TIME-5 | agreed |
 | `node.duplicate_hook` | phase | TIME-5 | agreed |
 | `node.statement` | phase | FN-2 | agreed |
-| `scheduled.outside_node` | phase | TIME-15 | proposed |
+| `scheduled.outside_node` | phase | TIME-17 | proposed |
 | `source.return_value` | phase | SOURCE-5 | proposed |
 | `source.statement` | phase | SOURCE-1 | agreed |
 | `source.when` | phase | SOURCE-1 | agreed |
@@ -866,6 +870,30 @@ proposal named adds cases.
 | `field_types.form` | type | GEN-10 | agreed |
 | `switch.label_constant` | type | CTRL-18, UNIT-13 | proposed |
 | `type.not_a_type` | type | UNIT-10, GEN-3 | agreed |
+| `type.not_ordinary` | type | TYPE-12, TYPE-14, EXPR-34 | agreed |
+| `signal.position` | type | TYPE-12, TYPE-5, EXPR-8, EXPR-9, GEN-7 | agreed |
+| `endpoint.position` | type | TYPE-12, FN-8 | agreed |
+| `nullable.key` | type | TYPE-14 | agreed |
+| `key.unstable` | type | TYPE-1, TYPE-25 | agreed |
+| `key.form` | type | TYPE-25 | agreed |
+| `list.size` | type | TYPE-10, LEX-12 | agreed |
+| `struct.parent` | type | TYPE-3 | agreed |
+| `struct.duplicate_parent` | type | TYPE-3 | agreed |
+| `struct.inheritance_cycle` | type | TYPE-6 | agreed |
+| `field.conflict` | type | TYPE-4 | agreed |
+| `field.not_inherited` | type | TYPE-4 | agreed |
+| `field.duplicate` | type | TYPE-4, NATIVE-6 | agreed |
+| `field.recursive` | type | TYPE-6 | agreed |
+| `field.null_default` | type | TYPE-4 | agreed |
+| `enum.value` | type | TYPE-7, LEX-12 | agreed |
+| `enum.duplicate_value` | type | TYPE-7 | agreed |
+| `enum.overflow` | type | TYPE-7 | agreed |
+| `enum.duplicate_member` | type | TYPE-7 | agreed |
+| `null.context_type` | type | TYPE-14 | agreed |
+| `enum.context_type` | type | TYPE-7 | agreed |
+| `struct.abstract` | type | TYPE-3 | agreed |
+| `rolling_window.size_kind` | type | TYPE-11, LEX-12 | agreed |
+| `rolling_window.size_bounds` | type | TYPE-11 | agreed |
 | `mesh.result` | type | MESH-10, MESH-1 | agreed |
 | `generic.argument_count` | type | GEN-2, GEN-10, GEN-29 | agreed; GEN-29 proposed |
 | `generic.kind_conflict` | type | GEN-13 | agreed |
@@ -929,44 +957,17 @@ proposal named adds cases.
 | `result.propagation_type` | type | ERR-5, FN-20 | agreed |
 | `capture.phase` | phase | ERR-7 | agreed |
 | `capture.output_field` | type | ERR-7 | agreed |
+| `delta.unsupported_shape` | shape | TYPE-16, TYPE-19 | agreed; TYPE-19 proposed |
+| `delta.argument_name` | name | TYPE-16 | agreed |
+| `delta.duplicate_argument` | name | TYPE-16 | agreed |
+| `delta.entry_type` | type | EXPR-28 | proposed |
+| `delta.duplicate_entry` | type | EXPR-28 | proposed |
+| `delta.index_bounds` | type | TYPE-16 | agreed |
+| `delta.overlap` | type | TYPE-16 | agreed |
 | `delta.size_mismatch` | type | ERR-18 | proposed |
 | `test.statement_phase` | phase | TST-3 | agreed |
 | `yield.in_value` | phase | SOURCE-6 | proposed |
 | `yield.outside_source` | phase | SOURCE-7 | proposed |
-
-| Category | Code | Condition / primary location |
-| --- | --- | --- |
-| type | `type.not_ordinary` | `rolling_window`, `atomic` or `signal`, or a struct with a window in a field, where an ordinary value type is required, as of the S of a cast `x as S` (EXPR-34), or under a `?` that is not on the whole type of an input or a field (TYPE-12, TYPE-14, FN-1), or a connection that holds no ordinary value, given where its value is required (TYPE-12); offending type, or what is given |
-| type | `signal.position` | `signal` other than as the whole type of a function's temporal parameter (TYPE-12), or a connection of `signal` or of `signal?` given as an entry of a tuple, a list or a set written out, or as a key or a value of a dictionary written out, where no other type is expected of that entry, or to a field whose type is a type parameter or the nullable of one that this connection decides (GEN-2), in an instance of a generic declaration too (EXPR-8, EXPR-9, TYPE-5; GEN-7, I11). A field whose parameter the constructor's written arguments, the type expected or another field decides has that type, and a signal given to it is `type.mismatch`; `signal`, or what is given |
-| type | `endpoint.position` | Endpoint type outside a native value function's fixed endpoint parameter or endpoint pack (TYPE-12, FN-8); `endpoint` |
-| type | `nullable.key` | Set element or dictionary key has a `?` (TYPE-14); the nullable type |
-| type | `key.unstable` | Set element or dictionary key is an `f64`, or a type that holds one (TYPE-1), or a field that a key names as a part is (TYPE-25); the type, or the part. Or a key goes by the whole of an abstract struct, and what is given for that has the type of a struct that holds one (TYPE-1); the value |
-| type | `key.form` | `with key` after a type whose [value type](services-and-adaptors.md#terms), its `?` left out inside another type, is no struct; a part named twice, or one that lies in another one named; or a name in a part after a field that holds no struct (TYPE-25); the type, the later part, or that name |
-| type | `list.size` | List size is not a nonnegative count (TYPE-10), or is no compile-time constant, a call written there among them (UNIT-13, LEX-12); size |
-| type | `struct.parent` | Parent is not an abstract struct (TYPE-3); parent |
-| type | `struct.duplicate_parent` | Struct lists one parent twice (TYPE-3); later parent |
-| type | `struct.inheritance_cycle` | Structs inherit from one another (TYPE-6); a parent of the first struct of the cycle |
-| type | `field.conflict` | Field's type or optionality differs between two parents, or between a struct and a parent (TYPE-4); field, or the later parent |
-| type | `field.not_inherited` | `name = value` names no field of a parent (TYPE-4); name |
-| type | `field.duplicate` | Two members of a struct, or two properties of a native type, share a name (TYPE-4, NATIVE-6); later name |
-| type | `field.recursive` | Field that makes its struct hold itself has no value that ends the recursion, being neither optional nor a collection that may be empty, or holds it, outside an `atomic<...>`, through a dictionary's keys or the elements of a collection other than an unsized list or a dictionary whose elements are each an `atomic<...>`, or names a struct of another module, by which it holds its own other than by a generic argument alone, at any place outside an `atomic<...>`, or gives a struct of its cycle a type built from a generic parameter, or has a default that is neither null nor empty, or a descendant's default removes its null (TYPE-6); field name, or the parent whose argument makes the field hold the struct |
-| type | `field.null_default` | Null default on a field that is not optional (TYPE-4); default |
-| type | `enum.value` | Enum number is not an integer, or is no compile-time constant (TYPE-7, LEX-12); number |
-| type | `enum.duplicate_value` | Two members of an enum share a number (TYPE-7); later member |
-| type | `enum.overflow` | Unnumbered member follows the largest `i64` (TYPE-7); member |
-| type | `enum.duplicate_member` | Two members of an enum share a name (TYPE-7); later name |
-| type | `null.context_type` | `null` where nothing gives it a type (TYPE-14); the literal |
-| type | `enum.context_type` | `.member` where no enum type is expected (TYPE-7); the member |
-| type | `struct.abstract` | Abstract struct constructed (TYPE-3); name |
-| type | `rolling_window.size_kind` | A size is neither a tick count nor a duration, or is no compile-time constant, a call written there among them (UNIT-13, LEX-12), or the two differ in kind; offending size, the minimum when the two differ in kind |
-| type | `rolling_window.size_bounds` | Invalid bounds; offending size/minimum |
-| shape | `delta.unsupported_shape` | `delta<T>` of a T that has no delta: a `signal`, or proposed a `Type` or a type that holds one (TYPE-16, TYPE-19); the application |
-| name | `delta.argument_name` | Unknown delta field/argument, or the constructor form of a delta that is no type of its own (TYPE-16); name |
-| name | `delta.duplicate_argument` | Repeated delta argument; later name |
-| type | `delta.entry_type` | Wrong entry key/index/member type; entry |
-| type | `delta.duplicate_entry` | Known equal entries; later entry |
-| type | `delta.index_bounds` | A position below zero, in `updated` or `removed`, or one outside a fixed list, or in a tuple's `removed` outside the tuple, or an `updated` index at or past the size a `size_modified` of the same delta gives (TYPE-16); index |
-| type | `delta.overlap` | Known overlapping addition/removal, a struct's field given a delta and named in `removed` and a tuple's position alike (TYPE-16); later entry |
 
 | Execution code | Rule | Status |
 | --- | --- | --- |
@@ -981,7 +982,7 @@ proposal named adds cases.
 | `impl.unmatched` | GEN-42, GEN-39 | agreed |
 | `mesh.circle` | MESH-10, MESH-6 | agreed |
 | `store.key_type` | TIME-12 | agreed |
-| `store.reserved_key` | TIME-12 | proposed |
+| `store.reserved_key` | TIME-15 | proposed |
 | `numeric.division_by_zero` | core [NUM-3](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md) | agreed |
 | `numeric.out_of_range` | EXPR-35, TYPE-2; core [NUM-2](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md), [OPS-1](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md), [OPS-10](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md), [TEN-2](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md), [TEN-4](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md), [FMT-8](https://github.com/hhenson/hgl_core/blob/main/spec/formatting.md) | agreed |
 | `numeric.invalid_tolerance` | core [NUM-4](https://github.com/hhenson/hgl_core/blob/main/spec/numeric-operators.md) | agreed |
@@ -996,12 +997,9 @@ proposal named adds cases.
 | `run.end_and_length` | core [CRUN-2](https://github.com/hhenson/hgl_core/blob/main/spec/execution.md) | agreed |
 | `run.bounds` | core [CRUN-3](https://github.com/hhenson/hgl_core/blob/main/spec/execution.md) | agreed |
 | `trace.before_start` | ERR-19 | proposed |
-
-| Execution code | Required condition |
-| --- | --- |
-| `key.unstable` | An `any` that holds an `f64`, or a value of a type that holds one, is given to a set or as a dictionary's key (TYPE-1), or is a field that the key names as a part (TYPE-25). Or the key goes by the whole of an abstract struct, and the struct so given for that holds one (TYPE-1) |
-| `value.no_field` | A struct's delta made as the program runs names in `removed` what is no field of the struct, where the delta is published (TYPE-16) |
-| `enum.no_member` | An enum is constructed, where it is evaluated, from an `i64` or a `str` that is no member's number or name (TYPE-7) |
+| `key.unstable` | TYPE-1, TYPE-25 | agreed |
+| `value.no_field` | TYPE-16 | agreed |
+| `enum.no_member` | TYPE-7 | agreed |
 
 Where a primary location is the later of two, order a module's files with its
 unnamed file first and its parts by part name, and each file by source order.
@@ -1030,7 +1028,7 @@ that a value of an abstract one is (TYPE-1). Proposed:
 `store.reserved_key` is a third, a source rejection where the program's
 text fixes the key, and an execution failure where it does not: as the
 graph is built, where the key is fixed then, and as the call is evaluated,
-where the run decides it (TIME-12).
+where the run decides it (TIME-15).
 A failure whose code no module accepts (ERR-16) still fails;
 no `raises` names it. Delta equality/bounds checks require
 prior typing/formation; provider-backed key checks use the required run context.
@@ -1118,7 +1116,7 @@ warning_annotation = "@", "suppress_warning", "(", STRING_LITERAL, ")" ;
 | `requires.incomplete` | Use of an operator in a body whose `requires` states the use and leaves out an option it gives, or names one it does not give, or gives an option another type or constant (GEN-16i); the operator's symbol or name |
 | `requires.unused` | Named operator requirement of a declaration that is no candidate: one that states no use of its operator in the body, or names the options of no use that it states, where another names those of each (GEN-16i); the requirement |
 | `statement.no_effect` | Expression statement that holds no call, assignment, or `return`, its value dropped; the expression. In a graph, a call written as a statement that has a result and holds no assignment or `return` at any depth, where of the statement and all that it calls none is a sink, a call or an ask of FN-3, item 4, a value function or a value candidate that wiring evaluates, or an `expect` that wiring checks (ERR-10); the call |
-| `switch.return_value` | A `return` before a label on its line takes a name as its value, `return case default:`, where the program would be accepted too with the `return` ended before that name (CTRL-6); the name |
+| `switch.return_value` | A `return` takes a name as its value, with a label behind it on the same line, as in `return case default:`, wherever it stands (CTRL-6); the name |
 
 Accepted illustration, complete module:
 
@@ -1295,7 +1293,7 @@ permits the read (TIME-1, TIME-9, FN-16).
 | `binding.value` | A binding proved a success | The T | `result.required_variant` |
 | `binding.error` | A binding proved a failure | The E | `result.required_variant` |
 | `outcome` where `result<T, error>` or `result<T, error>?` is expected, or bound by a `let` that writes no type | A `result<T, error>`: what a call gives whose function, or whose operator's selected candidate, gives one, or what a binding holds (ERR-15) | The result itself | None |
-| `outcome` where T is expected, an operand among them | An ordinary `result<T, error>`, or in a function that gives a `result<U, E>` an ordinary `result<T, E>` (ERR-5) | The T; a failure is raised: it leaves a function that gives a result as its failure, fails the node in a `when` and the source in its body, fails the phase of a lifecycle hook, of a graph's building, and of a test's or an application's statements, and is an execution failure in any other value function | `result.propagation_type` |
+| `outcome` where T is expected, an operand among them | An ordinary `result<T, E>`, where E is the function's own in a value function that gives a `result<U, E>`, and `error` elsewhere (ERR-5) | The T; a failure is raised: it leaves a function that gives a result as its failure, fails the node in a `when` and the source in its body, fails the phase of a lifecycle hook, of a graph's building, and of a test's or an application's statements, and is an execution failure in any other value function | `result.propagation_type` |
 | `outcome` where `T?` is expected, compared with `null` among them where T is not nullable | An ordinary `result<T, error>` | The T, or null for a failure | None |
 | A connection where a connection of another of these types is expected | A T, a `T?`, a `result<T, error>` or a `result<T?, error>`, in composition, T not nullable | As ERR-15's table has it; nothing is read or raised | `type.mismatch`; for an operator, `operator.no_candidate` where no candidate is left |
 | `parts[i]` where `result<T, error>` is expected | A child of a type with children read when it runs (ERR-14) | `ok` of its value, null for an optional child that TIME-9 reads as null; `err` coded `value.unset_read` for any other child that is not valid | None |
@@ -2000,6 +1998,8 @@ test refused_through_orders {
 | A second block, `errors { "order.late" }`, in `examples.orders`, in this file or in a part | Rejects (`error_code.duplicate`), at the later block |
 | `"order.lot"` twice in the block, or `"value.null"` in it | Rejects (`error_code.duplicate`): `value.null` is an execution code of the catalogue |
 | `"type.mismatch"` or `"statement.no_effect"` in the block | Accepted: the catalogue lists the one as a source rejection only and the other as a warning only, so neither is an execution code, and each is then a code of `examples.orders` |
+| `"trace.before_start"` in the block | Accepted while its row begins "Proposed:" (ERR-19): it is then a code of `examples.orders`. Once that code is agreed it rejects (`error_code.duplicate`), as `value.null` does |
+| `assert raises("trace.before_start")` in either module, with no block that declares it | Rejects while its row begins "Proposed:" (`test.raises_code`) |
 | `errors { }` | Rejects as syntax (`syntax.expected_token`): a block holds a code |
 | `let errors = quantity % 100` in `whole_lots` | Accepted: `errors` is a name there |
 

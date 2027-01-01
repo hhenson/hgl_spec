@@ -88,7 +88,8 @@ is in [services and adaptors](services-and-adaptors.md).
   Codes, each with its primary location:
 
   - `native.const_hook`: the hook.
-  - `native.const_inject`: the `inject`.
+  - `native.const_inject`: the `inject`. An `inject run_config` there is
+    `inject.position` (RUN-6).
   - `native.hook_without_when`: a start or stop hook with no `when`; the hook.
   - `native.duplicate_hook`: a second start or stop hook; the later hook.
 

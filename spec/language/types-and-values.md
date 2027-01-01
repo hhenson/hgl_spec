@@ -183,6 +183,14 @@ the `...` of a `value_tuple_member` stand for.
 
   Each `set<Instrument>` here is warned of, since the module has the
   `Option`. Conformance planned.
+
+  Codes, each with its primary location:
+
+  - `key.unstable`: the type of the set's element or of the dictionary's key.
+    Where the type of what is given for a key says it, or what an `any` or an
+    abstract struct then is, the value given. Of a part of a key, TYPE-25 has
+    the location.
+
 - **TYPE-24.** A `bytes` is stored in one block of memory or in several,
   and is one type either way. Its value is its octets alone.
 
@@ -249,11 +257,10 @@ the `...` of a `value_tuple_member` stand for.
   a program, which rejects where it is declared (GEN-19, condition 6).
   Conformance planned.
 - **TYPE-25.** A set and a dictionary can go by a part of a struct:
-  `set<Option with key {.id}>` holds options, and two with one `id` are
-  one member. The type before `with key` says what the values are, and the
-  braces say by what two of them are one key. A stream is asked for by
-  such a key too, `subscribe marks(what: atomic<Option> with key {.id}) -> f64`
-  (SVC-42).
+  `set<Option with key {.id}>` holds options, and two with one `id` are one
+  member. The type before `with key` says what the values are, and the braces
+  say by what two of them are one key. A stream is asked for by such a key
+  too, `subscribe marks(what: atomic<Option> with key {.id}) -> f64` (SVC-42).
 
   Accepted illustration and deliberate rejections, complete module:
 
@@ -342,6 +349,170 @@ the `...` of a `value_tuple_member` stand for.
   the strike 2.0 reaches no reader. Once `other` has taken the place of
   `low`, `high` comes as a new member. Conformance planned.
 
+  The conditions are numbered through the sub-rules.
+
+  TYPE-25a. **What a part is.** A part is a field, `.id`, one reached through
+  another, `.what.id`, or the word `type`, for which struct the value is.
+
+  In [`examples.key_parts`](#agreed-value-rules) a `Share` and an `Option` of
+  one `id` are one member for `{.id}`, in `ids`, and two for `{type, .id}`, in
+  `kinds`.
+
+  1. The names in the braces:
+     - A name with a dot is a field of the struct, one that it has from a
+       parent included.
+     - Or it leads to a field of such a field, `.what.id` (condition 10).
+       The part is then the last one, the `id`.
+     - The dot names a member of what its place expects, as that of
+       `.buy` does (TYPE-7).
+     - The bare word `type` is the struct that the value is, with its
+       generic arguments, as `x is S` asks it (EXPR-34).
+     - A struct with a field `type` can be told apart by both,
+       `{type, .type}`.
+     - The order of the parts does not count.
+  2. Two values are one key where each part is one in both:
+     - of `type`, where both are of one struct;
+     - of a field, where it is null in both, or where the two values that
+       it has would be one member of a set (TYPE-1).
+
+     Nothing else counts, nor do the fields that lead to a part. Equality
+     and the key are apart:
+     - The `==` of the two values does not change.
+     - Core's `==` of two sets is true where they have the same keys, and
+       that of two dictionaries where their entries are equal too,
+       whatever the fields left out hold.
+     - A test's trace goes by the same (TST-4).
+     - A `compare_` that a program declares for such a collection says
+       what it says.
+
+  TYPE-25b. **What may have parts, and be one.** The parts are a struct's,
+  and each is something that a key may hold.
+
+  Deliberate rejections, bounded fragments, with the structs of
+  [`examples.key_parts`](#agreed-value-rules):
+
+  | Written | Rejects with | Because |
+  | --- | --- | --- |
+  | `set<atomic<Option> with key {.id}>` | `type.not_ordinary` | `set<atomic<Option>>` does |
+  | `set<Option? with key {.id}>` | `nullable.key` | `set<Option?>` does |
+  | `set<str with key {.id}>` | `key.form` | A `str` is no struct |
+  | `set<Option with key {.id, .id}>` | `key.form` | A part is named twice |
+  | `set<Instrument with key {.strike}>` | `member.unknown` | An `Instrument` has no `strike` |
+
+  3. What stands before the braces, and what in them:
+     - Before `with key` stands a struct, abstract or not, that is an
+       ordinary value type (TYPE-12) with no `?` (TYPE-14) but as
+       condition 9 has it.
+     - Or a type parameter stands there, which each instance judges with
+       its argument in place (GEN-7s).
+     - For the key of a `subscribe`, or of a `mesh`, this is asked of its
+       value type, the `Option` of an `atomic<Option>` (SVC-42).
+     - Any other type there rejects, a `str` or a tuple, one with parts in
+       it too, and so does a part named twice (`key.form`).
+     - What TYPE-12 and TYPE-14 ask goes first, and gives its own code.
+     - Each field named is one that its struct has (`member.unknown`).
+     - The type of a part is one that a key may hold (TYPE-1): no `f64` at
+       any depth (`key.unstable`), and of an abstract struct in it the
+       value given is asked that, as TYPE-1 has it.
+     - What is no part may be or hold an `f64`, in the struct or in one
+       that inherits from it, as the `what` of `{.what.id}` does, and
+       nothing warns of it.
+
+  TYPE-25c. **Which value is held.** Of two values of one key that come one
+  after the other, a collection holds the first for as long as the key is
+  there. It does not where an `atomic` publishes, or a variable is assigned,
+  another collection (condition 5).
+
+  In [`examples.key_parts`](#agreed-value-rules), `booked(low, high)` is the
+  one entry `{low: 2}`: writing under `high` changed the value, and the key is
+  still `low`.
+
+  4. The value held is the one that came first, for as long as its key is
+     there, and each collection holds its own.
+     - Another value of that key finds it, in `has`, `in`, an index and
+       `remove`.
+     - Added to a set, it changes nothing.
+     - An entry written under it changes in its value and not in its key.
+     - A delta that is read names the value held, whichever value wrote
+       the change.
+     - Once the key has gone, the next value that brings it is held.
+     - Of two entries written out the first gives the key, and of `a + b`
+       it is `a` that does.
+     - Two keys written out that are constants (UNIT-13) of one key reject
+       as two equal ones do (EXPR-9).
+     - Where two values of one key come with no order between them, as
+       from two members of a `map` in one cycle, one of them is held, and
+       which is not said.
+  5. What a node publishes changes once in an evaluation (TIME-7).
+     - A key that was held before the evaluation, and that it takes out
+       and brings back, has not gone, whether it writes deltas or a whole
+       set or dictionary.
+     - This is of a set or a dictionary that publishes its changes by key.
+     - One that publishes whole, in an `atomic`, holds the value written
+       last, and so does a variable that is assigned another collection.
+
+  TYPE-25d. **The parts in a type.** The collection's type has the
+  braces. What a loop over it binds has them only where a key stands inside
+  it (condition 7).
+
+  In [`examples.key_parts`](#agreed-value-rules), `members(held)` is a
+  `list<Option>`, and `retyped` rejects: a `set<Share with key {.id}>` is no
+  `set<Share>`.
+
+  6. The braces are part of the type:
+     - `set<Option with key {.id}>` and `set<Option with key {type, .id}>`
+       are two types, and `set<Share>` and `set<Share with key {.id}>` are
+       two.
+     - None is taken for another (`type.mismatch`), since two members of
+       the one can be one member of the other.
+     - A set or a dictionary written out has the type its place expects
+       (EXPR-9).
+     - The text of such a type (TYPE-18) has `type` first and then the
+       fields, in the order `convert<str>` writes the struct's, at each
+       step of a path.
+  7. Everywhere but in a key the type is the one *without the key's
+     parts*:
+     - What a loop binds is an `Option`, or a `tuple<str, Option>`.
+     - A set's element and a dictionary's key inside such a type stand in
+       a key still, and keep theirs: of a set of
+       `dict<Option with key {.id}, Option with key {.id}>` a loop binds a
+       `dict<Option with key {.id}, Option>`.
+     - A type parameter can stand for a struct with its key, or for a type
+       with one in it, as a call writes it,
+       `members<Option with key {.id}>(held)`, or as a set or a
+       dictionary, given or expected, decides it (GEN-2b, condition 8).
+     - It is then that key where it stands in a key (condition 9), and the
+       type without the key's parts everywhere else, in a `requires` too.
+     - Two arguments whose braces differ fit no one T.
+
+  TYPE-25e. **A type parameter and the parts.** Where a declaration writes
+  `T with key {.id}`, there T is the struct alone and the key is the one
+  written. A set with other braces still does not fit it (condition 6).
+
+  Accepted illustration, bounded fragment, with the `Option` of
+  [`examples.key_parts`](#agreed-value-rules):
+
+  ```hgl
+  const fn count_of<T>(held: set<T with key {.id}>) -> i64 requires T in {Option} => len(held)
+  ```
+
+  Given a `set<Option with key {.id}>`, `count_of` has `Option` for T.
+
+  8. Before `with key` a type parameter is the struct too, whatever key it
+     came with:
+     - In `held: set<T with key {.id}>` the key is `.id`, and a
+       `set<Option with key {.id}>` given there decides T as `Option`.
+     - A generic struct or service whose parameter stands in no key of a
+       set or a dictionary, at any depth, is one with the key's parts and
+       without them (condition 7).
+     - The clients of a `subscribe` share a stream by the parts that its
+       declaration writes, and by none that a generic argument brings: the
+       `keys` of a `subscribe seen<K>(key: atomic<K>)` are a set of K
+       without the key's parts, whatever K came with.
+
+  TYPE-25f. **Where the parts stand.** A struct may have its parts inside
+  a tuple or a list that is a key, as well as alone.
+
   Accepted illustration and deliberate rejections of conditions 9 and 10,
   complete module:
 
@@ -421,121 +592,62 @@ the `...` of a `value_tuple_member` stand for.
   In `booked` the key held is the whole tuple that came first, `("x", low)`.
   Conformance planned.
 
-  1. A name with a dot is a field of the struct, one that it has from a
-     parent included, or leads to a field of such a field, `.what.id`
-     (condition 10). The part is then the last one, the `id`. The dot
-     names a member of what its place expects, as that of `.buy` does
-     (TYPE-7). The bare word `type` is the struct that the value is, with
-     its generic arguments, as `x is S` asks it (EXPR-34). A struct with a
-     field `type` can be told apart by both, `{type, .type}`. The order of
-     the parts does not count.
-  2. Two values are one key where each part is one in both: of `type`, where
-     both are of one struct, and of a field, where it is null in both, or
-     where the two values that it has would be one member of a set (TYPE-1).
-     Nothing else counts, nor do the fields that lead to a part: with
-     `{.id}` a `Share` and an `Option` of one `id` are one key. The `==` of
-     the two values does not change. Core's `==` of two sets is true where
-     they have the same keys, and that of two dictionaries where their
-     entries are equal too, whatever the fields left out hold. A test's
-     trace goes by the same (TST-4). A `compare_` that a program
-     declares for such a collection says what it says.
-  3. Before `with key` stands a struct, abstract or not, that is an
-     ordinary value type (TYPE-12) with no `?` (TYPE-14) but as
-     condition 9 has it, or a type parameter, which each instance judges
-     with its argument in place (GEN-7s). For the key of a `subscribe`, or
-     of a `mesh`, this is asked of its value type, the `Option` of
-     an `atomic<Option>` (SVC-42). Any other type there rejects, a `str` or
-     a tuple, one with parts in it too, and so does a part named twice
-     (`key.form`). What TYPE-12 and TYPE-14 ask goes first:
-     `set<atomic<Option> with key {.id}>` rejects as `set<atomic<Option>>`
-     does (`type.not_ordinary`), and `set<Option? with key {.id}>` as
-     `set<Option?>` (`nullable.key`). Each field named is one that its
-     struct has: with `strike`, which an `Instrument` has not,
-     `Instrument with key {.strike}` rejects (`member.unknown`). The type of
-     a part is one that a key may hold (TYPE-1): no `f64` at any depth
-     (`key.unstable`), and of an abstract struct in it the value given is
-     asked that. What is no part may be or hold an `f64`, in the struct or
-     in one that inherits from it, as the `what` of `{.what.id}` does, and
-     nothing warns of it.
-  4. The value held is the one that came first, for as long as its key is
-     there, and each collection holds its own. Another value of that key
-     finds it, in `has`, `in`, an index and `remove`. Added to a set, it
-     changes nothing. An entry written under it changes in its value and not
-     in its key. A delta that is read names the value held, whichever value
-     wrote the change. Once the key has gone, the next value that brings it
-     is held. Of two entries written out the first gives the key, and of
-     `a + b` it is `a` that does. Two keys written out that are constants
-     (UNIT-13) of one key reject as two equal ones do (EXPR-9). Where two
-     values of one key come with no order between them, as from two members
-     of a `map` in one cycle, one of them is held, and which is not said.
-  5. What a node publishes changes once in an evaluation (TIME-7). A key
-     that was held before the evaluation, and that it takes out and brings
-     back, has not gone, whether it writes deltas or a whole set or
-     dictionary. This is of a set or a dictionary that publishes its
-     changes by key. One that publishes whole, in an `atomic`, holds the
-     value written last, and so does a variable that is assigned another
-     collection.
-  6. The braces are part of the type. `set<Option with key {.id}>` and
-     `set<Option with key {type, .id}>` are two types, and `set<Share>` and
-     `set<Share with key {.id}>` are two. None is taken for another
-     (`type.mismatch`), since two members of the one can be one member of
-     the other. A set or a dictionary written out has the type its place
-     expects (EXPR-9). The text of such a type (TYPE-18) has `type` first
-     and then the fields, in the order `convert<str>` writes the struct's,
-     at each step of a path.
-  7. Everywhere but in a key the type is the one *without the key's parts*:
-     what a loop binds is an `Option`, or a `tuple<str, Option>`. A set's
-     element and a dictionary's key inside such a type stand in a key still,
-     and keep theirs: of a set of
-     `dict<Option with key {.id}, Option with key {.id}>` a loop binds a
-     `dict<Option with key {.id}, Option>`. A type parameter can stand for a
-     struct with its key, or for a type with one in it, as a call writes it,
-     `members<Option with key {.id}>(held)`, or as a set or a dictionary,
-     given or expected, decides it (GEN-2b, condition 8). It is then that
-     key where it stands in a key (condition 9), and the type without the
-     key's parts everywhere else, in a `requires` too, so the `list<T>` of
-     `members` is a `list<Option>`. Two arguments with other braces fit no
-     one T.
-  8. Before `with key` a type parameter is the struct too, whatever key it
-     came with: in `held: set<T with key {.id}>` the key is `.id`, and a
-     `set<Option with key {.id}>` given there decides T as `Option`. A
-     generic struct or service whose parameter stands in no key of a set or
-     a dictionary, at any depth, is one with the key's parts and without
-     them (condition 7). The clients of a `subscribe` share a stream by the
-     parts that its declaration writes, and by none that a generic argument
-     brings: the `keys` of a `subscribe seen<K>(key: atomic<K>)` are a set
-     of K without the key's parts, whatever K came with.
-  9. The parts follow a struct wherever it stands in a key. The element of
-     a set and the key of a dictionary stand in a key. So does the value
-     type of the key of a `subscribe`, or of a `mesh`, for the
-     parts that its declaration writes (condition 8). A position of a tuple,
-     the element of a list, the key and the value of a dictionary, and
-     either side of a `result` do where that type itself stands in one.
-     `dict<tuple<str, Option with key {.id}>, f64>` has a price for each
-     desk and each `id`: two tuples are one key where each position is one
-     in both, and two options are by their parts. A struct in such a place
-     may have a `?` where TYPE-14 admits one,
-     `tuple<str, Option? with key {.id}>`, and two nulls are one. Written
-     in no key and in no generic argument (condition 7), the parts are a
-     syntax rejection, `list<tuple<str, Option with key {.id}>>`. The
-     argument of a generic struct does not stand in a key because the
-     struct does: for a `Pair<T>` with the field `first: T`,
-     `set<Pair<Option with key {.id}>>` is a `set<Pair<Option>>` (condition
-     8). The parts then follow the whole,
-     `set<Pair<Option> with key {.first.id}>`.
+  9. The parts follow a struct wherever it stands in a key. These stand in
+     one:
+     - the element of a set and the key of a dictionary;
+     - the value type of the key of a `subscribe`, or of a `mesh`, for the
+       parts that its declaration writes (condition 8);
+     - a position of a tuple, the element of a list, the key and the value
+       of a dictionary, and either side of a `result`, where that type
+       itself stands in one.
+
+     Of a key so made:
+     - `dict<tuple<str, Option with key {.id}>, f64>` has a price for each
+       desk and each `id`: two tuples are one key where each position is
+       one in both, and two options are by their parts.
+     - A struct in such a place may have a `?` where TYPE-14 admits one,
+       `tuple<str, Option? with key {.id}>`, and two nulls are one.
+     - Written in no key and in no generic argument (condition 7), the parts
+       are a syntax rejection, `list<tuple<str, Option with key {.id}>>`.
+     - The argument of a generic struct does not stand in a key because
+       the struct does: for a `Pair<T>` with the field `first: T`,
+       `set<Pair<Option with key {.id}>>` is a `set<Pair<Option>>`
+       (condition 8). The parts then follow the whole,
+       `set<Pair<Option> with key {.first.id}>`.
+
+  TYPE-25g. **A path to a part.** The dots can lead through a field that
+  holds a struct.
+
+  In [`examples.key_places`](#agreed-value-rules), `legs` compares two legs by
+  `{.what.id}`, and `by_length` rejects, as its `.length` follows the `id`, a
+  `str`.
+
   10. A part may be a field of a field, to any depth.
-     `Leg with key {.what.id}` goes by the `id` of the option that is a
-     leg's `what`. Each name but the last is a field whose value is a
-     struct, abstract or not, with a `?` or without, and the name after it
-     is a field of that struct. The names before the last only lead to the
-     part: it alone is compared, and asked what a key may hold. Where one on
-     the way is null, the part is null, so two legs with no option are one
-     key. With an `id: str?` so are a leg with no option and one whose
-     option has a null `id`. No name follows a field of another type
-     (`key.form`), so a property is no part, as the `hour` of a `datetime`.
-     A `type` after a dot is a field here too: which struct a leg's `what`
-     is, no part says. A part that lies in another one named rejects as a
-     part named twice does, `{.what, .what.id}`.
+      `Leg with key {.what.id}` goes by the `id` of the option that is a
+      leg's `what`.
+      - Each name but the last is a field whose value is a struct,
+        abstract or not, with a `?` or without, and the name after it is a
+        field of that struct.
+      - The names before the last only lead to the part: it alone is
+        compared, and asked what a key may hold.
+      - Where one on the way is null, the part is null, so two legs with
+        no option are one key. With an `id: str?` so are a leg with no
+        option and one whose option has a null `id`.
+      - No name follows a field of another type (`key.form`), so a
+        property is no part, as the `hour` of a `datetime`.
+      - A `type` after a dot is a field here too: which struct a leg's
+        `what` is, no part says.
+      - A part that lies in another one named rejects as a part named
+        twice does, `{.what, .what.id}`.
+
+  Codes, each with its primary location:
+
+  - `key.unstable`: the part that a key may not hold; the part.
+  - `key.form`: the type before `with key`, its `?` left out inside another
+    type, that is no struct; the later of two parts of which one is named
+    twice or lies in the other; or the name after a field that holds no
+    struct.
+
 - **TYPE-2.** Temporal scalar domains are: Gregorian `date` (years 1–9999),
   microsecond `time`, UTC-instant `datetime`, elapsed `duration`, local
   `civil_datetime`, named `timezone`, resolved `zoned_datetime`, and
@@ -605,6 +717,13 @@ the `...` of a `value_tuple_member` stand for.
   graph, and a node has the `Base` that it declares (TIME-9a). An
   `atomic<list<Child>>` is no `atomic<list<Base>>`, and an `atomic<Base>`
   is no `atomic<Child>`.
+
+  Codes, each with its primary location:
+
+  - `struct.parent`: a parent that is no abstract struct; the parent.
+  - `struct.duplicate_parent`: a parent listed twice; the later one.
+  - `struct.abstract`: an abstract struct that is constructed; its name.
+
 - **TYPE-4.** A typed field introduction fixes its type and optionality. A
   field is optional when its type is nullable, `T?`, or an `atomic<...>` of
   a nullable type, `atomic<T?>`, and only an optional field's default may
@@ -621,124 +740,279 @@ the `...` of a `value_tuple_member` stand for.
   parent and itself, has one type and optionality, a generic parent's
   arguments standing for its parameters; a conflict is an error. One field
   reached by two paths is one field.
+
+  Codes, each with its primary location:
+
+  - `field.conflict`: a field whose type or optionality differs between two
+    parents, or between the struct and a parent; the field, or the later
+    parent.
+  - `field.not_inherited`: a `name = value` whose name is no field of a
+    parent; the name.
+  - `field.duplicate`: two members of a struct that share a name; the later
+    name.
+  - `field.null_default`: a null default of a field that is not optional; the
+    default.
+
 - **TYPE-5.** An ordinary constructor supplies complete required data. Its
-  arguments are named, each for a field the struct has, a parent's included,
-  in any order; it takes no positional argument. A field with a default, its
-  own or one a struct below gives it, may be left out, and then has that
-  default. A declaration of a field that writes no default gives none and
-  removes none; two declarations that each write a default are UNIT-9's
-  case. An optional field with no default may be left out too, and is
-  then null. Fields are declared in any order. Written arguments evaluate
-  once in source order; failure prevents later arguments. Defaults are
-  evaluated only when omitted. Retained results own their data; later
-  mutation of a source cannot change an earlier retained value.
-  When the expected type identifies a concrete struct, a nonempty literal
-  with named fields constructs it by the same rules. Given
-  `struct Point { x: i64 }` and `const fn x_of(p: Point) -> i64 => p.x`,
-  `let p: Point = {x: 3}`, `var q: Point = {x: 3}` and `x_of({x: 3})`
-  all construct `Point(x: 3)`. Each field name is an unquoted member name
-  resolved against the struct, even when a local variable has that name.
-  A field's expected type supplies the same context to a nested literal.
-  Field names alone never select a struct type. The named constructor
-  remains available wherever an expression is allowed, including a call
-  with zero arguments when all fields may be omitted.
-  In composition, a constructor given a connection for any field
-  describes a connection of the struct (TYPE-9) whose fields are what it
-  gives them. It is no call that is lifted (FN-6): it makes no node, and
-  nothing is read where the graph is built (FN-3). A field takes what it
-  is given as a temporal parameter of the field's type takes its
-  argument: a connection, or an ordinary value, which is the constant it
-  is wherever a connection is expected (FN-3). A field left out is as
-  such a parameter left out is (UNIT-8). One with a default that is not
-  null is the constant of that default. An optional field (TYPE-4) with
-  no default, or with a default of null, is a child that is never valid:
-  with a struct `NotedQuote` of the fields `bid: f64` and `note: str?`,
-  `NotedQuote(bid: bid)` is valid and all valid once `bid` is and not
-  before (TIME-9), and read whole its `note` is null, which `valid` of
-  that child tells from a published null (TIME-1, TYPE-15). `null`
-  written for a field has the type the field expects (TYPE-14), so the
-  field's type, taken whole, says what it is. Where that type is a `T?`
-  of an ordinary value type or an `atomic<T?>`, `null` written is the
-  constant null, which the type publishes:
-  the `note` of `NotedQuote(bid: bid, note: null)` is valid from when
-  the graph starts. Where it is a `V?` of a
-  V that is no ordinary value type (TYPE-14, TYPE-16), `null` written is
-  the field left out, as `null` written for an optional `signal` input
-  is (UNIT-8): with a field `prices: rolling_window<f64, 5>?`,
-  `Book(bid: bid, prices: null)` is `Book(bid: bid)`. That holds
-  whatever V publishes, a null of its own included: the `null` is the
-  `V?`'s, whose `?` says only that the field may be left out, and it is
-  not taken as a V. With a field `levels: atomic<list<i64>?>?`,
-  `Depth(bid: bid, levels: null)` is `Depth(bid: bid)`, and `valid` of
-  its `levels` is false in every cycle. A null that such a field
-  publishes is one that a connection of `atomic<list<i64>?>` given to
-  it publishes, and `valid` of the field is true from the cycle in
-  which that connection first publishes.
-  Each field is the connection it was given, in the same cycle, and the
-  struct's validity, modification and delta are its fields' (TIME-9,
-  TYPE-16). Where the connection carries the field's type, the field is
-  valid, ticks and has its delta as that connection does. Where it
-  carries another type that the field takes, a T for a field of `T?`
-  (TYPE-14) or one that ERR-15's table admits, the field is that
-  connection in the form the
-  field's type gives it, valid and ticking as the connection does, but for
-  the two cases that ERR-15 sets apart. A
-  field of `result<T, error>?` is given the result itself, as
-  any T is given to a field of `T?`: a failure is the field's value and
-  keeps its error. A field of `T?` given a `result<T, error>` or a
-  `result<T?, error>` is a success's value, or null for a failure,
-  whose error is not kept. A field of T, a T that is not nullable, takes
-  no connection of `T?`, of `result<T, error>` or of `result<T?, error>`:
-  the constructor rejects there
-  (`type.mismatch`, ERR-12, ERR-15), whether or not anything reads the field. The constructor is
-  no node: it reads nothing and fails
-  nothing. The field's delta is that of the field's type (TYPE-16), of
-  what the connection publishes in the form taken: a failure is a null
-  in it only in a field of `T?`. With `checked` a connection of
-  `result<i64, error>`, in a cycle in which it publishes `err(e)` a
-  field `outcome: result<i64, error>?` given it holds `err(e)`, and a
-  field `count: i64?` given it is null. With `parsed` a connection of
-  `result<i64?, error>`, a field `count: i64?` given it is null in a
-  cycle in which `parsed` publishes `ok(null)` and in one in which it
-  publishes `err(e)`. With `maybe_bid` a connection of
-  `f64?`, `Quote(bid: maybe_bid, ask: ask)` rejects at `maybe_bid`, and
-  so does `Quote(bid: maybe_bid, ask: ask).ask`, which reads no `bid`.
-  With `bid` and `ask` connections of `f64`,
-  `Quote(bid: bid, ask: ask).bid` is `bid`, valid before `ask` is, where
-  a value function that constructs the `Quote`, lifted, publishes
-  nothing until both are valid (FN-11). A constructor, a tuple (EXPR-8)
-  or a list written out (EXPR-9) given a connection may itself be a
-  field's value, at any depth, and a keyed literal describes the
-  connection its constructor does. Generic arguments are inferred from
-  the types the connections carry, as from values (GEN-2, GEN-11). The
-  connection is structural: where an `atomic` of the struct is expected
-  it rejects (`type.mismatch`, EXPR-5). A `signal` is no field, with `?`
-  or without (TYPE-12, TYPE-14). What a connection of `signal` or of
-  `signal?` given to a field rejects with follows the field's type as
-  GEN-2 resolves it for that constructor. Where the field's type is a
-  type parameter, `value: T`,
-  or the nullable of one, `value: T?`, and that connection is what
-  decides the parameter, the connection would be that field's type, and
-  rejects (`signal.position`): `Box(value: tick)`, for
-  `struct Box<T> { value: T }`, where nothing else says what T is. So
-  does a connection whose type is a
-  type parameter, in an instance of a generic declaration that binds
-  that parameter to `signal` or to `signal?` (GEN-7, I11). Where the
-  parameter is decided before that connection is checked, by the
-  generic arguments the constructor writes, by the type its place
-  expects, or by another field, where that field is the one that
-  decides it (GEN-2), the field has
-  the type so decided. Given to such a field, or to a
-  field of any other type, a signal is a value of another type
-  (`type.mismatch`), as it is given to a parameter of that type:
-  `Box<i64>(value: tick)`, `let b: Box<i64> = Box(value: tick)`, and,
-  with a struct `Pair<T>` of the fields `first: T` and `second: T`, the
-  `second` of `Pair(first: bid, second: tick)`, where
-  `Pair(first: tick, second: bid)` rejects at `first`
-  (`signal.position`).
-  A constructor given no connection is an ordinary
-  value in composition too, as it is in value code and in a hook, where
-  no argument is a connection.
+  arguments are named, and a field with a default, or an optional one, may
+  be left out.
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.constructed_structs
+
+  struct Point {
+      x: i64
+      label: str?
+      scale: i64 = 1
+  }
+
+  const fn x_of(p: Point) -> i64 => p.x
+
+  test constructed_structs {
+      let whole = Point(scale: 2, x: 3, label: "a")
+      let short = Point(x: 3)
+      let keyed: Point = {x: 3}
+      assert whole.scale == 2
+      assert short.label == null && short.scale == 1
+      assert keyed == short
+      assert x_of({x: 3}) == 3
+  }
+  ```
+
+  `short` leaves out `label`, which is null, and `scale`, which has its
+  default. `Point(3)` rejects, as its argument has no name. Conformance planned.
+
+  1. Each argument is named, for a field the struct has, a parent's
+     included, in any order. A constructor takes no positional argument.
+  2. A field with a default, its own or one a struct below gives it, may
+     be left out, and then has that default.
+  3. A declaration of a field that writes no default gives none and
+     removes none. Two declarations that each write a default are UNIT-9's
+     case.
+  4. An optional field with no default may be left out too, and is then null.
+     TYPE-5c says what it is in a connection.
+  5. Fields are declared in any order.
+  6. Written arguments evaluate once in source order; failure prevents
+     later arguments.
+  7. Defaults are evaluated only when omitted.
+  8. Retained results own their data; later mutation of a source cannot
+     change an earlier retained value.
+  9. A constructor given no connection is an ordinary value in composition
+     too, as it is in value code and in a hook, where no argument is a
+     connection. TYPE-5b to TYPE-5e are for one given a connection in
+     composition.
+
+  TYPE-5a. **Braces in place of the name.** Where a concrete struct is expected,
+  `{x: 3}` can construct it with no name written.
+
+  In [`examples.constructed_structs`](#agreed-value-rules),
+  `let keyed: Point = {x: 3}` and `x_of({x: 3})` each construct `Point(x: 3)`,
+  and so would `var q: Point = {x: 3}`.
+
+  1. When the expected type identifies a concrete struct, a nonempty
+     literal with named fields constructs it by the same rules.
+  2. Each field name is an unquoted member name resolved against the
+     struct, even when a local variable has that name.
+  3. A field's expected type supplies the same context to a nested
+     literal.
+  4. Field names alone never select a struct type.
+  5. The named constructor remains available wherever an expression is
+     allowed, including a call with zero arguments when all fields may be
+     omitted.
+
+  TYPE-5b. **A constructor given a connection.** In composition, a
+  constructor given a connection for any field describes a connection of
+  the struct (TYPE-9) whose fields are what it gives them.
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.struct_connections
+
+  struct Quote {
+      bid: f64
+      ask: f64
+  }
+
+  struct NotedQuote {
+      bid: f64
+      note: str?
+  }
+
+  fn bid_of(bid: f64, ask: f64) -> f64 => Quote(bid: bid, ask: ask).bid
+
+  fn noted(quote: NotedQuote) -> tuple<bool, bool, bool> {
+      when { return (valid(quote), all_valid(quote), valid(quote.note)) }
+  }
+
+  fn left_out(bid: f64) -> tuple<bool, bool, bool> => noted(NotedQuote(bid: bid))
+
+  fn given_null(bid: f64) -> tuple<bool, bool, bool> => noted(NotedQuote(bid: bid, note: null))
+
+  test struct_connections {
+      assert eval bid_of(bid: [1.0, _, 3.0], ask: [_, 2.0]) == [1.0, _, 3.0]
+      assert eval left_out(bid: [1.0]) == [(true, true, false)]
+      assert eval given_null(bid: [1.0]) == [(true, true, true)]
+  }
+  ```
+
+  In `bid_of`, `Quote(bid: bid, ask: ask).bid` is `bid`, valid before
+  `ask` is, where a value function that constructs the `Quote`, lifted,
+  publishes nothing until both are valid (FN-11). Conformance planned.
+
+  1. It is no call that is lifted (FN-6): it makes no node, and nothing is
+     read where the graph is built (FN-3). The constructor reads nothing
+     and fails nothing.
+  2. A field takes what it is given as a temporal parameter of the field's
+     type takes its argument: a connection, or an ordinary value, which is
+     the constant it is wherever a connection is expected (FN-3).
+  3. Each field is the connection it was given, in the same cycle, and the
+     struct's validity, modification and delta are its fields' (TIME-9,
+     TYPE-16).
+  4. Where the connection carries the field's type, the field is valid,
+     ticks and has its delta as that connection does. TYPE-5d says what it
+     is where the connection carries another type.
+  5. A constructor, a tuple (EXPR-8) or a list written out (EXPR-9) given a
+     connection may itself be a field's value, at any depth, and a keyed
+     literal describes the connection its constructor does.
+  6. Generic arguments are inferred from the types the connections carry,
+     as from values (GEN-2, GEN-11).
+  7. The connection is structural: where an `atomic` of the struct is
+     expected it rejects (`type.mismatch`, EXPR-5).
+
+  TYPE-5c. **A field left out, or given `null`, of such a struct.** The
+  field is a constant, or it is never valid.
+
+  In [`examples.struct_connections`](#agreed-value-rules), the `note` of
+  `left_out` is never valid, and that of `given_null` is valid and holds null.
+
+  1. A field left out is as a temporal parameter of its type left out is
+     (UNIT-8). One with a default that is not null is the constant of that
+     default.
+  2. An optional field (TYPE-4) with no default, or with a default of null,
+     left out is a child that is never valid. `NotedQuote(bid: bid)` is
+     valid and all valid once `bid` is and not before (TIME-9), and read
+     whole its `note` is null, which `valid` of that child tells from a
+     published null (TIME-1, TYPE-15).
+  3. `null` written for a field has the type the field expects (TYPE-14),
+     so the field's type, taken whole, says what it is:
+
+     | The field's type | `null` written is |
+     | --- | --- |
+     | A `T?` of an ordinary value type, or an `atomic<T?>` | The constant null, which the type publishes: the `note` of `NotedQuote(bid: bid, note: null)` is valid from when the graph starts |
+     | A `V?` of a V that is no ordinary value type (TYPE-14, TYPE-16) | The field left out, as `null` written for an optional `signal` input is (UNIT-8): with a field `prices: rolling_window<f64, 5>?`, `Book(bid: bid, prices: null)` is `Book(bid: bid)` |
+
+  4. The second row holds whatever V publishes, a null of its own included:
+     the `null` is the `V?`'s, whose `?` says only that the field may be
+     left out, and it is not taken as a V. With a field
+     `levels: atomic<list<i64>?>?`, `Depth(bid: bid, levels: null)` is
+     `Depth(bid: bid)`, and `valid` of its `levels` is false in every
+     cycle.
+  5. A null that such a field publishes is one that a connection of
+     `atomic<list<i64>?>` given to it publishes, and `valid` of the field
+     is true from the cycle in which that connection first publishes.
+
+  TYPE-5d. **A connection of another type.** A field can take a connection
+  that carries a type other than its own.
+
+  With `checked` a connection of `result<i64, error>`, `parsed` one of
+  `result<i64?, error>` and `maybe_bid` one of `f64?`, and with the `Quote` of
+  [`examples.struct_connections`](#agreed-value-rules):
+
+  | The field | Given | In a cycle in which that publishes | Holds |
+  | --- | --- | --- | --- |
+  | `outcome: result<i64, error>?` | `checked` | `err(e)` | `err(e)` |
+  | `count: i64?` | `checked` | `err(e)` | null |
+  | `count: i64?` | `parsed` | `ok(null)`, or `err(e)` | null |
+  | `bid: f64` of `Quote` | `maybe_bid` | | `Quote(bid: maybe_bid, ask: ask)` rejects at `maybe_bid`, and so does `Quote(bid: maybe_bid, ask: ask).ask`, which reads no `bid` |
+
+  1. Where the connection carries another type that the field takes, a T
+     for a field of `T?` (TYPE-14) or one that ERR-15's table admits, the
+     field is that connection in the form the field's type gives it, valid
+     and ticking as the connection does, but for the two cases that ERR-15
+     sets apart.
+  2. A field of `result<T, error>?` is given the result itself, as any T is
+     given to a field of `T?`: a failure is the field's value and keeps its
+     error.
+  3. A field of `T?` given a `result<T, error>` or a `result<T?, error>` is
+     a success's value, or null for a failure, whose error is not kept.
+  4. A field of T, a T that is not nullable, takes no connection of `T?`,
+     of `result<T, error>` or of `result<T?, error>`: the constructor
+     rejects there (`type.mismatch`, ERR-12, ERR-15), whether or not
+     anything reads the field.
+  5. The field's delta is that of the field's type (TYPE-16), of what the
+     connection publishes in the form taken: a failure is a null in it only
+     in a field of `T?`.
+
+  TYPE-5e. **A signal given to a field.** A `signal` is no field, with `?`
+  or without (TYPE-12, TYPE-14), and which code rejects one depends on what
+  decides the field's type.
+
+  Deliberate rejections, complete module:
+
+  ```hgl
+  module examples.signal_fields
+
+  struct Box<T> { value: T }
+
+  struct Pair<T> {
+      first: T
+      second: T
+  }
+
+  fn undecided(tick: signal) -> i64 {
+      # expect-error(type, "signal.position")
+      let b = Box(value: tick)
+      return 1
+  }
+
+  fn written(tick: signal) -> i64 {
+      # expect-error(type, "type.mismatch")
+      let b = Box<i64>(value: tick)
+      return 1
+  }
+
+  fn expected(tick: signal) -> i64 {
+      # expect-error(type, "type.mismatch")
+      let b: Box<i64> = Box(value: tick)
+      return 1
+  }
+
+  fn second(bid: f64, tick: signal) -> i64 {
+      # expect-error(type, "type.mismatch")
+      let p = Pair(first: bid, second: tick)
+      return 1
+  }
+
+  fn first(bid: f64, tick: signal) -> i64 {
+      # expect-error(type, "signal.position")
+      let p = Pair(first: tick, second: bid)
+      return 1
+  }
+  ```
+
+  Conformance planned.
+
+  1. What a connection of `signal` or of `signal?` given to a field rejects
+     with follows the field's type as GEN-2 resolves it for that
+     constructor.
+  2. Where the field's type is a type parameter, `value: T`, or the
+     nullable of one, `value: T?`, and that connection is what decides the
+     parameter, the connection would be that field's type, and rejects
+     (`signal.position`): `Box(value: tick)`, where nothing else says what
+     T is.
+  3. So does a connection whose type is a type parameter, in an instance of
+     a generic declaration that binds that parameter to `signal` or to
+     `signal?` (GEN-7, I11).
+  4. Where the parameter is decided before that connection is checked, the
+     field has the type so decided. What decides it is the generic
+     arguments the constructor writes, the type its place expects, or
+     another field, where that field is the one that decides it (GEN-2).
+  5. Given to such a field, or to a field of any other type, a signal is a
+     value of another type (`type.mismatch`), as it is given to a parameter
+     of that type.
 - **TYPE-6.** A struct holds the structs its fields' types name at any depth,
   the fields it has from its parents included, and whatever each of those
   structs holds in turn, a generic one with its arguments in place. A field
@@ -776,6 +1050,15 @@ the `...` of a `value_tuple_member` stand for.
   through a dictionary's keys, and through the elements of any collection
   but those two. Cross-module references to
   non-recursive public structs remain admitted.
+
+  Codes, each with its primary location:
+
+  - `field.recursive`: a recursive field that this rule does not admit, or
+    whose default it does not; the field's name, or the parent whose argument
+    makes the field hold the struct.
+  - `struct.inheritance_cycle`: structs that inherit from one another; a
+    parent of the first struct of the cycle.
+
 - **TYPE-7.** Enum members are distinct typed constants with distinct names.
   `Side.buy` names one, through an alias as `alias::Side.buy`. Where a
   position expects
@@ -801,6 +1084,18 @@ the `...` of a `value_tuple_member` stand for.
   it, is explicit. Core's
   [conversion contract](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md)
   gives each.
+
+  Codes, each with its primary location:
+
+  - `enum.value`: a member's number that is no integer, or is no compile-time
+    constant (LEX-12); the number.
+  - `enum.duplicate_value`: two members that share a number; the later member.
+  - `enum.overflow`: a member with no number of its own after one whose number
+    is the largest `i64`; the member.
+  - `enum.duplicate_member`: two members that share a name; the later name.
+  - `enum.context_type`: a `.member` where no enum type is expected; the
+    member.
+
 - **TYPE-8.** `any` owns a boxed value with its exact contained type; boxing
   adds no numeric conversion. Equality across contained types is false.
   Operations needing an absent capability fail rather than inventing an
@@ -827,6 +1122,15 @@ the `...` of a `value_tuple_member` stand for.
   A place that holds one is assigned through as it is read (GEN-20g).
   Payload use follows
   [nullable refinement](errors-and-diagnostics.md#nullable-value-refinement).
+
+  Codes, each with its primary location:
+
+  - `null.context_type`: a `null` where nothing gives it a type; the literal.
+  - `nullable.key`: a set's element or a dictionary's key with a `?`; the
+    nullable type.
+  - `type.not_ordinary`: a `?` after what is no ordinary value type, other
+    than on the whole type of an input or of a field; the type under the `?`.
+
 - **TYPE-15.** The suffix applies to the complete preceding type: `list<f64?>`
   has nullable elements; `list<f64>?` is a nullable list value. A present null
   is ordinary data, distinct from an invalid temporal input or silence. In a
@@ -905,8 +1209,9 @@ the `...` of a `value_tuple_member` stand for.
   `unbounded` is the size sentinel: `list<T>` and `list<T, unbounded>`
   are one type. Size participates in identity;
   a declared unsized parameter, `values: list<T>`, accepts a list of any
-  size, an ordinary value or a connection,
-  and so does one declared in a `?`, `values: list<T>?` (GEN-5d),
+  size, an ordinary value or a connection, unless it is marked
+  `var` (FN-15a), and so does one declared in a `?`,
+  `values: list<T>?` (GEN-5d),
   as does a type parameter the call writes or its place expects
   as a `list<T>`; a type parameter an argument decided as a `list<T>`
   accepts no other size (GEN-2b). This is said of the parameter's own
@@ -917,109 +1222,210 @@ the `...` of a `value_tuple_member` stand for.
   admit an unsized list, and the size sentinel is no argument for a size variable;
   a generic argument spelled `unbounded` is an ordinary name (LEX-10, GEN-14).
   A tuple retains positional identity and is not a fixed list alias.
-- **TYPE-11.** `rolling_window<V, Max, Min>` is a rolling window of V. Its
-  maximum and minimum have one constant kind: tick count or duration. A size
-  that is a generic value parameter has its declared type's kind: `i64` a
-  tick count, `duration` a duration. One declared with no type has its kind
-  once resolved. Omitted minimum equals maximum: `rolling_window<i64, 5>` and
-  `rolling_window<i64, 5, 5>` are one type. Tick sizes are positive; duration
-  maximum is positive and minimum may be zero: `rolling_window<f64, 5m, 0s>`
-  is admitted and `rolling_window<f64, 0s>` rejects. Minimum cannot exceed
-  maximum. Size/kind are part of identity; window publications obey core's
-  contract. A window holds the values that arrived at it, oldest first. One
-  of a tick count holds the last Max: an arrival beyond them drops the
-  oldest, and nothing else leaves it. In one of a duration, a value is held
-  while its age is at most Max: one that arrived at t is held at t + Max
-  and leaves one smallest step later (core's CRUN-3), whether or not a value
-  arrives then. The window ticks for that exit: it wakes the window's
-  readers and satisfies `modified` as a publication does (TIME-3). A
-  window takes at most one value a cycle, so each value leaves in a cycle
-  of its own, and an exit and an arrival in one cycle are one tick. When
-  the last value leaves, the window is empty.
-  A reader following arrivals sees the value that arrived in the cycle
-  as the window's delta (TYPE-16), even before the window is `all_valid`.
-  For a nullable V the delta is `delta<atomic<V>>`. This is the nullable's
-  own delta, `delta<f64?>`, for a scalar V, and the atomic's optional,
-  `delta<atomic<list<i64>?>>`, for a composite one. It holds what
-  arrived, a null among them, so that a null that arrives is told from no
-  change where the delta is a struct's field, a tuple's position or a
-  dictionary's entry: `delta_value` of `rolling_window<f64?, 3>` gives
-  `delta<f64?>(value: 1.0)` for 1.0 and `delta<f64?>()` for a null, and
-  that of `rolling_window<list<i64>?, 3>` gives
-  `delta<atomic<list<i64>?>>(value: [1, 2])` for a list and
-  `delta<atomic<list<i64>?>>()` for a null.
-  A departure never contributes to the window's delta. When
-  `removed_value` reports one, it gives the V itself, null included.
-  A reader given the held state of a valid window samples it.
-  For that reader the window ticks once, counts as modified
-  and wakes its active dependants (TIME-3). The sample has no delta
-  and reports no removal.
-  A value arriving in that cycle appears exactly once in the sample,
-  even if it is the first or displaces the oldest. A whole read gives
-  the held values when the window is `all_valid` (ERR-14). Readers
-  already following the window get that arrival as their delta.
-  This applies wherever a window is sampled, at any depth. Its parent
-  counts as modified and has a delta with no update for that child
-  (CTRL-2, ERR-14).
-  A branch samples a valid outer window when it starts, including one
-  that becomes valid in that cycle. If the branch or a mapped child
-  returns that window, the result carries the sample (CTRL-2, CTRL-7,
-  CTRL-13). If the child makes a fresh window, its first publication is an
-  arrival. A mapped result then has an update for that key.
-  Whenever a selection or designation brings a reader to a valid
-  window it was not already following, the reader samples it
-  (TIME-10). This includes returning to a window after another
-  selection or an empty designation. A
-  constant key selects an entry when it appears or reappears. A constant
-  index selects a position when a growing list brings it into bounds. The
-  collection's delta can carry an arrival while the reader selecting the
-  child has no window delta.
-  The same selection rule applies to a `subscribe` client (SVC-37).
-  A present key can select a window before it is valid. If the
-  selection stays the same, the first ordinary arrival keeps its delta.
-  A `publish` entry samples valid windows on each join (SVC-52).
-  The first delivery of held state through a feedback is a sample.
-  A feedback following a window from the start delivers its first
-  ordinary arrival as a delta (core's CSVC-5).
-  A window of a duration also ticks without a delta when a value only
-  leaves it. At either tick without a delta, `delta_value` gives an `err`
-  where its place takes a `result` and null where it takes a `delta<T>?`
-  (ERR-14).
-  A place for the delta alone rejects a duration window's delta
-  (`payload.unguarded`). A window of a tick count ticks only at an
-  arrival or a sample. A place for its delta alone is admitted and
-  the read fails with `value.unset_read` at a sample (ERR-14).
-  For a reader already following the window, `removed_value` gives
-  `ok` of the value that left in the cycle. In a window of a tick
-  count this is the oldest value an arrival pushes out. In one of a
-  duration it is the value that leaves by age, whether or not a
-  value arrives then. Where no value left, or for a reader sampling
-  the window in that cycle, `removed_value` gives an `err` coded
-  `value.unset_read` (ERR-14). This holds even when a value is
-  displaced or expires in the sampled cycle.
-  A read of it whose place takes no `result` rejects for every
-  window (`payload.unguarded`), since in most cycles no value leaves. A
-  node publishes a V to a window, an arrival, or passes on a window it is
-  given, whose arrival is published, and nothing else (TIME-7).
-  `valid` of a window is true once it holds a value, fewer than its
-  minimum included. One emptied by exits stays valid.
-  `all_valid` is true where it holds at least its minimum (TIME-9): of a
-  tick count, Min values; of a duration, values whose arrival times, from
-  the oldest held to the newest, span at least Min. A minimum of `0s` is
-  held by the first value, and an empty window is not all valid, whatever
-  its minimum. A reader can first see an all valid window at an
-  arrival or at a sample that holds the minimum. A window of a duration
-  may stop being all valid at an exit. A window's value, read
-  in a hook or given to a lifted helper (FN-12), is a `list<V>` of the
-  values held, oldest first. So is that of a window inside a value so
-  read or given, at any depth but inside the argument of a `delta`: a
-  `dict<str, rolling_window<f64, 5>>` is read as a
-  `dict<str, list<f64>>`. A window is only read so: no list is written
-  to one (TIME-7), and `ref` stands on none (FN-16).
-  A read of it before the window is `all_valid` fails with
-  `value.unset_read`, or gives an `err` of an `error` with that code where
-  its place takes a `result<list<V>, error>`, as a child's read checked
-  when it runs does (ERR-14). FN-11 says when a lifted helper is given it.
+
+  Codes, each with its primary location:
+
+  - `list.size`: a size that is no nonnegative count, or is no compile-time
+    constant, a call written there among them (UNIT-13, LEX-12); the size.
+
+- **TYPE-11.** `rolling_window<V, Max, Min>` is a rolling window of V: the
+  last Max values that arrived, or, for a duration, those of an age up to Max.
+  Min says how much it must hold to be `all_valid`.
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.last_prices
+
+  fn collect(price: f64) -> rolling_window<f64, 3, 2> {
+      when { return price }
+  }
+
+  fn listed(prices: rolling_window<f64, 3, 2>) -> atomic<list<f64>> {
+      when all_valid(prices) { return prices }
+  }
+
+  fn last_prices(price: f64) -> atomic<list<f64>> => listed(collect(price))
+
+  test last_prices {
+      assert eval last_prices(price: [1.0, 2.0, 3.0, 4.0]) == [
+          _, [1.0, 2.0], [1.0, 2.0, 3.0], [2.0, 3.0, 4.0],
+      ]
+  }
+  ```
+
+  The window holds at most three values and is read from two on. 4.0 drops
+  1.0. [`examples.windows`](#agreed-temporal-shapes) has a window of a
+  duration, and [`examples.window_sample`](#agreed-temporal-shapes) a sample
+  (TYPE-11c). Conformance planned.
+
+  1. Its maximum and minimum have one constant kind: tick count or
+     duration.
+  2. A size that is a generic value parameter has its declared type's kind:
+     `i64` a tick count, `duration` a duration. One declared with no type
+     has its kind once resolved.
+  3. Omitted minimum equals maximum: `rolling_window<i64, 5>` and
+     `rolling_window<i64, 5, 5>` are one type.
+  4. Tick sizes are positive.
+  5. Duration maximum is positive and minimum may be zero:
+     `rolling_window<f64, 5m, 0s>` is admitted and `rolling_window<f64, 0s>`
+     rejects.
+  6. Minimum cannot exceed maximum.
+  7. Size/kind are part of identity; window publications obey core's
+     contract.
+  8. A node publishes a V to a window, an arrival, or passes on a window it
+     is given, whose arrival is published, and nothing else (TIME-7).
+
+  TYPE-11a. **What a window holds.** A window holds the values that arrived
+  at it, oldest first.
+
+  In [`examples.windows`](#agreed-temporal-shapes), for a maximum of 3s, the
+  1.0 that arrived at 0s is held at 3s, and leaves at 3s + 1us.
+
+  1. One of a tick count holds the last Max: an arrival beyond them drops
+     the oldest, and nothing else leaves it.
+  2. In one of a duration, a value is held while its age is at most Max:
+     one that arrived at t is held at t + Max and leaves one smallest step
+     later (core's CRUN-3), whether or not a value arrives then.
+  3. The window ticks for that exit: it wakes the window's readers and
+     satisfies `modified` as a publication does (TIME-3).
+  4. A window takes at most one value a cycle, so each value leaves in a
+     cycle of its own, and an exit and an arrival in one cycle are one
+     tick.
+  5. When the last value leaves, the window is empty.
+
+  TYPE-11b. **The delta of a window.** A reader following arrivals sees the
+  value that arrived in the cycle as the window's delta (TYPE-16), even
+  before the window is `all_valid`.
+
+  | The window | What arrives | `delta_value` gives |
+  | --- | --- | --- |
+  | `rolling_window<f64?, 3>` | 1.0 | `delta<f64?>(value: 1.0)` |
+  | | null | `delta<f64?>()` |
+  | `rolling_window<list<i64>?, 3>` | `[1, 2]` | `delta<atomic<list<i64>?>>(value: [1, 2])` |
+  | | null | `delta<atomic<list<i64>?>>()` |
+
+  1. For a nullable V the delta is `delta<atomic<V>>`. This is the
+     nullable's own delta, `delta<f64?>`, for a scalar V, and the atomic's
+     optional, `delta<atomic<list<i64>?>>`, for a composite one.
+  2. It holds what arrived, a null among them, so that a null that arrives
+     is told from no change where the delta is a struct's field, a tuple's
+     position or a dictionary's entry.
+  3. A departure never contributes to the window's delta.
+
+  TYPE-11c. **A sample.** A reader given the held state of a valid window
+  samples it: it is given what the window holds, and no delta.
+
+  In [`examples.window_sample`](#agreed-temporal-shapes), `outside` starts to
+  read a window that holds `[2, 3, 4]` in the cycle 4 arrives. It ticks with a
+  null for the delta, and has the delta 5 in the next.
+
+  1. For that reader the window ticks once, counts as modified and wakes
+     its active dependants (TIME-3).
+  2. The sample has no delta and reports no removal.
+  3. A value arriving in that cycle appears exactly once in the sample,
+     even if it is the first or displaces the oldest.
+  4. A whole read gives the held values when the window is `all_valid`
+     (ERR-14).
+  5. Readers already following the window get that arrival as their delta.
+  6. This applies wherever a window is sampled, at any depth. Its parent
+     counts as modified and has a delta with no update for that child
+     (CTRL-2, ERR-14).
+
+  TYPE-11d. **When a reader samples.** A reader samples a valid window when
+  it is brought to one that it was not already following.
+
+  | What brings it there | A sample | No sample |
+  | --- | --- | --- |
+  | A branch starts | It samples a valid outer window, including one that becomes valid in that cycle. If the branch or a mapped child returns that window, the result carries the sample (CTRL-2, CTRL-7, CTRL-13) | If the child makes a fresh window, its first publication is an arrival. A mapped result then has an update for that key |
+  | A selection or designation (TIME-10) | Whenever it brings a reader to a valid window it was not already following. This includes returning to a window after another selection or an empty designation | A present key can select a window before it is valid. If the selection stays the same, the first ordinary arrival keeps its delta |
+  | A `subscribe` client's key (SVC-37) | The same selection rule applies | The same |
+  | A `publish` entry's join (SVC-52) | It samples valid windows on each join | |
+  | A feedback (core's CSVC-5) | The first delivery of held state through it is a sample | A feedback following a window from the start delivers its first ordinary arrival as a delta |
+
+  1. A constant key selects an entry when it appears or reappears.
+  2. A constant index selects a position when a growing list brings it into
+     bounds.
+  3. The collection's delta can carry an arrival while the reader selecting
+     the child has no window delta.
+
+  TYPE-11e. **Reading the delta, and what left.** A window can tick with no
+  delta, and in most cycles no value leaves it. The place of a read says
+  what it then gets, or rejects.
+
+  In [`examples.windows`](#agreed-temporal-shapes), `arrival` and `departure`
+  each give a `result<f64, error>`. With a result of `f64` both reject.
+
+  1. A window ticks without a delta at a sample. A window of a duration
+     also ticks without a delta when a value only leaves it. One of a tick
+     count ticks only at an arrival or a sample.
+  2. At either tick without a delta, `delta_value` gives an `err` where its
+     place takes a `result` and null where it takes a `delta<T>?` (ERR-14).
+  3. A place for the delta alone rejects a duration window's delta
+     (`payload.unguarded`).
+  4. A place for the delta alone of a window of a tick count is admitted,
+     and the read fails with `value.unset_read` at a sample (ERR-14).
+  5. For a reader already following the window, `removed_value` gives `ok`
+     of the value that left in the cycle. In a window of a tick count this
+     is the oldest value an arrival pushes out. In one of a duration it is
+     the value that leaves by age, whether or not a value arrives then.
+  6. When `removed_value` reports a departure, it gives the V itself, null
+     included.
+  7. Where no value left, or for a reader sampling the window in that
+     cycle, `removed_value` gives an `err` coded `value.unset_read`
+     (ERR-14). This holds even when a value is displaced or expires in the
+     sampled cycle.
+  8. A read of `removed_value` whose place takes no `result` rejects for
+     every window (`payload.unguarded`), since in most cycles no value
+     leaves.
+
+  TYPE-11f. **Valid, and all valid.** A window is valid once it holds a
+  value, and all valid while it holds its minimum.
+
+  In [`examples.windows`](#agreed-temporal-shapes), for a minimum of 2s, the
+  window is valid from 0s and all valid from 2s, when 1.0, 2.0 and 3.0 span
+  2s. At 3s + 1us the 1.0 leaves, and it is valid alone.
+
+  1. `valid` of a window is true once it holds a value, fewer than its
+     minimum included. One emptied by exits stays valid.
+  2. `all_valid` is true where it holds at least its minimum (TIME-9): of a
+     tick count, Min values; of a duration, values whose arrival times,
+     from the oldest held to the newest, span at least Min.
+  3. A minimum of `0s` is held by the first value, and an empty window is
+     not all valid, whatever its minimum.
+  4. A reader can first see an all valid window at an arrival or at a
+     sample that holds the minimum.
+  5. A window of a duration may stop being all valid at an exit.
+
+  TYPE-11g. **The value of a window.** Read as a value, a window that is
+  `all_valid` is the list of what it holds.
+
+  In [`examples.last_prices`](#agreed-temporal-shapes), the `return prices` of
+  `listed` gives a `list<f64>`.
+
+  1. A window's value, read in a hook or given to a lifted helper (FN-12),
+     is a `list<V>` of the values held, oldest first.
+  2. So is that of a window inside a value so read or given, at any depth
+     but inside the argument of a `delta`: a
+     `dict<str, rolling_window<f64, 5>>` is read as a
+     `dict<str, list<f64>>`.
+  3. A window is only read so: no list is written to one (TIME-7), and
+     `ref` stands on none (FN-16).
+  4. A read of it before the window is `all_valid` fails with
+     `value.unset_read`, or gives an `err` of an `error` with that code
+     where its place takes a `result<list<V>, error>`, as a child's read
+     checked when it runs does (ERR-14).
+  5. When a lifted helper is given it, FN-11 says.
+
+  Codes, each with its primary location:
+
+  - `rolling_window.size_kind`: a size that is neither a tick count nor a
+    duration, or is no compile-time constant, a call written there among them
+    (UNIT-13, LEX-12), or two sizes that differ in kind; the size, and of two
+    that differ the minimum.
+  - `rolling_window.size_bounds`: a size that conditions 4 to 6 do not admit;
+    the size, and where the minimum exceeds the maximum the minimum.
+
 - **TYPE-12.** `ref` is no type. It is a mode, written before a temporal
   parameter of a node and before the node's result, and the type is the T
   that follows it (FN-16). A type holds no reference: `ref<T>` is not
@@ -1082,6 +1488,22 @@ the `...` of a `value_tuple_member` stand for.
   the endpoint packs of such a function (FN-8). Each pack entry borrows a
   single endpoint. An endpoint type in a local, a result, a collection
   element or a function type rejects (`endpoint.position`).
+
+  Codes, each with its primary location:
+
+  - `type.not_ordinary`: a `rolling_window`, an `atomic` or a `signal`, or a
+    struct with a window in a field, where an ordinary value type is required
+    (FN-1), as of the S of a cast `x as S` (EXPR-34); the type. Also a
+    connection that holds no ordinary value, given where its value is
+    required; what is given.
+  - `signal.position`: a `signal` other than as the whole type of a
+    function's temporal parameter or of its positional pack; the `signal`.
+    Also a connection of `signal` or of `signal?` given as an entry, a key or a value of a tuple, a list, a
+    set or a dictionary written out (EXPR-8, EXPR-9), or to a field (TYPE-5),
+    where those rules give this code; what is given.
+  - `endpoint.position`: an endpoint type outside a native value function's
+    fixed endpoint parameter or endpoint pack; the `endpoint`.
+
 - **TYPE-13.** Result and error envelopes are ordinary atomic values; their
   [tag/refinement rules](errors-and-diagnostics.md) govern payload access.
   Silence, invalidity, null absence, and an error outcome are distinct.
@@ -1245,29 +1667,9 @@ the `...` of a `value_tuple_member` stand for.
   (`type.mismatch`, EXPR-5). `assigned` assigns a property
   (`binding.immutable`, EXPR-3).
 
-  TYPE-16c. **The properties of each.** A delta that is a type of its
-  own is read by its properties. The table gives them for each T.
-  A parent's delta has an update for a child, the child's own delta,
-  only where the child ends valid and has a delta in the cycle. That
-  delta must name a change, or the child must have become valid (TIME-7,
-  core's END-5). An equal value published again is a change here
-  (TIME-1). As a branch starts, CTRL-2 counts from an endpoint that
-  holds nothing, and where a reader moves to another endpoint, CTRL-13
-  counts from what it held before. A list or dictionary omits from `updated` a child with
-  no update. A struct or tuple gives null in its place.
-
-  The parent can tick all the same. A sample of a valid window ticks
-  with no delta, whether or not a value arrives in that cycle. The same
-  holds when a value leaves a window and none arrives (TYPE-11,
-  CTRL-2). So the parent has no update for that window, even where its
-  first value arrives in the cycle of the sample. The window stays valid
-  even where the last value left.
-  Let a list hold structs, `Box`, each with a window as its one field.
-  Where an already valid box holds only that window and only a
-  departure occurs, the box ticks with a delta that names no change.
-  The list ticks and omits the box from `updated`. Where the box
-  becomes valid, the list includes its delta even if it names no
-  change, as in a branch's first sample. This holds at every depth.
+  TYPE-16c. **The properties of each.** A delta that is a type of its own is
+  read by its properties. The table gives them for each T, and items 4 to 8
+  say which children a parent's delta has in it.
 
   | T | `delta<T>` |
   | --- | --- |
@@ -1278,14 +1680,6 @@ the `...` of a `value_tuple_member` stand for.
   | `dict<K, V>` | A type of its own, with the properties `updated`, a `dict<K, delta<V>>` of each key whose entry has an update, with its delta, and `removed`, a `set<K>` |
   | A struct | A type of its own, with a property for each field `name: F`, of the same name and of type `delta<F>?`: null where the field has no update, and the property `removed`, a `set<str>` of the names of the fields that lost their value (TYPE-16i) |
   | `tuple<A, B>` | A type of its own, with the properties `updated`, a `tuple<delta<A>?, delta<B>?>` of each position's delta, null where the position has no update, and `removed`, a `set<i64>` of the positions that lost their value (TYPE-16i) |
-
-  1. A scalar W's `atomic<W?>` takes the row for `V?` (TYPE-9): its
-     `value` is a `delta<W>?`, a `W?` too, as `delta<W>` is W.
-  2. A list's, a dictionary's and a tuple's delta name their changes
-     `updated`, and not `modified`, which is the endpoint operation.
-  3. A read of a name that is no property rejects (`member.unknown`,
-     EXPR-7), and no candidate of `getattr_` gives such a delta another
-     member (GEN-19c).
 
   Accepted illustration and deliberate rejection, complete module:
 
@@ -1321,6 +1715,38 @@ the `...` of a `value_tuple_member` stand for.
   `listed` changes position 0 and removes position 1; its size did not
   move. `quoted` changes `bid` alone. `changed` reads `modified`, no
   property of a list's delta.
+
+  1. A scalar W's `atomic<W?>` takes the row for `V?` (TYPE-9): its
+     `value` is a `delta<W>?`, a `W?` too, as `delta<W>` is W.
+  2. A list's, a dictionary's and a tuple's delta name their changes
+     `updated`, and not `modified`, which is the endpoint operation.
+  3. A read of a name that is no property rejects (`member.unknown`,
+     EXPR-7), and no candidate of `getattr_` gives such a delta another
+     member (GEN-19c).
+  4. A parent's delta has an update for a child, the child's own delta, only
+     where the child ends valid and has a delta in the cycle.
+  5. That delta must name a change, or the child must have become valid
+     (TIME-7, core's END-5).
+     - An equal value published again is a change here (TIME-1).
+     - As a branch starts, CTRL-2 counts from an endpoint that holds nothing,
+       and where a reader moves to another endpoint, CTRL-13 counts from what
+       it held before.
+  6. A list or dictionary omits from `updated` a child with no update. A
+     struct or tuple gives null in its place.
+  7. The parent can tick all the same.
+     - A sample of a valid window ticks with no delta, whether or not a value
+       arrives in that cycle. The same holds when a value leaves a window and
+       none arrives (TYPE-11, CTRL-2).
+     - So the parent has no update for that window, even where its first value
+       arrives in the cycle of the sample.
+     - The window stays valid even where the last value left.
+  8. Let a list hold structs, `Box`, each with a window as its one field.
+     - Where an already valid box holds only that window and only a departure
+       occurs, the box ticks with a delta that names no change. The list ticks
+       and omits the box from `updated`.
+     - Where the box becomes valid, the list includes its delta even if it
+       names no change, as in a branch's first sample.
+     - This holds at every depth.
 
   Accepted illustration, complete module, a window that ticks with no
   delta in a struct (TYPE-11, TYPE-16c):
@@ -1963,6 +2389,14 @@ the `...` of a `value_tuple_member` stand for.
   expectation's `(1.0, null)` is that delta too. `both`
   gives position 1 a value and removes it, and `outside` removes
   position 2 of a tuple of two, as `dropped` does as the program runs.
+
+  Codes, each with its primary location:
+
+  - `delta.unsupported_shape`: the application `delta<T>`.
+  - `delta.argument_name`: the name.
+  - `delta.duplicate_argument`: the later name.
+  - `delta.index_bounds`: the index.
+  - `delta.overlap`: the later entry.
 
 Accepted illustration, complete module:
 

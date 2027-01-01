@@ -1757,6 +1757,14 @@ delta_argument = member_name, ":", expression ;
   position types are checked where the constructor is compiled. A key or
   a member has no check where the delta is published: one given twice is
   held as EXPR-9 says.
+
+  Codes, each with its primary location:
+
+  - `delta.entry_type`: a key, a member or a position that is of another type
+    than its field's; the entry.
+  - `delta.duplicate_entry`: two entries of one sparse field that are the same
+    constant, or constants of one key (TYPE-25); the later entry.
+
 - **EXPR-30.** Proposed: in a delta's constructor, construction and
   payload evaluation follow written order.
 - **EXPR-31.** Proposed: in a delta's constructor, construction and

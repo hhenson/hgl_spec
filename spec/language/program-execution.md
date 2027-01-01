@@ -138,7 +138,11 @@ nowhere else (TST-17).
   Codes, each with its primary location:
 
   - `run.configuration`: the brace.
-  - `inject.position`: the name `run_config`.
+  - `inject.position`: an `inject run_config` in a function, or in a test that
+    is no integration test; the name `run_config`. In a `const fn`, an
+    anonymous function, an adaptor's body and a native const implementation it
+    has this code, and not `node.in_value_function`, `node.in_composition` or
+    `native.const_inject`.
   - `inject.configuration`: the brace.
 
 Accepted illustration, a module and two applications over its entry:
