@@ -3368,10 +3368,14 @@ holds `type(1)` once. Conformance is planned.
 
   1. The run reaches what the program calls, as GEN-39d, condition 5, defines
      it, and of a mesh that is called each implementation (SVC-11, condition
-     7). To that this rule adds the own statements of the application or the
-     test that is built (UNIT-14, TST-1), with what they call in the same way,
-     and each type and constant that something reached uses, with what that
-     uses.
+     7). To that this rule adds:
+     - the own statements of the application or the test that is built
+       (UNIT-14, TST-1), with what they call in the same way;
+     - each instance of an adaptor that is bound for it, native or not, called
+       or not (SVC-11, condition 10): its options, given by the `bind` or
+       not, the interfaces it serves, and its body, where it has one;
+     - each type and constant that something reached uses, with what that
+       uses.
   2. It reaches a table where something it reaches has one as a value, a
      parameter, a result, a struct's field or an element, as in
      `list<frame<Row>>`. An import of `frame` is no table.
@@ -3384,7 +3388,8 @@ holds `type(1)` once. Conformance is planned.
      declaration from outside the project that reaches one. First is by the
      order of the statements, with each use followed before what comes after
      it. What one call can choose is followed in the order of the modules'
-     paths, and in one module as it is written.
+     paths, and in one module in
+     [file order](errors-and-diagnostics.md#diagnostic-catalog).
   6. Beside the table's type the report names the call by which the run
      reached that place, where there is one.
 
@@ -3478,7 +3483,10 @@ holds `type(1)` once. Conformance is planned.
 
   Each refusal stands at `frame<Round>` in the signature of `size` and names
   the call `size(null)`. For the `hgl-rust` target all four are accepted.
-  Conformance planned.
+  A program that binds an adaptor with the option
+  `rows: frame<Round>? = null` is refused too, where the `bind` leaves `rows`
+  out and nothing calls what the adaptor serves. That report stands at the
+  option's type and names no call. Conformance planned.
 - **FRAME-13.** Proposed: a rejection by FRAME-2 has the code
   `frame.row_type`, in category `type`, at the row type, or at the call that
   gives it (GEN-1a, GEN-7s).
