@@ -1091,8 +1091,9 @@ parameter (TYPE-26b).
      `struct Row { ...Row }` rejects, and so do `struct A { ...B }` and
      `struct B { ...A }` together, or with a loop over the other's names or
      an `S[name]` in place of the `...`. A field's type that only names a
-     struct needs no list of fields: `struct Node { ...Row, next: Node? }`
-     is accepted, and TYPE-6 alone judges such a field.
+     struct needs no list of fields: with `struct Plain { x: i64 }`,
+     `struct Node { ...Plain, next: Node? }` is accepted, and TYPE-6 alone
+     judges such a field.
   6. A list that needs ever new applications of one struct, as that of
      `struct Grow<T> { ...Grow<list<T>> }` does, rejects as instances without
      end do (`generic.instance_limit`, GEN-13d): at the application, written
@@ -1267,15 +1268,24 @@ parameter (TYPE-26b).
   4. The report names the field and both places. Of a field from `...S` or a
      loop the place is that `...S`, or the field in the loop, and the struct
      that has the field.
-  5. Of a candidate of an operator (GEN-5) the two places differ:
-     - A parameter whose type has two such fields is of no type, and no
-       argument fits it: the candidate is not admitted (A5). Another may take
-       the call. Where none does the call rejects with
-       `operator.no_candidate`, and the report names the field and both
-       places.
-     - A result type that has them keeps no candidate out, and the requested
-       output (A4) is not asked of it. Where that candidate is selected, the
-       call rejects with `field.duplicate`.
+  5. For a candidate of an operator (GEN-5) a type with two such fields is no
+     type: no argument fits it, and it meets no request. In this order:
+     - **The requested output, by its kind** (A4), before the inputs: a result
+       that is a struct without a name meets a request for such a struct
+       alone. A call that asks for an `i64` leaves the candidate out, whatever
+       the fields would be.
+     - **The inputs** (A5): a parameter whose type has two such fields leaves
+       the candidate out.
+     - **The requested output, by its fields**, once the inputs have decided
+       them: where the call asks for a struct without a name, a result with
+       other fields, or with two of one name, leaves the candidate out.
+     - **After selection**: where the call asks for no type and the result of
+       the candidate selected has two such fields, the call rejects with
+       `field.duplicate`.
+
+     Another candidate may take a call that leaves this one out. Where none
+     does, the call rejects with `operator.no_candidate`, and the report names
+     the field and both places.
 
      So for `struct{...R, x: i64}` and an R that has an `x`: as the type of a
      function's parameter the call rejects with `field.duplicate`, and as that
@@ -1309,9 +1319,12 @@ parameter (TYPE-26b).
      any equality, `R["price"] == T` may bind a T that nothing else decides
      (GEN-3c).
   4. The other fields are reached by a loop over the names. With `x` of the
-     type parameter R, or a connection of one, `getattr_(x, name)` reads the
-     field where `name` is the constant name of a loop over `field_names(R)`,
-     or stands in a branch that `name in field_names(R)` selects. The read is
+     type R, a type parameter or a struct, or a connection of one,
+     `getattr_(x, name)` reads the field where `name` is the constant name of a
+     loop over `field_names(R)`, or a constant name, a generic value parameter
+     among them, in a branch that `name in field_names(R)` selects. So
+     `if K in field_names(Trade) { getattr_(trade, K) }` is accepted for a
+     `const K: str`, and reads nothing where a Trade has no K. The read is
      known there, of the type `R[name]`, and needs no `requires` (GEN-7b):
      each pass reads a field that R has. It proves nothing of what is done
      with the value.
@@ -3504,8 +3517,8 @@ whole.
      compile-time `bool`: whether S has a field of that name. It is the
      language's own, as `key in arg_keys(Ps)` is (GEN-17c), and no call of
      `in_` (EXPR-21). An `if` on it composes the branch it selects, and that
-     branch alone is checked (CTRL-16), in each instance where S names a
-     generic parameter (GEN-7j).
+     branch alone is checked (CTRL-16), in each instance where the
+     name or S names a generic parameter (GEN-7j).
   4. It is no value. `[for name in field_names(S): name]` makes the list.
   5. Its argument is written as that of `field_types` is.
 
