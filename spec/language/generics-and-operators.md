@@ -6194,14 +6194,16 @@ other opens what follows the `requires`: the body, in
   conjuncts are written in.
 
   1. Where an `any` stands as a positive conjunct and its body is an
-     equality that names an unresolved generic, which an
-     [option](#terms) with a default is not (GEN-6f, condition 3), each
-     element for which the equality can hold offers a binding of that
-     generic, in the pack's or the view's order. The first with which
-     every other conjunct of the `requires` holds binds it, unless
-     another `any` so takes a different one, which leaves the generic unresolved
+     equality that names an unresolved generic, each element for which
+     the equality can hold offers a binding of that generic, in the
+     pack's or the view's order. The first with which every other
+     conjunct of the `requires` holds binds it, unless another `any` so
+     takes a different one, which leaves the generic unresolved
      (GEN-3c, condition 3). One with which a conjunct has no answer is
-     GEN-15b's (condition 6).
+     GEN-15b's (condition 6). No `any`, of this condition or of
+     condition 2, binds an [option](#terms) of an operator's candidate
+     that has a default. GEN-6f, condition 3, says when that default is
+     known.
   2. Where the body of such an `any` is a [membership](#terms) of a type
      in a set of types that each name the unresolved generic, each
      element for which an alternative can hold offers one, in the
