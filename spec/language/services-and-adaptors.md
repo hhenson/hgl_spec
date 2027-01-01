@@ -1526,14 +1526,13 @@ through the channel bound at that path (SVC-12). Conformance planned.
      - Every arrival is a delta, whatever serves the channel (core's
        CSVC-20). A native adaptor offers deltas of the result type and
        nothing else (item 8).
-     - An arrival that an HGL adaptor makes is the delta of a tick of what
-       it assigns, whatever that tick leaves unset. For a struct `Pair`
+     - A tick of what an HGL adaptor assigns makes an arrival that is that
+       tick's delta, whatever the tick leaves unset. For a struct `Pair`
        that has two fields, `a` and `b`, each an `i64`, a stub whose result
        ticks `delta<Pair>(a: 1)` in one cycle and `delta<Pair>(b: 2)` in
        the next makes two arrivals, and after the first the call's result
        holds no `b`.
-     - Where what it assigns becomes not valid, which is no tick, the parts
-       it lost are an arrival as well, as removed (SVC-16e).
+     - SVC-16e gives the one arrival that an HGL adaptor makes with no tick.
      - A native adaptor that offers the two deltas of `Pair` makes two
        arrivals as well, where a cycle takes the first before the second is
        accepted: one accepted while the first is pending may collapse into
@@ -1577,6 +1576,10 @@ through the channel bound at that path (SVC-12). Conformance planned.
     (TIME-7), an arrival is made in that cycle all the same, if it held a
     part. Its delta names as removed each key, member, field or position
     that was held, and for a list the new size where the size changed.
+    It is held and delivered as every arrival that an HGL adaptor makes is,
+    by core's
+    [services contract](https://github.com/hhenson/hgl_core/blob/main/spec/services.md#arrivals)
+    (CSVC-3, CSVC-12, CSVC-19, CSVC-20).
   - The receiver takes it as any arrival. Applied to a struct, a tuple or a
     list that keeps a position, it leaves no child valid: the result of the
     call is then not valid, and does not tick (TIME-7h). Applied to a
@@ -1591,7 +1594,12 @@ through the channel bound at that path (SVC-12). Conformance planned.
     collapses with another, each take leaves the result holding that
     dictionary alone, and `burst` gives an `atomic<list<dict<str, i64>>>`.
 
-  Accepted illustration, complete module, the last valid field removed:
+  Accepted illustration, complete module, the last valid field removed. Its
+  cycles rest on proposed timing, that of the relative `yield` in `steps`
+  ([SOURCE-2](control-flow-and-sources.md#generators)).
+  [TYPE-16](types-and-values.md#agreed-temporal-shapes) declares `delta` and
+  its constructor. [TIME-3](temporal-model.md#rules) gives `valid` in a `when`
+  header, and [TIME-9](temporal-model.md#rules) the `valid` of an endpoint:
 
   ```hgl
   module examples.services.removed_part
@@ -1660,8 +1668,7 @@ through the channel bound at that path (SVC-12). Conformance planned.
   | 4 | | `delta<Pair>(b: 2)` | `b` is 2, and `a` is not valid |
 
   Without the arrival of the third cycle the result would hold both fields
-  in the fourth, and `a_held` would end true. The times rest on a relative
-  `yield`, which SOURCE-2 proposes. Conformance planned.
+  in the fourth, and `a_held` would end true. Conformance planned.
 
   Expected observation, replacement: for
   `channel book_whole() -> atomic<dict<str, i64>>` with a native
