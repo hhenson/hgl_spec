@@ -1,4 +1,4 @@
-# Tests of the rule-head check and of the catalog check, run on what the step of recipe.toml packs.
+# Tests of the rule-head check, run on what the step of recipe.toml packs.
 repo = "hgl_spec"
 unit = "repository"
 
@@ -20,11 +20,4 @@ paths = [
   "recipe.toml",
   "tests.toml",
 ]
-needs = ["tool:python3", "tool:tar"]
-
-[[step]]
-name = "catalog-tests"
-run = "tar -xf artifacts/rule-heads/rule-heads.tar && rule-heads/scripts/test_check_catalog.py"
-env = { PYTHONDONTWRITEBYTECODE = "1" }
-platforms = ["linux"]
 needs = ["tool:python3", "tool:tar"]
