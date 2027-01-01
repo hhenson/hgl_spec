@@ -908,162 +908,283 @@ Local source/native declaration matching is defined in the native chapter.
   its use rejects as a `var` local's does, since the place it names may
   change between where the function is written and where it is called.
   A `let` of it holds the value it has there, and is what the body uses.
-- **FN-15.** A value function, a `const fn` or a native one, may mark a
-  parameter `var`: `const fn bump(var count: i64, by: i64)`. So may a value
-  candidate of an operator (GEN-6). Its type is an
-  ordinary value type or `endpoint<T>`, and no capability's (TIME-8), which
-  no place holds (`parameter.var`). A `var` parameter of `endpoint<T>`,
-  which a native value function alone declares as it does any endpoint
-  parameter (FN-1, TYPE-12), is an output: it takes `out`, or a place in it, in a `when` (TIME-7), and
-  the function may write it. An `endpoint<T>` parameter that is not `var`
-  takes an input or `out` and writes neither (TIME-9). An input given to
-  a `var` endpoint parameter rejects, as what is read-only does
-  (`binding.immutable`), and a call that gives `out` to one stands in a
-  `when` (`out.lifecycle`, TIME-7). A call gives a `var` parameter a
-  place, as the left of an assignment is (EXPR-3): a `var`, a `state`, or a
-  `cache`, or a place inside one, that holds an ordinary value of the
-  parameter's type. An entry of a dictionary, `counts[key]`, is a place
-  for a key the dictionary has; for one it has not, the call fails with
-  `value.missing_key`, where the dictionary is an ordinary value: GEN-21
-  says what a place in a connection does. A place reached through a
-  `T?`, `o.x` for a `var o: P?`, is a place as well, and the call fails
-  with `value.null` where the `T?` holds null (GEN-20g). FN-25 proposes
-  what a place that itself holds a `T?` or a `result` is. The parameter is always given: it has no default,
-  and is not left out where its type is written `T?` (UNIT-8). What is
-  read-only rejects, a `let`,
-  a parameter that is not `var`, a constant, or an iteration binding
-  (`binding.immutable`); so does what is no place, a literal or what a call
-  gives (`argument.place`). The call assigns the place. In the function the
-  parameter is a `var`, whose first value is the place's once every
-  argument of the call is evaluated (EXPR-2), an argument that changes the
-  place included; what it holds when the function returns is
-  what the place is given, and a call with several gives each place its value
-  in the order of the parameters. The place is looked up once, when
-  every argument is evaluated: the expressions it names, its indices and
-  keys, are evaluated in written order with the call's other arguments
-  (EXPR-2), and an index outside its list, a key its dictionary has not
-  and a `getitem_` candidate that fails each fail the call after every
-  argument. For a list, write back at the position resolved at that
-  lookup, even if an earlier write changes the end from which a
-  negative index counted (EXPR-7). A function that fails leaves the place
-  holding what its parameter held when it failed: no change it had made is
-  undone. A place that a program's candidate reads, `track[0]` for a
-  type that declares `getitem_`, is given as a temporary that the
-  matching `setitem_` or `setattr_` writes back, and a call that fails
-  writes none back (GEN-20). The call changes the place and no value: a value taken from the
-  place before the call is as it was (TYPE-5). A `var` parameter may be given on to a `var`
-  parameter of a function the body calls. A temporal `fn` and a temporal
-  candidate declare none (`parameter.var`), but for a temporal candidate of
-  `setitem_` or `setattr_` that is a graph, which marks the parameter
-  its operator marks and no other (GEN-21). An operator may mark a
-  parameter `var` where no candidate of it can take that parameter any
-  other way: every candidate then marks it (GEN-6), so the operator has
-  value candidates alone, but for the temporal candidates GEN-21 gives
-  `setitem_` and `setattr_`. One the operator leaves unmarked a value
-  candidate may mark. The mark ranks no candidate (GEN-5b says which it
-  excludes): a call of an operator is resolved as any other, and the candidate
-  it resolves to says which of its arguments are places. A function or a
-  candidate that declares one is not lifted (FN-6): a call of it stands in a
-  value function, in a runtime hook, in a source's statements (SOURCE-1),
-  in a test's value code (TST-3), or in composition where the place holds
-  an ordinary value. No argument of such a call is a connection
-  (`connection.as_constant`), an assignment into a connection that no
-  temporal candidate takes aside (`operator.no_candidate`, GEN-5b,
-  GEN-21f), and the function is no target of an `eval`
-  (`eval.target`). A temporal candidate of `setitem_` or `setattr_` is
-  the exception to where such a call stands and to what it is given
-  (GEN-21): its call stands in composition, the place it is given is a
-  graph's `var` or a place in one, a connection, and its other arguments
-  may be connections. Its `var` parameter's type is the connection's,
-  an `atomic<S>` among them. In its body the parameter is a graph's `var`
-  (EXPR-4), and the connection it denotes where the body ends is what
-  the place is rebound to; GEN-21 says what a `return` gives. Such a candidate is a graph, no native one unless it is core's, and no node
-  (`parameter.var`).
+- **FN-15.** A parameter marked `var` is a place that the function may change:
+  a call gives it a place such as a `var`, and that place holds what the
+  parameter held when the function returned. A value function, a `const fn` or
+  a native one, may mark a parameter `var`:
+  `const fn bump(var count: i64, by: i64)`. So may a value candidate of an
+  operator (GEN-6).
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.var_parameters
+
+  const fn bump(var count: i64, by: i64) { count += by }
+
+  const fn counted() -> i64 {
+      var total = 1
+      let before = total
+      bump(total, 4)
+      return total * 10 + before
+  }
+
+  const fn by_key() -> i64 {
+      var counts: dict<str, i64> = {"a": 1}
+      bump(counts["a"], 2)
+      return counts["a"]
+  }
+
+  const fn of_a_let() -> i64 {
+      let total = 1
+      # expect-error(name, "binding.immutable")
+      bump(total, 4)
+      return total
+  }
+
+  const fn of_a_literal() {
+      # expect-error(type, "argument.place")
+      bump(1, 4)
+  }
+
+  test var_parameters {
+      assert counted() == 51
+      assert by_key() == 3
+  }
+  ```
+
+  `bump(total, 4)` leaves 5 in `total`. `before` was taken from the place
+  earlier, and is still 1. A `let` is read-only, and a literal is no place.
+  Conformance planned.
+
+  1. The parameter's type is an ordinary value type or `endpoint<T>`, and no
+     capability's (TIME-8), which no place holds (`parameter.var`).
+  2. The parameter is always given: it has no default, and is not left out
+     where its type is written `T?` (UNIT-8).
+  3. A `var` parameter may be given on to a `var` parameter of a function the
+     body calls.
+  4. In the function the parameter is a `var`, whose first value is the
+     place's once every argument of the call is evaluated (EXPR-2), an
+     argument that changes the place included.
+
+  FN-15a. **The place a call gives.** A call gives a `var` parameter a place,
+  as the left of an assignment is (EXPR-3): a `var`, a `state`, or a `cache`,
+  or a place inside one, that holds an ordinary value of the parameter's type.
+
+  | Given | Outcome |
+  | --- | --- |
+  | An entry of a dictionary, `counts[key]`, for a key the dictionary has | It is a place |
+  | The same for a key it has not, where the dictionary is an ordinary value | The call fails with `value.missing_key`. GEN-21 says what a place in a connection does |
+  | A place reached through a `T?`, `o.x` for a `var o: P?` | It is a place as well, and the call fails with `value.null` where the `T?` holds null (GEN-20g) |
+  | What is read-only: a `let`, a parameter that is not `var`, a constant, or an iteration binding | It rejects (`binding.immutable`) |
+  | What is no place: a literal or what a call gives | It rejects (`argument.place`) |
+
+  FN-25 proposes what a place that itself holds a `T?` or a `result` is.
+
+  FN-15b. **What the call does.** The call assigns the place.
+
+  1. The place is looked up once, when every argument is evaluated. The
+     expressions it names, its indices and keys, are evaluated in written
+     order with the call's other arguments (EXPR-2). An index outside its
+     list, a key its dictionary has not and a `getitem_` candidate that fails
+     each fail the call after every argument.
+  2. What the parameter holds when the function returns is what the place is
+     given, and a call with several gives each place its value in the order of
+     the parameters.
+  3. For a list, write back at the position resolved at that lookup, even if
+     an earlier write changes the end from which a negative index counted
+     (EXPR-7).
+  4. A function that fails leaves the place holding what its parameter held
+     when it failed: no change it had made is undone. Condition 5 has the
+     exception.
+  5. A place that a program's candidate reads, `track[0]` for a type that
+     declares `getitem_`, is given as a temporary that the matching `setitem_`
+     or `setattr_` writes back, and a call that fails writes none back
+     (GEN-20).
+  6. The call changes the place and no value: a value taken from the place
+     before the call is as it was (TYPE-5).
+
+  FN-15c. **Where such a call stands.** A function or a candidate that
+  declares a `var` parameter is not lifted (FN-6).
+
+  1. A call of it stands in a value function, in a runtime hook, in a source's
+     statements (SOURCE-1), in a test's value code (TST-3), or in composition
+     where the place holds an ordinary value.
+  2. No argument of such a call is a connection (`connection.as_constant`). An
+     assignment into a connection that no temporal candidate takes has the code
+     `operator.no_candidate` instead (GEN-5b, GEN-21f).
+  3. The function is no target of an `eval` (`eval.target`).
+
+  FN-15d. **A `var` parameter of `endpoint<T>`.** It is an output. A native
+  value function alone declares one, as it does any endpoint parameter (FN-1,
+  TYPE-12).
+
+  1. The parameter takes `out`, or a place in it, and the function may write
+     it. A call that gives `out` or such a place stands in a `when`
+     (`out.lifecycle`, TIME-7).
+  2. An input given to it rejects, as what is read-only does
+     (`binding.immutable`).
+  3. An `endpoint<T>` parameter that is not `var` takes an input or `out` and
+     writes neither (TIME-9).
+
+  FN-15e. **Operators.** An operator may mark a parameter `var` where no
+  candidate of it can take that parameter any other way.
+
+  1. Every candidate then marks it (GEN-6), so the operator has value
+     candidates alone, but for the temporal candidates GEN-21 gives `setitem_`
+     and `setattr_`.
+  2. One the operator leaves unmarked a value candidate may mark.
+  3. The mark ranks no candidate (GEN-5b says which it excludes): a call of an
+     operator is resolved as any other, and the candidate it resolves to says
+     which of its arguments are places.
+
+  FN-15f. **A temporal candidate of `setitem_` or `setattr_`.** A temporal
+  `fn` and a temporal candidate declare no `var` parameter (`parameter.var`),
+  but for a temporal candidate of `setitem_` or `setattr_` that is a graph,
+  which marks the parameter its operator marks and no other (GEN-21).
+
+  1. Such a candidate is the exception to where a call of FN-15c stands and to
+     what it is given (GEN-21). Its call stands in composition, the place it
+     is given is a graph's `var` or a place in one, a connection, and its
+     other arguments may be connections.
+  2. Its `var` parameter's type is the connection's, an `atomic<S>` among
+     them.
+  3. In its body the parameter is a graph's `var` (EXPR-4), and the connection
+     it denotes where the body ends is what the place is rebound to; GEN-21
+     says what a `return` gives.
+  4. Such a candidate is a graph, no native one unless it is core's, and no
+     node (`parameter.var`).
 - **FN-16.** A node (FN-2, NATIVE-3) may mark a temporal parameter `ref`,
-  `ref low: f64`, and its result, `-> ref f64`. The mark is a mode, as
-  `var` is (FN-15), and no part of the type (TYPE-12): a caller and the
-  type checker see the T after it. A connection of T is given to a `ref`
-  parameter, and a `ref` result is a connection of T to whoever reads it.
-  A graph that returns such a connection passes the reference on, unmarked
-  (FN-7), and so does the `.value` of a capture (ERR-7).
-  A function type may write the mark on its result,
-  `fn(i64) -> ref i64`. It asks nothing there: a function fits the type
-  by its T, whether its own result is marked or not (FN-17b,
-  condition 6). A `const fn(...)` type marks none: it takes a value
-  function, which has no connection to designate, and a mark on its
-  result rejects where the type is written (`ref.position`).
-  A value function, a graph, and an operator mark none, and a mark there
-  rejects: an operator gives the parameters every candidate takes, and a
-  candidate that is a node marks its own. A `signal` parameter is not
-  marked either, and a mark on one rejects: a signal has no payload to
-  designate (TYPE-12). Nor does `ref` stand on a window: a `ref`
-  parameter or a `ref` result whose type is a `rolling_window` rejects,
-  `ref prices: rolling_window<f64, 5>`. The mark takes no part in
-  selecting a candidate (GEN-5, GEN-12). A `ref` parameter and its
-  children, `xs[i]` and `quote.bid`, are endpoints, not values: the
-  endpoint operations take them (TIME-9), `delta_value` aside, and a
-  `return` to a `ref` result designates them. A read of the value or of
-  the `delta_value` of one rejects when the program is compiled. A `let`
-  that writes no type holds one and reads nothing, the whole parameter
-  as a child of it (ERR-14): after `let chosen = low`, `return chosen`
-  designates as `return low` does, and a use of `chosen` that requires
-  a value is that read.
-  That read rejects with the code `ref.read`, and a mark on what is no
-  node, or on a `signal` parameter, with `ref.position`. A mark on a
-  window rejects with `ref.position` too. `removed_value` (TYPE-11) of a
-  window that is a child of a `ref` parameter or of `out`
-  of a `ref` result, a field of a struct given by `ref`, is set aside as
-  `delta_value` is: a read of it there rejects with `ref.read`.
-  In a handler's condition, in its body or in `stop`, `ref.read` is the
-  only code for these reads. In `start` a read of a `ref` parameter or
-  a child of one rejects with `input.lifecycle` alone (TIME-5), and a
-  read of `out` or a place in it with `out.lifecycle` alone (TIME-7).
-  Elsewhere the rules for a read in that place apply to a `ref`
-  parameter or to `out` of a `ref` result too (TIME-5, FN-20).
-  None of these reads is checked for admission (TIME-1, TIME-4, TIME-5)
-  or for the place of the read (TYPE-11).
-  A `return` to a `ref` result is given an expression that names an
-  endpoint: a temporal input of the node, `ref` or not, or a child of one,
-  `items[idx]`. Returning a whole `ref` parameter samples its current
-  designation when the `return` executes; one that holds no reference
-  gives the result the empty designation, which designates nothing, and an
-  ordinary reader of the result is then not valid until a later live
-  designation (TIME-10). Readers follow that target's publications, and an
-  active `ref` follower is woken once on the first publication of a
-  designation and quiet on repeats of a live one (TIME-10). If the input
-  later designates another target, the result keeps the sampled
-  designation until the node writes its result again; expiry of the
-  designated endpoint is not a write and gives no wake by itself, while
-  the first write after expiry, of the empty designation or of the expired
-  designation, wakes an active `ref` follower once (leaving an ordinary
-  reader not valid with no tick), and later repeats are quiet (TIME-10).
-  Returning an ordinary input or a child path designates the logical
-  endpoint named by the path. Readers follow a later rebinding of that
-  endpoint without waking the node for it. Where the path indexes a list
-  that grows, the index is kept as the `return` gave it and names a
-  position of the list as it then is, as a graph's selection by a
-  constant index does (GEN-21a, conditions 4 and 5): `return prices[-1]`
-  designates the last position, and readers follow the new last position
-  as the list grows or shrinks, without waking the node. An index read
-  from an input is its value when the `return` runs: a later tick of
-  that input moves nothing until the node returns again, where a graph
-  follows an index that is a connection (GEN-21a, condition 3). An index
-  the list does not reach gives the empty designation until the list
-  reaches it (TIME-10). No
-  payload is read, so nothing needs admitting (TIME-1), and a child is an
-  endpoint whether or not it is valid. A value that names no endpoint
-  rejects there (`type.mismatch`). A parameter that is not `ref` may be
-  designated too, and a body may both read and designate it. A `ref`
-  result designates one endpoint whole: an assignment to a part of its
-  `out`, `out.bid = x` or `out[0] = x`, rejects. That assignment rejects
-  with the code `binding.immutable`.
-  `out = items[idx]` designates as `return items[idx]` does, and is
-  rejected where the `return` would be; otherwise `out` of a `ref` result
-  is as a `ref` parameter is, but that it is the node's own result
-  (TIME-9): the endpoint operations take it, `delta_value` and `modified`
-  aside, and a read of its value rejects. In a `when` or in `stop`,
-  `modified(out)` rejects as it does for any result (`out.tick_read`),
-  and `delta_value(out)` with `ref.read`. The same holds for a place in it.
+  `ref low: f64`, and its result, `-> ref f64`. The mark stands for an
+  endpoint and not for what it holds: the parameter names the endpoint of the
+  connection given, and the result designates one (TIME-10).
+
+  Accepted illustration and deliberate rejections, complete module:
+
+  ```hgl
+  module examples.ref_marks
+
+  fn chosen(high: bool, ref low_price: f64, ref high_price: f64) -> ref f64 {
+      when modified(high) {
+          if high { return high_price }
+          let held = low_price
+          return held
+      }
+  }
+
+  fn plain(high: bool, low_price: f64, high_price: f64) -> f64 =>
+      chosen(high, low_price, high_price)
+
+  fn read(ref price: f64) -> f64 {
+      when {
+          # expect-error(phase, "ref.read")
+          return price + 1.0
+      }
+  }
+
+  # expect-error(function-kind, "ref.position")
+  const fn of_a_value(ref price: f64) -> f64 => 0.0
+  ```
+
+  `chosen` is woken by `high` alone, and its readers then follow the endpoint
+  it returned. `plain` is a graph: it gives `chosen` ordinary connections of
+  `f64` and passes the reference on unmarked. `read` needs the value of a
+  `ref` parameter, and `of_a_value` is no node. Conformance planned.
+
+  1. The mark is a mode, as `var` is (FN-15), and no part of the type
+     (TYPE-12): a caller and the type checker see the T after it. A connection
+     of T is given to a `ref` parameter, and a `ref` result is a connection of
+     T to whoever reads it.
+  2. A graph that returns what a `ref` result gives passes the reference on,
+     unmarked (FN-7), and so does the `.value` of a capture (ERR-7).
+  3. The mark takes no part in selecting a candidate (GEN-5, GEN-12).
+  4. A parameter that is not `ref` may be designated too, and a body may both
+     read and designate it.
+
+  FN-16a. **Where the mark may stand.** In each row that rejects the code is
+  `ref.position`.
+
+  | Mark on | Outcome |
+  | --- | --- |
+  | What a value function, a graph or an operator declares | It rejects. An operator gives the parameters every candidate takes, and a candidate that is a node marks its own |
+  | A `signal` parameter | It rejects: a signal has no payload to designate (TYPE-12) |
+  | A parameter or a result whose type is a `rolling_window`, `ref prices: rolling_window<f64, 5>` | It rejects |
+  | The result of a function type, `fn(i64) -> ref i64` | It may stand there and asks nothing: a function fits the type by its T, whether its own result is marked or not (FN-17b, condition 6) |
+  | The result of a `const fn(...)` type | It rejects where the type is written: the type takes a value function, which has no connection to designate |
+
+  FN-16b. **A `ref` parameter is not read.** A `ref` parameter and its
+  children, `xs[i]` and `quote.bid`, are endpoints, not values: the endpoint
+  operations take them (TIME-9), `delta_value` aside, and a `return` to a
+  `ref` result designates them.
+
+  1. A read of the value or of the `delta_value` of one rejects when the
+     program is compiled (`ref.read`, but in `start` the code that the table
+     below has).
+  2. A `let` that writes no type holds one and reads nothing, the whole
+     parameter as a child of it (ERR-14): after `let chosen = low`,
+     `return chosen` designates as `return low` does, and a use of `chosen`
+     that requires a value is that read.
+  3. `removed_value` (TYPE-11) of a window that is a child of a `ref` parameter
+     or of `out` of a `ref` result, as a field of a struct given by `ref` is,
+     rejects as `delta_value` does.
+
+  Which code a read has depends on where it stands:
+
+  | Where | The code of these reads |
+  | --- | --- |
+  | In a handler's condition, in its body or in `stop` | `ref.read` is the only one |
+  | In `start`, a read of a `ref` parameter or a child of one | `input.lifecycle` alone (TIME-5) |
+  | In `start`, a read of `out` or a place in it | `out.lifecycle` alone (TIME-7) |
+  | Elsewhere | The rules for a read in that place apply to a `ref` parameter or to `out` of a `ref` result too (TIME-5, FN-20) |
+
+  None of these reads is checked for admission (TIME-1, TIME-4, TIME-5) or for
+  the place of the read (TYPE-11).
+
+  FN-16c. **What a `return` designates.** A `return` to a `ref` result is
+  given an expression that names an endpoint: a temporal input of the node,
+  `ref` or not, or a child of one, `items[idx]`.
+
+  1. No payload is read, so nothing needs admitting (TIME-1), and a child is
+     an endpoint whether or not it is valid.
+  2. A value that names no endpoint rejects there (`type.mismatch`).
+  3. Returning a whole `ref` parameter samples its current designation when
+     the `return` executes. If the input later designates another target, the
+     result keeps the sampled designation until the node writes its result
+     again.
+  4. A `ref` parameter that holds no reference gives the result the empty
+     designation. TIME-10a, condition 4, says what a reader then has.
+  5. Readers follow the publications of the target sampled. TIME-10f says when
+     the result wakes an active `ref` follower, and what the expiry of the
+     endpoint designated does.
+  6. Returning an ordinary input or a child path designates the logical
+     endpoint named by the path. Readers follow a later rebinding of that
+     endpoint without waking the node for it.
+
+  FN-16d. **A path with an index.**
+
+  1. Where the path indexes a list that grows, the index is kept as the
+     `return` gave it and names a position of the list as it then is, as a
+     graph's selection by a constant index does (GEN-21a, conditions 4 and 5):
+     `return prices[-1]` designates the last position, and readers follow the
+     new last position as the list grows or shrinks, without waking the node.
+  2. An index read from an input is its value when the `return` runs: a later
+     tick of that input moves nothing until the node returns again, where a
+     graph follows an index that is a connection (GEN-21a, condition 3).
+  3. An index the list does not reach gives the empty designation until the
+     list reaches it (TIME-10).
+
+  FN-16e. **`out` of a `ref` result.**
+
+  1. A `ref` result designates one endpoint whole: an assignment to a part of
+     its `out`, `out.bid = x` or `out[0] = x`, rejects (`binding.immutable`).
+  2. `out = items[idx]` designates as `return items[idx]` does, and is
+     rejected where the `return` would be.
+  3. Otherwise `out` of a `ref` result is as a `ref` parameter is, but that it
+     is the node's own result (TIME-9): the endpoint operations take it,
+     `delta_value` and `modified` aside, and a read of its value rejects.
+  4. In a `when` or in `stop`, `modified(out)` rejects as it does for any
+     result (`out.tick_read`), and `delta_value(out)` with `ref.read`. The
+     same holds for a place in it.
 - **FN-17.** A parameter may take a function, so that a declaration
   calls or composes what its caller chooses. The function is fixed
   where the call is compiled, and is no value.
@@ -1567,43 +1688,74 @@ Local source/native declaration matching is defined in the native chapter.
   has a parameter stored (`function.value`) and a positional pack in a
   function type (`pack.function_type`). Core has further cases under
   this rule, and what it lacks is planned.
-- **FN-18.** A declaration may declare configuration parameters,
-  in braces between its name and its parameters, where a call writes its
-  configuration (EXPR-10):
-  `const fn rounded{places: i64 = 2}(value: f64) -> f64`. A configuration
-  parameter is given only in a call's configuration, by its name,
-  `rounded{places: 3}(x)`. No positional argument reaches it, and a named
-  argument in the parentheses does not name it (`argument.unknown`). It
-  is otherwise a parameter as any other: an ordinary value in a value
-  function, a connection in a temporal one, or, marked `const`, what is
-  fixed when the graph is built (FN-1), and is read in the body by its
-  name. Where a graph calls a value function, its configuration parameter
-  is bound when the graph is built and is no input of the lifted call: a
-  connection given to it rejects (EXPR-14). What a call's types, its `requires`, its selection of a
-  candidate, or a pack's `without` read is a generic value parameter
-  (GEN-6), known when the call is compiled; what only the body reads is
-  a configuration parameter. Both are given in the braces.
-  One with a default is left out of a call, with its braces where no
-  other is given; one with none is given at every call
-  (`argument.missing`). Configuration parameters stand in any order, one
-  that may be omitted before one that may not (UNIT-8). A native
-  declaration declares them as any other does (NATIVE-1), and a
-  candidate declares those of its operator (GEN-6). None is `ref`,
-  `var`, a pack, or one that takes a function (`parameter.configuration`), and its name is no other
-  parameter's and no generic parameter's of the declaration. A `ref` or
-  a `var` on one is given that code and no other, in a node as in a
-  value function: `ref.position` (FN-16) and `parameter.var` (FN-15) are
-  of a parameter of the parentheses. Where a
-  declaration has a pack declared for a function (FN-8), every argument
-  in the parentheses after that function is the function's own, so what
-  the declaration itself takes by name is a configuration parameter or a
-  generic value parameter (GEN-6), and no name of the function's can
-  collide with one of the declaration's. A function that declares a
-  configuration parameter with no default does not fit a function type
-  (FN-17), which gives it none. The `timeout` of a `request` and the
-  options of an adaptor are configuration parameters that are fixed
-  when the graph is built with `const` written or not, and are never
-  connections (SVC-7, SVC-10).
+- **FN-18.** A declaration may declare configuration parameters, in braces
+  between its name and its parameters, where a call writes its configuration
+  (EXPR-10): `const fn rounded{places: i64 = 2}(value: f64) -> f64`. They are
+  the settings of a function, which a call gives by name and apart from its
+  arguments.
+
+  Accepted illustration, complete module:
+
+  ```hgl
+  module examples.settings
+
+  const fn scaled{factor: i64, offset: i64 = 0}(value: i64) -> i64 =>
+      value * factor + offset
+
+  fn raised(value: i64) -> i64 => scaled{factor: 3, offset: 1}(value)
+
+  test settings {
+      assert scaled{factor: 2}(5) == 10
+      assert eval raised(value: [1, 2]) == [4, 7]
+  }
+  ```
+
+  The first call leaves `offset` to its default. In `raised` the two settings
+  are bound when the graph is built, and `value` is the one input of the
+  lifted call. Deliberate rejections: `scaled(5)`, which gives `factor`
+  nothing (`argument.missing`), and `scaled{factor: 2}(5, offset: 1)`, a named
+  argument in the parentheses (`argument.unknown`). Conformance planned.
+
+  1. A configuration parameter is given only in a call's configuration, by its
+     name, `rounded{places: 3}(x)`. No positional argument reaches it, and a
+     named argument in the parentheses does not name it (`argument.unknown`).
+  2. It is otherwise a parameter as any other: an ordinary value in a value
+     function, a connection in a temporal one, or, marked `const`, what is
+     fixed when the graph is built (FN-1), and is read in the body by its
+     name.
+  3. Where a graph calls a value function, its configuration parameter is
+     bound when the graph is built and is no input of the lifted call: a
+     connection given to it rejects (EXPR-14).
+  4. One with a default may be left out of a call, with its braces where no
+     other is given; one with none is given at every call (`argument.missing`).
+  5. Configuration parameters stand in any order, one that may be omitted
+     before one that may not (UNIT-8).
+
+  FN-18a. **What may be a configuration parameter.**
+
+  1. What a call's types, its `requires`, its selection of a candidate, or a
+     pack's `without` read is a generic value parameter (GEN-6), known when
+     the call is compiled; what only the body reads is a configuration
+     parameter. Both are given in the braces.
+  2. A native declaration declares them as any other does (NATIVE-1), and a
+     candidate declares those of its operator (GEN-6).
+  3. None is `ref`, `var`, a pack, or one that takes a function
+     (`parameter.configuration`). A `ref` or a `var` on one is given that code
+     and no other, in a node as in a value function: `ref.position` (FN-16) and
+     `parameter.var` (FN-15) are the codes of a parameter in the parentheses.
+  4. Its name is no other parameter's and no generic parameter's of the
+     declaration.
+  5. Where a declaration has a pack declared for a function (FN-8), every
+     argument in the parentheses after that function is the function's own. So
+     what the declaration itself takes by name is a configuration parameter or
+     a generic value parameter (GEN-6), and no name of the function's can
+     collide with one of the declaration's.
+  6. A function that declares a configuration parameter with no default does
+     not fit a function type (FN-17), since the type gives that parameter
+     nothing.
+  7. The `timeout` of a `request` and the options of an adaptor are
+     configuration parameters that are fixed when the graph is built with
+     `const` written or not, and are never connections (SVC-7, SVC-10).
 - **FN-19.** A [pack](#terms) is a value where the program is
   compiled: a pack parameter in its body, or one the body makes. A body
   reads an entry of one, makes one, and gives one to a call, so that a
@@ -1873,91 +2025,144 @@ Local source/native declaration matching is defined in the native chapter.
   run a pack that a loop over keys makes and a call is given by name
   (FN-19a, FN-19b). Core has further cases under this rule, and what it
   lacks is planned.
-- **FN-20.** A function or a candidate may state, after its signature and
-  its `requires`, what it expects of a call:
-  `expect places >= 0 raises "numeric.out_of_range"`, any number of
-  lines. The condition is a `bool` expression of the declaration's
-  parameters, its configuration and its generic value parameters, of
-  constants, and of calls of value functions and operators on them. A
-  parameter is its value there, in a node and a graph as in a value
-  function: a temporal input is read as the argument of a lifted
-  function is (FN-12), and is no endpoint. A `ref` parameter of a node
-  is the exception: it has no value to read (FN-16), so a condition that
-  reads one, or a child of one, rejects where it is declared
-  (`ref.read`), whatever a call gives it. A condition is no hook, so an
-  endpoint operation of core given a parameter there, `valid(floor)` or
-  `delta_value(floor)`, rejects (`endpoint.argument`, TIME-9), and one
-  given a `ref` parameter as any other: `delta_value(low)` of a
-  `ref low` has that code in an `expect` condition, and `ref.read`
-  in a `when` or in `stop`. The
-  code is a string literal that is an accepted code of the module
-  (`error_code.unknown`, ERR-16), and a line that lists none is
-  incomplete (`syntax.expected_token`). An `expect` takes no part in selection
-  (GEN-5): it is checked of the call a candidate has been selected for,
-  and never admits, excludes or ranks one. As the program runs the lines
-  are guards, checked in the order written: the first whose condition is
-  false raises an `error` of its code, whose message is `expect` and the
-  condition as written, as a `result<T, error>` given where its T is
-  expected does (ERR-5), and the lines after it are not evaluated. What
-  raising is, ERR-5 says for the place. A node fails, a graph's building
-  or a hook's phase fails, and a value function has an execution failure
-  (ERR-1). A value function that gives a `result<U, error>` gives the
-  error as its own failure instead, an `err(...)` that is result data
-  unless its caller raises it. One that gives a `result<U, E>` of
-  another E takes no `expect`: the line rejects where it is declared
-  (`result.propagation_type`), as a `result<T, error>` given where its T
-  is expected rejects there. A
-  value function's lines are checked at each call, before its body, and
-  so at each evaluation where it is lifted (FN-6). A graph's are checked
-  where the graph is built, and a condition there reads only what is
-  fixed then (FN-1): a connection rejects (`connection.as_constant`). In
-  a node, a line that reads no input is checked once, as the node
-  starts, before the `start` hook's own statements. A line that reads an
-  input is checked each time the node evaluates, before its first `when`
-  condition (TIME-3), with the values its inputs hold. It is checked
-  where every input it reads is valid, and `all_valid` where that is a
-  struct, a tuple, a fixed list or a window (FN-12), and is passed over
-  in an evaluation where one is not. Such a line is no handler: it
-  subscribes to no input and wakes nothing. It is checked at every wake
-  of the node, one at which no handler runs included: node-wide validity
-  counts the line with the handlers, by the inputs it reads (TIME-4), so
-  an input that a handler requires and the line does not read does not
-  hold the check back. Where a call by name or by
-  symbol gives a compile-time constant (GEN-8) for every parameter a
-  condition reads, or leaves it to a default that is a value (UNIT-8),
-  the condition is
-  evaluated where the call is compiled, as a constant's expression is
-  (UNIT-13). It is evaluated there only where its value needs no
-  provider, which checking does not load (NATIVE-7). A condition that
-  calls a native value function or a native candidate of an operator
-  (NATIVE-1), itself or through a function it calls, has no value where
-  the call is compiled: the line is evaluated nowhere there and rejects
-  nothing, whatever a provider would give, and is a guard as the program
-  runs, as every line is. A native of core whose result core's
-  specification fixes for its arguments, `>=` of two `i64` among them,
-  is no such call. An optional temporal input that a call leaves out has no
-  such value: it is never valid, and a `null` written for an input whose
-  type is a `V?` of a V that is no ordinary value type, or for an optional
-  `signal` input, leaves it out too (UNIT-8). A line that reads it is evaluated
-  nowhere, and is passed over in every evaluation; a `null` given to an
-  input of an ordinary `T?` is a constant (FN-3), and is checked. The
-  first line, in the order written, whose condition is
-  false there rejects the call with its own code, a source rejection of
-  category `constraint`, whatever the function gives. The rejection is
-  at the call (TST-13), and its report gives the condition as written
-  and names the line of the declaration that states it, which tells two
-  lines of one code apart. In a generic body
-  the call is judged where its callee and those constants are known
-  (GEN-7): where the body is declared, with no call of it needed, if the
-  callee is fixed there and no constant the condition reads names a
-  generic parameter (D1); and else in each instance, of the candidate
-  the instance selects (I2) and of a constant that a generic parameter
-  gives (I8). A condition whose evaluation fails there rejects nothing: the
-  guard fails as the program runs (ERR-9). A call of a function that a
-  parameter holds (FN-17) is checked as the program runs only. A
-  declaration with no body, an operator's or a native one, takes no
-  `expect`. `expect` is a contextual name (LEX-10): it begins a clause
-  only here, and is an ordinary identifier everywhere else.
+- **FN-20.** A function or a candidate may state, after its signature and its
+  `requires`, what it expects of a call:
+  `expect places >= 0 raises "numeric.out_of_range"`, any number of lines.
+  As the program runs, the first line whose condition is false raises an
+  `error` of its code (ERR-5), which a value function that gives a
+  `result<U, error>` gives as its `err` (FN-20b). Where a false condition is
+  evaluated as the call is compiled, the call rejects with that code (FN-20d).
+
+  Accepted illustration and deliberate rejection, complete module:
+
+  ```hgl
+  module examples.expected_calls
+
+  const fn share(total: i64, parts: i64) -> i64
+      expect parts > 0 raises "numeric.out_of_range"
+  {
+      return total // parts
+  }
+
+  fn shared(total: i64, parts: i64) -> i64 => share(total, parts)
+
+  const fn of_none() -> i64 {
+      # expect-error(constraint, "numeric.out_of_range")
+      return share(10, 0)
+  }
+
+  test expected_calls {
+      assert share(10, 2) == 5
+      assert eval shared(total: [10], parts: [5]) == [2]
+      assert raises("numeric.out_of_range") { eval shared(total: [10], parts: [0]) }
+  }
+  ```
+
+  `share(10, 0)` rejects: the call gives a constant for the one parameter that
+  the condition reads. In `shared` the value is known only as the program
+  runs, and a `parts` of 0 fails the lifted node before the body of `share`
+  divides. Conformance planned.
+
+  1. The condition is a `bool` expression of the declaration's parameters, its
+     configuration and its generic value parameters, of constants, and of
+     calls of value functions and operators on them.
+  2. The code is a string literal that is an accepted code of the module
+     (`error_code.unknown`, ERR-16), and a line that names none is incomplete
+     (`syntax.expected_token`).
+  3. An `expect` takes no part in selection (GEN-5): it is checked of the call
+     a candidate has been selected for, and never admits, excludes or ranks
+     one.
+  4. A declaration with no body, an operator's or a native one, takes no
+     `expect`.
+  5. `expect` is a contextual name (LEX-10): it begins a clause only here, and
+     is an ordinary identifier everywhere else.
+
+  FN-20a. **What a parameter is in a condition.** A parameter is its value
+  there, in a node and a graph as in a value function: a temporal input is
+  read as the argument of a lifted function is (FN-12), and is no endpoint.
+
+  1. A `ref` parameter of a node is the exception: it has no value to read
+     (FN-16), so a condition that reads one, or a child of one, rejects where
+     it is declared (`ref.read`), whatever a call gives it.
+  2. A condition is no hook, so an endpoint operation of core given a parameter
+     there, `valid(floor)` or `delta_value(floor)`, rejects
+     (`endpoint.argument`, TIME-9). One given a `ref` parameter does too:
+     `delta_value(low)` of a `ref low` has that code in an `expect` condition,
+     and `ref.read` in a `when` or in `stop`.
+
+  FN-20b. **As the program runs.** The lines are then guards, checked in the
+  order written, each when the table says. The first whose condition is false
+  raises an `error` of its code, whose message is `expect` and the condition as
+  written, and the lines after it are not evaluated. It is raised as the error
+  of a `result<T, error>` given where its T is expected is (ERR-5).
+
+  | Declaration | When its lines are checked |
+  | --- | --- |
+  | A value function | At each call, before its body, and so at each evaluation where it is lifted (FN-6) |
+  | A graph | Where the graph is built. A condition there reads only what is fixed then (FN-1): a connection rejects (`connection.as_constant`) |
+  | A node, a line that reads no input | Once, as the node starts, before the `start` hook's own statements |
+  | A node, a line that reads an input | Each time the node evaluates, before its first `when` condition (TIME-3), with the values its inputs hold |
+
+  1. What raising is, ERR-5 says for the place. A node fails, a graph's
+     building or a hook's phase fails, and a value function has an execution
+     failure (ERR-1).
+  2. A value function that gives a `result<U, error>` gives the error as its
+     own failure instead, an `err(...)` that is result data unless its caller
+     raises it.
+  3. One that gives a `result<U, E>` of another E takes no `expect`: the line
+     rejects where it is declared (`result.propagation_type`), as a
+     `result<T, error>` given where its T is expected rejects there.
+
+  FN-20c. **A node's line that reads an input.**
+
+  1. It is checked where every input it reads is valid, and `all_valid` where
+     that is a struct, a tuple, a fixed list or a window (FN-12), and is
+     passed over in an evaluation where one is not.
+  2. Such a line is no handler: it subscribes to no input and wakes nothing.
+  3. It is checked at every wake of the node, one at which no handler runs
+     included. Node-wide validity counts the line with the handlers, by the
+     inputs it reads (TIME-4). So an input that a handler requires and the line
+     does not read does not hold the check back.
+
+  FN-20d. **Where the call is compiled.** A condition is evaluated there, as a
+  constant's expression is (UNIT-13), where a call by name or by symbol gives a
+  compile-time constant (GEN-8) for every parameter that it reads, or leaves it
+  to a default that is a value (UNIT-8).
+
+  1. The first line, in the order written, whose condition is false there
+     rejects the call with its own code, a source rejection of category
+     `constraint`, whatever the function gives.
+  2. The rejection is at the call (TST-13), and its report gives the condition
+     as written and names the line of the declaration that states it, which
+     tells two lines of one code apart.
+  3. A condition whose evaluation fails there rejects nothing: the guard fails
+     as the program runs (ERR-9).
+  4. In a generic body the call is judged where its callee and those constants
+     are known (GEN-7): where the body is declared, with no call of it needed,
+     if the callee is fixed there and no constant the condition reads names a
+     generic parameter (D1); and else in each instance, of the candidate the
+     instance selects (I2) and of a constant that a generic parameter gives
+     (I8).
+  5. A call of a function that a parameter holds (FN-17) is checked as the
+     program runs only.
+
+  FN-20e. **A condition that has no value where the call is compiled.**
+
+  1. A condition is evaluated there only where its value needs no provider,
+     which checking does not load (NATIVE-7). A condition that calls a native
+     value function or a native candidate of an operator (NATIVE-1), itself or
+     through a function it calls, has no value there. The line is evaluated
+     nowhere there and rejects nothing, whatever a provider would give, and is
+     a guard as the program runs, as every line is.
+  2. A native of core whose result core's specification fixes for its
+     arguments, `>=` of two `i64` among them, is no such call.
+  3. An optional temporal input that a call leaves out has no value there
+     either: it is never valid. A `null` written for an input whose type is a
+     `V?` of a V that is no ordinary value type, or for an optional `signal`
+     input, leaves it out too (UNIT-8). A line that reads it is evaluated
+     nowhere, and is passed over in every evaluation.
+  4. A `null` given to an input of an ordinary `T?` is a constant (FN-3), and
+     is checked.
 - **FN-21.** Proposed: a parameter a function type writes (FN-17b) is
   a plain one, and the function given has a plain parameter there. One
   it marks `var`, `const`, or `ref` does not fit the template
