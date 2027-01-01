@@ -3079,7 +3079,7 @@ other opens what follows the `requires`: the body, in
       requires N == 2 => [0.0, 0.0]
   impl const fn fill(x: f64) -> list<f64, 3> => [x, x, x]
 
-  const fn run() -> list<f64, 3> => fill(1)
+  const fn filled() -> list<f64, 3> => fill(1)
 
   test type_condition {
       assert dbl(1) == 2.0
@@ -3088,7 +3088,7 @@ other opens what follows the `requires`: the body, in
       assert sized([1, 2, 3]) == "reals"
       assert grid(Grid<2>(cell: 0), 1) == "two"
       assert grid(Grid<3>(cell: 0), 1) == "real"
-      assert run() == [1.0, 1.0, 1.0]
+      assert filled() == [1.0, 1.0, 1.0]
   }
   ```
 
@@ -3102,9 +3102,9 @@ other opens what follows the `requires`: the body, in
   for a `Grid<3>` the first candidate of `grid` is not compared, and
   `1` is an `f64`.
 
-  In `run`, `fill(1)` asks for `list<f64, 3>`. That fixes N at 3
+  In `filled`, `fill(1)` asks for `list<f64, 3>`. That fixes N at 3
   before the inputs are matched (GEN-5c.1). `N == 2` excludes the
-  first candidate, so `1` is an `f64` and `run()` gives `[1.0, 1.0, 1.0]`.
+  first candidate, so `1` is an `f64` and `filled()` gives `[1.0, 1.0, 1.0]`.
   Conformance planned.
 
   GEN-5k. **A `T?` taken whole (R4).** A candidate that takes every
