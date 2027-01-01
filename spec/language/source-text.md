@@ -1,7 +1,8 @@
 # Source text
 
 Status: agreed lexical baseline carried forward. Literal-domain and contextual
-admission rules are completed by the linked chapters.
+admission rules are completed by the linked chapters. That `final` is a
+contextual name (LEX-10) is proposed (GEN-53).
 
 ## Grammar
 

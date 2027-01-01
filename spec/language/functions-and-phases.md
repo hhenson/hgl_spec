@@ -10,7 +10,8 @@ a function type writes is a plain one, is proposed. FN-22 and FN-23, how
 the alternatives of a `requires` (GEN-34) resolve against a function
 type, are proposed. FN-24, whether two anonymous functions written
 separately are one function, is proposed. FN-25, a place that holds a
-`T?` or a `result` given to a `var` parameter of T, is proposed.
+`T?` or a `result` given to a `var` parameter of T, is proposed. GEN-53,
+the place of `final` in the grammar, is proposed.
 
 ## Terms
 

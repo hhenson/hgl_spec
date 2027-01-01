@@ -38,8 +38,9 @@ GEN-50, the code of the rejection of one that it may not, are proposed.
 GEN-51, that a candidate of `getattr_` or `setattr_` for a delta rejects
 where it is declared, is proposed.
 GEN-52, that a candidate declared `final` admits no more refined one from
-outside, is agreed. GEN-53, where the word stands, GEN-54, which candidates
-reject for it, GEN-55, when two overlap, and GEN-56, the code, are proposed.
+outside, is agreed. GEN-53, the rest of its syntax, GEN-54, which
+of two candidates rejects, GEN-55, when two overlap, and GEN-56, the code,
+are proposed.
 [Meshes](meshes.md) has the other rules of a mesh.
 GEN-38, the code of the rejection of a candidate of `getitem_` or
 `setitem_` declared outside core's mandatory module for a list, a
@@ -12953,13 +12954,19 @@ other opens what follows the `requires`: the body, in
   library can call its operator for types that it does not know, and no other
   library changes what the call means.
 
-  1. `final impl const fn len<T>(values: list<T>) -> i64` is declared so.
-     GEN-53 proposes where the word stands.
-  2. A candidate of the same operator that another library or project declares,
-     and that would take a call which the `final` one accepts, rejects where it
-     is declared, also where GEN-4d would admit it. GEN-54 proposes what counts
-     as outside, GEN-55 how the two are compared, and GEN-56 the code.
-  3. Beside a candidate that is not `final`, GEN-4d alone decides.
+  1. The word stands before the `impl` of a value, a temporal or a native
+     candidate: `final impl const fn len<T>(values: list<T>) -> i64`. GEN-53
+     proposes the rest of its syntax.
+  2. No candidate of the same operator that another library or project declares
+     may take a call which the `final` one accepts: neither a narrower one nor
+     one that only overlaps it. It rejects where it is declared, also where
+     GEN-4d would admit it, and the report says that the library's candidate
+     is `final`. GEN-54 proposes what rejects where its module cannot know of
+     the `final` one, GEN-55 how overlap is judged, and GEN-56 the code.
+  3. The library or the project that declares the `final` candidate may still
+     declare narrower ones. What counts is the library or the project, as in
+     GEN-4d, conditions 2 and 3, and not the module.
+  4. Beside a candidate that is not `final`, GEN-4d alone decides.
 
   Accepted illustration, complete module, of a library of its own.
   Conformance planned:
@@ -12989,16 +12996,15 @@ other opens what follows the `requires`: the body, in
   ```
 
   The second candidate of `count` refines the `final` one, and is of the same
-  library (GEN-54).
+  library (condition 3).
 
-  Accepted illustration and deliberate rejections, complete module, of a
-  project that does not hold the library of `examples.final_library`
-  ([GEN-52](#rules)). Conformance planned:
+  Accepted illustration, complete module, of a project that does not hold the
+  library of `examples.final_library` ([GEN-52](#rules)). Conformance planned:
 
   ```hgl
   module examples.final_outside
 
-  use examples.final_library::{count, worth, blend, last}
+  use examples.final_library::{count, worth, last}
 
   struct Bond {
       face: f64
@@ -13023,12 +13029,6 @@ other opens what follows the `requires`: the body, in
       return total
   }
 
-  # expect-error(operator, "impl.final")
-  impl const fn count(what: list<Bond>) -> i64 => live_count(what)
-
-  # expect-error(operator, "impl.final")
-  impl const fn blend<A>(a: A, b: Bond) -> str => "bond"
-
   test outside {
       let bonds = [Bond(face: 1.0, live: true), Bond(face: 2.0, live: false)]
       assert count(bonds) == 2
@@ -13038,28 +13038,39 @@ other opens what follows the `requires`: the body, in
   }
   ```
 
-  A `count` for `list<Bond>` would change what `last` gives, in a library that
-  knows no `Bond`. A function with a name of its own, `live_count`, and a
-  struct around the value, `Book`, do not. Of the two `blend`, each is the more
-  specific at one parameter. The second rejects all the same: both take an
-  `i64` with a `Bond`. The `worth` for `list<Bond>` refines a candidate that is
-  not `final`.
+  The `worth` for `list<Bond>` refines a candidate that is not `final`
+  (condition 4).
 
-  The same holds of `len`, where core declares its candidate for a list
-  `final`. Deliberate rejection then, a fragment with the `Bond` of
-  `examples.final_outside` ([GEN-52](#rules)):
+  Deliberate rejections, a fragment of that project, with the `Bond` and the
+  `live_count` of `examples.final_outside` and the `count` and the `blend` of
+  `examples.final_library` ([GEN-52](#rules)). Each rejects where it is
+  declared (condition 2; GEN-56 proposes the code). Conformance planned:
+
+  ```hgl
+  impl const fn count(what: list<Bond>) -> i64 => live_count(what)
+  impl const fn blend<A>(a: A, b: Bond) -> str => "bond"
+  ```
+
+  This `count` would change what `last` gives, in a library that knows no
+  `Bond`. A function with a name of its own, `live_count`, and a struct around
+  the value, `Book`, do not. Of the two `blend`, each is the more specific at
+  one parameter, and both take an `i64` with a `Bond`.
+
+  The same holds of `len`, which core's
+  [COLL-1](https://github.com/hhenson/hgl_core/blob/main/spec/collection-operations.md#rules)
+  declares, where its candidate for a list is `final`. Deliberate rejection
+  then, a fragment with the `Bond` of `examples.final_outside`
+  ([GEN-52](#rules)):
 
   ```hgl
   impl const fn len(bonds: list<Bond>) -> i64 => 0   # rejects where declared
   ```
-- **GEN-53.** Proposed: `final` stands directly before the `impl` of a
-  candidate, and is a word of the language there alone (LEX-10).
+- **GEN-53.** Proposed: the `final` of GEN-52 stands directly before `impl`,
+  and is a word of the language there alone (LEX-10).
 
-  1. It is written of a value and of a temporal candidate: `final impl fn`,
-     `final impl const fn`. Of a native one it follows `native`:
-     `native final impl const fn`. A native implementation repeats it, and one
-     that differs from its declaration in it matches none (`native.signature`,
-     NATIVE-2).
+  1. Of a native candidate it follows `native`: `native final impl const fn`.
+     A native implementation repeats it, and one that differs from its
+     declaration in it matches none (`native.signature`, NATIVE-2).
   2. It reads the same of a candidate of a `dispatch` and of a `mesh`. A
      `final` one for `atomic<Derivative>` lets no other library declare one for
      a struct that inherits from `Derivative`. A default block is no candidate,
@@ -13091,53 +13102,39 @@ other opens what follows the `requires`: the body, in
   ```hgl
   native final impl const fn doubled(value: str) -> str
   ```
-- **GEN-54.** Proposed: which candidates reject for a `final` one, F. Take a
-  candidate C of the same operator, `dispatch` or `mesh` that overlaps F
-  (GEN-55).
+- **GEN-54.** Proposed: which of two candidates rejects, where F is `final` and
+  C is a candidate of the same operator, `dispatch` or `mesh` that overlaps it
+  (GEN-55) and is outside. C is *outside* where its module does not count with
+  the library or the project that declares F (GEN-52, condition 3).
 
-  1. C is *inside* where its module counts with the library or the project
-     that declares F, as GEN-4d, conditions 2 and 3, counts modules. One that
-     is inside never rejects for F, and may refine it. Every other C is
-     *outside*.
-  2. C's module *sees* F where it imports F's module, directly or through
-     others, or F is of core's mandatory module (UNIT-11). A C outside that
-     sees F rejects, also one that is less specific.
-  3. A C outside that does not see F may stand where F refines it: F is the
-     more specific by GEN-12a, or by GEN-39c for a `dispatch` or a `mesh`. So a
-     library may declare a `final` candidate for its own type beside the
-     general one of the operator's library. GEN-5 still selects between the
-     two.
-  4. Where F does not refine such a C, F rejects if its module sees C. If
-     neither sees the other, each program that holds both modules (GEN-39d,
-     condition 1) rejects where it is compiled.
-  5. What a test declares counts with its module (TST-1), for C and for F.
+  1. A module *sees* a candidate whose module it imports, directly or through
+     others, and each of core's mandatory module (UNIT-11).
+  2. Where C's module sees F, C rejects.
+  3. Where F's module sees C, F rejects: it cannot be `final` beside a C that
+     was there before. So a library declares no `final` candidate beside a
+     general one of another library that takes the same calls.
+  4. Where neither sees the other, each program that holds both modules
+     (GEN-39d, condition 1) rejects where it is compiled.
+  5. What a test declares counts with its module, and is compared in the tests
+     of that module alone, where it is a candidate (TST-1). So a `final` one
+     that a test declares never rejects one in a module that imports the
+     test's.
 
-  Proposed illustration, complete module, of a library other than that of
-  `examples.final_library` ([GEN-52](#rules)). Conformance planned:
+  Proposed illustration, a deliberate rejection, a fragment of a library other
+  than that of `examples.final_library` ([GEN-52](#rules)), whose `worth` it
+  imports. Conformance planned:
 
   ```hgl
-  module examples.final_refines
+  struct Share { price: f64 }
 
-  use examples.final_library::{worth}
-
-  export struct Share { price: f64 }
-
-  final impl const fn worth(what: list<Share>) -> f64 {
-      var total = 0.0
-      for share in what { total += share.price }
-      return total
-  }
-
-  test refines {
-      assert worth([Share(price: 2.0)]) == 2.0
-  }
+  final impl const fn worth(what: list<Share>) -> f64 => 1.0   # rejects where declared
   ```
 
-  The `worth` for every list is outside, does not see this one, and is refined
-  by it (condition 3).
+  The `worth` of `examples.final_library` for every list takes a `list<Share>`
+  too (condition 3). Without `final` the candidate is accepted.
 - **GEN-55.** Proposed: two candidates *overlap* unless their declarations show
-  them apart. They are apart where, at one parameter that the operator
-  declares, no type is common to both.
+  that no call fits both. They show it at one parameter that the operator
+  declares, where no argument fits both of its types.
 
   1. Each parameter's type is taken in its plain form (GEN-44a, condition 1),
      without a `?`, and a `result` as its T, at any depth. So `list<Bond>?` and
@@ -13150,39 +13147,50 @@ other opens what follows the `requires`: the body, in
      requirement of an operator, no law, no condition on a value, and nothing
      in an `||` or under a `!`. Conditions that cannot be compared so leave the
      two overlapping.
-  4. Types are compared part by part:
+  4. Types are compared part by part. An argument that takes its type from its
+     place counts as any other:
 
-     | The two | A type is common |
+     | The two | One argument fits both |
      | --- | --- |
      | The same type | Yes |
-     | One generic type, or two tuples of one length | Where one is at each part |
-     | A value as a part, such as a list's size | Unless both write the value, and the values differ |
-     | A tuple with a type pack, and a tuple | Yes |
-     | A struct, and one it inherits from | Where one is at each part |
-     | Two abstract structs, neither inheriting from the other | Yes: a struct may inherit from both |
+     | Two that each have a `?`, or are each a `result` | Yes: `null`, or an `err` |
      | `any`, or the `delta` of a type parameter, and any type | Yes |
+     | `i64` and `f64` | Yes: `1` |
+     | Two lists | Yes: `[]`. Where either writes a size other than 0, only where the element types have one in common, and not where both write sizes that differ |
+     | Two sets, or two dictionaries | Yes: `{,}`, or `{:}` |
+     | Two enums | Where they share a member's name: `.buy` |
+     | A tuple with a type pack, and a tuple | Yes |
+     | Two tuples of one length | Where one does at each position |
+     | A struct, and one it inherits from | Where one does at each generic argument |
+     | Two abstract structs, neither inheriting from the other | Yes: a struct may inherit from both |
+     | Two other concrete structs, or one generic struct twice | Where each field that either must be given is a field of both, and one argument fits both of its types: `{face: 1.0}` (TYPE-5a) |
      | Two function types | Yes |
-     | `i64` and `f64` | Yes: a literal `1` fits both, and R3 (GEN-5h) would choose |
-     | Any other two | No |
+     | Any other two | No. A struct and a dictionary are among them: field names alone select no struct (TYPE-5a) |
 
-  5. Packs are compared by the type of their entries, whatever their
-     cardinality.
-  6. The result is compared as a parameter is where the operator's result
-     names a type parameter that none of its parameters names, as that of
-     `convert` does. There an `i64` and an `f64` are apart. So
-     `convert(value: str) -> Isin` may stand beside a `final`
-     `convert(value: str) -> i64`. A call that asks for no result is not
-     protected by this.
+  5. A parameter shows nothing apart where a call may leave it out of both:
+     where each candidate has a default for it, its own or the operator's, or
+     it is a pack that may be empty in both. Any other two packs are compared
+     by the type of their entries.
+  6. The result shows nothing apart, since a call need not ask for one:
+     `let x = convert("a")`. So an operator whose calls choose by the result,
+     as `convert` does, is left without `final` where other libraries are to
+     add results. GEN-4d still holds there.
   7. An [option](#terms), a `ref` or other mark, and whether a candidate is a
      value or a temporal one show nothing apart.
+  8. *Of a `dispatch` and of a `mesh`* a call is matched against the
+     declaration, which settles its generic arguments before a candidate is
+     chosen (GEN-39c, GEN-40). So conditions 4 to 6 do not hold. The two are
+     apart where no struct can be taken by both selectors, or keys, or where,
+     for one generic parameter of the declaration, no type or value is one that
+     both are for: a `final` one of `mesh quote<T>(id: str) -> result<T, error>`
+     for `f64`, and one for a `Bond`. Conditions 2 and 3 say what a candidate
+     is for.
 
-  A literal that fits two other types, `[]`, `null` or `.buy`, makes no two
-  candidates overlap.
-
-  Proposed illustration. Each row has a `final` candidate that C's module sees
-  and that is of another library. C's module declares the structs `Bond` and
-  `Note`, which inherit from nothing. Two types in brackets are those of two
-  parameters. Conformance planned:
+  Proposed illustration. Each row has a `final` candidate of an operator, of
+  another library, that C's module sees. That module declares
+  `struct Bond { face: f64 }` and `struct Note { text: str }`. Two types in
+  brackets are those of two parameters. No parameter has a default.
+  Conformance planned:
 
   | The `final` candidate takes | C takes | C |
   | --- | --- | --- |
@@ -13190,12 +13198,15 @@ other opens what follows the `requires`: the body, in
   | `list<T>` | `Bond` or `dict<str, Bond>` | Accepted |
   | `list<T>` | T, with `T in {Bond, Note}` | Accepted (condition 2) |
   | `list<T>` | T, with `T in {Bond, list<Bond>}` | Rejects |
+  | `list<str>` | `list<Bond>` | Rejects: `[]` fits both |
+  | `list<str, 2>` | `list<Bond, 2>` | Accepted |
   | T | `Bond` | Rejects, as every C outside does |
   | T, with `T in enum` | `Bond` | Accepted |
   | T, with `add_(T, T) -> T` | `Bond`, which has no `+` | Rejects (condition 3) |
   | (`i64`, T) | (T, `Bond`) or (`f64`, `Bond`) | Rejects |
   | (`i64`, T) | (`str`, `Bond`) | Accepted |
   | (T, T) | (`Bond`, `str`) | Rejects (condition 2) |
+  | `...str` | `...Bond` | Rejects: a call may give neither an entry (condition 5) |
 - **GEN-56.** Proposed: a rejection by GEN-54 has the code `impl.final`, in
   the category `operator`.
 
@@ -13204,15 +13215,17 @@ other opens what follows the `requires`: the body, in
      is C's.
   2. The report names the operator, the `final` candidate, and the library or
      project that declares it. It says what to do: a function with a name of
-     its own, or a struct around the value.
+     its own, or a struct around the value. Where F rejects, it names C and
+     its library, and says to leave out `final`.
   3. Where C has another fault against its operator (GEN-6), its `dispatch`
      (GEN-39b) or its `mesh` (GEN-40), or `impl.foreign` (GEN-50),
      `impl.closed` (GEN-46), `impl.member` (GEN-37, GEN-51) or `impl.index`
      (GEN-38) applies, that one is reported and `impl.final` is not.
   4. What GEN-43, GEN-37 and GEN-38 say holds as it is, whether or not core
-     declares its candidates `final`. The last two are no case of GEN-52: beside them a
-     candidate whose first parameter is a type parameter alone may stand
-     (GEN-19d, condition 4), which a `final` one for a list would reject.
+     declares its candidates `final`. The last two are no case of
+     GEN-52: beside them a candidate whose first parameter is a type parameter
+     alone may stand (GEN-19d, condition 4), which a `final` one for a list
+     would reject.
 
 A symbol is the call of a core identity, and a chain of `&&` or of `||`
 one call: EXPR-19 and EXPR-20 say which. GEN-19 to GEN-21 say which

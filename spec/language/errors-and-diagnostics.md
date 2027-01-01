@@ -729,7 +729,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | operator | `impl.result` | Candidate's result is not the type its operator's declaration gives for the candidate's parameters, or is a result where it gives none (GEN-6); the result type |
 | operator | `impl.requires` | Candidate for types its operator's `requires` does not admit (GEN-6); the candidate's name |
 | operator | `impl.option_kind` | Candidate declares as a parameter an option that another candidate of its operator declares as a generic value parameter (GEN-6); the parameter's name |
-| operator | `impl.final` | Proposed: a candidate that overlaps a `final` one of another library or project (GEN-52, GEN-54, GEN-55); its place, its report and its precedence are GEN-56's |
+| operator | `impl.final` | Proposed: a candidate that overlaps a `final` one of another library or project, or a `final` one that overlaps a candidate there that its module sees (GEN-52, GEN-54, GEN-55); its place, its report and its precedence are GEN-56's |
 | operator | `impl.default` | A candidate of a `dispatch` takes the selector as the `atomic` of the abstract struct declared, or of a type parameter that nothing bounds below it (GEN-39b, GEN-42), or one of a `mesh` takes the key so (GEN-40); the parameter's name. One of a `mesh` with another key restricts nothing, beside a default block (GEN-40); the candidate's name |
 | operator | `impl.role` | An `impl const fn` names a `dispatch` (GEN-39b, GEN-42) or a `mesh` (GEN-40); the candidate's name |
 | operator | `impl.missing` | A program calls a `dispatch` without a default block, and a struct of the program has no candidate (GEN-39d, GEN-42); the name of the function or the dispatch that the run statement, the `eval` or the `run` takes, or of the adaptor in its `bind`. Or a `mesh`, at the same place, where also a set of generic arguments can have none, if its key is not the `atomic` of an abstract struct (GEN-40) |
@@ -1033,7 +1033,7 @@ warning_annotation = "@", "suppress_warning", "(", STRING_LITERAL, ")" ;
 | `requires.incomplete` | Use of an operator in a body whose `requires` states the use and leaves out an option it gives, or names one it does not give, or gives an option another type or constant (GEN-16i); the operator's symbol or name |
 | `requires.unused` | Named operator requirement of a declaration that is no candidate: one that states no use of its operator in the body, or names the options of no use that it states, where another names those of each (GEN-16i); the requirement |
 | `statement.no_effect` | Expression statement that holds no call, assignment, or `return`, its value dropped; the expression. In a graph, a call written as a statement that has a result and holds no assignment or `return` at any depth, where of the statement and all that it calls none is a sink, a call or an ask of FN-3, item 4, a value function or a value candidate that wiring evaluates, or an `expect` that wiring checks (ERR-10); the call |
-| `switch.return_value` | A `return` before a label on its line takes a name as its value, `return case default:`, where the program would be accepted too with the `return` ended before that name (CTRL-6); the name |
+| `switch.return_value` | A `return` takes a name as its value, with a label behind it on the same line, as in `return case default:`, wherever it stands (CTRL-6); the name |
 
 Accepted illustration, complete module:
 
