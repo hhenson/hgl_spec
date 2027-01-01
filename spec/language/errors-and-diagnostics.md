@@ -995,7 +995,7 @@ stands in the rules its row cites.
 | `for.sequence` | type | CTRL-19 | proposed |
 | `call.not_callable` | type | NATIVE-6 | agreed |
 | `member.unknown` | name | EXPR-7, TYPE-24, TYPE-16, TYPE-25, GEN-19, GEN-20, GEN-59, NATIVE-6 | agreed |
-| `operator.no_candidate` | operator | GEN-5, GEN-7, GEN-8 | agreed |
+| `operator.no_candidate` | operator | GEN-5, GEN-7, GEN-8, GEN-58 | agreed; GEN-58 proposed |
 | `operator.unordered` | operator | GEN-46, GEN-44 | proposed |
 | `operator.ambiguous` | operator | GEN-5, GEN-39, GEN-40, GEN-41, GEN-57, GEN-58, ERR-15 | agreed; GEN-57, GEN-58 proposed |
 | `default.order` | type | UNIT-8 | agreed |
