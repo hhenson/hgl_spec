@@ -219,7 +219,8 @@ admits one as a member name.
   (TIME-13). No constant reads a property of a pool. The constant has
   that one value
   wherever one program reads it. No candidate that a test declares changes
-  it (TST-1), and an application declares none (UNIT-14). A
+  a constant of a module, and one that a test itself declares is worked out
+  with those candidates (TST-1). An application declares none (UNIT-14). A
   constant of core's type `BufferPool` is one pool in each run, and no
   ordinary value: TIME-13 says what it is given and who reads it. A
   failure in evaluating it is a required-constant failure (ERR-9). The

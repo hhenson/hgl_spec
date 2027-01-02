@@ -759,7 +759,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | injectable | `inject.configuration` | A configuration in braces on an `inject` of a capability that is not `run_config` (RUN-6); the brace |
 | injectable | `inject.no_scheduler` | `scheduled()` in a node that injects neither `scheduler` nor `alarm` (TIME-9); the selector |
 | injectable | `store.reserved_key` | A key of the global store that is the run's own, `"run.output"` (TIME-12); the key |
-| injectable | `store.key_type` | A key of the global store used with two types in one program: a `put` or a `get` of another type than an earlier use of the key has (TIME-12, core's CAP-6), but where the program's text does not fix both keys, for which TIME-18 proposes a failure as the program runs; the later use |
+| injectable | `store.key_type` | A key of the global store used with two types in one program: a `put` or a `get` of another type than an earlier use of the key has (TIME-12, core's CAP-6); the later use. Proposed: none where the program's text does not fix both keys, which is an execution failure where the two are equal (TIME-18) |
 | phase | `node.nested` | `state`, `cache`, `inject`, `start`, `when`, or `stop` inside a block of a temporal function (TIME-3, TIME-5); keyword |
 | phase | `node.in_value_function` | `state`, `cache`, `inject`, `start`, `when`, or `stop` in a `const fn` whose body is HGL, or in an anonymous function of kind `const fn`, one written in a hook among them (FN-1, FN-7, FN-9, FN-17a, NATIVE-3); keyword |
 | phase | `node.in_composition` | `state`, `cache`, `start`, `when`, `stop`, or an `inject` of any capability but `global_state`, in an anonymous function of kind `fn` (FN-7, FN-17a), or in an adaptor's body (SVC-10); keyword |
@@ -822,7 +822,7 @@ infrastructure and cannot satisfy a source-rejection expectation.
 | type | `struct.parent` | Parent is not an abstract struct (TYPE-3); parent |
 | type | `struct.duplicate_parent` | Struct lists one parent twice (TYPE-3); later parent |
 | type | `struct.inheritance_cycle` | Structs inherit from one another (TYPE-6); a parent of the first struct of the cycle |
-| type | `field.conflict` | Field's type or optionality differs between two parents, or between a struct and a parent (TYPE-4); field, or the later parent |
+| type | `field.conflict` | Field's type or optionality differs between two parents, or between a struct and a parent (TYPE-4), the parts of a key that the field writes among its type (TYPE-25); field, or the later parent |
 | type | `field.not_inherited` | `name = value` names no field of a parent (TYPE-4); name |
 | type | `field.duplicate` | Two members of a struct, two fields written after `has struct`, or two properties of a native type, share a name (TYPE-4, GEN-59, NATIVE-6); later name |
 | type | `field.recursive` | Field that makes its struct hold itself has no value that ends the recursion, being neither optional nor a collection that may be empty, or holds it, outside an `atomic<...>`, through a dictionary's keys or the elements of a collection other than an unsized list or a dictionary whose elements are each an `atomic<...>`, or names a struct of another module, by which it holds its own other than by a generic argument alone, at any place outside an `atomic<...>`, or gives a struct of its cycle a type built from a generic parameter, or has a default that is neither null nor empty, or a descendant's default removes its null (TYPE-6); field name, or the parent whose argument makes the field hold the struct |
@@ -957,9 +957,9 @@ order. It names the graphs on the way round through that call.
 
 The source and execution catalogs are disjoint, but for two codes.
 `store.key_type` is a source rejection where the two uses are in one
-program, and an execution failure where they are not. Proposed: it is one
-too where they are in one program whose text does not fix both keys
-(TIME-18). `key.unstable` is a
+program, and an execution failure where they are not. Proposed: where they
+are in one program whose text does not fix both keys it is no source
+rejection, and an execution failure where the two keys are equal (TIME-18). `key.unstable` is a
 source rejection where a type says it, that of the key or of what is given
 as one, and an execution failure for what an `any` holds and for the struct
 that a value of an abstract one is (TYPE-1). Proposed:

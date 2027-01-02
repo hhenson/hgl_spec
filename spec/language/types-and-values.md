@@ -74,7 +74,8 @@ struct_decl = [ "export" ], [ "abstract" ], "struct", IDENTIFIER,
               [ struct_member, { NL, struct_member }, [ NL ] ], "}" ;
 struct_member = member_name, ":", field_type, [ "=", const_expression ]
               | member_name, "=", const_expression ;
-field_type = ( type | key_holder, [ "?" ] ), [ field_with ] ;
+field_type = ( type | key_holder, [ "?" ]
+             | "atomic", "<", key_holder, [ "?" ], ">", [ "?" ] ), [ field_with ] ;
 field_with = key_parts, { ",", field_hint }
            | "with", field_hint, { ",", field_hint } ;
 field_hint = ( IDENTIFIER | qualified_name ), [ operator_configuration ] ;
@@ -482,6 +483,26 @@ the `...` of a `value_tuple_member` stand for.
      - The text of such a type (TYPE-18) has `type` first and then the
        fields, in the order `convert<str>` writes the struct's, at each
        step of a path.
+     - Where two declarations of one field are compared (TYPE-4), the braces
+       are part of the field's type. A field that two parents, or a parent
+       and the struct, declare with two keys, or with one and with none,
+       rejects (`field.conflict`).
+
+  Deliberate rejection, bounded fragment, with the `Leg` of
+  [`examples.field_hints`](#hints-on-a-structs-field):
+
+  ```hgl
+  abstract struct Booked { leg: Leg with key {.id} }
+
+  abstract struct Cleared { leg: Leg with key {type, .id} }
+
+  # expect-error(type, "field.conflict")
+  struct Deal : Booked, Cleared {}
+  ```
+
+  With `{.id}` in both, `Deal` is accepted. With `leg: Leg` in `Cleared` it
+  rejects too. Conformance planned.
+
   7. Everywhere but in a key the type is the one *without the key's
      parts*:
      - What a loop binds is an `Option`, or a `tuple<str, Option>`.
@@ -624,6 +645,9 @@ the `...` of a `value_tuple_member` stand for.
      - The type of a struct's field may have parts too, those that its
        declaration writes (condition 8), and at the places in it that
        would have them if it stood in a key. That makes the field no key.
+       Where the field's type is an `atomic`, the places are those in its
+       value type: `legs: atomic<list<Leg with key {.id}>>`, with the `Leg`
+       of [`examples.field_hints`](#hints-on-a-structs-field).
      - A struct that is a key goes, in a field so written, by the field's
        parts (TYPE-1). With the `Trade` and the `Leg` of
        [`examples.field_hints`](#hints-on-a-structs-field), whose hints are
@@ -747,8 +771,10 @@ the `...` of a `value_tuple_member` stand for.
   defaults; optional fields may have non-null defaults. A struct's members
   have distinct names. A field a struct has from two parents, or from a
   parent and itself, has one type and optionality, a generic parent's
-  arguments standing for its parameters; a conflict is an error. One field
-  reached by two paths is one field.
+  arguments standing for its parameters; a conflict is an error
+  (`field.conflict`). The parts of a key that a declaration writes are part
+  of that type (TYPE-25, condition 6). One field reached by two paths is
+  one field.
 - **TYPE-5.** An ordinary constructor supplies complete required data. Its
   arguments are named, and a field with a default, or an optional one, may
   be left out.
@@ -1210,7 +1236,8 @@ the `...` of a `value_tuple_member` stand for.
      before its default.
   3. Several stand in one list, with commas. `key {...}` shares the list,
      `with key {.id}, few_values`. It is no hint: it makes a type
-     (TYPE-25).
+     (TYPE-25), and two declarations of one field that differ in it
+     conflict (TYPE-25, condition 6).
   4. Only this list goes on after a comma. In `<...>` and in a parameter
      list a comma after `with key {...}` ends the argument or the
      parameter: `dict<Leg with key {.id}, i64>`.
@@ -3253,8 +3280,9 @@ holds `type(1)` once. Conformance is planned.
   that a row may hold (FRAME-3).
 
   1. Any other type rejects where the frame's type is written: a type that is
-     no struct, a struct with a `?`, and an abstract struct. The columns of an abstract struct would be those of
-     the struct that each value is, known only as the program runs (FRAME-1).
+     no struct, a struct with a `?`, and an abstract struct. The columns of an
+     abstract struct would be those of the struct that each value is, known
+     only as the program runs (FRAME-1).
   2. So does a struct with a field that a row may not hold. The report
      names the field by its path from the row, its type and the reason:
      `Order.fill.venues`, of
@@ -3605,8 +3633,9 @@ test body_rejects {
 
 The report of `orders` names `Order.fill.venues`, a `list<str>`, that of
 `nodes` `Node.next`, and that of `recents` `Recent.prices`.
-`frame<Share>` is accepted: it has the column `id`, from `Instrument`. `noted(1)` rejects by its signature, and `hinted(1)` in its
-instance. Conformance planned.
+`frame<Share>` is accepted: it has the column `id`, from `Instrument`.
+`noted(1)` rejects by its signature, and `hinted(1)` in its instance.
+Conformance planned.
 
 ## Proposed connection restriction
 

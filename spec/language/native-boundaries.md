@@ -124,7 +124,9 @@ is in [services and adaptors](services-and-adaptors.md).
   3. A use in a type position gives an argument for each parameter, and
      another number rejects (`generic.argument_count`). Nothing is inferred
      there, and a native type has no constructor to infer from. An argument
-     that is no type rejects as GEN-14a has it.
+     that is no type rejects as GEN-14a has it. An expansion of a type pack
+     among the arguments, `Link<...Ts>` in a generic body, is judged as one
+     given to a generic struct is (GEN-7a, GEN-7n).
   4. The `requires` is tested where the program is compiled, for each use,
      and one that does not hold rejects (`requires.unmet`, GEN-3). In a
      generic body it is judged as that of a struct the body applies is
