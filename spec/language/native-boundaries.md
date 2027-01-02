@@ -168,7 +168,7 @@ is in [services and adaptors](services-and-adaptors.md).
   - `generic.argument_count`: another number of arguments than of parameters;
     the type's name.
   - `requires.unmet`: an application whose `requires` does not hold; the
-    application.
+    application, or, for an instance, where GEN-7 says (condition 4).
 
 - **NATIVE-9.** Proposed: each type given to a native type is an ordinary
   value type (TYPE-12), with `?` or without. Another rejects

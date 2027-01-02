@@ -1569,8 +1569,9 @@ parameter (TYPE-26b).
     loop (TYPE-26d); the later, or, where a generic argument decides, the
     application or the call that gives it.
   - `member.unknown`: an `S[name]` outside a `requires` where S has no such
-    field (TYPE-26b); the name. Of a read in a generic body it is the name
-    too (TYPE-26e).
+    field (TYPE-26b); the name, or, where a generic argument decides in an
+    instance, the call that GEN-7p names. Of a read that a generic body may
+    not make (TYPE-26e) it is the name.
   - `generic.instance_limit`: a list of fields that needs ever new
     applications of one struct; TYPE-26a, condition 6, has the location.
   - `operator.no_candidate`: a call whose candidates are all left out, one for
