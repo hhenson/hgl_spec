@@ -587,11 +587,19 @@ test own_candidate {
     assert lot(7) == 1
     assert WITHIN == 1
 }
+
+test failing_constant {
+    # expect-error(type, "constant.failure")
+    const BROKEN: i64 = 7 // 0
+    assert BROKEN == 0
+}
 ```
 
 Neither constant of the module has the test's candidate. `DIRECT` calls the
 operator, which has no other, and `THROUGH` a function whose requirement does
-not hold. `WITHIN`, which the test declares, has it, and is 1.
+not hold. `WITHIN`, which the test declares, has it, and is 1. `BROKEN`
+fails evaluation as a required constant (`constant.failure`, UNIT-13,
+ERR-9).
 
 Proposed illustration, a fragment of `examples.lots`
 ([eval contract](#eval-contract)), for TST-26. Conformance planned. With

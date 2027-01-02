@@ -830,10 +830,17 @@ through the channel bound at that path (SVC-12). Conformance planned.
      need not be one that a key is written with.
   4. A `subscribe` or a `request` that declares another type rejects where it
      is declared.
-     - A key whose value type no set is written with has the code a `set` of
-       that type has: `key.unstable` for an `f64`, `nullable.key` for a `?`,
-       and `type.not_ordinary` for a `rolling_window`, an `atomic` or a
-       `signal` in it.
+     - An ill-formed key type rejects with its own code before key
+       eligibility is tested: `delta.unsupported_shape` for `delta<signal>`
+       (TYPE-16a; `subscribe pulse(key: delta<signal>) -> i64`),
+       `signal.position` for any other `signal`, with `?` or without
+       (TYPE-12; `subscribe ticks(key: signal?) -> i64`),
+       `endpoint.position` for an `endpoint` type (TYPE-12), and
+       `type.not_ordinary` for a non-ordinary type under `?` (TYPE-14).
+       Otherwise, a well-formed key whose value type no set is written with
+       has the code a `set` of that type has: `key.unstable` for an `f64`,
+       `nullable.key` for a `?`, and `type.not_ordinary` for a
+       `rolling_window` or an `atomic` in it.
      - For a key and for a request alike, a type that is not atomic rejects, a
        composite type written with no `atomic` among them, `Pair` for a struct
        `Pair`, and so does a `?` on an `atomic`, `atomic<Pair>?`.
