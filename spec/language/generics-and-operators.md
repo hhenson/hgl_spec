@@ -5417,12 +5417,16 @@ other opens what follows the `requires`: the body, in
      - The fields of a struct that a type parameter stands for (GEN-10), or
        whose fields a generic argument gives (TYPE-26e), and their names
        (TYPE-29)
+     - A compile-time constant of `list<str>` naming a generic parameter, in a
+       loop that gives fields (FN-19e, TYPE-28); the loop's name is a
+       constant `str` in each pass (CTRL-16)
      - A range whose bounds are both compile-time constants (GEN-8c), at least
        one of which names a generic value parameter, or the name of a loop of
        this list (EXPR-16); any other range is GEN-7a's (condition 4)
      - A fixed-size list whose size names a generic value parameter
-     - An ordinary list, set, or dictionary whose passes a generic argument
-       determines (EXPR-17, CTRL-15); the loop names stay ordinary values
+     - In a `for` statement or a list, set, or dictionary loop form
+       (CTRL-15, EXPR-17), an ordinary list, set, or dictionary whose passes
+       a generic argument determines; the loop names stay ordinary values
        (CTRL-15)
   2. **The branches.** The branch a constant `if` selects where a generic
      argument decides it is judged here:

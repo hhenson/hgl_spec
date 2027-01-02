@@ -760,7 +760,9 @@ parameter (TYPE-26b).
   `1Y` is `12M` and `1W` is `7D`, `1M` is not `30D`, and `0B` is not `0D`.
   The core contract gives a tenor's operators, how each form moves a date,
   and what a business day is.
-- **TYPE-3.** Structs are nominal, with public ordered fields and no methods.
+- **TYPE-3.** Structs have public ordered fields and no methods. Declared
+  structs are nominal; struct types without a name are one type by their
+  ordered fields (TYPE-27, condition 1).
   Only abstract structs may be parents, each listed once; abstract values are
   not constructible. Concrete structs are final. Generic applications are
   invariant by origin and complete canonical arguments, a value argument
