@@ -832,8 +832,8 @@ through the channel bound at that path (SVC-12). Conformance planned.
      is declared.
      - A key whose value type no set is written with has the code a `set` of
        that type has: `key.unstable` for an `f64`, `nullable.key` for a `?`,
-       and `type.not_ordinary` for a `rolling_window`, an `atomic` or a
-       `signal` in it.
+       `signal.position` for a `signal` in it (TYPE-12), and
+       `type.not_ordinary` for a `rolling_window` or an `atomic` in it.
      - For a key and for a request alike, a type that is not atomic rejects, a
        composite type written with no `atomic` among them, `Pair` for a struct
        `Pair`, and so does a `?` on an `atomic`, `atomic<Pair>?`.

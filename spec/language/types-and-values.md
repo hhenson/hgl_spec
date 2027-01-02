@@ -4440,19 +4440,20 @@ holds `type(1)` once. Conformance is planned.
   `frame.row_type`, in category `type`, at the row type, or at the call that
   gives it (GEN-1a, GEN-7s). Where a field is at fault, the report names it
   by its path, its type and the reason (FRAME-2). Row eligibility is tested
-  only once the row type itself is well-formed: an ill-formed `Row` —
-  including `signal` (with `?` or without) or `endpoint` anywhere in `Row`
-  (`signal.position`, `endpoint.position`, TYPE-12; GEN-7o) or a non-ordinary
-  type under a `?` (`type.not_ordinary`, TYPE-14) — rejects with its own code
-  and not with this code.
+  only once the row type itself is well-formed: an ill-formed `Row` rejects
+  with its own code and not with this code — `delta.unsupported_shape` for
+  `delta<signal>` (TYPE-16a; GEN-7m), `signal.position` for any other
+  `signal` (with `?` or without) in `Row` (TYPE-12; GEN-7o),
+  `endpoint.position` for an `endpoint` type in `Row` (TYPE-12), and
+  `type.not_ordinary` for a non-ordinary type under a `?` (TYPE-14).
 - **FRAME-14.** Proposed: the refusal of FRAME-10 has the code `frame.target`,
   in category `build`, at the place that FRAME-12 gives.
 
 Proposed illustration, deliberate rejections, complete module. The name
 `core.table` is FRAME-11's, and each expectation of `frame.row_type` is
-FRAME-13's. The rejections are those of TYPE-12, TYPE-14, FRAME-1, FRAME-2
-and FRAME-6, and for `Order`, `Tagged`, `Recent` and `Node` of FRAME-3,
-which is proposed:
+FRAME-13's. The rejections are those of TYPE-12, TYPE-14, TYPE-16, FRAME-1,
+FRAME-2 and FRAME-6, and for `Order`, `Tagged`, `Recent` and `Node` of
+FRAME-3, which is proposed:
 
 ```hgl
 module examples.frame_rejections
@@ -4535,6 +4536,9 @@ fn tuple_signals(rows: frame<tuple<signal, i64>>) -> i64 => 0
 # expect-error(type, "endpoint.position")
 fn tuple_endpoints(rows: frame<tuple<endpoint<i64>, i64>>) -> i64 => 0
 
+# expect-error(shape, "delta.unsupported_shape")
+fn signal_delta(rows: frame<delta<signal>>) -> i64 => 0
+
 # expect-error(type, "type.not_ordinary")
 fn maybe_atomic(rows: frame<atomic<Bid>?>) -> i64 => 0
 
@@ -4570,9 +4574,10 @@ The report of `orders` names `Order.fill.venues`, a `list<str>`, that of
 `nodes` `Node.next`, and that of `recents` `Recent.prices`. `atomic_bid`
 writes a well-formed non-struct row and gets `frame.row_type` (FRAME-2
 replaces NATIVE-9). `signals`, `maybe_signals`, `tuple_signals`,
-`tuple_endpoints` and `maybe_atomic` each write an ill-formed row type
-and reject with that type's own code (`signal.position`, `endpoint.position`,
-`type.not_ordinary`), before FRAME-2 tests row eligibility (FRAME-13).
+`tuple_endpoints`, `signal_delta` and `maybe_atomic` each write an
+ill-formed row type and reject with that type's own code (`signal.position`,
+`endpoint.position`, `delta.unsupported_shape`, `type.not_ordinary`), before
+FRAME-2 tests row eligibility (FRAME-13).
 `frame<Share>` is accepted: it has the column `id`, from `Instrument`.
 `noted(1)` rejects by its signature, and `hinted(1)` in its instance.
 Conformance planned.
