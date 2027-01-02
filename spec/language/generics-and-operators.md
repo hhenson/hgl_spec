@@ -6020,13 +6020,14 @@ other opens what follows the `requires`: the body, in
      `requires S in {Quote, dict<str, i64>}` a whole read of `a` needs
      `all_valid(a)`, though `valid(a)` would admit that of the
      dictionary (TIME-1).
-  5. An input passed on, `return a` to a result of its type, requires
-     no value (TIME-7) and is no entry here: it is accepted for every
-     instance.
+  5. `return a`, `out = a` and `out.f = a` require a value of `a`
+     (TIME-7e), and are judged here like any other whole read. Passing
+     the change on writes `return delta_value(a)`, which reads no value
+     whole and is judged by I9 instead (GEN-7m).
   6. A generic node that needs a struct whole in every instance takes
      an `atomic<T>`.
 
-  Accepted illustration and deliberate rejection, complete module:
+  Accepted illustration and deliberate rejections, complete module:
 
   ```hgl
   module examples.generic_whole_read
@@ -6042,12 +6043,16 @@ other opens what follows the `requires`: the body, in
       when valid(a) { return double(a) }
   }
 
+  fn bare<T>(a: T) -> T {
+      when valid(a) { return a }
+  }
+
   fn complete(a: Quote) -> Quote {
       when all_valid(a) { return double(a) }
   }
 
   fn pass<T>(a: T) -> T {
-      when valid(a) { return a }
+      when modified(a) { return delta_value(a) }
   }
 
   fn counted(count: i64) -> i64 => twice(count)
@@ -6064,22 +6069,29 @@ other opens what follows the `requires`: the body, in
       return half
   }
 
+  fn partial_return(q: Quote) -> Quote {
+      # expect-error(phase, "payload.unguarded")
+      let half = bare(q)
+      return half
+  }
+
   test whole_read_of_instance {
       assert eval counted(count: [1, 2]) == [1, 2]
       assert eval named(name: ["a"]) == ["a"]
   }
   ```
 
-  `twice` is accepted where declared: nothing makes `T` a type with
-  children, so `valid(a)` is all it can ask. `twice(count)` and
-  `twice(name)` are accepted. `twice(q)` rejects at that call, the
-  report naming the instance and the read `double(a)`: a `Quote` given
-  to a value function is read whole, and `valid(a)` holds once the bid
-  alone has published. `complete` names its `Quote`, asks `all_valid`
-  of it and is accepted. `pass(q)` is accepted: it passes `a` on.
-  Deliberate rejection, bounded fragment: `twice` written with
-  `when all_valid(a)` rejects where it is declared
-  (`endpoint.argument`), whatever its calls give.
+  `twice` and `bare` are accepted where declared: nothing makes `T` a
+  type with children, so `valid(a)` is all either can ask. `twice(count)`
+  and `twice(name)` are accepted. `twice(q)` and `bare(q)` both reject at
+  the call, the report naming the instance and `double(a)` or `return a`:
+  a `Quote` given to a value function or returned by name is read whole,
+  and `valid(a)` holds once the bid alone has published. `complete` names
+  its `Quote`, asks `all_valid` of it and is accepted. `pass(q)` is
+  accepted: `delta_value(a)` publishes `a`'s delta and reads nothing
+  whole. Deliberate rejection, bounded fragment: `twice` written with
+  `when all_valid(a)` rejects where it is declared (`endpoint.argument`),
+  whatever its calls give.
 
   Accepted illustration, bounded fragment, a `requires` that makes the
   input a type with children (condition 4):

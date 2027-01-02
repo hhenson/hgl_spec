@@ -2360,8 +2360,9 @@ parameter (TYPE-26b).
   6. Minimum cannot exceed maximum.
   7. Size/kind are part of identity; window publications obey core's
      contract.
-  8. A node publishes a V to a window, an arrival, or passes on a window it
-     is given, whose arrival is published, and nothing else (TIME-7).
+  8. A node publishes a V to a window, an arrival (or, for a nullable V, its
+     delta, TIME-7d), and nothing else (TIME-7). Passing a window's arrivals
+     on reads `delta_value` of it (TYPE-11e, TIME-7e).
 
   TYPE-11a. **What a window holds.** A window holds the values that arrived
   at it, oldest first.
@@ -2537,10 +2538,10 @@ parameter (TYPE-26b).
   struct at any depth, `dict<str, Recent>`, but inside the argument of a
   `delta`. A place that requires its value rejects what it is given
   (`type.not_ordinary`):
-  `var held = recent` in a hook, or `recent` given to a value function, a
-  generic one among them. Each field is read by its own type,
-  `recent.prices` as a `list<i64>`, and `return recent` to a `Recent`
-  result passes it on (TIME-7). A window given as a generic argument is
+  `var held = recent` or `return recent` in a hook, or `recent` given to a
+  value function, a generic one among them. Each field is read by its own
+  type, `recent.prices` as a `list<i64>`, and `return delta_value(recent)`
+  to a `Recent` result publishes its delta (TIME-7). A window given as a generic argument is
   read as its list: a connection of `Box<rolling_window<i64, 2>>` as a
   `Box<list<i64>>` (TYPE-11). An `atomic` makes a struct none only as a generic argument written
   in the type itself, where the parameter it is given for stands outside
@@ -2620,11 +2621,11 @@ parameter (TYPE-26b).
   const fn joined(name: str) -> delta<set<str>> => delta<set<str>>(added: {name,})
 
   fn arrivals(members: set<str>) -> atomic<set<str>> {
-      when { return arrived(delta_value(members)) }
+      when modified(members) { return arrived(delta_value(members)) }
   }
 
   fn relayed(members: set<str>) -> set<str> {
-      when { return delta_value(members) }
+      when modified(members) { return delta_value(members) }
   }
 
   test deltas {
