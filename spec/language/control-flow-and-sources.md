@@ -402,8 +402,10 @@ statement of an adaptor's body alone (SVC-10, SVC-49).
   connection of the type that the read has (EXPR-7) over a connection, and
   an ordinary value over an ordinary struct. Where the struct's type is a
   type parameter, `value` and the read by the loop's name have the type that
-  the struct itself gives the field, whatever an `R has S` of the `requires`
-  gives `quote.bid` (GEN-19b, condition 1). A read the body writes,
+  reading that field gives for the struct itself — still an ordinary value
+  over an ordinary struct (TYPE-9, TYPE-12) and a connection over a
+  connection (EXPR-7) — without any widening from an `R has S` of the
+  `requires` that gives `quote.bid` another (GEN-19b, condition 1). A read the body writes,
   `getattr_(quote, name)`
   or `quote.bid`, reads `quote` as it is at that point of the body, and
   can differ from `value` once a pass has assigned the field or rebound

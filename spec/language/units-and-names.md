@@ -333,7 +333,8 @@ admits one as a member name.
   - `constant.cycle`: the name.
   - `constant.failure`: an expression whose evaluation fails, an `i64` out of
     range or a division by zero among them, where the program is compiled; the
-    expression. The places are a constant, the default of a parameter or of a
+    expression. The places are a constant of a module or of a test (TST-1),
+    the default of a parameter or of a
     field (UNIT-8), the default of a generic value parameter that names no
     generic parameter (GEN-2d), an enum number (TYPE-7), a tuple's index
     (EXPR-7), an end, the step or the `closed` of a tuple's slice (EXPR-35,

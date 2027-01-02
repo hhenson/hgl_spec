@@ -772,17 +772,23 @@ chapter.
   5. A growing list whose last valid position loses its value keeps its size.
      While it still has positions, a delta that names no change leaves it
      invalid and wakes no subscriber. Writing `size_modified: 0` or publishing
-     `[]` whole then truncates it and publishes a valid empty list.
+     `[]` whole then truncates it and publishes a valid empty list. A
+     `size_modified` alone that gives it another size, not zero, changes its
+     size, leaves it invalid and is no tick.
   6. A delta that removes a valid field of a struct or a valid position of a
      tuple (TYPE-16i) and leaves a child valid ticks. One that leaves no child
      valid invalidates the struct or the tuple and is no tick, as of a list.
   7. Where an HGL adaptor assigns the value to a channel, such a loss still
      crosses it, as an arrival ([SVC-16e](services-and-adaptors.md#channels)).
+     A change of size that leaves an invalid list invalid makes none. An
+     arrival that the adaptor makes gives a list's size wherever it differs
+     from the size that the arrivals before it leave (SVC-16e).
 
   | The list before | The delta | After it |
   | --- | --- | --- |
   | `[10, 20]` | `delta<list<i64>>(removed: {0, 1})` | Not valid: `valid(xs)` is false from then, and no `when modified(xs)` runs |
   | Two positions, the second alone valid | `size_modified: 1`, which drops the last valid position and leaves a position | Not valid, and no tick |
+  | Two positions, neither valid | `size_modified: 1` | One position, not valid, and no tick |
   | `[10, 20]` | `delta<list<i64>>(removed: {0, 1}, size_modified: 0)` | Valid and empty, and a tick |
   | `[10]` | `size_modified: 0` | Valid and empty, and a tick |
 
