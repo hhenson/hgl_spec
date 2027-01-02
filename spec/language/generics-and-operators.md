@@ -5935,7 +5935,8 @@ other opens what follows the `requires`: the body, in
   rejects at that call (`signal.position`), the report naming the
   instance and the entry `x`: `tuple<signal, f64>` is no type (EXPR-8);
   `packed(tick)` rejects at that call (`signal.position`), the report
-  naming the instance and `tuple<...Ts>`.
+  naming the instance and `tuple<...Ts>` (the inner `tuple<signal>`
+  rejects before the outer `?`, TYPE-14).
 
   GEN-7p. **Where an instance rejects.** A body's fault in one instance
   is reported at the call, written outside every generic body, that led

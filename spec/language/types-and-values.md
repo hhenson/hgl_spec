@@ -1883,9 +1883,11 @@ parameter (TYPE-26b).
   - `null.context_type`: a `null` where nothing gives it a type; the literal.
   - `nullable.key`: a set's element or a dictionary's key with a `?`; the
     nullable type.
-  - `type.not_ordinary`: a `?` after what is no ordinary value type, other
-    than on the whole type of an input or of a field, and other than `signal?`
-    (`signal.position`, TYPE-12); the type under the `?`.
+  - `type.not_ordinary`: a `?` after a well-formed type that is no ordinary
+    value type, other than on the whole type of an input or of a field, and
+    other than `signal?` (`signal.position`, TYPE-12); an ill-formed type
+    under `?`, such as `tuple<signal>?` (`signal.position`), rejects with
+    its own code first; the type under the `?`.
 
 - **TYPE-15.** The suffix applies to the complete preceding type: `list<f64?>`
   has nullable elements; `list<f64>?` is a nullable list value. A present null
