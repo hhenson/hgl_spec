@@ -760,14 +760,11 @@ chapter.
      writes `when modified(w) { return delta_value(w) }`, which fails with
      `value.unset_read` at a sample (TYPE-11e, ERR-14). Passing on a duration
      window — whose plain `delta_value(w)` rejects (`payload.unguarded`,
-     TYPE-11e) — or any window that may be sampled reads `delta_value(w)` in
-     a `delta<T>?` or `result<delta<T>, error>` place and publishes the
-     arrival when one is present:
-     `let arrival: f64? = delta_value(w)` then
-     `if arrival != null { return arrival }`, or
-     `let arrival: result<delta<T>, error> = delta_value(w)` then
-     `if is_ok(arrival) { return arrival.value }`, which works for a nullable
-     `V` and in a generic node too.
+     TYPE-11e) — or any window that may be sampled uses the `result` form:
+     reading `delta_value(w)` in a `result<delta<T>, error>` place and
+     returning `arrival.value` where `is_ok(arrival)` holds (ERR-14). That
+     one form works for a non-nullable `V`, a nullable `V`, and a generic `T`
+     alike.
   6. **Graphs and `ref`.** Graphs are not touched: in composition, `return x`
      passes the connection itself and reads no value (FN-3). In a node, a
      `ref` result still takes a designation (FN-16, TIME-7d), and a `ref`
@@ -790,8 +787,8 @@ chapter.
 
   fn relay_window(prices: rolling_window<f64, 3s, 1s>) -> rolling_window<f64, 3s, 1s> {
       when modified(prices) {
-          let arrival: f64? = delta_value(prices)
-          if arrival != null { return arrival }
+          let arrival: result<f64, error> = delta_value(prices)
+          if is_ok(arrival) { return arrival.value }
       }
   }
 
