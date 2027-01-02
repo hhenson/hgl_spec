@@ -925,19 +925,26 @@ stands in the rules its row cites.
 | `field_types.form` | type | GEN-10 | agreed |
 | `switch.label_constant` | type | CTRL-18, UNIT-13 | proposed |
 | `type.not_a_type` | type | UNIT-10, GEN-3, GEN-59 | agreed |
-| `type.not_ordinary` | type | TYPE-12, TYPE-14, EXPR-34 | agreed |
+| `type.not_ordinary` | type | TYPE-12, TYPE-14, EXPR-34, NATIVE-9 | agreed; NATIVE-9 proposed |
 | `signal.position` | type | TYPE-12, TYPE-5, EXPR-8, EXPR-9, GEN-7 | agreed |
 | `endpoint.position` | type | TYPE-12, FN-8 | agreed |
 | `nullable.key` | type | TYPE-14 | agreed |
-| `key.unstable` | type | TYPE-1, TYPE-25 | agreed |
+| `key.unstable` | type | TYPE-1, TYPE-25, FRAME-6 | agreed |
 | `key.form` | type | TYPE-25 | agreed |
+| `frame.row_type` | type | FRAME-13, GEN-1, GEN-7 | proposed |
 | `list.size` | type | TYPE-10, LEX-12 | agreed |
 | `struct.parent` | type | TYPE-3 | agreed |
 | `struct.duplicate_parent` | type | TYPE-3 | agreed |
 | `struct.inheritance_cycle` | type | TYPE-6 | agreed |
 | `field.conflict` | type | TYPE-4, TYPE-25 | agreed |
 | `field.not_inherited` | type | TYPE-4 | agreed |
-| `field.duplicate` | type | TYPE-4, GEN-59, NATIVE-6 | agreed |
+| `field.duplicate` | type | TYPE-4, TYPE-26, GEN-59, NATIVE-6 | agreed |
+| `field.cycle` | type | TYPE-32 | proposed |
+| `field.names` | type | TYPE-32 | proposed |
+| `field.name` | type | TYPE-32 | proposed |
+| `field_names.form` | type | TYPE-32 | proposed |
+| `type.not_struct` | type | TYPE-32 | proposed |
+| `struct.context_type` | type | TYPE-32 | proposed |
 | `field.recursive` | type | TYPE-6 | agreed |
 | `field.null_default` | type | TYPE-4 | agreed |
 | `hint.unknown` | name | HINT-6 | proposed |
@@ -956,18 +963,18 @@ stands in the rules its row cites.
 | `rolling_window.size_kind` | type | TYPE-11, LEX-12 | agreed |
 | `rolling_window.size_bounds` | type | TYPE-11 | agreed |
 | `mesh.result` | type | MESH-10, MESH-1 | agreed |
-| `generic.argument_count` | type | GEN-2, GEN-10, GEN-29 | agreed; GEN-29 proposed |
-| `generic.kind_conflict` | type | GEN-13 | agreed |
+| `generic.argument_count` | type | GEN-2, GEN-10, NATIVE-8, GEN-29 | agreed; GEN-29 proposed |
+| `generic.kind_conflict` | type | GEN-13, NATIVE-8 | agreed |
 | `generic.kind_unresolved` | type | GEN-13 | agreed |
 | `generic.argument_kind` | type | GEN-14 | agreed |
 | `generic.unresolved` | type | GEN-8, GEN-2 | agreed |
 | `graph.recursive` | type | FN-3 | agreed |
-| `generic.instance_limit` | type | GEN-13 | agreed |
+| `generic.instance_limit` | type | GEN-13, TYPE-26 | agreed |
 | `reading.limit` | type | EXPR-5 | agreed |
 | `generic.argument_constant` | type | GEN-8, GEN-2, LEX-12, GEN-14 | agreed |
 | `requirement.operand` | constraint | GEN-16 | agreed |
 | `requires.cycle` | constraint | GEN-24, GEN-16, GEN-10, GEN-15 | proposed |
-| `requires.unmet` | constraint | GEN-3, GEN-16, GEN-7, GEN-8 | agreed |
+| `requires.unmet` | constraint | GEN-3, GEN-16, GEN-7, GEN-8, NATIVE-8 | agreed |
 | `type.mismatch` | type | EXPR-5, ERR-12, ERR-15, UNIT-8, FN-16, EXPR-9, TST-5, CTRL-12, EXPR-16, EXPR-17, EXPR-34, TIME-9 | agreed |
 | `sequence.context_type` | type | EXPR-9, GEN-2 | agreed |
 | `dict.duplicate_key` | type | EXPR-9 | agreed |
@@ -981,9 +988,9 @@ stands in the rules its row cites.
 | `binding.category` | type | EXPR-4, CTRL-14 | agreed |
 | `argument.order` | type | EXPR-2 | agreed |
 | `argument.unexpected` | type | EXPR-2 | agreed |
-| `argument.unknown` | name | EXPR-2, FN-8, GEN-16, TST-4, HINT-6 | agreed; HINT-6 proposed |
-| `argument.duplicate` | name | EXPR-2, FN-8, GEN-16, HINT-6 | agreed; HINT-6 proposed |
-| `argument.missing` | type | EXPR-2, FN-8, HINT-6 | agreed; HINT-6 proposed |
+| `argument.unknown` | name | EXPR-2, TYPE-28, FN-8, GEN-16, TST-4, HINT-6 | agreed; HINT-6 proposed |
+| `argument.duplicate` | name | EXPR-2, TYPE-28, FN-8, GEN-16, HINT-6 | agreed; HINT-6 proposed |
+| `argument.missing` | type | EXPR-2, TYPE-28, FN-8, HINT-6 | agreed; HINT-6 proposed |
 | `argument.constant` | type | FN-1, HINT-5, HINT-6 | agreed; HINT-5, HINT-6 proposed |
 | `argument.place` | type | FN-15, EXPR-35, FN-25 | agreed; FN-25 proposed |
 | `parameter.var` | function-kind | FN-18, GEN-21, FN-15 | agreed |
@@ -995,8 +1002,8 @@ stands in the rules its row cites.
 | `while.condition` | phase | CTRL-12, CTRL-15 | agreed |
 | `for.sequence` | type | CTRL-19 | proposed |
 | `call.not_callable` | type | NATIVE-6 | agreed |
-| `member.unknown` | name | EXPR-7, TYPE-24, TYPE-16, TYPE-25, GEN-19, GEN-20, GEN-59, NATIVE-6 | agreed |
-| `operator.no_candidate` | operator | GEN-5, GEN-7, GEN-8, GEN-58 | agreed; GEN-58 proposed |
+| `member.unknown` | name | EXPR-7, TYPE-24, TYPE-16, TYPE-25, TYPE-26, GEN-19, GEN-20, GEN-59, NATIVE-6 | agreed |
+| `operator.no_candidate` | operator | GEN-5, TYPE-26, GEN-7, GEN-8, GEN-58 | agreed; GEN-58 proposed |
 | `operator.unordered` | operator | GEN-46, GEN-44 | proposed |
 | `operator.ambiguous` | operator | GEN-5, GEN-39, GEN-40, GEN-41, GEN-57, GEN-58, ERR-15 | agreed; GEN-57, GEN-58 proposed |
 | `default.order` | type | UNIT-8 | agreed |
@@ -1029,6 +1036,7 @@ stands in the rules its row cites.
 | `test.statement_phase` | phase | TST-3 | agreed |
 | `yield.in_value` | phase | SOURCE-6 | proposed |
 | `yield.outside_source` | phase | SOURCE-7 | proposed |
+| `frame.target` | build | FRAME-14 | proposed |
 
 | Execution code | Rule | Status |
 | --- | --- | --- |
@@ -1058,7 +1066,7 @@ stands in the rules its row cites.
 | `run.end_and_length` | core [CRUN-2](https://github.com/hhenson/hgl_core/blob/main/spec/execution.md) | agreed |
 | `run.bounds` | core [CRUN-3](https://github.com/hhenson/hgl_core/blob/main/spec/execution.md) | agreed |
 | `trace.before_start` | ERR-19 | proposed |
-| `key.unstable` | TYPE-1, TYPE-25 | agreed |
+| `key.unstable` | TYPE-1, TYPE-25, FRAME-6 | agreed |
 | `value.no_field` | TYPE-16 | agreed |
 | `enum.no_member` | TYPE-7 | agreed |
 
@@ -1113,7 +1121,7 @@ warning_annotation = "@", "suppress_warning", "(", STRING_LITERAL, ")" ;
 | Warning code | Condition |
 | --- | --- |
 | `date_time.offset_chosen` | A `zoned_datetime` literal with no offset whose local time occurs twice, or does not occur, in its zone (LEX-12); the literal |
-| `key.unstable_struct` | The type of a key that goes by the whole of an abstract struct is written, and the program knows a struct that inherits from that one and holds an `f64` (TYPE-1); the key's type |
+| `key.unstable_struct` | The type of a key that goes by the whole of an abstract struct is written, and the program knows a struct that inherits from that one and holds an `f64` or a `frame<Row>` (TYPE-1, FRAME-6); the key's type |
 | `mesh.key_struct` | A `mesh` whose key names parts and not `type` has a candidate for a struct below its key's, so the struct that asks first chooses for all that share the key (GEN-40); the key |
 | `mesh.no_ask` | An application calls a `mesh` that no mesh asks in line, and none of whose implementations asks one (MESH-10); the name of the function that its run statement takes |
 | `name.hides_function` | A parameter of a function type that takes the name of a function or an operator, which it hides in its scope (UNIT-12); the binding |

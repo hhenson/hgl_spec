@@ -67,11 +67,14 @@ A lone `_` is classified as a placeholder token, not an identifier.
 - **LEX-5.** A newline separates declarations or statements only where one
   can end. Ignore it inside parentheses, brackets, and angle-bracketed lists,
   and inside braces that hold a list rather than statements or members:
-  set and dictionary literals and struct values (EXPR-9), import sets,
+  set and dictionary literals and struct values (EXPR-9), the braces of a
+  loop in a struct value (TYPE-28) among them, import sets,
   constraint sets and `each` constraints, the fields written after
   `has struct` (GEN-59), operator property lists, pack
   types, operator configuration (EXPR-10), and the option of a
-  `capture` (ERR-8). Elsewhere, ignore
+  `capture` (ERR-8). The braces of a struct type without a name hold
+  members wherever they stand, inside parentheses or angle brackets too, and
+  a newline separates those (TYPE-27). Elsewhere, ignore
   the one line break between two tokens where the declaration or statement
   before it is incomplete, or where the token after it cannot begin a
   declaration or statement and continues the one before. A `properties`
@@ -186,6 +189,8 @@ endpoint delta error
   (SVC-16);
   `arg_keys`, as the pack's keys written `arg_keys(Ps)` after `in` (GEN-17),
   and `strip_null`, as the type `strip_null(T)` in a `requires` (GEN-3d);
+  `field_names`, as the names of a struct's fields written
+  `field_names(S)` after `in` (proposed, TYPE-29);
   `has`, directly after a complete operand on its line, whatever the
   operand is, a line break that LEX-5 ignores inside delimiters or that
   LEX-26 continues beginning no line (GEN-59): `has(d, key)`, which

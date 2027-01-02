@@ -44,7 +44,7 @@ HEADERS = {
 }
 CATEGORIES = {
     "parse", "name", "type", "shape", "constraint", "function-kind", "phase",
-    "injectable", "operator", "module",
+    "injectable", "operator", "module", "build",
 }
 ID = r"[A-Z]+-\d+"
 CODE = r"[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*"

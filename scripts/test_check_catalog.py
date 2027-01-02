@@ -180,6 +180,8 @@ class CatalogTest(unittest.TestCase):
     def test_a_category_is_known(self):
         self.one("no source category",
                  source="| `name.unknown` | names | AA-1 | agreed |")
+        self.assertEqual(
+            self.problems(source="| `name.unknown` | build | AA-1 | agreed |"), [])
 
     def test_a_status_is_known(self):
         self.one("no status", execution="| `value.null` | AA-3 | reviewed |")
