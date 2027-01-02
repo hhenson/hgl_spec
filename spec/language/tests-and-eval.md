@@ -96,10 +96,24 @@ and the configuration, where one is written, the run's (RUN-6).
   order. They create no helper namespace. Nested contexts, imports, operator,
   dispatch, mesh and native declarations, instantiations, exports, and
   implementations, `impl fn` and `impl const fn`, are not admitted here.
+
+  Codes, each with its primary location:
+
+  - `test.export`: an exported declaration in a test context; the `export`.
+  - `test.implementation`: a candidate of an operator, of a `dispatch` or of a
+    `mesh` in an unnamed test context; its name.
+
 - **TST-2.** Production cannot refer to test-only declarations. Artifacts omit
   their types, helpers, tests, and test-only lifts. A test-only helper or
   type takes no name of a production declaration or import (UNIT-12).
   Duplicate test names or roles reject.
+
+  Codes, each with its primary location:
+
+  - `name.test_only`: a test-only declaration used outside the tests; the use.
+  - `test.duplicate_name`: two tests of a module that share a name; the later
+    name.
+
 - **TST-3.** A test is a block with assertions. Outside the call an `eval`
   or a `run` takes, which is composition (TST-5, TST-8), its statements
   are value code, as an application's are (UNIT-14): each is evaluated
@@ -140,6 +154,17 @@ and the configuration, where one is written, the run's (RUN-6).
   `let k: any? = seen` and `ok(seen)` for a `result<any, str>` reject as
   a field does (`trace.escape`). A `var` declared with a trace rejects at
   its name (`trace.variable`).
+
+  Codes, each with its primary location:
+
+  - `test.statement_phase`: a `state`, a `cache`, an `inject`, a `start`, a
+    `when`, a `stop` or a `return` among a test's own statements; the keyword.
+    An `inject run_config` is none: an integration test has it, and in another
+    test it is `inject.position` (RUN-6).
+  - `call.role`: the callee's name.
+  - `trace.escape`: the use.
+  - `trace.variable`: the `var`'s name.
+
 - **TST-22.** Proposed: the rejection of an `assert` in a block outside a
   test's own statements (TST-3) has the code `assert.position`, in the
   category `phase`. Its primary location is the word `assert`.
@@ -171,6 +196,10 @@ and the configuration, where one is written, the run's (RUN-6).
   them (TYPE-16), and which entries a delta updates or removes.
   A tolerance never changes a time or makes a record match `_`.
   With the same options `!=` negates the whole comparison.
+
+  Codes, each with its primary location:
+
+  - `argument.unknown`: the option's name.
 
 Accepted illustration, complete module (TST-4). Conformance planned.
 
@@ -288,6 +317,14 @@ test different_starts {
   value: a cell expected of one is a `delta<T>`, a `null` where T takes
   it, or `_`, and any other written as a T rejects (`type.mismatch`). In an
   input, a cell `Round(...)` of a `Shape` publishes the fields of `Shape`.
+
+  Codes, each with its primary location:
+
+  - `eval.target`: a call, of an `eval` or of a `run` in a test (TST-17), that
+    is of no function, dispatch, mesh or service, a call of an operator among
+    them, or that is of a function that declares a `var` parameter (FN-15);
+    the call.
+
 - **TST-7.** A timed trace is an ordered list of (time, value) pairs, written
   `[0s: 7, 2s: 9]` as any list of pairs is (EXPR-9). It is no dictionary,
   whose entries have no order. A one-entry trace still has one pair. A
@@ -300,6 +337,15 @@ test different_starts {
   dense/timed style. A timed expectation has one entry for each tuple that
   the recording holds (TST-16), at its time, a tuple whose delta names no
   change included, and no other entry.
+
+  Codes, each with its primary location:
+
+  - `trace.placeholder`: a `_` in a timed trace; the `_`.
+  - `trace.style`: dense and timed traces in one eval, its expectation
+    included; the later trace.
+  - `trace.key_order`: constant keys of a timed trace that do not strictly
+    increase; the later key.
+
 - **TST-8.** Eval is a run (RUN-4) of an entry made for it, in simulation
   (RUN-3). Core's
   [eval contract](https://github.com/hhenson/hgl_core/blob/main/spec/testing-and-eval.md)
@@ -312,6 +358,12 @@ test different_starts {
   fields the eval does not name. An outputless target has no recording or
   comparable result. Its eval stands as a statement and has no value:
   binding or comparing it rejects.
+
+  Codes, each with its primary location:
+
+  - `eval.no_result`: the value of an eval of an outputless target bound or
+    compared; the eval.
+
 - **TST-9.** Scalar false/zero/empty values are present publications. A
   structural input cell is published as TST-5 has it: a T whole, which
   replaces what the input held, and a `delta<T>` as that change. Validate
@@ -346,7 +398,8 @@ test different_starts {
 - **TST-17.** An integration test, `integration_test name { ... }`, is a
   named test that may run in real time: beside `eval` it writes
   `run call` (RUN-3), of a target that an `eval` takes (TST-5), whose
-  value is the run's output as an eval's is. It is for what a simulation
+  value is the run's output as an eval's is. A target that no `eval` takes
+  rejects here too (`eval.target`). It is for what a simulation
   cannot reach: the host clock, native adaptors, and outside events. Every
   other adaptor runs under `eval`,
   a channel served by an HGL adaptor included (SVC-28). `run` in a test
@@ -961,6 +1014,11 @@ test early_input {
   cleanup succeeds; then continue after the assertion. Normal completion, a
   different code, or failed cleanup fails the test. Preserve earlier effects.
   Captured errors and returned Err are ordinary data, not escaping failures.
+
+  Codes, each with its primary location:
+
+  - `test.raises_code`: the argument.
+
 - **TST-11.** Assertion/source/build failures, crashes, timeouts, and errors
   raised only during cleanup cannot satisfy raises. A failed nested assertion
   cannot satisfy an enclosing raises. The block has ordinary lexical test
@@ -1281,7 +1339,7 @@ unattached (`doc.unattached`, SDOC-1).
 
 Proposed/reviewed illustration, declaration fragment of a module, a
 documentation comment that follows another comment on its line (TST-12,
-TST-13). The code is a proposed row of the catalog (SDOC-3, name phase):
+TST-13). The code is a proposed row of the catalog (SDOC-11, category `name`):
 
 ```hgl
 # expect-error(name, "doc.unknown_key")

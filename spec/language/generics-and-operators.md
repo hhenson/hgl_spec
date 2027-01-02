@@ -1101,6 +1101,13 @@ other opens what follows the `requires`: the body, in
   not fit. `child_first` and `parent_first` each make a `Pair<Shape>`
   (condition 4), and `narrowed` writes `Round`, which `shape` does not
   fit.
+
+  Codes, each with its primary location:
+
+  - `generic.argument_count`: a generic type given the wrong number of
+    arguments, or arguments given to a type or a generic parameter that takes
+    none (GEN-10, GEN-13); the name.
+
 - **GEN-3.** A `requires` says what must hold of a declaration's
   [generic parameters](#terms) for a call or an application of it to be
   taken. It is tested where the program is compiled, on types and
@@ -1669,6 +1676,15 @@ other opens what follows the `requires`: the body, in
   holds, whatever T is (condition 5). So does `parent_only`: the
   candidate of `open_kind` takes a `Shape` and no `Round`, and a T may be
   either (GEN-7b). Conformance planned.
+
+  Codes, each with its primary location:
+
+  - `requires.unmet`: a call, or an application of a struct or of a native type
+    (NATIVE-8), whose `requires` does not hold with its generic arguments; the
+    call or the application. In a generic body GEN-7 says where, and for an
+    `instantiate` GEN-8a.
+  - `type.not_a_type`: the name `strip_null`.
+
 - **GEN-4.** An [operator](#terms) is a name with a signature and no
   body. Its [candidates](#terms), each declared with `impl`, are the
   implementations a call of it selects among. This rule says what an
@@ -2026,6 +2042,12 @@ other opens what follows the `requires`: the body, in
   The first two are of core's operators for core's types, and an option
   changes nothing of that. The third joins the operator of one library and
   the type of another, and `HeldLoan` is the way to do it.
+
+  Codes, each with its primary location:
+
+  - `impl.unknown_operator`: a candidate that names no operator, no `dispatch`
+    and no `mesh`; the name.
+
 - **GEN-5.** A call of an [operator](#terms) selects exactly one of its
   [candidates](#terms). The steps below drop each candidate the call
   cannot use and rank the rest; the call selects the one that is left
@@ -3702,6 +3724,19 @@ other opens what follows the `requires`: the body, in
   `operator held<T>(o: T) -> i64`, the two are of the same parameter
   type, and `held(o)` for a connection `o: atomic<Order>` selects the
   temporal candidate, which it matches directly. Conformance planned.
+
+  Codes, each with its primary location:
+
+  - `operator.no_candidate`: the operator's symbol or name, where it is called
+    or given, one given where a function type is expected among them (FN-17).
+    Where condition 3 gives `result.propagation_type` instead, it is at each
+    operand read against ERR-5. Where more than one candidate or choice would
+    be admitted, GEN-58 proposes the code and its place.
+  - `operator.ambiguous`: the operator. Of two candidates of a `dispatch` or a
+    `mesh` that take one struct equally (GEN-39c, GEN-40), and of two of a
+    `mesh` that are for one set of generic arguments (GEN-40), it is the name
+    that `impl.missing` has (GEN-42).
+
 - **GEN-6.** An [operator](#terms) is a contract: it declares the
   parameters and the result that every [candidate](#terms) takes and
   gives. This rule says how closely a candidate must match its operator,
@@ -4569,6 +4604,14 @@ other opens what follows the `requires`: the body, in
   `operator fixed<U>(x: i64) -> i64 requires U in {i64, str}`, whose `U` is a
   type, `impl const fn fixed<const U: i64>(x: i64) -> i64 => 1` declares no
   type parameter `U`, and rejects likewise (condition 2).
+
+  Codes, each with its primary location:
+
+  - `impl.result`: the result type.
+  - `impl.requires`: the candidate's name.
+  - `impl.option_kind`: the parameter's name.
+  - `impl.configuration`: the candidate's name.
+
 - **GEN-7.** The body of a generic declaration is checked in two places:
   once where it is declared, for what holds whatever
   [generic arguments](#terms) it is given, and once in each
@@ -6486,6 +6529,15 @@ other opens what follows the `requires`: the body, in
   `sized(1.0, size: 2)` gives `size` by name and `window<f64, 5>`
   writes it. In `pinned()` the `requires` binds `n` as 3, so its default
   of 4 is not taken.
+
+  Codes, each with its primary location:
+
+  - `generic.unresolved`: the callee's name, or for an application that leaves
+    a struct's generic value parameter to a default that gives no value
+    (GEN-2d) the struct's.
+  - `generic.argument_constant`: the argument. GEN-2d says where for a
+    default.
+
 - **GEN-9.** A property clause records a law of an [operator](#terms),
   `associative` or `commutative`, or its identity, for the types the
   clause names. A [constraint predicate](#terms) reads the laws
@@ -7267,6 +7319,16 @@ other opens what follows the `requires`: the body, in
   known in the loop over `arg_keys(Ts)` (GEN-3e). In `tags`,
   `each k in arg_keys(Ps) { leaf(Ps[k]) -> str }` makes `leaf(args[k])`
   known in the loop over `arg_keys(Ps)` (GEN-7b). Conformance planned.
+
+  Codes, each with its primary location:
+
+  - `pack.cardinality`: an upper bound below the lower; the upper bound. Of a
+    call that gives a pack a number of arguments its cardinality does not
+    admit; the first argument beyond the upper bound, or the call's closing
+    parenthesis where too few are given. Of a named pack that shares a
+    function's type pack, FN-8e says when.
+  - `field_types.form`: the view.
+
 - **GEN-11.** A [generic parameter](#terms) is bound from the type of
   what a call is given, and from the type asked of its result (GEN-2).
   A `ref` mark changes nothing in that: it is a mode, and no part of a
@@ -7837,6 +7899,12 @@ other opens what follows the `requires`: the body, in
   whatever `x` is, so `grow<0>(3)` makes `grow<0>`, `grow<1>` and on
   without end, and rejects at that call, though a run of it would
   return 3.
+
+  Codes, each with its primary location:
+
+  - `generic.kind_conflict`: the later use.
+  - `generic.kind_unresolved`: the parameter's name.
+
 - **GEN-14.** In an expression, a `<` written directly after a name
   may open [generic arguments](#terms), and a `<` set apart from it
   compares. This rule says which it is, from how it is written and
@@ -8176,6 +8244,12 @@ other opens what follows the `requires`: the body, in
   Deliberate rejection, bounded fragment: `flagged<limit > 1>()` closes
   its list after `limit`, and what is left is no application
   (GEN-14, condition 3).
+
+  Codes, each with its primary location:
+
+  - `generic.invalid_application`: the name.
+  - `generic.argument_kind`: the argument.
+
 - **GEN-15.** A `requires` joins its terms with `!`, `&&` and `||`.
   This rule says how they group where no parentheses are written, and
   that the grouping decides which equalities may bind. Parentheses
@@ -9299,6 +9373,14 @@ other opens what follows the `requires`: the body, in
   `examples.requirement_matches_body` ([GEN-16i](#rules)): `either(true)`,
   `held_sum(true)` and `held_sum_n<bool, 1>(true)` each reject at that call
   (`requires.unmet`, GEN-7r). Conformance planned.
+
+  Codes, each with its primary location:
+
+  - `requirement.operand`: the argument, or what the option is given.
+  - `argument.unknown`: an option that no candidate of the operator declares;
+    its name.
+  - `argument.duplicate`: an option given twice; the later name.
+
 - **GEN-17.** A declaration that takes a function can read that
   function's parameters as a named pack, so that one declaration serves
   functions of any parameters. It reads their names and types where the
@@ -9543,6 +9625,13 @@ other opens what follows the `requires`: the body, in
   items and `false` with one because position `1` is the second entry.
   In `binds_key`, `present` has type `bool` and is `true` for `factor`
   and `false` for `key`.
+
+  Codes, each with its primary location:
+
+  - `pack.name`: a key that the pack has not, or, in a pack declared by
+    position, a position outside it, counted from either end (FN-19); the key,
+    or, where the call's entries decide it, the call that GEN-7p names.
+
 - **GEN-18.** Some code is right only for a function that keeps a
   law: regrouping the calls of an associative one, or swapping the
   operands of a commutative one. `associative(f)` and `commutative(f)`
@@ -12755,7 +12844,8 @@ other opens what follows the `requires`: the body, in
   | A call again | GEN-39g | An implementation may ask by any key (MESH-3). A call of a mesh ends the search of GEN-39g, condition 2 |
 
   Its instances, by generic arguments, options and path (MESH-9), have the
-  bound of GEN-39g, condition 6, and the same code.
+  bound of GEN-39g, condition 6, and the same code, `graph.instance_limit`,
+  at the ask that passes the bound.
 
   Two values of one key ask for one member. The member has the value that
   asked first, for as long as it lives (TYPE-25, condition 4), and that
@@ -12788,7 +12878,10 @@ other opens what follows the `requires`: the body, in
      (`impl.default`), at its name.
 
   But for `dispatch.selector` and `dispatch.recursive`, the codes of GEN-42
-  hold of a mesh too, each at the same place.
+  hold of a mesh too, each at the same place: `impl.default`, `impl.role` for
+  an `impl const fn` that names a mesh, `impl.missing`, and `impl.unmatched`
+  for a member whose key holds a struct that the program does not know, where
+  there is no block. That member fails as it is made.
 
   Accepted illustration, bounded fragment, with the structs of
   `examples.dispatch_worth` ([GEN-39](#rules)), whose `strike` is an `f64`
@@ -13750,7 +13843,7 @@ other opens what follows the `requires`: the body, in
      Where a program rejects (GEN-54, condition 4), the two candidates have one
      report, also where both are `final`. Its primary location is an import of
      the module that is run or tested, or of the application: the first, in
-     [file order](errors-and-diagnostics.md#diagnostic-catalog), that with
+     [file order](errors-and-diagnostics.md#rules) (ERR-22), that with
      those before it brings in the modules of both.
   2. The report names the operator, the `final` candidate, and the library or
      project that declares it. It says what to do: a function with a name of
@@ -14496,6 +14589,15 @@ other opens what follows the `requires`: the body, in
   function in its body. Deliberate rejection, bounded fragment: the
   declaration `const fn has(x: i64) -> bool => x > 0` in this module takes a
   prelude name (`name.duplicate`, UNIT-12). Conformance planned.
+
+  Codes, each with its primary location:
+
+  - `field.duplicate`: two fields written after `has struct` that share a
+    name; the later name.
+  - `member.unknown`: in a generic body, a read or an assignment that condition 6
+    rejects; the name.
+  - `type.not_a_type`: in an expression, a left of `has` that names no type
+    (condition 9); that operand.
 
 A symbol is the call of a core identity, and a chain of `&&` or of `||`
 one call: EXPR-19 and EXPR-20 say which. GEN-19 to GEN-21 say which

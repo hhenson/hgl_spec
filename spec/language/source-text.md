@@ -49,6 +49,15 @@ A lone `_` is classified as a placeholder token, not an identifier.
   words and the lone placeholder are classified separately.
 - **LEX-2.** Strings use double quotes. Their contents may be Unicode. Unknown
   escapes, unclosed strings, and unclosed comments are source errors.
+
+  Codes, each with its primary location:
+
+  - `string.unclosed`: a string that reaches a line break or the end of the
+    file; the literal. LEX-25 has a text block's.
+  - `string.unknown_escape`: an escape outside the admitted set; the escape.
+  - `comment.unclosed`: a block or documentation comment that reaches the end
+    of the file; the comment.
+
 - **LEX-3.** `#` starts a line comment; `/* ... */` is a non-nesting block
   comment. `//` is floor division. Comment contents do not become tokens;
   source locations and significant line breaks remain meaningful.
@@ -94,6 +103,12 @@ A lone `_` is classified as a placeholder token, not an identifier.
   i64 domain only as the direct operand of a unary minus, the signed minimum,
   which enum numbering admits too. Runtime overflow policy is not supplied
   by lexing.
+
+  Codes, each with its primary location:
+
+  - `number.integer_range`: an integer literal outside its required domain;
+    the literal.
+
 - **LEX-8.** Nested generic closers use separate `>` tokens. A digit run
   immediately followed by letters is a duration or tenor candidate; an
   unknown unit is rejected rather than split into a number and identifier. A
@@ -236,6 +251,13 @@ tenor_unit = "Y" | "M" | "W" | "D" | "B" ;
   a `time`, and with a zone a `zoned_time`; a date and time a
   `civil_datetime`, with an offset a `datetime`, and with a zone, with an
   offset or without one, a `zoned_datetime`; a zone alone a `timezone`.
+
+  Codes, each with its primary location:
+
+  - `date_time.invalid_field`: a date or time field that breaks this rule, but
+    for the number of fraction digits, which is `date_time.malformed`
+    (LEX-18); the literal.
+
 - **LEX-12.** Zone components are nonempty, neither `.` nor `..`, with no
   leading/trailing/repeated slash; the name is at most 255 bytes. A bracketed
   name that breaks this form, an empty one included, is an invalid zone and
@@ -296,6 +318,11 @@ tenor_unit = "Y" | "M" | "W" | "D" | "B" ;
   run's log warns of a choice that the compiler did not report, or that
   differs from the one it reported: once for each literal while a program
   executes, however often it is evaluated and in however many runs.
+
+  Codes, each with its primary location:
+
+  - `date_time.invalid_zone`: the literal.
+
 - **LEX-13.** Duration units occur once each, in descending order. Only the
   final part may have a fraction. Exact decimal scaling must yield whole
   microseconds in the duration domain. No exponent or internal whitespace is
@@ -449,6 +476,14 @@ PUNCTUATION = "..." | "..<" | "<=>" | "//="
   U+FEFF at the start of a source is ignored. Outside strings and comments,
   WHITESPACE separates tokens and has no other meaning; any other character
   that begins no token is a source error.
+
+  Codes, each with its primary location:
+
+  - `syntax.invalid_encoding`: source that is not well-formed UTF-8; the first
+    offending byte.
+  - `syntax.unexpected_character`: a character that begins no token; the
+    character.
+
 - **LEX-17.** Each PUNCTUATION alternative is one token. At every position
   the longest matching token is taken, whatever the context; LEX-14 is an
   instance. No token joins `>` to a following `>`, which gives LEX-8's separate
@@ -470,15 +505,36 @@ PUNCTUATION = "..." | "..<" | "<=>" | "//="
   `tenor.invalid`, `1M1M`, `1.5D`, `1_000.5D`. Any other run that begins
   with a digit and has the form of no literal rejects with
   `number.malformed`: `1e5m` (LEX-8), `5q`, `1hh`, `1_s`, `1__0s`, `1h1D`.
+
+  Codes, each with its primary location:
+
+  - `number.malformed`: the run.
+  - `duration.invalid`: the literal.
+  - `tenor.invalid`: the literal.
+  - `date_time.malformed`: an `@` run that matches no temporal form; the run.
+
 - **LEX-19.** A UTC offset has hours `00` to `23` and minutes `00` to `59`.
   Where a literal writes an offset, subtract it from the written date and
   time to get the UTC instant. If its year is outside 1 to 9999 (TYPE-2),
   reject the literal with `date_time.instant_range`, with or without a zone
   name. This check uses only the source, even in a branch that never runs.
   LEX-12 has the instant of a literal that leaves its offset out.
+
+  Codes, each with its primary location:
+
+  - `date_time.invalid_field`: offset hours or minutes outside those of this
+    rule; the literal.
+  - `date_time.instant_range`: the literal.
+
 - **LEX-20.** A float literal denotes the f64 nearest its exact decimal value,
   ties to even. One that rounds to infinity is rejected under LEX-7. A nonzero
   literal that rounds to zero or to a subnormal is accepted.
+
+  Codes, each with its primary location:
+
+  - `number.float_range`: a float literal that rounds to infinity; the
+    literal.
+
 - **LEX-21.** A block or documentation comment separates tokens as whitespace
   does. One that contains a line break also counts as one line break at its
   position. A line comment ends before its line break, which remains. `/**/`
@@ -492,9 +548,20 @@ PUNCTUATION = "..." | "..<" | "<=>" | "//="
   letter is lowercase; hexadecimal digits may be of either case. The value
   is a non-negative integer under the range rule for decimal literals
   (LEX-7).
+
+  Codes, each with its primary location:
+
+  - `number.integer_range`: such a literal outside that range; the literal.
+
 - **LEX-24.** `\u{...}` in a string denotes the Unicode scalar value numbered
   by its one to six hexadecimal digits. A surrogate or a number above 10FFFF
   is rejected.
+
+  Codes, each with its primary location:
+
+  - `string.invalid_escape`: a `\u{...}` that names no Unicode scalar value;
+    the escape.
+
 - **LEX-25.** A text block is a string literal over several lines. `"""`
   opens one and is directly followed by a line break. The block closes at
   the next `"""`, which follows only spaces and tabs on its line. Its value
@@ -506,6 +573,15 @@ PUNCTUATION = "..." | "..<" | "<=>" | "//="
   strings; a `"` needs one only where it would begin `"""`. A `\` directly
   before a line break is an unknown escape, and the block continues. A block
   the file ends before closing is an unclosed string (LEX-2).
+
+  Codes, each with its primary location:
+
+  - `string.malformed_text_block`: a text block that breaks this layout; the
+    offending delimiter or line.
+  - `string.unclosed`: a text block that the file ends before it closes; the
+    literal.
+  - `string.unknown_escape`: a `\` directly before a line break; the escape.
+
 - **LEX-26.** `\` followed by a line break, with only spaces or tabs between
   them, is a line continuation. It separates tokens as whitespace does, and
   its line break is not a line break: the next line continues the current
