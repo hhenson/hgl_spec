@@ -213,7 +213,7 @@ other opens what follows the `requires`: the body, in
 
   | Case | Rejects with | Sub-rule |
   | --- | --- | --- |
-  | What each place a type parameter stands in asks of it | `type.not_ordinary`, `signal.position`, `ref.position`, `delta.unsupported_shape`; the code FRAME-13 proposes: `frame.row_type` | GEN-1a |
+  | What each place a type parameter stands in asks of it | `type.not_ordinary`, `signal.position`, `endpoint.position`, `ref.position`, `delta.unsupported_shape`; the code FRAME-13 proposes: `frame.row_type` | GEN-1a |
   | A type parameter that is only a result, and may be none | `type.mismatch` | GEN-1b |
   | What decides a parameter, and a use that does not fit it | `type.mismatch`, `operator.no_candidate` | GEN-1c |
 
@@ -230,7 +230,7 @@ other opens what follows the `requires`: the body, in
   | An ordinary position: one where FN-1, TYPE-9, TYPE-11, TYPE-13, TYPE-14 or GEN-13 asks an ordinary value type, in a value function and in a temporal declaration or a struct alike | An ordinary value type (TYPE-12) | `type.not_ordinary` |
   | A temporal position | Admits the temporal shapes, each where its rule places it (TYPE-9 to TYPE-12). A `signal` is the whole type of a temporal parameter or of its positional [pack](#terms), and stands nowhere else (GEN-7, I11). A `ref` mark rejects on a `signal` parameter, and on a parameter or a result whose own type is a window (FN-16) | `signal.position`, `ref.position` |
   | Delta formation, `delta<T>` | Its own admitted domain (TYPE-16) | `delta.unsupported_shape` |
-  | The row of a table, `frame<T>` | A type that may be a row (FRAME-2); a `signal` or an `endpoint` type stays with TYPE-12 (`signal.position`, `endpoint.position`, FRAME-13) | The code FRAME-13 proposes: `frame.row_type` |
+  | The row of a table, `frame<T>` or `frame<...Ts>` | A well-formed type that may be a row (FRAME-2); an ill-formed `Row` rejects with its own code first (FRAME-13) | `signal.position`, `endpoint.position`, `type.not_ordinary`, or the ill-formed type's own code; else the code FRAME-13 proposes: `frame.row_type` |
 
   3. An alternative of a [membership](#terms) that is no type with the
      types bound does not hold, and asks nothing of a parameter. A
@@ -4665,7 +4665,7 @@ other opens what follows the `requires`: the body, in
   | I11 | A type parameter that the instance binds to `signal`, with `?` or without (TYPE-12, TYPE-14) | `signal.position` | GEN-7o |
   | I12 | The admission of a value required of an input that the declaration cannot ask `all_valid` of (TIME-1, TIME-9, ERR-14), and that there is one (TIME-9a) | `payload.unguarded`; `type.mismatch` where there is none | GEN-7q |
   | I13 | What the `requires` of a function the body calls, or of a struct or a native type it applies (NATIVE-8), asks of an operator (GEN-16) | `requires.unmet` | GEN-7r |
-  | I14 | A type that a type parameter decides, in a set's element or a dictionary's key, before `with key`, or as the row of a `frame` (TYPE-1, TYPE-14, TYPE-25, FRAME-2) | `key.unstable`, `nullable.key`, `key.form`, `member.unknown`; for a row, the code FRAME-13 proposes: `frame.row_type` | GEN-7s |
+  | I14 | A type that a type parameter or a type pack decides, in a set's element or a dictionary's key, before `with key`, or as the row of a `frame` (TYPE-1, TYPE-14, TYPE-25, FRAME-2) | `key.unstable`, `nullable.key`, `key.form`, `member.unknown`; for a row, the code FRAME-13 proposes: `frame.row_type` | GEN-7s |
   | I15 | The fields that a generic argument gives a struct type or a struct's value, by `...S`, a loop or a computed name, and the type `S[name]` (TYPE-26, TYPE-28) | The code the type or the value written out would have | GEN-7t |
 
   GEN-7a. **The body where it is declared (D1).** Where it is declared a
@@ -5756,7 +5756,12 @@ other opens what follows the `requires`: the body, in
   2. The expansion stands for as many arguments as its pack holds in the
      instance, and the struct or the native type takes the whole list,
      the arguments written beside the expansion with those, or does not,
-     as in the same application written with the instance's types.
+     as in the same application written with the instance's types. Once
+     the argument count fits, the expanded arguments are judged as in
+     that written application: an expanded row of `frame<...Ts>` is
+     judged by I14 (GEN-7s, FRAME-2), an expanded `signal` by I11
+     (GEN-7o), and any `requires` of the applied type by D3 and I13
+     (GEN-7c, GEN-7r).
 
   Accepted illustration and deliberate rejections, bounded fragment:
 
@@ -5788,6 +5793,43 @@ other opens what follows the `requires`: the body, in
   (`generic.argument_count`), the report naming the instance and the
   application. With `...Ts{3:*}`, `check` and `check_link` reject where
   they are declared: no length the pack admits fits (GEN-7a, condition 3).
+
+  Proposed illustration and deliberate rejections, complete module, a
+  pack expansion as the row of a `frame` (`core.table` is FRAME-11's and
+  `frame.row_type` is FRAME-13's):
+
+  ```hgl
+  module examples.frame_pack_expansion
+
+  use core.table::{frame}
+
+  struct Bid { price: f64 }
+
+  const fn check_frame<...Ts>(xs: tuple<...Ts>) -> bool {
+      let rows: frame<...Ts>? = null
+      return true
+  }
+
+  test admitted_row {
+      assert check_frame((Bid(price: 1.0),))
+  }
+
+  test scalar_row {
+      # expect-error(type, "frame.row_type")
+      assert check_frame((1,))
+  }
+
+  test wrong_count {
+      # expect-error(type, "generic.argument_count")
+      assert check_frame((1, 2))
+  }
+  ```
+
+  `check_frame((Bid(price: 1.0),))` fits I10's count and I14's row check
+  (FRAME-2). `check_frame((1,))` fits I10's count and rejects by I14
+  because `i64` is no concrete struct. `check_frame((1, 2))` rejects by
+  I10 for giving two arguments where `frame` takes one. Conformance
+  planned.
 
   GEN-7o. **A type parameter bound to `signal` (I11).** A `signal` is no
   part of another type. Where an instance binds a type parameter to one,
@@ -5990,10 +6032,11 @@ other opens what follows the `requires`: the body, in
 
   1. I13 judges each conjunct that D3 leaves to it (GEN-7c,
      condition 6): the instance rejects where the conjunct does not hold
-     of what the call gives, as the same call written with the
-     instance's types and values does (`requires.unmet`). A call in a
-     pass or a branch of GEN-7j is judged where the instance composes
-     it, and not otherwise (CTRL-16).
+     of what the call or application gives, as the same call or
+     application written with the instance's types and values does
+     (`requires.unmet`). A call or an application in a pass or a branch
+     of GEN-7j is judged where the instance composes it, and not
+     otherwise (CTRL-16).
   2. The report names the function called, or the struct or the native
      type applied, and the requirement that does not hold, beside the
      instances that led there (GEN-7p).
@@ -6007,7 +6050,8 @@ other opens what follows the `requires`: the body, in
   4. A law of a function that the body's own parameter holds is, in such
      a conjunct too, what the body's `requires` states of it (GEN-18b).
   5. So what a call must meet is built from the `requires` of the
-     functions called, at any depth, and is written nowhere. It takes no
+     functions called and the structs and native types applied, at any
+     depth, and is written nowhere. It takes no
      part in selection: a candidate whose body calls `total`, and that
      states nothing, is selected for a `bool` too, and that call
      rejects. One that leaves such a type to another candidate states
@@ -6051,10 +6095,11 @@ other opens what follows the `requires`: the body, in
   `add_(T, T) -> T`. `doubled` is an operator, so a body that calls it
   uses it and states it, as `stated` does. `unstated` rejects where it
   is declared (GEN-7b). Conformance planned.
-  GEN-7s. **A key or a row that a type parameter decides (I14).** In a body
-  a type parameter may stand in a set's element or a dictionary's key,
-  `set<T>` or `set<tuple<str, T>>`, before `with key`,
-  `set<T with key {.id}>`, and as the row of a table, `frame<T>`.
+  GEN-7s. **A key or a row that a type parameter or pack decides (I14).**
+  In a body a type parameter or a type pack may stand in a set's element
+  or a dictionary's key, `set<T>`, `set<tuple<...Ts>>` or
+  `set<tuple<str, T>>`, before `with key`, `set<T with key {.id}>`, and
+  as the row of a table, `frame<T>` or `frame<...Ts>`.
 
   1. Of a key, I14 asks of the type that the instance gives what is asked of
      one written out: that a key may hold it (TYPE-1, TYPE-14) and, where the
@@ -6069,11 +6114,15 @@ other opens what follows the `requires`: the body, in
      given to a `set<Instrument>`, the instance does not ask by its type
      whether it holds an `f64`: one that does fails as the program runs
      (TYPE-1).
-  5. Of a row, `frame<T>`, or `frame<Box<T>>` with a generic struct `Box`,
-     I14 asks that it be one a frame may have (FRAME-2), and nothing that
-     condition 1 asks: a row may hold an `f64`. A type parameter bound to
-     `signal`, with `?` or without, is I11's (`signal.position`, GEN-7o)
-     and not I14's (FRAME-13). The report names the instance,
+  5. Of a row, `frame<T>`, `frame<...Ts>` (once I10 admits its argument
+     count, GEN-7n), or `frame<Box<T>>` with a generic struct `Box`, I14
+     asks that the resulting row type be one a frame may have (FRAME-2),
+     and nothing that condition 1 asks: a row may hold an `f64`. An
+     ill-formed row type — including a type parameter or pack bound to
+     `signal`, with `?` or without (I11, `signal.position`, GEN-7o), an
+     `endpoint` type (`endpoint.position`), or a non-ordinary type under
+     `?` (`type.not_ordinary`, TYPE-14) — rejects with its own code and
+     not I14's (FRAME-13). The report names the instance,
      the type in the body and, where one is at fault, the field. `hinted` of
      [`examples.frame_rejections`](types-and-values.md#agreed-tables) is
      accepted for a `Bid`, which has an `f64`, and rejects for an `i64`.
@@ -7101,12 +7150,25 @@ other opens what follows the `requires`: the body, in
 
      - For `each T in field_types(S) { ... }`, a loop in the body over a
        value of `S` (CTRL-15) is judged where it is declared with a
-       field of a type the `each` holds of, so the `each` makes known
-       for that field's type what a requirement on a type parameter `T`
-       does for a `T` (GEN-7, D1 to D4), and each [instance](#terms) has
-       the loop's [passes](#terms) for the fields of `S` (GEN-7, I6):
-       for an abstract `S`, only those `S` declares or inherits, not a
-       concrete child's further fields (CTRL-15).
+       field whose declared type `T` satisfies the `each`, and each
+       [instance](#terms) has the loop's [passes](#terms) for the fields
+       of `S` (GEN-7, I6): for an abstract `S`, only those `S` declares
+       or inherits, not a concrete child's further fields (CTRL-15).
+       Over an ordinary struct (in a value function, a hook, or over an
+       ordinary value in composition), `v` and `getattr_(row, name)` have
+       the ordinary value type of `T` — every `atomic<X>` at any depth of
+       `T` outside the argument of a `delta` replaced by `X` (TYPE-9,
+       TYPE-12; and in a hook a `rolling_window<V, Max, Min>` reads as
+       `list<V>`, TYPE-11, CTRL-12) — so D1 to D4 judge conversions, annotations and matches
+       (GEN-7d) using that projected type for every type the `each`
+       admits for `T` (so `T == atomic<Venue?>` gives `Venue?`), while a
+       named operator requirement in value code already tests `atomic<X>`
+       as `X` (GEN-16c, condition 5). Over a structural connection of `S`
+       in composition, the field projects as its declared type `T`
+       (EXPR-7); over an `atomic<S>` connection, it projects as EXPR-7
+       gives for an atomic struct (`atomic<T>` for an ordinary value type
+       `T`, normalized by TYPE-9, and `T` itself where an `atomic`
+       already stands in `T`).
      - For `each k in arg_keys(Ps) { ... }` or
        `each T in types(Ps) { ... }`, a loop in the body over the keys
        of `Ps`, `for k in arg_keys(Ps)` (CTRL-15, GEN-17b), is judged
@@ -9138,8 +9200,9 @@ other opens what follows the `requires`: the body, in
      is a warning (`requires.excluded`), at that type or value.
      - **What is asked.** The caller states nothing of what those ask, so the
        compiler builds it from their `requires` (GEN-7r): it takes each
-       conjunct that I13 judges in the body, and in the body of each function
-       called there, at any depth within the bound of GEN-13.
+       conjunct that I13 judges in the signature (GEN-7r, condition 3), in
+       the body, and in the body of each function called there, at any depth
+       within the bound of GEN-13.
      - **The report** names the function, the struct or the native type
        that states the conjunct, and the requirement.
 
@@ -9149,11 +9212,11 @@ other opens what follows the `requires`: the body, in
        `requires`.
      - What is listed names no generic parameter, as `list<U>` does, and the
        rest of the `requires` does not rule it out (GEN-3b, condition 5).
-     - The conjunct, with what the calls give, names no generic parameter but
-       the one listed, and no type that only an instance gives (GEN-7g), and
-       it does not hold of what is listed.
-     - No call on the way is in a pass or a branch of GEN-7j, which an
-       instance may not compose.
+     - The conjunct, with what the calls and applications give, names no
+       generic parameter but the one listed, and no type that only an
+       instance gives (GEN-7g), and it does not hold of what is listed.
+     - No call or type application on the way is in a pass or a branch of
+       GEN-7j, which an instance may not compose.
   7. **To silence one.** `@suppress_warning("requires.unused")` before a
      function acknowledges the warning (ERR-10), as for one that only tests a
      type.
@@ -9190,6 +9253,13 @@ other opens what follows the `requires`: the body, in
       return a
   }
 
+  const fn held_sum_n<T, const N: i64>(a: T) -> T requires T in {i64, bool} {
+      for i in 0..<N {
+          let s: Sum<T>? = null
+      }
+      return a
+  }
+
   @suppress_warning("requires.unused")
   const fn has_sum<T>(value: T) -> bool requires add_(T, T) -> T => true
 
@@ -9205,6 +9275,7 @@ other opens what follows the `requires`: the body, in
       assert listed(1.0, 1.05)
       assert either(2) == 4
       assert held_sum(2) == 2
+      assert held_sum_n<bool, 0>(true)
       assert has_sum(1)
       assert summed(1, 2) == 3
   }
@@ -9220,13 +9291,14 @@ other opens what follows the `requires`: the body, in
     compiler warns of the `bool`, the report naming `Sum` and
     `add_(T, T) -> T`.
   - **Not warned of.** In `near_or_exact` the body uses both, in `listed` the
-    membership makes the `==` known with its option, and `summed` is a
-    candidate.
+    membership makes the `==` known with its option, `held_sum_n` puts
+    `Sum<T>` inside a `for` pass of GEN-7j so `held_sum_n<bool, 0>(true)`
+    composes no pass and succeeds, and `summed` is a candidate.
 
   Deliberate rejections, bounded fragments of the module
-  `examples.requirement_matches_body` ([GEN-16i](#rules)): `either(true)` and
-  `held_sum(true)` each reject at that call (`requires.unmet`, GEN-7r).
-  Conformance planned.
+  `examples.requirement_matches_body` ([GEN-16i](#rules)): `either(true)`,
+  `held_sum(true)` and `held_sum_n<bool, 1>(true)` each reject at that call
+  (`requires.unmet`, GEN-7r). Conformance planned.
 - **GEN-17.** A declaration that takes a function can read that
   function's parameters as a named pack, so that one declaration serves
   functions of any parameters. It reads their names and types where the
@@ -14138,6 +14210,10 @@ other opens what follows the `requires`: the body, in
       routed_from: atomic<Venue?> = null
   }
 
+  struct OnlyRouted {
+      routed_from: atomic<Venue?> = null
+  }
+
   enum Side { buy, sell }
 
   const fn notional<R>(rows: list<R>) -> f64 requires R has Priced {
@@ -14205,12 +14281,35 @@ other opens what follows the `requires`: the body, in
       return out + form(getattr_(row, "price"))
   }
 
-  const fn loop_ordinary<R>(row: R) -> str
+  const fn loop_ordinary<R>(row: R) -> tuple<str, bool>
       requires R has struct{price: f64?} && each F in field_types(R) { form(F) -> str }
   {
       var out = ""
-      for name, v in row { out += form(v) + " " + form(getattr_(row, name)) + ", " }
-      return out + form(row.price)
+      var same = true
+      for name, v in row {
+          out += form(v) + " " + form(getattr_(row, name)) + ", "
+          same = same && type(v) == type(getattr_(row, name))
+          if name == "routed_from" {
+              let expected: Venue? = null
+              same = same && type(v) == type(expected)
+          }
+      }
+      return (out + form(row.price), same)
+  }
+
+  const fn routed_value<R>(row: R) -> tuple<Venue?, bool>
+      requires R has struct{routed_from: atomic<Venue?>} && each F in field_types(R) { F == atomic<Venue?> }
+  {
+      var out: Venue? = null
+      var same = true
+      let expected: Venue? = null
+      for name, v in row {
+          let x: Venue? = v
+          let y: Venue? = getattr_(row, name)
+          same = same && y == x && type(v) == type(expected) && type(getattr_(row, name)) == type(expected)
+          out = x
+      }
+      return (out, same)
   }
 
   const fn loop_refused<R>(row: R) -> str
@@ -14308,7 +14407,8 @@ other opens what follows the `requires`: the body, in
       assert forms(Loose(price: 1.0, qty: 1.0)) == "none, f64?"
       assert loop_forms(Bare(price: 1.0)) == "number, f64?"
       assert loop_reads(Pair(price: 1.0, price_right: 1.5)) == "f64 f64, f64 f64, f64?"
-      assert loop_ordinary(Routed(price: 1.5)) == "f64 f64, Venue? Venue?, f64?"
+      assert loop_ordinary(Routed(price: 1.5)) == ("f64 f64, Venue? Venue?, f64?", true)
+      assert routed_value(OnlyRouted(routed_from: Venue(name: "x"))) == (Venue(name: "x"), true)
       assert !enum_left()
       assert forms_is(fill) == "f64, f64?"
       assert forms_is(Bare(price: 1.0)) == "none, f64?"
@@ -14379,8 +14479,12 @@ other opens what follows the `requires`: the body, in
   states, and for `price_right`, which it does not. The read by a literal
   name is the `f64?` of `row.price`. In `loop_ordinary`, `Routed` is an
   ordinary struct, so for `routed_from` both `v` and `getattr_(row, name)`
-  have its ordinary value type `Venue?` (TYPE-9, TYPE-12), not
-  `atomic<Venue?>`, while `row.price` stays `f64?`. `loop_refused` rejects where it is
+  have its ordinary value type `Venue?` (TYPE-9, TYPE-12, TYPE-18), not
+  `atomic<Venue?>`, while `row.price` stays `f64?`. In `routed_value`,
+  `each F in field_types(R) { F == atomic<Venue?> }` binds the declared type,
+  and D1 to D4 project it onto `Venue?` for the ordinary reads `v` and
+  `getattr_(row, name)` (GEN-10h, condition 1), so both bind directly to
+  `Venue?` with no operator call and match `type(expected)`. `loop_refused` rejects where it is
   declared, at `row.price` alone: `number` takes no `f64?`. `enum_left` is false: `Side` is a
   type and no struct (condition 9). In `forms_nested` the read after the
   inner `if` is still in the outer branch, and is an `f64`. `repriced_fill` may assign in such a

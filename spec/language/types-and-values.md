@@ -4031,10 +4031,10 @@ holds `type(1)` once. Conformance is planned.
      (NATIVE-9). Where a field that makes a struct no ordinary value type,
      such as a window (TYPE-12), is refused for a row (FRAME-3), this report
      is given with the field rather than NATIVE-9's.
-  4. In a generic declaration a type parameter may stand as the row with no
-     `requires`. Its argument is asked this where it is known: in a
-     signature at the call (GEN-1a), and in a body in the instance
-     (GEN-7s).
+  4. In a generic declaration a type parameter or a type pack may stand as
+     the row with no `requires`. Its argument is asked this where it is
+     known: in a signature at the call (GEN-1a), and in a body in the
+     instance (GEN-7s).
 - **FRAME-3.** Proposed: these are all the types that a field of a row may
   have. Each may have a `?`.
 
@@ -4267,18 +4267,20 @@ holds `type(1)` once. Conformance is planned.
   all five are accepted. Conformance planned.
 - **FRAME-13.** Proposed: a rejection by FRAME-2 has the code
   `frame.row_type`, in category `type`, at the row type, or at the call that
-  gives it (GEN-1a, GEN-7s). A `signal` (with `?` or without) or an
-  `endpoint` type written as the row, or bound to the row's type parameter,
-  is rejected by TYPE-12 (`signal.position`, `endpoint.position`) and not
-  with this code.
+  gives it (GEN-1a, GEN-7s). Row eligibility is tested only once the row
+  type itself is well-formed: an ill-formed `Row` — including `signal`
+  (with `?` or without) or `endpoint` anywhere in `Row` (`signal.position`,
+  `endpoint.position`, TYPE-12; GEN-7o) or a non-ordinary type under a `?`
+  (`type.not_ordinary`, TYPE-14) — rejects with its own code and not with
+  this code.
 - **FRAME-14.** Proposed: the refusal of FRAME-10 has the code `frame.target`,
   in category `build`, at the place that FRAME-12 gives.
 
 Proposed illustration, deliberate rejections, complete module. The name
 `core.table` is FRAME-11's, and each expectation of `frame.row_type` is
-FRAME-13's. The rejections are those of TYPE-12, FRAME-1, FRAME-2 and
-FRAME-6, and for `Order`, `Tagged`, `Recent` and `Node` of FRAME-3, which is
-proposed:
+FRAME-13's. The rejections are those of TYPE-12, TYPE-14, FRAME-1, FRAME-2
+and FRAME-6, and for `Order`, `Tagged`, `Recent` and `Node` of FRAME-3,
+which is proposed:
 
 ```hgl
 module examples.frame_rejections
@@ -4346,8 +4348,23 @@ const fn nodes(rows: frame<Node>) -> i64 => 0
 # expect-error(type, "frame.row_type")
 const fn recents(rows: frame<Recent>) -> i64 => 0
 
+# expect-error(type, "frame.row_type")
+fn atomic_bid(rows: frame<atomic<Bid>>) -> i64 => 0
+
 # expect-error(type, "signal.position")
 fn signals(rows: frame<signal>) -> i64 => 0
+
+# expect-error(type, "signal.position")
+fn maybe_signals(rows: frame<signal?>) -> i64 => 0
+
+# expect-error(type, "signal.position")
+fn tuple_signals(rows: frame<tuple<signal, i64>>) -> i64 => 0
+
+# expect-error(type, "endpoint.position")
+fn tuple_endpoints(rows: frame<tuple<endpoint<i64>, i64>>) -> i64 => 0
+
+# expect-error(type, "type.not_ordinary")
+fn maybe_atomic(rows: frame<atomic<Bid>?>) -> i64 => 0
 
 # expect-error(type, "generic.argument_count")
 const fn untyped(rows: frame) -> i64 => 0
@@ -4378,9 +4395,12 @@ test body_rejects {
 ```
 
 The report of `orders` names `Order.fill.venues`, a `list<str>`, that of
-`nodes` `Node.next`, and that of `recents` `Recent.prices`. `signals` puts
-`signal` in a nested type position (`signal.position`, TYPE-12), not
-`frame.row_type`.
+`nodes` `Node.next`, and that of `recents` `Recent.prices`. `atomic_bid`
+writes a well-formed non-struct row and gets `frame.row_type` (FRAME-2
+replaces NATIVE-9). `signals`, `maybe_signals`, `tuple_signals`,
+`tuple_endpoints` and `maybe_atomic` each write an ill-formed row type
+and reject with that type's own code (`signal.position`, `endpoint.position`,
+`type.not_ordinary`), before FRAME-2 tests row eligibility (FRAME-13).
 `frame<Share>` is accepted: it has the column `id`, from `Instrument`.
 `noted(1)` rejects by its signature, and `hinted(1)` in its instance.
 Conformance planned.
