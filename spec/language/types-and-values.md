@@ -10,8 +10,9 @@ rejections of a list of them, are proposed.
 TYPE-19, that no connection carries a `Type`, is proposed. TYPE-20 to
 TYPE-23, the ordinary storage extensions, are proposed. So are TYPE-29, the
 word `field_names`, TYPE-30, the parents that `...S` brings, TYPE-31, a
-struct type's text and its description to a peer, and TYPE-32, the codes of
-these rules. Tables, FRAME-1 to FRAME-10, are agreed, but for FRAME-3, the
+struct type's text and its description to a peer, TYPE-32, the codes of
+these rules, and TYPE-33, where a field missing from a literal is reported.
+Tables, FRAME-1 to FRAME-10, are agreed, but for FRAME-3, the
 types of a row's fields, which is proposed. So are FRAME-11, the name of the
 tables' module, FRAME-12, which tables of a program count for a target that
 has none, and FRAME-13 and FRAME-14, the codes of two rejections.
@@ -1760,7 +1761,8 @@ parameter (TYPE-26b).
   - `argument.duplicate`: a field given twice; condition 5 has the location.
   - `argument.unknown`: a name that the struct has not; condition 5 has the
     location.
-  - `argument.missing`: a required field that nothing gives (condition 5).
+  - `argument.missing`: a required field that nothing gives (condition 5);
+    TYPE-33 proposes the location.
 
 - **TYPE-6.** A struct holds the structs its fields' types name at any depth,
   the fields it has from its parents included, and whatever each of those
@@ -4318,7 +4320,7 @@ holds `type(1)` once. Conformance is planned.
      order of the statements, with each use followed before what comes after
      it. What one call can choose is followed in the order of the modules'
      paths, and in one module in
-     [file order](errors-and-diagnostics.md#diagnostic-catalog).
+     [file order](errors-and-diagnostics.md#rules) (ERR-22).
   6. Beside the table's type the report names the call by which the run
      reached that place, where there is one.
 
@@ -4664,6 +4666,15 @@ whole.
 
   Where a generic argument decides, the primary location is the use that
   gives the arguments (TYPE-26d, condition 3; GEN-7p).
+
+- **TYPE-33.** Proposed: where a struct is written in braces with no name
+  (TYPE-5a, TYPE-28) and a required field is given nothing, the primary
+  location of `argument.missing` is the literal, as there is no callee's
+  name. Where a generic argument decides, it is the call that GEN-7p names.
+
+  Proposed illustration, deliberate rejection, bounded fragment:
+  `let b: struct{x: i64, y: i64} = {y: 2}` gives `x` nothing, and is reported
+  at `{y: 2}`. Conformance planned.
 
 ## Proposed ordinary storage extensions
 

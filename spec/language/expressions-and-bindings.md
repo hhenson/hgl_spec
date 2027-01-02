@@ -149,7 +149,8 @@ argument for a parameter that takes a function (SVC-3a).
     name.
   - `argument.duplicate`: a parameter or a field given twice; the later name.
   - `argument.missing`: a parameter or a field that may not be left out and is
-    given nothing (TYPE-5); the callee's name.
+    given nothing (TYPE-5); the callee's name. For a struct written in braces
+    with no name, TYPE-33 proposes the location.
 
 - **EXPR-3.** Initialization fixes a binding's value/connection category and
   type; an annotation checks that category rather than changing it. `let` is

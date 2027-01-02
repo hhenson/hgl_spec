@@ -13739,7 +13739,7 @@ other opens what follows the `requires`: the body, in
      Where a program rejects (GEN-54, condition 4), the two candidates have one
      report, also where both are `final`. Its primary location is an import of
      the module that is run or tested, or of the application: the first, in
-     [file order](errors-and-diagnostics.md#diagnostic-catalog), that with
+     [file order](errors-and-diagnostics.md#rules) (ERR-22), that with
      those before it brings in the modules of both.
   2. The report names the operator, the `final` candidate, and the library or
      project that declares it. It says what to do: a function with a name of
@@ -14433,9 +14433,8 @@ other opens what follows the `requires`: the body, in
 
   - `field.duplicate`: two fields written after `has struct` that share a
     name; the later name.
-  - `member.unknown`: in a generic body, a read of a field that no term of the
-    `requires` states, or an assignment into one that this relation alone
-    states (condition 6); the name.
+  - `member.unknown`: in a generic body, a read or an assignment that condition 6
+    rejects; the name.
   - `type.not_a_type`: in an expression, a left of `has` that names no type
     (condition 9); that operand.
 

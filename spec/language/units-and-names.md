@@ -123,8 +123,9 @@ admits one as a member name.
 
   Codes, each with its primary location:
 
-  - `default.formal_argument`: a default that names a parameter of its
-    declaration or a field of its struct; the use.
+  - `default.formal_argument`: a default that this rule rejects for a parameter of
+    its declaration or a field of its struct that it names, which a law
+    predicate's is not (GEN-18); the use.
 
 - **UNIT-8.** Defaults remain required-constant/cold expressions checked against
   the expected type. A default whose fit turns on a generic argument is
@@ -178,8 +179,8 @@ admits one as a member name.
 
   Codes, each with its primary location:
 
-  - `default.order`: a parameter that may not be omitted after one that may;
-    the later parameter.
+  - `default.order`: among the parameters in the parentheses, one that may not
+    be omitted after one that may; the later parameter.
   - `default.cycle`: the default.
   - `constant.failure`: the default of a parameter or of a field whose
     evaluation fails (UNIT-13); the expression.

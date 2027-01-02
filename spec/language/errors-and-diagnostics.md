@@ -5,8 +5,9 @@ nullable-read (ERR-12), capture, structured-error, error-code registry
 (ERR-16), and failure-report (ERR-17) contracts. The
 status of a catalog row is that of its code: a proposed code may be of an
 agreed rejection. A sentence that begins "Proposed:" is proposed. Codes for
-proposed features apply only within those proposed profiles. ERR-18, ERR-19
-and ERR-20 propose diagnostic codes.
+proposed features apply only within those proposed profiles. ERR-18 and ERR-19
+propose diagnostic codes, and ERR-20 the category and the locations of four
+codes of core's.
 ERR-21 to ERR-23, on the diagnostic catalog, are agreed.
 
 ## Grammar
@@ -722,20 +723,16 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   `value.size_mismatch` where the write fails.
 - **ERR-19.** Proposed: an eval input before the resolved start (TST-7)
   has execution code `trace.before_start`.
-- **ERR-20.** Proposed: the rejections of a call with a format string of
-  core's have four codes, in the category `type`:
+- **ERR-20.** Proposed: the four codes that core's
+  [format contract](https://github.com/hhenson/hgl_core/blob/main/spec/formatting.md)
+  gives a call with a format string are of the category `type`. That contract
+  says when each is given (core's FMT-3, FMT-4, FMT-9). Their primary
+  locations are:
 
-  - `format.syntax`: a brace that opens no place and closes none (core's
-    FMT-3); the brace.
-  - `format.argument`: a place that has no argument: one that takes the next
-    positional argument where none is left, or one that names no named
-    argument (core's FMT-3), the evaluation time asked for in value code among
-    them (core's FMT-9); the place.
-  - `format.unused`: an argument that no place takes (core's FMT-3); the
-    argument.
-  - `format.specifier`: a specifier that its argument's type does not admit
-    (core's FMT-3, FMT-4), or a mark on a place that takes none (core's
-    FMT-9); the specifier or the mark.
+  - `format.syntax`: the brace.
+  - `format.argument`: the place.
+  - `format.unused`: the argument.
+  - `format.specifier`: the specifier, or the mark.
 - **ERR-21.** The [diagnostic catalog](#diagnostic-catalog) is an index, and
   states no condition.
 
@@ -755,7 +752,8 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   5. Where the conditions of two codes hold of one fault, ERR-1 says which is
      given.
   6. A status "agreed; GEN-30 proposed" is of an agreed code to which the
-     proposal named adds cases. It may name several.
+     proposal named adds cases, or for which it proposes the category or a
+     primary location. It may name several.
 - **ERR-22.** Where a primary location is the later of two, or the first of a
   set, order a module's files with its
   unnamed file first and its parts by part name, and each file by source
@@ -906,7 +904,7 @@ stands in the rules its row cites.
 | `input.lifecycle` | phase | TIME-5, CTRL-12 | agreed |
 | `payload.unguarded` | phase | TIME-4, TIME-1, GEN-7, TYPE-11 | agreed |
 | `ref.read` | phase | FN-16, FN-20, TIME-9 | agreed |
-| `endpoint.argument` | phase | TIME-9 | agreed |
+| `endpoint.argument` | phase | TIME-9, FN-20 | agreed |
 | `schedule.duration_bounds` | type | TIME-8 | agreed |
 | `scheduled.lifecycle` | phase | TIME-9 | agreed |
 | `connection.as_constant` | phase | FN-3, FN-15, GEN-5, GEN-21, EXPR-14, FN-9, FN-20 | agreed |
@@ -979,10 +977,10 @@ stands in the rules its row cites.
 | `sequence.context_type` | type | EXPR-9, GEN-2 | agreed |
 | `dict.duplicate_key` | type | EXPR-9 | agreed |
 | `set.duplicate_member` | type | EXPR-22, EXPR-9 | proposed |
-| `format.syntax` | type | ERR-20 | proposed |
-| `format.argument` | type | ERR-20 | proposed |
-| `format.unused` | type | ERR-20 | proposed |
-| `format.specifier` | type | ERR-20 | proposed |
+| `format.syntax` | type | ERR-20; core [FMT-3](https://github.com/hhenson/hgl_core/blob/main/spec/formatting.md) | agreed; ERR-20 proposed |
+| `format.argument` | type | ERR-20; core [FMT-3](https://github.com/hhenson/hgl_core/blob/main/spec/formatting.md), [FMT-9](https://github.com/hhenson/hgl_core/blob/main/spec/formatting.md) | agreed; ERR-20 proposed |
+| `format.unused` | type | ERR-20; core [FMT-3](https://github.com/hhenson/hgl_core/blob/main/spec/formatting.md) | agreed; ERR-20 proposed |
+| `format.specifier` | type | ERR-20; core [FMT-3](https://github.com/hhenson/hgl_core/blob/main/spec/formatting.md), [FMT-4](https://github.com/hhenson/hgl_core/blob/main/spec/formatting.md), [FMT-9](https://github.com/hhenson/hgl_core/blob/main/spec/formatting.md) | agreed; ERR-20 proposed |
 | `binding.unassigned` | name | EXPR-3 | agreed |
 | `binding.immutable` | name | EXPR-3, TYPE-24, GEN-20, TYPE-16, FN-15, FN-25, FN-16 | agreed; FN-25 proposed |
 | `binding.category` | type | EXPR-4, CTRL-14 | agreed |
@@ -990,7 +988,7 @@ stands in the rules its row cites.
 | `argument.unexpected` | type | EXPR-2 | agreed |
 | `argument.unknown` | name | EXPR-2, TYPE-28, FN-8, GEN-16, TST-4, HINT-6 | agreed; HINT-6 proposed |
 | `argument.duplicate` | name | EXPR-2, TYPE-28, FN-8, GEN-16, HINT-6 | agreed; HINT-6 proposed |
-| `argument.missing` | type | EXPR-2, TYPE-28, FN-8, HINT-6 | agreed; HINT-6 proposed |
+| `argument.missing` | type | EXPR-2, TYPE-27, TYPE-28, FN-8, TYPE-33, HINT-6 | agreed; TYPE-33, HINT-6 proposed |
 | `argument.constant` | type | FN-1, HINT-5, HINT-6 | agreed; HINT-5, HINT-6 proposed |
 | `argument.place` | type | FN-15, EXPR-35, FN-25 | agreed; FN-25 proposed |
 | `parameter.var` | function-kind | FN-18, GEN-21, FN-15 | agreed |
