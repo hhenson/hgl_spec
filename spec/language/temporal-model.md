@@ -4,9 +4,9 @@ Status: agreed publication, handler, state/cache, and capability baseline.
 TIME-11, the alarm, and TIME-12, the run-wide keyed store, are agreed.
 The validity of a type with children, with `all_valid` (TIME-9), and the
 read of its child and of it whole (TIME-1) are agreed. TIME-14, a child of
-`out` given to an endpoint parameter, TIME-15, where a use of the run's
-own key rejects, and TIME-18, where two types of a key reject that the
-program's text does not fix, are proposed.
+`out` given to an endpoint parameter, TIME-15, where a use of the run's own
+key rejects, TIME-16 and TIME-17, diagnostic codes, and TIME-18, where two
+types of a key reject that the program's text does not fix, are proposed.
 
 ## Grammar
 
@@ -424,6 +424,21 @@ chapter.
   3. A position counted from the end is the position it counts to where the
      type gives the size: of a tuple or a fixed list of two, `valid(parts[1])`
      guards a read of `parts[-1]`. Of an unsized list it does not.
+
+  Codes, each with its primary location:
+
+  - `payload.unguarded`: the read. It is, in a handler's condition, in its
+    body or in `stop`, a payload read under manual admission that no guard
+    dominates (TIME-5); a read without admission of a field, or of a child at
+    a constant index or key, and a whole read of a struct, a tuple or a fixed
+    list that its `all_valid` does not admit (TIME-1), one in an instance of a
+    body that could not ask `all_valid` of its input among them (GEN-7, I12),
+    which is reported at the call that GEN-7p names;
+    `delta_value` of a window of a duration where the place takes neither a
+    `result` nor a `delta<T>?`; and `removed_value` of any window where the
+    place takes no `result` (TYPE-11). A read rejected with `out.tick_read`
+    (TIME-9) or `ref.read` (FN-16) never has this code.
+
 - **TIME-5.** State/cache/inject declarations precede executable hooks. At most
   one start and one stop are admitted. State initializers cannot read current
   temporal inputs. `start` reads no temporal input and gives none to an
@@ -434,6 +449,22 @@ chapter.
   `passivate` there reject (`input.lifecycle`). Start follows
   initialization; stop performs semantic
   finalization. Runtime ownership handles destruction.
+
+  Codes, each with its primary location:
+
+  - `node.nested`: `state`, `cache`, `inject`, `start`, `when` or `stop`
+    inside a block of a temporal function (TIME-3); the keyword. A `when` in a
+    source is `source.when` (SOURCE-1).
+  - `node.declaration_order`: a `state`, a `cache` or an `inject` after a
+    `start`, a `when` or a `stop`; the declaration.
+  - `node.duplicate_hook`: a second `start` or a second `stop`; the later
+    hook.
+  - `state.input_read`: a state's initializer that reads a temporal input; the
+    read.
+  - `input.lifecycle`: a temporal input read, traversed by a `for` (CTRL-12),
+    or given to an endpoint operation, in `start`, or given to `activate` or
+    `passivate` in `stop`; the use.
+
 - **TIME-6.** State is persistent, recordable node history. Initializers do not
   overwrite restored state. Cache is reconstructible node-local value data,
   initialized on every start using available restored state. Checkpoint support
@@ -793,6 +824,17 @@ chapter.
      given to a valid empty one, or an equal dictionary of sets.
   4. Where a `list<V>`, a dictionary or a set is not valid, an empty one given
      whole makes it valid and ticks.
+
+  Codes, each with its primary location:
+
+  - `inject.out_without_result`: an `inject out` in a function that declares
+    no result; the `out`.
+  - `out.lifecycle`: `out` used in `start`, or written in `stop`, a write by a
+    compound assignment (EXPR-18) or by a call that takes it as a `var`
+    endpoint (FN-15) among them, or a `return` with a value in either; the
+    use.
+  - `out.write_after_invalidate`: the write.
+
 - **TIME-8.** An injectable is a name that a body asks for with `inject`: its
   node's own result, or a facility of the run such as its clock or its log.
   The injectables are `out`, `logger`, `clock`, `scheduler`, `alarm`,
@@ -897,6 +939,21 @@ chapter.
      CAP-4).
 
   Core's capability contract has the rest of what a wake is.
+
+  Codes, each with its primary location:
+
+  - `inject.unknown_capability`: an `inject` that names no capability; the
+    name.
+  - `inject.alarm_and_scheduler`: `alarm` and `scheduler` injected in one
+    node; the later name.
+  - `capability.as_value`: a capability retained as condition 3 of TIME-8b
+    lists, but for a capture, which is `name.captured` (FN-14); one given to a
+    parameter written as a generic parameter or `any`; or a capability type
+    written elsewhere than condition 2 of TIME-8b admits; the use. For a pool,
+    its type `BufferPool` and `make_buffer_pool` the uses are TIME-13's
+    instead.
+  - `schedule.duration_bounds`: the duration.
+
 - **TIME-9.** `endpoint<T>` is the type of the endpoint of a temporal value of
   T, for a function that takes the endpoint and not its payload (TYPE-12).
   This rule says which operations take an endpoint, when a value with parts is
@@ -1366,6 +1423,19 @@ chapter.
      transition to invalid (TIME-3, TIME-11).
   3. A node that injects neither rejects it (`inject.no_scheduler`), and so do
      `start` and `stop` (`scheduled.lifecycle`).
+
+  Codes, each with its primary location:
+
+  - `endpoint.argument`: a fixed endpoint parameter or a borrowed pack entry
+    given what is no temporal input of its function, no child of one, and
+    neither `out` nor a place in it (FN-15), or `all_valid` given neither a
+    type with children, or the nullable of one, nor a window; the argument.
+  - `inject.no_scheduler`: the selector.
+  - `scheduled.lifecycle`: the selector.
+  - `out.tick_read`: the argument. Of a `ref` result it is the code of
+    `modified` alone: `delta_value` of its `out` or of a place in it, and
+    `removed_value` of a window that is a child of it, are `ref.read` (FN-16).
+
 - **TIME-10.** A reference is a temporal value whose payload is a designation:
   the endpoint it points at. A node that returns one picks which endpoint its
   readers follow. What the endpoint of a `ref` parameter publishes does not
@@ -2486,6 +2556,13 @@ inputs publishing these values at the start, `followed` gives true and
   TIME-12b. **The run's own key.** The key `"run.output"` is the run's own,
   where it keeps its output: a program that names it rejects
   (`store.reserved_key`). TIME-15 proposes in which phase.
+
+  Codes, each with its primary location:
+
+  - `store.reserved_key`: the key.
+  - `store.key_type`: the later use. Where the program's text does not fix
+    both keys, TIME-18 proposes the use whose key is fixed later.
+
 - **TIME-13.** `buffer_pool` is the run's own buffer pool, which blocks of
   `bytes` (TYPE-24) take their memory from. Core's capability contract says
   which blocks do. It is a capability (TIME-8) of core's type `BufferPool`.
@@ -2759,6 +2836,14 @@ inputs publishing these values at the start, `followed` gives true and
   does not fail. So it is with a key that reads both, as
   `put(global_state, if KEY == "other" { "other" } else { key }, 1)` there:
   `KEY` is fixed last, in the hook.
+- **TIME-16.** Proposed: a cache's initializer that reads a temporal input
+  (TIME-5, TIME-6) has the code `cache.input_read`, in the category `phase`.
+  Its primary location is the read.
+- **TIME-17.** Proposed: a `scheduled()` in a value function, a graph or a
+  test, which has no schedule of its own, or in an anonymous function,
+  whatever function encloses it (FN-9, FN-14, TIME-9), has the code
+  `scheduled.outside_node`, in the category `phase`. Its primary location is
+  the selector.
 - **TIME-18.** Proposed: two uses of one key of the store with two types
   (TIME-12, condition 4), both in one program, reject in source
   (`store.key_type`) where the program's text fixes both keys, as TIME-15
