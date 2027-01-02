@@ -211,7 +211,7 @@ other opens what follows the `requires`: the body, in
 
   | Case | Rejects with | Sub-rule |
   | --- | --- | --- |
-  | What each place a type parameter stands in asks of it | `type.not_ordinary`, `signal.position`, `ref.position`, `delta.unsupported_shape` | GEN-1a |
+  | What each place a type parameter stands in asks of it | `type.not_ordinary`, `signal.position`, `ref.position`, `delta.unsupported_shape`; the code FRAME-13 proposes: `frame.row_type` | GEN-1a |
   | A type parameter that is only a result, and may be none | `type.mismatch` | GEN-1b |
   | What decides a parameter, and a use that does not fit it | `type.mismatch`, `operator.no_candidate` | GEN-1c |
 
@@ -228,6 +228,7 @@ other opens what follows the `requires`: the body, in
   | An ordinary position: one where FN-1, TYPE-9, TYPE-11, TYPE-13, TYPE-14 or GEN-13 asks an ordinary value type, in a value function and in a temporal declaration or a struct alike | An ordinary value type (TYPE-12) | `type.not_ordinary` |
   | A temporal position | Admits the temporal shapes, each where its rule places it (TYPE-9 to TYPE-12). A `signal` is the whole type of a temporal parameter or of its positional [pack](#terms), and stands nowhere else (GEN-7, I11). A `ref` mark rejects on a `signal` parameter, and on a parameter or a result whose own type is a window (FN-16) | `signal.position`, `ref.position` |
   | Delta formation, `delta<T>` | Its own admitted domain (TYPE-16) | `delta.unsupported_shape` |
+  | The row of a table, `frame<T>` | A type that may be a row (FRAME-2) | The code FRAME-13 proposes: `frame.row_type` |
 
   3. An alternative of a [membership](#terms) that is no type with the
      types bound does not hold, and asks nothing of a parameter. A
@@ -4659,7 +4660,7 @@ other opens what follows the `requires`: the body, in
   | I11 | A type parameter that the instance binds to `signal`, with `?` or without (TYPE-12, TYPE-14) | `signal.position` | GEN-7o |
   | I12 | The admission of a value required of an input that the declaration cannot ask `all_valid` of (TIME-1, TIME-9, ERR-14), and that there is one (TIME-9a) | `payload.unguarded`; `type.mismatch` where there is none | GEN-7q |
   | I13 | What the `requires` of a function the body calls, or of a struct it applies, asks of an operator (GEN-16) | `requires.unmet` | GEN-7r |
-  | I14 | A type that a type parameter decides, in a set's element or a dictionary's key, or before `with key` (TYPE-1, TYPE-14, TYPE-25) | `key.unstable`, `nullable.key`, `key.form`, `member.unknown` | GEN-7s |
+  | I14 | A type that a type parameter decides, in a set's element or a dictionary's key, before `with key`, or as the row of a `frame` (TYPE-1, TYPE-14, TYPE-25, FRAME-2) | `key.unstable`, `nullable.key`, `key.form`, `member.unknown`; for a row, the code FRAME-13 proposes: `frame.row_type` | GEN-7s |
 
   GEN-7a. **The body where it is declared (D1).** Where it is declared a
   body is checked as any body is, with each generic parameter an
@@ -6012,12 +6013,13 @@ other opens what follows the `requires`: the body, in
   `add_(T, T) -> T`. `doubled` is an operator, so a body that calls it
   uses it and states it, as `stated` does. `unstated` rejects where it
   is declared (GEN-7b). Conformance planned.
-  GEN-7s. **A key that a type parameter decides (I14).** In a body a type
-  parameter may stand in a set's element or a dictionary's key, `set<T>` or
-  `set<tuple<str, T>>`, and before `with key`, `set<T with key {.id}>`.
+  GEN-7s. **A key or a row that a type parameter decides (I14).** In a body
+  a type parameter may stand in a set's element or a dictionary's key,
+  `set<T>` or `set<tuple<str, T>>`, before `with key`,
+  `set<T with key {.id}>`, and as the row of a table, `frame<T>`.
 
-  1. I14 asks of the type that the instance gives what is asked of one
-     written out: that a key may hold it (TYPE-1, TYPE-14) and, where the
+  1. Of a key, I14 asks of the type that the instance gives what is asked of
+     one written out: that a key may hold it (TYPE-1, TYPE-14) and, where the
      parts of a key follow, that it is a struct with each field they
      name, of a type that a key may hold (TYPE-25, conditions 3 and 10).
   2. The report names the instance and the type in the body, or, for
@@ -6029,6 +6031,12 @@ other opens what follows the `requires`: the body, in
      given to a `set<Instrument>`, the instance does not ask by its type
      whether it holds an `f64`: one that does fails as the program runs
      (TYPE-1).
+  5. Of a row, `frame<T>`, or `frame<Box<T>>` with a generic struct `Box`,
+     I14 asks that it be one a frame may have (FRAME-2), and nothing that
+     condition 1 asks: a row may hold an `f64`. The report names the instance,
+     the type in the body and, where one is at fault, the field. `hinted` of
+     [`examples.frame_rejections`](types-and-values.md#agreed-tables) is
+     accepted for a `Bid`, which has an `f64`, and rejects for an `i64`.
 
   Accepted fragment, bounded, with the structs of `examples.key_parts`
   ([TYPE-25](types-and-values.md#agreed-value-rules)). Conformance
@@ -7512,6 +7520,8 @@ other opens what follows the `requires`: the body, in
      parameter, a type or a value, and one that does not rejects
      (`generic.unresolved`). GEN-6k, condition 6, says what a candidate of
      such an operator declares.
+  5. A native type's parameter is a type by its declaration, and no kind is
+     inferred for it (NATIVE-8).
 
   Accepted illustration and deliberate rejections, complete module:
 
@@ -13498,7 +13508,7 @@ other opens what follows the `requires`: the body, in
      | --- | --- |
      | Two of different kinds. The kinds are: a scalar other than `any`, `Type`, `error`, an enum, a struct, a native type, a list, a set, a dictionary, a tuple, a function type | Yes |
      | Two scalars, neither of them `any` | Where they differ, but for `i64` and `f64`: `1` fits both |
-     | Two native types | Where they differ |
+     | Two native types | Where they are of two declarations, or the types at one generic argument are apart (NATIVE-8) |
      | Two enums | Where no member of one has the name of a member of the other. `.buy` fits two that have a `buy` |
      | Two lists | Where both have known sizes, and these differ; or where either has a known size other than 0, and the element types are apart. `[]` fits two that can both be empty |
      | Two tuples, neither with a type pack | Where their lengths differ, or the types at one position are apart |
@@ -13539,7 +13549,8 @@ other opens what follows the `requires`: the body, in
        nothing apart.
 
   Proposed illustration. Each row has a `final` candidate of an operator, of
-  another library, that C's module sees. That module declares
+  another library, that C's module sees. That library declares
+  `export native type Series<T>` (NATIVE-8). C's module declares
   `struct Bond { face: f64 }` and `struct Note { text: str }`. Two types in
   brackets are those of two parameters. No parameter has a default.
   Conformance planned:
@@ -13556,6 +13567,8 @@ other opens what follows the `requires`: the body, in
   | (`list<i64, N>`, T) | (`list<i64, 2>`, `Bond`) | Rejects: N can be 2 |
   | `list<str?, 2>` | `list<Bond?, 2>` | Rejects: `[null, null]` fits both |
   | `i64?` | `Bond?` | Rejects: `null` fits both |
+  | `Series<T>` | `Series<Bond>` | Rejects |
+  | `Series<str>` | `Series<Bond>` | Accepted |
   | `dict<K, V>` | `Bond` | Accepted: `{face: 1.0}` stays a dictionary (GEN-57) |
   | `dict<K, V>` | `Bond`, and is `final` too | Accepted likewise |
   | T | `Bond` | Rejects, as every C outside does |
