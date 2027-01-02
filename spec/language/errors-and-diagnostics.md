@@ -181,13 +181,11 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
 - **ERR-14.** A child of a type with children (TIME-9), `parts[i]`, is an endpoint (TIME-1),
   and an endpoint becomes a value only where a value is required of it:
   as an operand, as an argument a parameter takes as a value, in a
-  `return` or an assignment that writes a value, in a binding that
-  writes a type, or in a hook's
+  `return` or an assignment in a hook other than to a `ref` result
+  (TIME-7, FN-16), in a binding that writes a type, or in a hook's
   `var`, which is a place for a value: `var entry = parts[i]` reads the
-  child where it is written. A `return` or an assignment that passes
-  its input on (TIME-7) requires none: it publishes the delta the
-  endpoint received and reads nothing, and where there is no delta it
-  writes nothing and fails nothing. A graph's `var` denotes a connection and
+  child where it is written. `delta_value(x)` reads the cycle's change
+  without reading `x` whole (TIME-7). A graph's `var` denotes a connection and
   reads nothing (EXPR-4). A `let` that writes no type,
   `let entry = parts[i]`, requires none and holds the
   endpoint: the index or key is evaluated at the `let`, once, and each
@@ -198,8 +196,9 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   and the other operations of an endpoint take it, and a later use of
   `entry` that requires a value reads it then. It holds a whole input as
   it holds a child: after `let held = book`, `held` is the endpoint
-  `book`, `valid(held)` asks it, and `return held` passes it on (TIME-7)
-  or designates it (FN-16) as `return book` does. A child reached
+  `book`, `valid(held)` asks it, `delta_value(held)` reads its delta,
+  and `return held` writes it whole (TIME-7) or designates it for a
+  `ref` result (FN-16) as `return book` does. A child reached
   through the name, `held["a"]`, is the child `book["a"]`, and a read of
   it requires that child's admission (TIME-1), which the `let` does not
   give. It holds a whole `ref` parameter and a `signal` so too: a use of
@@ -926,7 +925,7 @@ stands in the rules its row cites.
 | `field_types.form` | type | GEN-10 | agreed |
 | `switch.label_constant` | type | CTRL-18, UNIT-13 | proposed |
 | `type.not_a_type` | type | UNIT-10, GEN-3, GEN-59 | agreed |
-| `type.not_ordinary` | type | TYPE-12, TYPE-14, EXPR-34, NATIVE-9 | agreed; NATIVE-9 proposed |
+| `type.not_ordinary` | type | TYPE-12, TYPE-14, EXPR-34, GEN-7, NATIVE-9 | agreed; NATIVE-9 proposed |
 | `signal.position` | type | TYPE-12, TYPE-5, EXPR-8, EXPR-9, GEN-7 | agreed |
 | `endpoint.position` | type | TYPE-12, FN-8 | agreed |
 | `nullable.key` | type | TYPE-14 | agreed |
@@ -1129,6 +1128,7 @@ warning_annotation = "@", "suppress_warning", "(", STRING_LITERAL, ")" ;
 | `name.hides_declaration` | A local, declared by `let`, `var`, `state`, `cache` or `inject`, that takes the name of a module declaration, one of the test scope among them, of a `use` of its file, or of the prelude, which it hides in its scope, where `name.hides_function` is not its warning (UNIT-12); the binding |
 | `node.no_activation` | The dormant-handler warning: `modified([])` in a node that injects neither `scheduler` nor `alarm`, or that uses the one it injects neither in `start` nor in a handler whose header subscribes to an input and has no `scheduled()` alone or as a top-level conjunct (TIME-3); the selector |
 | `operator.candidates_tie` | Two candidates of an operator that some call would match equally, with no other candidate the more specific for it (GEN-6); each of the two candidates |
+| `out.whole_input` | For one release, an accepted `return` or assignment with `=` in a handler to `out` or a place in it whose expression is a bare input, a child of one, a `let` holding one, or a binding a `for` makes for a child, of a struct, tuple, list, dictionary, set or the nullable of one, where the place written has that type or the nullable of it, since its meaning changes from passing on the delta to writing the value whole (TIME-7f); the expression |
 | `requires.excluded` | Type or value that a membership of a `requires` lists and that every call rejects: what a function called, or a struct or a native type applied, in the signature or body of the declaration or of a function called there requires of an operator does not hold of it (GEN-16i, NATIVE-8); the type or the value in the list |
 | `requires.incomplete` | Use of an operator in a body whose `requires` states the use and leaves out an option it gives, or names one it does not give, or gives an option another type or constant (GEN-16i); the operator's symbol or name |
 | `requires.unused` | Named operator requirement of a declaration that is no candidate: one that states no use of its operator in the body, or names the options of no use that it states, where another names those of each (GEN-16i); the requirement |

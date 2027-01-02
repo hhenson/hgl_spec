@@ -4709,7 +4709,7 @@ other opens what follows the `requires`: the body, in
   | I9 | The delta of a type that names a type parameter (TYPE-16), and each use the body makes of it | `delta.unsupported_shape`; for the window's read, `payload.unguarded`; for a use, the code the body written out would have | GEN-7m |
   | I10 | An application of a generic struct or of a generic native type (NATIVE-8) in which an argument is an [expansion](#terms) of a type pack (GEN-10) | `generic.argument_count` | GEN-7n |
   | I11 | A type parameter, or an element of a type pack, that the instance binds to `signal`, with `?` or without (TYPE-12, TYPE-14) | `signal.position` | GEN-7o |
-  | I12 | The admission of a value required of an input that the declaration cannot ask `all_valid` of (TIME-1, TIME-9, ERR-14), and that there is one (TIME-9a) | `payload.unguarded`; `type.mismatch` where there is none | GEN-7q |
+  | I12 | The admission of a value required of an input that the declaration cannot ask `all_valid` of (TIME-1, TIME-9, ERR-14), that there is one (TIME-9a, TYPE-12), and each use the body makes of that read value's type in the instance (TYPE-9, TYPE-11g, TYPE-12) | `payload.unguarded`; `type.mismatch` where there is no value of an abstract struct; `type.not_ordinary` where a connection holds no ordinary value; for a use, the code the body written out would have | GEN-7q |
   | I13 | What the `requires` of a function the body calls, or of a struct or a native type it applies (NATIVE-8), asks of an operator (GEN-16) | `requires.unmet` | GEN-7r |
   | I14 | A type that a type parameter or a type pack decides, in a set's element or a dictionary's key, before `with key`, or as the row of a `frame` (TYPE-1, TYPE-14, TYPE-25, FRAME-2) | `key.unstable`, `nullable.key`, `key.form`, `member.unknown`; for a row, the code FRAME-13 proposes: `frame.row_type` | GEN-7s |
   | I15 | The fields that a generic argument gives a struct type or a struct's value, by `...S`, a loop or a computed name, and the type `S[name]` (TYPE-26, TYPE-28) | The code the type or the value written out would have | GEN-7t |
@@ -6003,30 +6003,50 @@ other opens what follows the `requires`: the body, in
      struct in it, `Shape` or `dict<str, Shape>`, has no value to read
      (TIME-9a, condition 3). It rejects whatever its guard
      (`type.mismatch`), but where that condition admits what the place
-     asks, as a null test or `len(a)`. Of the others, one in which its
-     type is a struct, a tuple, a fixed list or the nullable of one rejects
+     asks, as a null test or `len(a)`. One in which that type is one of
+     which a connection holds no ordinary value (TYPE-12) — such as a
+     `signal`, a struct whose own or parent's declaration writes a
+     window, or a type holding such a struct outside the argument of a
+     `delta` — has no value to read either, and rejects whatever its
+     guard (`type.not_ordinary`). Of the others, one in which its type
+     is a struct, a tuple, a fixed list or the nullable of one rejects
      (`payload.unguarded`): `valid(a)` admits no whole read of one
      (TIME-1). So `a: T` given a `Quote` rejects, and `a: T?` given a
-     `Quote?`. An instance in which it is any other type is accepted.
+     `Quote?`. For every other instance, reading the input whole yields
+     its ordinary value type (TYPE-9, TYPE-11g, TYPE-12), with each
+     `atomic<V>` as `V` and each `rolling_window<V, Max, Min>` as
+     `list<V>` at any depth outside the argument of a `delta`, and each
+     use the body makes of that value is judged as in the same body
+     written with the instance's types: so `return a`, `out.f = a`,
+     `return double(a)` or `var x = a; return x` rejects
+     (`type.mismatch`) wherever a `list<V>` (or `dict<K, list<V>>`,
+     `Box<list<V>>`) stands for a window place whose arrival type is not
+     that `list<V>` (TIME-7d, TYPE-11g). An instance in which every such
+     use holds is accepted.
   4. Where the declared type or the `requires` makes the input a type
-     with children, `list<T, 2>`, `requires S in struct`,
+     with children, `list<T>`, `list<T, 2>`, `requires S in struct`,
      `requires S is Shape` (GEN-3e), `requires S has Quote` (GEN-59) or
-     `requires S == Quote`, the body
-     can write `all_valid(a)`. D1 judges its guard where it is
-     declared, as in a declaration that has no generic parameter, and
-     I12 judges the first two sentences of condition 3 alone. Under a
-     membership the read must be admitted for every listed type, as a
-     conversion must (D4): with
+     `requires S == Quote`, the body can write `all_valid(a)`. D1 judges
+     its guard where it is declared, as in a declaration that has no
+     generic parameter, and I12 judges all of condition 3 except its
+     `payload.unguarded` guard check: whether there is an ordinary value
+     to read and each use the body makes of that value's type in the
+     instance. Under a membership the read must be admitted for every
+     listed type, as a conversion must (D4): with
      `requires S in {Quote, dict<str, i64>}` a whole read of `a` needs
      `all_valid(a)`, though `valid(a)` would admit that of the
      dictionary (TIME-1).
-  5. An input passed on, `return a` to a result of its type, requires
-     no value (TIME-7) and is no entry here: it is accepted for every
-     instance.
+  5. `return a`, `out = a` and `out.f = a` require a value of `a`
+     (TIME-7e), and are judged here like any other whole read. Passing
+     the change on writes `delta_value(a)`, which reads no value whole
+     and is judged by I9 instead (GEN-7m); reading `delta_value(a)` in
+     a `result<delta<T>, error>` place and returning its `ok` value is
+     the form that admits every instance that has a delta, duration and
+     sampled windows included.
   6. A generic node that needs a struct whole in every instance takes
      an `atomic<T>`.
 
-  Accepted illustration and deliberate rejection, complete module:
+  Accepted illustration and deliberate rejections, complete module:
 
   ```hgl
   module examples.generic_whole_read
@@ -6042,12 +6062,16 @@ other opens what follows the `requires`: the body, in
       when valid(a) { return double(a) }
   }
 
+  fn bare<T>(a: T) -> T {
+      when valid(a) { return a }
+  }
+
   fn complete(a: Quote) -> Quote {
       when all_valid(a) { return double(a) }
   }
 
   fn pass<T>(a: T) -> T {
-      when valid(a) { return a }
+      when modified(a) { return delta_value(a) }
   }
 
   fn counted(count: i64) -> i64 => twice(count)
@@ -6064,22 +6088,29 @@ other opens what follows the `requires`: the body, in
       return half
   }
 
+  fn partial_return(q: Quote) -> Quote {
+      # expect-error(phase, "payload.unguarded")
+      let half = bare(q)
+      return half
+  }
+
   test whole_read_of_instance {
       assert eval counted(count: [1, 2]) == [1, 2]
       assert eval named(name: ["a"]) == ["a"]
   }
   ```
 
-  `twice` is accepted where declared: nothing makes `T` a type with
-  children, so `valid(a)` is all it can ask. `twice(count)` and
-  `twice(name)` are accepted. `twice(q)` rejects at that call, the
-  report naming the instance and the read `double(a)`: a `Quote` given
-  to a value function is read whole, and `valid(a)` holds once the bid
-  alone has published. `complete` names its `Quote`, asks `all_valid`
-  of it and is accepted. `pass(q)` is accepted: it passes `a` on.
-  Deliberate rejection, bounded fragment: `twice` written with
-  `when all_valid(a)` rejects where it is declared
-  (`endpoint.argument`), whatever its calls give.
+  `twice` and `bare` are accepted where declared: nothing makes `T` a
+  type with children, so `valid(a)` is all either can ask. `twice(count)`
+  and `twice(name)` are accepted. `twice(q)` and `bare(q)` both reject at
+  the call, the report naming the instance and `double(a)` or `return a`:
+  a `Quote` given to a value function or returned by name is read whole,
+  and `valid(a)` holds once the bid alone has published. `complete` names
+  its `Quote`, asks `all_valid` of it and is accepted. `pass(q)` is
+  accepted: `delta_value(a)` publishes `a`'s delta and reads nothing
+  whole. Deliberate rejection, bounded fragment: `twice` written with
+  `when all_valid(a)` rejects where it is declared (`endpoint.argument`),
+  whatever its calls give.
 
   Accepted illustration, bounded fragment, a `requires` that makes the
   input a type with children (condition 4):
