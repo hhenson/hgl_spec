@@ -1421,8 +1421,10 @@ parameter (TYPE-26b).
        `name in field_names(R)` selects, `name` being any constant name, a
        generic value parameter among them. The type of x is R, a type
        parameter or a struct, or one whose body has `...R` as in condition 2.
-       The read has the type `R[name]`, also where an `R has S` states the
-       field with another (GEN-59, condition 6).
+       The read has the type that reading that field of `x` gives for `R`
+       itself (TYPE-9, EXPR-7) — over an ordinary struct, its ordinary
+       value type, so an `atomic<V>` field is read as V — also where an
+       `R has S` states the field with another (GEN-59, condition 6).
      - In a `...x` of a struct's value (TYPE-28), which reads every field of
        x, each with its own type, whatever a `requires` states of it. The
        type of x is R, or a struct whose fields a generic argument gives.
@@ -4026,8 +4028,9 @@ holds `type(1)` once. Conformance is planned.
      `Order.fill.venues`, of
      [`examples.frame_rejections`](#agreed-tables).
   3. This is asked in place of what a native type asks of an argument
-     (NATIVE-9). So a struct that is no ordinary value type, for a window in
-     a field (TYPE-12), has this report too, with the field.
+     (NATIVE-9). Where a field that makes a struct no ordinary value type,
+     such as a window (TYPE-12), is refused for a row (FRAME-3), this report
+     is given with the field rather than NATIVE-9's.
   4. In a generic declaration a type parameter may stand as the row with no
      `requires`. Its argument is asked this where it is known: in a
      signature at the call (GEN-1a), and in a body in the instance
@@ -4114,15 +4117,13 @@ holds `type(1)` once. Conformance is planned.
   once it is evaluated. There is no lazy table, and no plan that is built by
   calls and run by a later one. A compiler may merge steps when it builds the
   program. That changes no result and no failure (RUN-5).
-- **FRAME-10.** The `hgl-rust` target has tables, and the HGraph target has
-  none. A program with a table is refused when it is built for the HGraph
-  target.
+- **FRAME-10.** A target may lack tables. A program with a table is refused
+  when it is built for a target that has none.
 
   1. The report names the table's type with its arguments, and its place in
-     the program. It says that this target has no tables, and that `hgl-rust`
-     has.
-  2. The source is not at fault. The same program is accepted for the
-     `hgl-rust` target. Nothing else is put in the table's place, and no part
+     the program. It says that the selected target has no tables.
+  2. The source is not at fault. The same program is accepted for a target
+     that has tables. Nothing else is put in the table's place, and no part
      of the program runs (NATIVE-7).
 
   For a program that uses `trades_of` of
@@ -4162,7 +4163,7 @@ holds `type(1)` once. Conformance is planned.
      reached that place, where there is one.
 
   Proposed illustration, a complete module and two complete applications,
-  built for the HGraph target. The name `core.table` is FRAME-11's:
+  built for a target that has no tables. The name `core.table` is FRAME-11's:
 
   ```hgl
   module examples.frame_reach
@@ -4199,8 +4200,8 @@ holds `type(1)` once. Conformance is planned.
   The first is accepted, though its program holds `size` and `listed`. The
   second is refused: the report stands at `frame<Bid>` in the signature of
   `size` and names the call `size(null)`. Were the module of a library outside
-  the project, it would stand at the call `listed()`. For the `hgl-rust`
-  target both are accepted. Conformance planned.
+  the project, it would stand at the call `listed()`. For a target that has
+  tables both are accepted. Conformance planned.
 
   Proposed illustration, complete module, of what a choice reaches. Each test
   is a program of its own:
@@ -4250,7 +4251,7 @@ holds `type(1)` once. Conformance is planned.
   }
   ```
 
-  | Test, for the HGraph target | Build | Why |
+  | Test, for a target with no tables | Build | Why |
   | --- | --- | --- |
   | `type_square` | Accepted | The instance does not compose the branch with `size` |
   | `type_round` | Refused | Its instance composes that branch |
@@ -4262,18 +4263,22 @@ holds `type(1)` once. Conformance is planned.
   signature of `size` and name the call `size(null)`. That of
   `bound_uncalled` stands at `frame<Round>` in the option of `fixed`, which
   the project declares, and names no call. Were `fixed` of a library outside
-  the project, it would stand at the `bind`. For the `hgl-rust` target all
-  five are accepted. Conformance planned.
+  the project, it would stand at the `bind`. For a target that has tables
+  all five are accepted. Conformance planned.
 - **FRAME-13.** Proposed: a rejection by FRAME-2 has the code
   `frame.row_type`, in category `type`, at the row type, or at the call that
-  gives it (GEN-1a, GEN-7s).
+  gives it (GEN-1a, GEN-7s). A `signal` (with `?` or without) or an
+  `endpoint` type written as the row, or bound to the row's type parameter,
+  is rejected by TYPE-12 (`signal.position`, `endpoint.position`) and not
+  with this code.
 - **FRAME-14.** Proposed: the refusal of FRAME-10 has the code `frame.target`,
   in category `build`, at the place that FRAME-12 gives.
 
 Proposed illustration, deliberate rejections, complete module. The name
 `core.table` is FRAME-11's, and each expectation of `frame.row_type` is
-FRAME-13's. The rejections are those of FRAME-1, FRAME-2 and FRAME-6, and for
-`Order`, `Tagged`, `Recent` and `Node` of FRAME-3, which is proposed:
+FRAME-13's. The rejections are those of TYPE-12, FRAME-1, FRAME-2 and
+FRAME-6, and for `Order`, `Tagged`, `Recent` and `Node` of FRAME-3, which is
+proposed:
 
 ```hgl
 module examples.frame_rejections
@@ -4341,6 +4346,9 @@ const fn nodes(rows: frame<Node>) -> i64 => 0
 # expect-error(type, "frame.row_type")
 const fn recents(rows: frame<Recent>) -> i64 => 0
 
+# expect-error(type, "signal.position")
+fn signals(rows: frame<signal>) -> i64 => 0
+
 # expect-error(type, "generic.argument_count")
 const fn untyped(rows: frame) -> i64 => 0
 
@@ -4370,7 +4378,9 @@ test body_rejects {
 ```
 
 The report of `orders` names `Order.fill.venues`, a `list<str>`, that of
-`nodes` `Node.next`, and that of `recents` `Recent.prices`.
+`nodes` `Node.next`, and that of `recents` `Recent.prices`. `signals` puts
+`signal` in a nested type position (`signal.position`, TYPE-12), not
+`frame.row_type`.
 `frame<Share>` is accepted: it has the column `id`, from `Instrument`.
 `noted(1)` rejects by its signature, and `hinted(1)` in its instance.
 Conformance planned.
