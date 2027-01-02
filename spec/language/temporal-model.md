@@ -729,12 +729,20 @@ chapter.
      (TYPE-11g), so writing one to a `list<V>` or `atomic<list<V>>` place
      writes that list whole, and writing one to a window place whose arrival
      type is not that `list<V>` — in particular, to a window of the same
-     type — rejects (`type.mismatch`, TIME-7d). An input with no whole value
-     in a node — a type with a plain abstract struct in it (TIME-9a,
-     condition 3) or a type with a struct whose declaration writes a window
-     (TYPE-12) — rejects (`type.mismatch` or `type.not_ordinary`). For an
-     input whose type names a type parameter, `return a` for `a: T`, each
-     instance is judged as any whole read is (GEN-7q).
+     type — rejects (`type.mismatch`, TIME-7d). The same holds for a type
+     that has a window in it at any depth outside the argument of a `delta`,
+     such as `dict<str, rolling_window<f64, 3>>` or
+     `list<rolling_window<f64, 3>>`: read whole it has a `list<V>` where the
+     place has the window (TYPE-11g), so writing it to a place of its own
+     type rejects (`type.mismatch`); `return delta_value(x)` under
+     `modified(x)` passes the change of such a type on, as its own delta is
+     present even when a window inside it has no arrival (ERR-14, TYPE-16c).
+     An input with no whole value in a node — a type with a plain abstract
+     struct in it (TIME-9a, condition 3) or a type with a struct whose
+     declaration writes a window (TYPE-12) — rejects (`type.mismatch` or
+     `type.not_ordinary`). For an input whose type names a type parameter,
+     `return a` for `a: T`, each instance is judged as any whole read is
+     (GEN-7q).
   2. **What a whole write ticks.** A whole write publishes as any whole value
      written does (TIME-7a, TIME-7i): every scalar or atomic part written
      ticks, also one whose value equals the one held before, so a downstream

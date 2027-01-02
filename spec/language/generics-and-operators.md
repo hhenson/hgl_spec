@@ -4709,7 +4709,7 @@ other opens what follows the `requires`: the body, in
   | I9 | The delta of a type that names a type parameter (TYPE-16), and each use the body makes of it | `delta.unsupported_shape`; for the window's read, `payload.unguarded`; for a use, the code the body written out would have | GEN-7m |
   | I10 | An application of a generic struct or of a generic native type (NATIVE-8) in which an argument is an [expansion](#terms) of a type pack (GEN-10) | `generic.argument_count` | GEN-7n |
   | I11 | A type parameter, or an element of a type pack, that the instance binds to `signal`, with `?` or without (TYPE-12, TYPE-14) | `signal.position` | GEN-7o |
-  | I12 | The admission of a value required of an input that the declaration cannot ask `all_valid` of (TIME-1, TIME-9, ERR-14), that there is one (TIME-9a), and that a window's value fits a `T` result (TIME-7e) | `payload.unguarded`; `type.mismatch` where there is none or where a window is returned to a `T` result | GEN-7q |
+  | I12 | The admission of a value required of an input that the declaration cannot ask `all_valid` of (TIME-1, TIME-9, ERR-14), that there is one (TIME-9a, TYPE-12), and that a window, or a type that has one in it, fits the place written (TIME-7e) | `payload.unguarded`; `type.mismatch` where there is no value of an abstract struct or where a window, or a type that has one in it, is written to a place of its own type; `type.not_ordinary` where a struct's declaration writes a window | GEN-7q |
   | I13 | What the `requires` of a function the body calls, or of a struct or a native type it applies (NATIVE-8), asks of an operator (GEN-16) | `requires.unmet` | GEN-7r |
   | I14 | A type that a type parameter or a type pack decides, in a set's element or a dictionary's key, before `with key`, or as the row of a `frame` (TYPE-1, TYPE-14, TYPE-25, FRAME-2) | `key.unstable`, `nullable.key`, `key.form`, `member.unknown`; for a row, the code FRAME-13 proposes: `frame.row_type` | GEN-7s |
   | I15 | The fields that a generic argument gives a struct type or a struct's value, by `...S`, a loop or a computed name, and the type `S[name]` (TYPE-26, TYPE-28) | The code the type or the value written out would have | GEN-7t |
@@ -6003,35 +6003,43 @@ other opens what follows the `requires`: the body, in
      struct in it, `Shape` or `dict<str, Shape>`, has no value to read
      (TIME-9a, condition 3). It rejects whatever its guard
      (`type.mismatch`), but where that condition admits what the place
-     asks, as a null test or `len(a)`. Of the others, one in which its
+     asks, as a null test or `len(a)`. One in which that type is or has
+     in it a struct whose declaration writes a window, outside the
+     argument of a `delta` (`Recent` or `dict<str, Recent>`), has no
+     value to read either, and rejects whatever its guard
+     (`type.not_ordinary`, TYPE-12). Of the others, one in which its
      type is a struct, a tuple, a fixed list or the nullable of one rejects
      (`payload.unguarded`): `valid(a)` admits no whole read of one
      (TIME-1). So `a: T` given a `Quote` rejects, and `a: T?` given a
-     `Quote?`. Where the place is a `return` or an assignment to a result
-     of `T` (TIME-7e), an instance in which `T` is a
-     `rolling_window<V, Max, Min>` rejects (`type.mismatch`): the window
-     reads as `list<V>`, which is not that window's arrival `V`
-     (TIME-7d, TYPE-11g). An instance in which it is any other type is
+     `Quote?`. Where the place is a `return` or an assignment to `out`
+     or to a place in it (TIME-7e) and has the input's own type (or the
+     nullable of it), an instance in which that type is a window, or has
+     one in it at any depth outside the argument of a `delta`, rejects
+     (`type.mismatch`): its value has a `list<V>` where the place has the
+     window (TYPE-11g). An instance in which it is any other type is
      accepted.
   4. Where the declared type or the `requires` makes the input a type
-     with children, `list<T, 2>`, `requires S in struct`,
+     with children, `list<T>`, `list<T, 2>`, `requires S in struct`,
      `requires S is Shape` (GEN-3e), `requires S has Quote` (GEN-59) or
-     `requires S == Quote`, the body
-     can write `all_valid(a)`. D1 judges its guard where it is
-     declared, as in a declaration that has no generic parameter, and
-     I12 judges the first two sentences of condition 3 alone. Under a
-     membership the read must be admitted for every listed type, as a
-     conversion must (D4): with
+     `requires S == Quote`, the body can write `all_valid(a)`. D1 judges
+     its guard where it is declared, as in a declaration that has no
+     generic parameter, and I12 judges condition 3's checks on whether
+     there is a value to read and whether a window's value fits the
+     place written (all of condition 3 except the `payload.unguarded`
+     guard check). Under a membership the read must be admitted for
+     every listed type, as a conversion must (D4): with
      `requires S in {Quote, dict<str, i64>}` a whole read of `a` needs
      `all_valid(a)`, though `valid(a)` would admit that of the
      dictionary (TIME-1).
   5. `return a`, `out = a` and `out.f = a` require a value of `a`
      (TIME-7e), and are judged here like any other whole read — including
-     rejecting with `type.mismatch` when `T` is a window (condition 3).
-     Passing the change on writes `delta_value(a)`, which reads no value
-     whole and is judged by I9 instead (GEN-7m); reading `delta_value(a)`
-     in a `result<delta<T>, error>` place and returning its `ok` value is
-     the form that admits every instance that has a delta, duration and
+     rejecting with `type.mismatch` when the type is a window or has one
+     in it, and with `type.not_ordinary` for a struct whose declaration
+     writes a window (condition 3). Passing the change on writes
+     `delta_value(a)`, which reads no value whole and is judged by I9
+     instead (GEN-7m); reading `delta_value(a)` in a
+     `result<delta<T>, error>` place and returning its `ok` value is the
+     form that admits every instance that has a delta, duration and
      sampled windows included.
   6. A generic node that needs a struct whole in every instance takes
      an `atomic<T>`.

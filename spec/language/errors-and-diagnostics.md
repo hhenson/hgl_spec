@@ -925,7 +925,7 @@ stands in the rules its row cites.
 | `field_types.form` | type | GEN-10 | agreed |
 | `switch.label_constant` | type | CTRL-18, UNIT-13 | proposed |
 | `type.not_a_type` | type | UNIT-10, GEN-3, GEN-59 | agreed |
-| `type.not_ordinary` | type | TYPE-12, TYPE-14, EXPR-34, NATIVE-9 | agreed; NATIVE-9 proposed |
+| `type.not_ordinary` | type | TYPE-12, TYPE-14, EXPR-34, GEN-7, NATIVE-9 | agreed; NATIVE-9 proposed |
 | `signal.position` | type | TYPE-12, TYPE-5, EXPR-8, EXPR-9, GEN-7 | agreed |
 | `endpoint.position` | type | TYPE-12, FN-8 | agreed |
 | `nullable.key` | type | TYPE-14 | agreed |
