@@ -432,7 +432,8 @@ chapter.
     dominates (TIME-5); a read without admission of a field, or of a child at
     a constant index or key, and a whole read of a struct, a tuple or a fixed
     list that its `all_valid` does not admit (TIME-1), one in an instance of a
-    body that could not ask `all_valid` of its input among them (GEN-7, I12);
+    body that could not ask `all_valid` of its input among them (GEN-7, I12),
+    which is reported at the call that GEN-7p names;
     `delta_value` of a window of a duration where the place takes neither a
     `result` nor a `delta<T>?`; and `removed_value` of any window where the
     place takes no `result` (TYPE-11). A read rejected with `out.tick_read`

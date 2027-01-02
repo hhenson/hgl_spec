@@ -746,7 +746,10 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
      condition, where the rule's text does not, and after it the primary
      location.
   4. The primary location of a source rejection is the one that list or the
-     rule's text gives. An execution failure is reported at the place that
+     rule's text gives, where the fault is known at the declaration. For a
+     fault that arises only in an instance it is the call that GEN-7p names,
+     whether or not the list says so, and the report identifies the place in
+     the body. An execution failure is reported at the place that
      ERR-17 gives it, `run.bounds` at the run statement for one, and
      a location that a rule's list has for an execution code says no other.
   5. Where the conditions of two codes hold of one fault, ERR-1 says which is
