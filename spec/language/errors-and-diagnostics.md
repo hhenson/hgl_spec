@@ -767,8 +767,9 @@ reads it as its plain T (ERR-5, ERR-15). `error_codes_decl` is a `declaration` o
   `key.unstable`, a source rejection where a type says it, that of the key or
   of what is given as one, and an execution failure for what an `any` holds
   and for the struct that a value of an abstract one is (TYPE-1). TIME-18
-  proposes that `store.key_type` is an execution failure in one program too,
-  where its text does not fix both keys. TIME-15 proposes
+  proposes that two uses in one program whose text does not fix both keys
+  are no source rejection, and an execution failure with `store.key_type`
+  where the two keys are equal. TIME-15 proposes
   `store.reserved_key` as a third.
 
   1. A failure whose code no module accepts (ERR-16) still fails; no `raises`
@@ -934,7 +935,7 @@ stands in the rules its row cites.
 | `struct.parent` | type | TYPE-3 | agreed |
 | `struct.duplicate_parent` | type | TYPE-3 | agreed |
 | `struct.inheritance_cycle` | type | TYPE-6 | agreed |
-| `field.conflict` | type | TYPE-4 | agreed |
+| `field.conflict` | type | TYPE-4, TYPE-25 | agreed |
 | `field.not_inherited` | type | TYPE-4 | agreed |
 | `field.duplicate` | type | TYPE-4, GEN-59, NATIVE-6 | agreed |
 | `field.recursive` | type | TYPE-6 | agreed |

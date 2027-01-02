@@ -4065,7 +4065,9 @@ other opens what follows the `requires`: the body, in
      type `bool` is also named alone, as a term of the `requires` that
      holds where it is true: `requires associative && !ordered`.
   5. A call admits the candidate only where that holds for the
-     parameter's value at the call, a default included.
+     parameter's value at the call: what the call gives, or what its place
+     or its arguments resolve (GEN-2b). Where the call omits the parameter,
+     it is the default or what the `requires` binds (GEN-6f, condition 3).
   6. Candidates for different values may differ in result type
      (EXPR-12).
 
@@ -4081,7 +4083,7 @@ other opens what follows the `requires`: the body, in
   impl const fn ratio<const zero: Zero = .ieee>(lhs: f64, rhs: f64) -> f64
       requires zero in {.ieee, .nan} => lhs / rhs
 
-  impl const fn ratio<const zero: Zero>(lhs: f64, rhs: f64) -> result<f64, error>
+  impl const fn ratio<const zero: Zero = .ieee>(lhs: f64, rhs: f64) -> result<f64, error>
       requires zero == .error => ok(lhs / rhs)
 
   operator sorted<T>(values: list<T>) -> str
@@ -4107,12 +4109,21 @@ other opens what follows the `requires`: the body, in
   }
   ```
 
-  `ratio(1.0, 2.0)` takes the default `.ieee`, which the first candidate
-  is for (condition 5). `zero: .error` selects the second, which gives a
-  `result<f64, error>` (condition 6). `stable` is a `bool` named alone
+  `ratio(1.0, 2.0)` takes the default `.ieee` in both candidates, and the
+  first alone is for it (condition 5). `zero: .error` selects the second,
+  which gives a `result<f64, error>` (condition 6). `stable` is a `bool` named alone
   (condition 4). `exact` is a parameter in the first candidate of
   `weighed` and a generic value parameter in the second: the first
   rejects (condition 3).
+
+  Deliberate source rejection, bounded fragment of the module
+  `examples.candidate_options` ([GEN-6e](#rules)): with
+  `<const zero: Zero>`, and so no default, on the second candidate of
+  `ratio`, its `requires` binds `zero` as `.error` where the call omits it
+  (GEN-6f, condition 3). The call in `assert ratio(1.0, 2.0) == 0.5` of the
+  test `options`, which is value code, then admits both candidates. No step
+  of GEN-5 discards either, and it rejects where the program is compiled
+  (`operator.ambiguous`). Conformance planned.
 
   GEN-6f. **A call against each candidate's own signature.** Candidates
   of one operator may differ in their options and defaults, so a call is
@@ -4142,6 +4153,11 @@ other opens what follows the `requires`: the body, in
        and tests `n` as 1, in either order of the conjuncts.
      - It is evaluated only where GEN-2d, condition 7, requires its
        value.
+     - Neither a default nor a binding ranks a candidate. A call that omits
+       an option may admit one candidate by its default and another by what
+       its `requires` binds. GEN-5 ranks them with the others admitted, and
+       the call is ambiguous only where its steps leave more than one
+       (`operator.ambiguous`).
   4. The same holds of a parameter the call leaves out: a candidate for
      which it has no default is not admitted, and the call selects among
      the others.
@@ -8970,8 +8986,11 @@ other opens what follows the `requires`: the body, in
      at it (`requirement.operand`).
   3. A candidate answers the requirement as it admits a call that gives
      those options (GEN-6f): one that does not declare an option named
-     is no candidate, and an option not named takes the candidate's
-     default.
+     is no candidate. An option not named is what the types and the result
+     of the requirement resolve, as a call's arguments and place do
+     (GEN-2b). Where they do not, it takes the candidate's default, and
+     where it has none, the candidate answers only if its `requires` binds
+     the option (GEN-6f, condition 3).
   4. An option that no candidate of the operator declares, whichever
      kind the candidate is, rejects where it is written
      (`argument.unknown`).
@@ -15626,15 +15645,16 @@ operator ratio<L, R, O>(lhs: L, rhs: R) -> O
 native impl fn ratio<const zero: Zero = .ieee>(lhs: f64, rhs: f64) -> f64
     requires zero in {.ieee, .nan}
 
-native impl fn ratio<const zero: Zero>(lhs: f64, rhs: f64) -> result<f64, error>
+native impl fn ratio<const zero: Zero = .ieee>(lhs: f64, rhs: f64) -> result<f64, error>
     requires zero == .error
 
 fn ratio_in<const z: Zero>(lhs: f64, rhs: f64) -> f64
     requires z in {.ieee, .nan} => ratio(lhs, rhs, zero: z)
 ```
 
-For temporal `a` and `b` of `f64`, `ratio(a, b)` takes the default `.ieee`,
-selects the first candidate and is an `f64`, as `ratio(a, b, zero: .nan)`
+For temporal `a` and `b` of `f64`, `ratio(a, b)` takes the default `.ieee`
+in both candidates. That admits the first alone (GEN-6f, condition 3), and
+the call is an `f64`, as `ratio(a, b, zero: .nan)`
 is. The option of `ratio(a, b, zero: .error)`, or of
 `ratio(a, b, zero: Zero.error)`, is one that only the second takes,
 wherever the call stands: the place changes no option (EXPR-12). The

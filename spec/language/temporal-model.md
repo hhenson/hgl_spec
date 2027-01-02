@@ -2530,8 +2530,9 @@ inputs publishing these values at the start, `followed` gives true and
   3. Nothing outside the program puts a value in it.
   4. All uses of a key bind the same exact ordinary type: a use of another
      type rejects where the two uses are in one program, and fails as it runs
-     where they are not, each with `store.key_type`. TIME-18 proposes what
-     holds in one program whose text does not fix both keys.
+     where they are not, each with `store.key_type`. TIME-18 proposes an
+     exception to the first half: one program whose text does not fix both
+     keys is accepted, and fails as it runs where the two keys are equal.
   5. Binding alone does not initialize a value.
   6. `get` of an absent entry can fail and says so: it takes its form from its
      place (ERR-15), and its failure has the code a dictionary's has,
