@@ -679,12 +679,13 @@ through the channel bound at that path (SVC-12). Conformance planned.
   the channel: a native adaptor's entry for what is sent takes a value
   of the parameter's type (core's CSVC-9), and an HGL adaptor reads the
   same. This rule is of what a call sends, and of nothing that comes
-  back. An arrival is a delta of the result type, and no such test is
-  made of it: a tick of what an HGL adaptor assigns is an arrival
-  whatever it leaves unset, as a native adaptor's offer is (SVC-16,
-  item 7). What a client gives a `publish` is not sent in this
-  rule's sense: its adaptor receives the client's stream itself
-  (SVC-50).
+  back. An arrival is a delta of the result type, and need leave no whole
+  value to read: a tick of what an HGL adaptor assigns makes an arrival
+  whatever it leaves unset (SVC-16, item 7). What a native adaptor
+  offers is a delta too (SVC-16, item 8), and need leave no whole value
+  either: an offer that is accepted makes an arrival of its own or joins a
+  pending one (SVC-16f). What a client gives a `publish` is not sent in this
+  rule's sense: its adaptor receives the client's stream itself (SVC-50).
 
   Accepted illustration, bounded fragment: with a struct `Pair` that
   has two fields, `a` and `b`, each an `i64`, and
