@@ -169,9 +169,13 @@ argument for a parameter that takes a function (SVC-3a).
   binding are read-only all the way down. The value is of the field's type;
   of a list's element type, under an `i64` index; of a dictionary's value
   type, under a key of its key type; or of a tuple's position, under a
-  constant index. In a `when`, an assignment to a place in `out` takes a
-  value of that place's type or its delta (TIME-7d):
-  `out.quote = delta_value(q)` publishes `q`'s delta to `out.quote`. A key
+  constant index. In a `when`, an assignment with `=` to a temporal child
+  endpoint in `out` (TIME-9, GEN-20b) takes what TIME-7d gives for that
+  child's temporal type, a complete value or its delta:
+  `out.quote = delta_value(q)` publishes `q`'s delta to `out.quote`. A place
+  inside an `atomic` or assigned through a program's ordinary-value
+  candidate (GEN-20e) is no child endpoint and takes an ordinary value
+  alone. A key
   the dictionary has not is added; given to a `var`
   parameter in value code, the entry of such a key fails the call
   instead (FN-15). An

@@ -2968,11 +2968,12 @@ parameter (TYPE-26b).
      type in `tuple<delta<A>?, delta<B>?>` (EXPR-5, EXPR-8). A held
      tuple must already have that type. In either case the tuple
      widens to the delta with that `updated` and nothing removed
-     (GEN-5d). For a tuple publication, a `return`, `out = value`,
-     `yield` or trace cell (TST-5) first expects the complete tuple
-     (TIME-7). Only where the value does not fit that type does the
-     place expect the delta, as for `(1.0, null)` given to a
-     `tuple<f64, i64>` result.
+     (GEN-5d). For a tuple publication, a `return`, `out = value`, an
+     assignment with `=` to a temporal child endpoint in `out`, `yield` or
+     trace cell (TST-5) first expects the complete tuple (TIME-7). Only
+     where the value does not fit that type does the place expect the delta,
+     as for `(1.0, null)` given to a `tuple<f64, i64>` result or child
+     endpoint.
 
   Accepted illustration and deliberate rejections, complete module:
 

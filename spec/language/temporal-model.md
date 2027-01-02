@@ -668,12 +668,15 @@ chapter.
   write by a call that takes the place as a `var` endpoint.
 
   TIME-7d. **What a `return` and an assignment take.** In a hook,
-  `return value` and `out = value` take a complete value of the result's type
-  T, published whole, or a `delta<T>` (TYPE-16), published as that change; so
-  does a source's `yield` (SOURCE-1). An assignment to a place in `out`
-  takes a value of that place's type or its delta (EXPR-3):
-  `out.quote = delta_value(q)` and `out["a"] = delta_value(q)` publish that
-  change to that part, as `out = delta_value(q)` does to the whole result.
+  `return value`, `out = value`, and an assignment with `=` to a temporal
+  child endpoint in `out` (TIME-9, GEN-20b) — such as `out.quote = value`
+  or `out["a"] = value` — take what conditions 1 to 7 below give for the
+  place's temporal type T: for a plain type with children or a set, a
+  complete value of T published whole or a `delta<T>` (TYPE-16) published
+  as that change; so does a source's `yield` (SOURCE-1). A place inside an
+  `atomic` or assigned through a program's ordinary-value `setattr_` or
+  `setitem_` candidate (GEN-20e) is no child endpoint and takes an ordinary
+  value of its own type alone (EXPR-3).
 
   1. The place expects T (EXPR-5), so a value that is a T is published whole:
      `return []` for a `list<i64>` result publishes the empty list, and
@@ -689,20 +692,20 @@ chapter.
   4. There is no exception for an input or a child: `return x`, `out = x` and
      `out.f = x` read `x`'s value and publish it whole, for every type
      (TIME-7e). Publishing the change `x` received writes `delta_value(x)`.
-  5. A result of `atomic<V>` takes a V. A result of `atomic<W?>` takes its
+  5. A place of `atomic<V>` takes a V. A place of `atomic<W?>` takes its
      delta as well (TYPE-16): `delta<atomic<W?>>()` publishes a null and
-     `delta<atomic<W?>>(value: x)` the value x, as a nullable's result takes
+     `delta<atomic<W?>>(value: x)` the value x, as a nullable's place takes
      `delta<i64?>()` and `delta<i64?>(value: 7)`.
-  6. A result of `rolling_window<V, Max, Min>` takes a V, which arrives, and
+  6. A place of `rolling_window<V, Max, Min>` takes a V, which arrives, and
      nothing else (TYPE-11): for a nullable V, `return null` is a null that
      arrives. A window read as a value is a `list<V>` (TYPE-11g), so
-     `return w` of a window to a window result rejects (`type.mismatch`)
-     wherever the result's arrival type is not that `list<V>` (as for a
-     result of the same window type; a `rolling_window<f64, 3>` still
+     writing a window `w` to a window place rejects (`type.mismatch`)
+     wherever the place's arrival type is not that `list<V>` (as for a
+     place of the same window type; a `rolling_window<f64, 3>` still
      supplies a `list<f64>` arrival to a `rolling_window<list<f64>, 5>`
-     result). `out` of it, read after a write in the same evaluation, holds
+     place). That place, read after a write in the same evaluation, holds
      that arrival.
-  7. A window result of a nullable V takes its delta as well, as the arrival
+  7. A window place of a nullable V takes its delta as well, as the arrival
      it holds, which is how a replay publishes a recorded one. That is
      `delta<f64?>(value: 1.0)` or `delta<f64?>()` for a scalar V, and
      `delta<atomic<list<i64>?>>(value: [1, 2])` or
@@ -725,24 +728,24 @@ chapter.
      (TIME-1, TIME-4, ERR-14): `all_valid` for a struct, tuple or fixed list
      (or the nullable of one), and `valid` for a scalar, set, dictionary,
      unsized list, `atomic` or window (a window read before it is `all_valid`
-     failing with `value.unset_read`, TYPE-11g). A window reads as `list<V>`
-     (TYPE-11g), so writing one to a `list<V>` or `atomic<list<V>>` place
-     writes that list whole, and writing one to a window place whose arrival
-     type is not that `list<V>` — in particular, to a window of the same
-     type — rejects (`type.mismatch`, TIME-7d). The same holds for a type
-     that has a window in it at any depth outside the argument of a `delta`,
-     such as `dict<str, rolling_window<f64, 3>>` or
-     `list<rolling_window<f64, 3>>`: read whole it has a `list<V>` where the
-     place has the window (TYPE-11g), so writing it to a place of its own
-     type rejects (`type.mismatch`); `return delta_value(x)` under
+     failing with `value.unset_read`, TYPE-11g). An input with no whole value
+     in a node — a type with a plain abstract struct in it (TIME-9a,
+     condition 3) or one of which a connection holds no ordinary value
+     (TYPE-12) — rejects (`type.mismatch` or `type.not_ordinary`). Of the
+     others, a window reads as `list<V>` (TYPE-11g), so writing one to a
+     `list<V>` or `atomic<list<V>>` place writes that list whole, and writing
+     one to a window place whose arrival type is not that `list<V>` — in
+     particular, to a window of the same type — rejects (`type.mismatch`,
+     TIME-7d). The same holds for any other type that has a whole value and
+     holds a window at any depth outside the argument of a `delta`, such as
+     `dict<str, rolling_window<f64, 3>>`, `list<rolling_window<f64, 3>>` or
+     `Box<rolling_window<f64, 3>>`: read whole it has a `list<V>` where the
+     place has the window (TYPE-11g, TYPE-12), so writing it to a place of
+     its own type rejects (`type.mismatch`); `return delta_value(x)` under
      `modified(x)` passes the change of such a type on, as its own delta is
      present even when a window inside it has no arrival (ERR-14, TYPE-16c).
-     An input with no whole value in a node — a type with a plain abstract
-     struct in it (TIME-9a, condition 3) or a type with a struct whose
-     declaration writes a window (TYPE-12) — rejects (`type.mismatch` or
-     `type.not_ordinary`). For an input whose type names a type parameter,
-     `return a` for `a: T`, each instance is judged as any whole read is
-     (GEN-7q).
+     For an input whose type names a type parameter, `return a` for `a: T`,
+     each instance is judged as any whole read is (GEN-7q).
   2. **What a whole write ticks.** A whole write publishes as any whole value
      written does (TIME-7a, TIME-7i): every scalar or atomic part written
      ticks, also one whose value equals the one held before, so a downstream
@@ -759,8 +762,9 @@ chapter.
      `invalidate(out)`, it is a complete-value write (TIME-7b, TIME-7c).
   4. **Passing a change on.** The change that `x` received in the current
      cycle is `delta_value(x)`, and `return delta_value(x)`,
-     `out = delta_value(x)` or an assignment to a place in `out`,
-     `out.f = delta_value(x)`, publishes that change (TIME-7d).
+     `out = delta_value(x)` or an assignment with `=` to a temporal child
+     endpoint in `out`, `out.f = delta_value(x)`, publishes that change
+     (TIME-7d).
      `delta_value(x)` reads no value whole and requires only the admission
      of `x`, or of the child (TIME-1, TIME-4). Where `x` has no delta in
      the cycle, `delta_value(x)` in a plain place fails with
