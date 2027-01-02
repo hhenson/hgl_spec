@@ -7257,21 +7257,20 @@ other opens what follows the `requires`: the body, in
        named operator requirement in value code already tests `atomic<X>`
        as `X` (GEN-16c, condition 5). Over a temporal input in a hook
        whose struct declares a window field (such as `Recent`, TYPE-12),
-       the struct holds no ordinary value, so a two-name loop reads it
-       whole and rejects (`type.not_ordinary`, CTRL-12), while a
-       one-name loop reads each field via `getattr_(row, name)` with a
-       `rolling_window<V, Max, Min>` projected to `list<V>` (TYPE-11,
-       TYPE-12) and `atomic<X>` outside `delta<...>` to `X`. Where a
-       generic struct receives a window as a generic argument
-       (`Box<rolling_window<i64, 2>>`, TYPE-12), the whole struct reads
-       with that window as `list<V>`, so both one-name and two-name
-       loops project `rolling_window<V, Max, Min>` to `list<V>` and
-       `atomic<X>` outside `delta<...>` to `X`. Over a structural
-       connection of `S` in composition, the field projects as its
-       declared type `T` (EXPR-7); over an `atomic<S>` connection, it
-       projects as EXPR-7 gives for an atomic struct (`atomic<T>` for an
-       ordinary value type `T`, normalized by TYPE-9, and `T` itself
-       where an `atomic` already stands in `T`).
+       CTRL-12 governs traversal and guards: a two-name loop reads the
+       struct whole and rejects (`type.not_ordinary`), while a one-name
+       loop reads no payload of itself, and any `getattr_(row, name)`
+       read the body makes projects a `rolling_window<V, Max, Min>`
+       field to `list<V>` (TYPE-11, TYPE-12) and an `atomic<X>` outside
+       `delta<...>` to `X`. Where a generic struct receives a window as
+       a generic argument (`Box<rolling_window<i64, 2>>`, TYPE-12),
+       CTRL-12 admits both one-name and two-name loops, and any field
+       read (`v`, or `getattr_(row, name)` in the body) projects
+       `rolling_window<V, Max, Min>` to `list<V>` and `atomic<X>`
+       outside `delta<...>` to `X`. Over a structural connection of `S`
+       in composition, a read of the field projects as its declared type
+       `T` (EXPR-7); over an `atomic<S>` connection, it projects as
+       EXPR-7 gives for a field of an atomic struct.
      - For `each k in arg_keys(Ps) { ... }` or
        `each T in types(Ps) { ... }`, a loop in the body over the keys
        of `Ps`, `for k in arg_keys(Ps)` (CTRL-15, GEN-17b), is judged
