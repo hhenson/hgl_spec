@@ -73,6 +73,12 @@ is in [services and adaptors](services-and-adaptors.md).
   one part are duplicates. Native candidates of one operator that differ in
   role or parameter types are distinct declarations, and an implementation
   completes the candidate whose signature it matches.
+
+  Codes, each with its primary location:
+
+  - `native.missing_declaration`: the function's name.
+  - `native.signature`: the function's name.
+
 - **NATIVE-3.** A temporal implementation `{}` denotes a graph; `{ when; }`
   denotes a node. Start and stop hooks require `when`, and each is written at
   most once; a repeated `when` marker adds nothing. A native const
@@ -86,6 +92,16 @@ is in [services and adaptors](services-and-adaptors.md).
   parameter, and no `inject` (SVC-30). The node's rules for hooks are not
   its: its `start` and `stop` require no `when`, a channel with no
   parameter having none, and a hook written twice rejects.
+
+  Codes, each with its primary location:
+
+  - `native.const_hook`: the hook.
+  - `native.const_inject`: the `inject`, of `run_config` too (RUN-6).
+  - `native.hook_without_when`: in a temporal implementation, a start or stop
+    hook with no `when`; the hook. An adaptor's is none (SVC-30).
+  - `native.duplicate_hook`: in a temporal implementation or an adaptor's, a
+    second start or stop hook; the later hook.
+
 - **NATIVE-4.** Target selection is explicit. Part/folder names have no magic
   selection priority, and assembly order changes no match. Selected injectables
   and hooks describe requirements; the provider must satisfy the same observable
@@ -106,6 +122,13 @@ is in [services and adaptors](services-and-adaptors.md).
   candidate gives it one (GEN-19c).
   None is assigned, and a native type is not constructed in HGL: a call of
   its name rejects. NATIVE-8 says how one takes type parameters.
+
+  Codes, each with its primary location:
+
+  - `field.duplicate`: two properties of a native type that share a name; the
+    later name.
+  - `call.not_callable`: a call of a native type's name; the name.
+
 - **NATIVE-7.** Checking an interface needs no executable provider loading.
   Execution requires a compatible selected provider. An absent binding is an
   implementation/admission failure, never permission to change the role or
@@ -138,6 +161,15 @@ is in [services and adaptors](services-and-adaptors.md).
      generic struct does (GEN-2, GEN-11).
   7. None of this needs a provider (NATIVE-7). The arguments are part of the
      type that the provider is asked for.
+
+  Codes, each with its primary location:
+
+  - `generic.kind_conflict`: a parameter used as a value; that use.
+  - `generic.argument_count`: another number of arguments than of parameters;
+    the type's name.
+  - `requires.unmet`: an application whose `requires` does not hold; the
+    application, or, for an instance, where GEN-7 says (condition 4).
+
 - **NATIVE-9.** Proposed: each type given to a native type is an ordinary
   value type (TYPE-12), with `?` or without. Another rejects
   (`type.not_ordinary`), before the `requires` is tested. Of the row of a

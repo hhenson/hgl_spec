@@ -3,8 +3,8 @@
 Status: agreed module, application, visibility, default-binding, lookup, and
 constant rules. UNIT-15, that no other declaration and no import alias
 takes the name `scheduled`, UNIT-16, the code of a candidate that an
-application declares, and UNIT-17, that an application declares no operator,
-dispatch or mesh, are proposed.
+application declares, UNIT-17, that an application declares no operator,
+dispatch or mesh, and UNIT-18, a diagnostic code, are proposed.
 
 ## Grammar
 
@@ -50,12 +50,36 @@ admits one as a member name.
   module has one declaration scope, at most one unnamed file, and unique part
   names. Every file names the same module. Part names do not enter declaration
   identity; assembly order does not change meaning.
+
+  Codes, each with its primary location:
+
+  - `module.duplicate_unnamed`: a second unnamed file of a module; the module
+    path of every unnamed file but one. TST-20 says which where a file owns a
+    rejection case.
+  - `module.duplicate_part`: two files of a module that share a part name; the
+    part name in every such file but one, as TST-20 says where a file owns a
+    rejection case.
+
 - **UNIT-2.** Imports precede every declaration of their file, tests and test
   contexts included, and bind in their own file. A selective import binds
   public declarations; an alias qualifies a public interface with
   `alias::name` and names nothing alone; in the brackets of a slice a
   `::` may follow a value (EXPR-35). A dotted module path creates no
   privileged access to another module.
+
+  Codes, each with its primary location:
+
+  - `import.misplaced`: an import after a declaration of its file; the `use`.
+  - `import.unknown_module`: a module that no source declares; the module
+    path.
+  - `import.unknown_name`: a name that the module does not declare; the
+    imported name.
+  - `import.private`: a declaration that is not public (UNIT-3); the imported
+    name.
+  - `alias.unqualified`: an import alias used without `::name`; the alias.
+  - `alias.unknown`: a name before `::` that is no import alias of its file,
+    nor, in a slice's brackets, a value (EXPR-35); the name.
+
 - **UNIT-3.** Functions, types, constants, operators, dispatches (GEN-39)
   and meshes (MESH-1) are private unless
   exported, a native function and a native type among them (NATIVE-1). A
@@ -69,6 +93,13 @@ admits one as a member name.
   Exported signatures are closed over reachable types and required
   defining metadata; private dependencies do not become source-importable.
   Import cycles are rejected, a module that imports itself included.
+
+  Codes, each with its primary location:
+
+  - `import.cycle`: once for each set of modules that import one another; the
+    first import into the set, in the order of ERR-22, of the set's first
+    module by path.
+
 - **UNIT-4.** Types have module-qualified nominal identity where specified.
   An alias does not create a new identity. Referencing the same public type
   through two imports preserves one identity and its generic arguments.
@@ -89,6 +120,13 @@ admits one as a member name.
   names a parameter that takes a function and reads what that function
   declares (GEN-18). Imported defaults retain their
   defining closure, including private references.
+
+  Codes, each with its primary location:
+
+  - `default.formal_argument`: a default that this rule rejects for a parameter of
+    its declaration or a field of its struct that it names, which a law
+    predicate's is not (GEN-18); the use.
+
 - **UNIT-8.** Defaults remain required-constant/cold expressions checked against
   the expected type. A default whose fit turns on a generic argument is
   checked against that type for the call, or the construction of a struct,
@@ -138,6 +176,15 @@ admits one as a member name.
   (UNIT-13), a branch that never runs among it: with
   `const fn first() -> i64 => if false { Pt(b: 1).a } else { 1 }`, `a`'s
   default rejects too.
+
+  Codes, each with its primary location:
+
+  - `default.order`: among the parameters in the parentheses, one that may not
+    be omitted after one that may; the later parameter.
+  - `default.cycle`: the default.
+  - `constant.failure`: the default of a parameter or of a field whose
+    evaluation fails (UNIT-13); the expression.
+
 - **UNIT-9.** Inherited defaults are not compared: two parents may give one
   field different defaults. What two declarations of a field must agree on is
   its type and optionality (TYPE-4, `field.conflict`). A struct's default for
@@ -172,6 +219,16 @@ admits one as a member name.
   parameter that is a type. The types of a signature see the declaration's
   generic parameters and the scope around the declaration, not its
   parameters: in `fn f(n: i64, items: list<f64, n>)` the size names no `n`.
+
+  Codes, each with its primary location:
+
+  - `name.unknown`: the name.
+  - `name.used_before_declaration`: the use.
+  - `type.not_a_type`: a name in a type position that is no type: a function,
+    an operator, a local, a generic value parameter, or a type pack where one
+    type is needed (GEN-2, GEN-13); the name. GEN-3d has the `strip_null`
+    written elsewhere.
+
 - **UNIT-11.** The prelude is the public declarations of core's mandatory
   module, `core`, and nothing else. Every module binds them without a `use`.
 - **UNIT-12.** A block's scope is the scope around it plus its own bindings;
@@ -210,6 +267,11 @@ admits one as a member name.
   (GEN-4), its dispatch (GEN-39) or its mesh (GEN-40), not a name. A member
   name is not a binding and may match any name. A test's name is not one either: it may match a declaration's, and
   is unique among its module's tests (TST-2).
+
+  Codes, each with its primary location:
+
+  - `name.duplicate`: the later name.
+
 - **UNIT-13.** A constant, `const name: T = expression`, names one ordinary
   value of the type T. Its expression is a const expression (EXPR-5) checked
   against T: of literals, enum members, constructors, other constants, and
@@ -265,6 +327,27 @@ admits one as a member name.
   is kept with it, for diagnostics and for a formatter, which writes it
   back as written, and is never compared: a constant has one value
   however it is written.
+
+  Codes, each with its primary location:
+
+  - `constant.cycle`: the name.
+  - `constant.failure`: an expression whose evaluation fails, an `i64` out of
+    range or a division by zero among them, where the program is compiled; the
+    expression. The places are a constant, the default of a parameter or of a
+    field (UNIT-8), the default of a generic value parameter that names no
+    generic parameter (GEN-2d), an enum number (TYPE-7), a tuple's index
+    (EXPR-7), an end, the step or the `closed` of a tuple's slice (EXPR-35,
+    GEN-19f), an end or the step of a pack's (FN-19d), a list or window size
+    (TYPE-10, TYPE-11), a `switch` label (CTRL-6), and a const expression
+    given to a `const` parameter in a hook or a value function (FN-1) or to a
+    generic value parameter (GEN-8c). A failed evaluation has this code alone:
+    `enum.value`, `tuple.index`, `slice.step`, `list.size`,
+    `rolling_window.size_bounds` and `switch.duplicate_label` are of an
+    expression that gives a value, and `switch.label_constant` is of a label
+    that is no constant expression. A list's index is no required constant,
+    and fails where it is evaluated (EXPR-7). What is computed from a
+    `zoned_datetime` written without an offset is LEX-12's.
+
 - **UNIT-14.** An application is one file, headed `application name`, where
   a module's files are headed `module name`. It holds what a module holds,
   but for a candidate, and one run statement (RUN-1), which follows its
@@ -296,6 +379,21 @@ admits one as a member name.
   exports nothing, and no `use` names one. Where several applications are
   compiled together, each is a program of its own. An application declares
   the codes of its own failures as a module does, in one `errors` block (ERR-16).
+
+  Codes, each with its primary location:
+
+  - `application.duplicate_path`: an application's path that is also a
+    module's or another application's; the path in every such file but one, as
+    TST-20 says where a file owns a rejection case.
+  - `application.import`: a `use` that names an application; the module path.
+  - `application.export`: an `export` in an application; the `export`.
+  - `application.run_count`: an application with no run statement, or with a
+    second; the application's path, or the later statement.
+  - `application.statement`: a statement of an application that is no `inject`
+    of `run_config` or of `global_state`, no call of `put` on the store and no
+    `bind`, or that follows the run statement or precedes a declaration; and
+    any of those statements in a module; the statement.
+
 - **UNIT-15.** Proposed: any other declaration of the name `scheduled`
   (TIME-9), an operator, a struct, an enum or a constant, rejects where
   it is declared, as a function of that name does (UNIT-10). An import
@@ -311,6 +409,11 @@ admits one as a member name.
   candidate there (UNIT-14). One rejects where it is
   declared, with the code `application.operator`, in the category
   `operator`, at its name. The report says to move it into a module.
+- **UNIT-18.** Proposed: a function named `scheduled` (UNIT-10, TIME-9), a
+  function or an operator named `type` (UNIT-10, TYPE-18), and a declaration
+  that introduces a type named `Type`, a type parameter among them (TYPE-18),
+  have the code `name.reserved`, in the category `name`. The primary location
+  of each is the declared name.
 
 Accepted illustration, complete module:
 
@@ -413,7 +516,7 @@ Deliberate source rejection, a bounded fragment (UNIT-10):
 `const fn scheduled() -> i64 => 1`, a function named for an activation
 form, rejects where it is declared, and so do
 `const fn type(x: i64) -> i64 => x` and `operator type(x: i64) -> i64`,
-which `type(x)` would not call (`name.reserved`). Proposed
+which `type(x)` would not call (UNIT-18, proposed: `name.reserved`). Proposed
 illustration, bounded fragments (UNIT-15):
 `operator scheduled(value: i64) -> i64`,
 `struct scheduled { value: i64 }`, `enum scheduled { first, second }` and

@@ -10,8 +10,9 @@ rejections of a list of them, are proposed.
 TYPE-19, that no connection carries a `Type`, is proposed. TYPE-20 to
 TYPE-23, the ordinary storage extensions, are proposed. So are TYPE-29, the
 word `field_names`, TYPE-30, the parents that `...S` brings, TYPE-31, a
-struct type's text and its description to a peer, and TYPE-32, the codes of
-these rules. Tables, FRAME-1 to FRAME-10, are agreed, but for FRAME-3, the
+struct type's text and its description to a peer, TYPE-32, the codes of
+these rules, and TYPE-33, where a field missing from a literal is reported.
+Tables, FRAME-1 to FRAME-10, are agreed, but for FRAME-3, the
 types of a row's fields, which is proposed. So are FRAME-11, the name of the
 tables' module, FRAME-12, which tables of a program count for a target that
 has none, and FRAME-13 and FRAME-14, the codes of two rejections.
@@ -222,6 +223,14 @@ parameter (TYPE-26b).
 
   Each `set<Instrument>` here is warned of, since the module has the
   `Option`. Conformance planned.
+
+  Codes, each with its primary location:
+
+  - `key.unstable`: the type of the set's element or of the dictionary's key.
+    Where the type of what is given for a key says it, or what an `any` or an
+    abstract struct then is, the value given. Of a part of a key, TYPE-25 has
+    the location.
+
 - **TYPE-24.** A `bytes` is stored in one block of memory or in several,
   and is one type either way. Its value is its octets alone.
 
@@ -707,6 +716,15 @@ parameter (TYPE-26b).
         `what` is, no part says.
       - A part that lies in another one named rejects as a part named
         twice does, `{.what, .what.id}`.
+
+  Codes, each with its primary location:
+
+  - `key.unstable`: the part that a key may not hold; the part.
+  - `key.form`: the type before `with key`, its `?` left out inside another
+    type, that is no struct; the later of two parts of which one is named
+    twice or lies in the other; or the name after a field that holds no
+    struct.
+
 - **TYPE-2.** Temporal scalar domains are: Gregorian `date` (years 1–9999),
   microsecond `time`, UTC-instant `datetime`, elapsed `duration`, local
   `civil_datetime`, named `timezone`, resolved `zoned_datetime`, and
@@ -778,6 +796,13 @@ parameter (TYPE-26b).
   graph, and a node has the `Base` that it declares (TIME-9a). An
   `atomic<list<Child>>` is no `atomic<list<Base>>`, and an `atomic<Base>`
   is no `atomic<Child>`.
+
+  Codes, each with its primary location:
+
+  - `struct.parent`: a parent that is no abstract struct; the parent.
+  - `struct.duplicate_parent`: a parent listed twice; the later one.
+  - `struct.abstract`: an abstract struct that is constructed; its name.
+
 - **TYPE-4.** A typed field introduction fixes its type and optionality. A
   field is optional when its type is nullable, `T?`, or an `atomic<...>` of
   a nullable type, `atomic<T?>`, and only an optional field's default may
@@ -792,10 +817,22 @@ parameter (TYPE-26b).
   defaults; optional fields may have non-null defaults. A struct's members
   have distinct names. A field a struct has from two parents, or from a
   parent and itself, has one type and optionality, a generic parent's
-  arguments standing for its parameters; a conflict is an error
-  (`field.conflict`). The parts of a key that a declaration writes are part
-  of that type (TYPE-25, condition 6). One field reached by two paths is
-  one field.
+  arguments standing for its parameters; a conflict is an error. The
+  parts of a key that a declaration writes are part of that type (TYPE-25,
+  condition 6). One field reached by two paths is one field.
+
+  Codes, each with its primary location:
+
+  - `field.conflict`: a field whose type or optionality differs between two
+    parents, or between the struct and a parent; the field, or the later
+    parent.
+  - `field.not_inherited`: a `name = value` whose name is no field of a
+    parent; the name.
+  - `field.duplicate`: two members of a struct that share a name; the later
+    name.
+  - `field.null_default`: a null default of a field that is not optional; the
+    default.
+
 - **TYPE-5.** An ordinary constructor supplies complete required data. Its
   arguments are named, and a field with a default, or an optional one, may
   be left out.
@@ -1525,6 +1562,21 @@ parameter (TYPE-26b).
   state, and the `price` as the `f64` that a `Fill` has. `read` reads it by
   its name, as the `f64?` that the `requires` states, and `venue_of` may not
   read the `venue` so. Conformance planned.
+
+  Codes, each with its primary location:
+
+  - `field.duplicate`: two fields of one name, one of them from `...S` or a
+    loop (TYPE-26d); the later, or, where a generic argument decides, the
+    application or the call that gives it.
+  - `member.unknown`: an `S[name]` outside a `requires` where S has no such
+    field (TYPE-26b); the name, or, where a generic argument decides in an
+    instance, the call that GEN-7p names. Of a read that a generic body may
+    not make (TYPE-26e) it is the name.
+  - `generic.instance_limit`: a list of fields that needs ever new
+    applications of one struct; TYPE-26a, condition 6, has the location.
+  - `operator.no_candidate`: a call whose candidates are all left out, one for
+    two such fields (TYPE-26d, condition 5); the location is GEN-5's.
+
 - **TYPE-27.** `struct{price: f64, size: i64}` is a struct type without a
   name. It is a type wherever a type stands, and its body is that of
   TYPE-26: `struct{...L, ...R}`.
@@ -1704,6 +1756,15 @@ parameter (TYPE-26b).
      it, are a literal that gives no field where a concrete struct is
      expected, and elsewhere a block (CTRL-10). The body of a declaration,
      with no `=>`, is always a block.
+
+  Codes, each with its primary location:
+
+  - `argument.duplicate`: a field given twice; condition 5 has the location.
+  - `argument.unknown`: a name that the struct has not; condition 5 has the
+    location.
+  - `argument.missing`: a required field that nothing gives (condition 5);
+    TYPE-33 proposes the location.
+
 - **TYPE-6.** A struct holds the structs its fields' types name at any depth,
   the fields it has from its parents included, and whatever each of those
   structs holds in turn, a generic one with its arguments in place. A field
@@ -1741,6 +1802,16 @@ parameter (TYPE-26b).
   through a dictionary's keys, and through the elements of any collection
   but those two. Cross-module references to
   non-recursive public structs remain admitted.
+
+  Codes, each with its primary location:
+
+  - `field.recursive`: a recursive field that this rule does not admit, or
+    whose default it does not; the field's name, or the parent whose argument
+    makes the field hold the struct.
+  - `struct.inheritance_cycle`: once for each set of structs that inherit
+    from one another; the parent, among the set, of the set's first struct in
+    the order of ERR-22.
+
 - **TYPE-7.** Enum members are distinct typed constants with distinct names.
   `Side.buy` names one, through an alias as `alias::Side.buy`. Where a
   position expects
@@ -1766,6 +1837,18 @@ parameter (TYPE-26b).
   it, is explicit. Core's
   [conversion contract](https://github.com/hhenson/hgl_core/blob/main/spec/scalar-operators.md)
   gives each.
+
+  Codes, each with its primary location:
+
+  - `enum.value`: a member's number that is no integer, or is no compile-time
+    constant (LEX-12); the number.
+  - `enum.duplicate_value`: two members that share a number; the later member.
+  - `enum.overflow`: a member with no number of its own after one whose number
+    is the largest `i64`; the member.
+  - `enum.duplicate_member`: two members that share a name; the later name.
+  - `enum.context_type`: a `.member` where no enum type is expected; the
+    member.
+
 - **TYPE-8.** `any` owns a boxed value with its exact contained type; boxing
   adds no numeric conversion. Equality across contained types is false.
   Operations needing an absent capability fail rather than inventing an
@@ -1792,6 +1875,15 @@ parameter (TYPE-26b).
   A place that holds one is assigned through as it is read (GEN-20g).
   Payload use follows
   [nullable refinement](errors-and-diagnostics.md#nullable-value-refinement).
+
+  Codes, each with its primary location:
+
+  - `null.context_type`: a `null` where nothing gives it a type; the literal.
+  - `nullable.key`: a set's element or a dictionary's key with a `?`; the
+    nullable type.
+  - `type.not_ordinary`: a `?` after what is no ordinary value type, other
+    than on the whole type of an input or of a field; the type under the `?`.
+
 - **TYPE-15.** The suffix applies to the complete preceding type: `list<f64?>`
   has nullable elements; `list<f64>?` is a nullable list value. A present null
   is ordinary data, distinct from an invalid temporal input or silence. In a
@@ -2036,6 +2128,21 @@ parameter (TYPE-26b).
       assert hint(Order(with: "a", hint: 2)) == 2
   }
   ```
+
+  Codes, each with its primary location:
+
+  - `hint.requirement`: a named operator requirement in the `requires`; the
+    operator's name.
+  - `hint.setting`: a setting whose type names T; that T.
+  - `name.duplicate`: a setting with the name of another or of T, or a second
+    hint of one name; the later name.
+  - `name.reserved`: a hint named `key`; the declared name.
+  - `argument.constant`: a default that is no compile-time constant; the
+    default. Of what is worked out from a generic parameter it is the
+    expression.
+  - `constant.failure`: a default whose evaluation fails; the expression.
+  - `doc.unknown_key`: a key of `Args:` that names no setting of the hint; the
+    key.
 - **HINT-6.** Proposed: in the list after a field's type `key {...}` stands
   first, being part of the type, and the order of the hints after it says
   nothing. A list that breaks a rule of this section rejects where the
@@ -2135,6 +2242,23 @@ parameter (TYPE-26b).
   has a `price`, an `f64`, and rejects where it is applied. `Cell` has no
   loop, and no `requires` that says what V is. Conformance planned.
 
+  Codes, each with its primary location:
+
+  - `hint.unknown`: a name that no hint in scope has; the name.
+  - `hint.type`: a hint that does not take the field's type, or that the
+    struct's `requires` does not make known to take it; the hint's name in the
+    field. Of a field that a loop has checked in each application (condition
+    3) it is the application, or the call that GEN-7p names.
+  - `hint.duplicate`: a hint twice on one field; the later one.
+  - `hint.order`: `key {...}` anywhere but first; `key`.
+  - `argument.unknown`: a setting that the hint does not declare; the name.
+  - `argument.duplicate`: a setting given twice; the later name.
+  - `argument.missing`: a setting with no default that is not given; the
+    hint's name.
+  - `argument.constant`: a setting given what condition 4 does not allow; the
+    argument.
+  - `constant.failure`: a setting whose evaluation fails; the expression.
+
 ## Agreed temporal shapes
 
 - **TYPE-9.** Temporalization recursively maps tuples/structs to child fields,
@@ -2180,6 +2304,12 @@ parameter (TYPE-26b).
   admit an unsized list, and the size sentinel is no argument for a size variable;
   a generic argument spelled `unbounded` is an ordinary name (LEX-10, GEN-14).
   A tuple retains positional identity and is not a fixed list alias.
+
+  Codes, each with its primary location:
+
+  - `list.size`: a size that is no nonnegative count, or is no compile-time
+    constant, a call written there among them (UNIT-13, LEX-12); the size.
+
 - **TYPE-11.** `rolling_window<V, Max, Min>` is a rolling window of V: the
   last Max values that arrived, or, for a duration, those of an age up to Max.
   Min says how much it must hold to be `all_valid`.
@@ -2368,6 +2498,16 @@ parameter (TYPE-26b).
      where its place takes a `result<list<V>, error>`, as a child's read
      checked when it runs does (ERR-14).
   5. When a lifted helper is given it, FN-11 says.
+
+  Codes, each with its primary location:
+
+  - `rolling_window.size_kind`: a size that is neither a tick count nor a
+    duration, or is no compile-time constant, a call written there among them
+    (UNIT-13, LEX-12), or two sizes that differ in kind; the size, and of two
+    that differ the minimum.
+  - `rolling_window.size_bounds`: a size that conditions 4 to 6 do not admit;
+    the size, and where the minimum exceeds the maximum the minimum.
+
 - **TYPE-12.** `ref` is no type. It is a mode, written before a temporal
   parameter of a node and before the node's result, and the type is the T
   that follows it (FN-16). A type holds no reference: `ref<T>` is not
@@ -2430,6 +2570,22 @@ parameter (TYPE-26b).
   the endpoint packs of such a function (FN-8). Each pack entry borrows a
   single endpoint. An endpoint type in a local, a result, a collection
   element or a function type rejects (`endpoint.position`).
+
+  Codes, each with its primary location:
+
+  - `type.not_ordinary`: a `rolling_window`, an `atomic` or a `signal`, or a
+    struct with a window in a field, where an ordinary value type is required
+    (FN-1), as of the S of a cast `x as S` (EXPR-34); the type. Also a
+    connection that holds no ordinary value, given where its value is
+    required; what is given.
+  - `signal.position`: a `signal` other than as the whole type of a
+    function's temporal parameter or of its positional pack; the `signal`.
+    Also a connection of `signal` or of `signal?` given as an entry, a key or a value of a tuple, a list, a
+    set or a dictionary written out (EXPR-8, EXPR-9), or to a field (TYPE-5),
+    where those rules give this code; what is given.
+  - `endpoint.position`: an endpoint type outside a native value function's
+    fixed endpoint parameter or endpoint pack; the `endpoint`.
+
 - **TYPE-13.** Result and error envelopes are ordinary atomic values; their
   [tag/refinement rules](errors-and-diagnostics.md) govern payload access.
   Silence, invalidity, null absence, and an error outcome are distinct.
@@ -3316,6 +3472,14 @@ parameter (TYPE-26b).
   gives position 1 a value and removes it, and `outside` removes
   position 2 of a tuple of two, as `dropped` does as the program runs.
 
+  Codes, each with its primary location:
+
+  - `delta.unsupported_shape`: the application `delta<T>`.
+  - `delta.argument_name`: the name.
+  - `delta.duplicate_argument`: the later name.
+  - `delta.index_bounds`: the index.
+  - `delta.overlap`: the later entry.
+
 Accepted illustration, complete module:
 
 ```hgl
@@ -4157,7 +4321,7 @@ holds `type(1)` once. Conformance is planned.
      order of the statements, with each use followed before what comes after
      it. What one call can choose is followed in the order of the modules'
      paths, and in one module in
-     [file order](errors-and-diagnostics.md#diagnostic-catalog).
+     [file order](errors-and-diagnostics.md#rules) (ERR-22).
   6. Beside the table's type the report names the call by which the run
      reached that place, where there is one.
 
@@ -4481,17 +4645,37 @@ whole.
 - **TYPE-32.** Proposed: the codes of TYPE-26 to TYPE-29 and FN-19e, each of
   category `type`.
 
-  | Code | Where |
-  | --- | --- |
-  | `type.not_struct` | `...S` or `...x` where S, or the type of x, is no concrete struct, and `S[name]` or `field_names(S)` where S is no struct; that type or expression |
-  | `field.cycle` | Fields that need themselves (TYPE-26a, condition 5); the `...S`, or the name of S in the loop, by which the struct comes back to itself |
-  | `field.names` | A loop that gives fields over what is no constant list of names, or an `if` in it whose condition is no constant (FN-19e); the list, or the condition |
-  | `field.name` | A computed name that is no compile-time constant `str`, or no member name (TYPE-26c), or a name of a loop's list that is no member name; the name's expression |
-  | `field_names.form` | An argument of `field_names` that `field_types.form` would reject (TYPE-29, condition 5), or `field_names` outside its places; the view |
-  | `struct.context_type` | A literal with a `...` or a loop where no concrete struct is expected (TYPE-28, condition 1); the literal |
+  Codes, each with its primary location:
+
+  - `type.not_struct`: `...S` or `...x` where S, or the type of x, is no
+    concrete struct, and `S[name]` or `field_names(S)` where S is no struct;
+    that type or expression.
+  - `field.cycle`: fields that need themselves (TYPE-26a, condition 5); the
+    `...S`, or the name of S in the loop, by which the struct comes back to
+    itself.
+  - `field.names`: a loop that gives fields over what is no constant list of
+    names, or an `if` in it whose condition is no constant (FN-19e); the list,
+    or the condition.
+  - `field.name`: a computed name that is no compile-time constant `str`, or
+    no member name (TYPE-26c), or a name of a loop's list that is no member
+    name; the name's expression.
+  - `field_names.form`: an argument of `field_names` that `field_types.form`
+    would reject (TYPE-29, condition 5), or `field_names` outside its places;
+    the view.
+  - `struct.context_type`: a literal with a `...` or a loop where no concrete
+    struct is expected (TYPE-28, condition 1); the literal.
 
   Where a generic argument decides, the primary location is the use that
   gives the arguments (TYPE-26d, condition 3; GEN-7p).
+
+- **TYPE-33.** Proposed: where a struct is written in braces with no name
+  (TYPE-5a, TYPE-28) and a required field is given nothing, the primary
+  location of `argument.missing` is the literal, as there is no callee's
+  name. Where a generic argument decides, it is the call that GEN-7p names.
+
+  Proposed illustration, deliberate rejection, bounded fragment:
+  `let b: struct{x: i64, y: i64} = {y: 2}` gives `x` nothing, and is reported
+  at `{y: 2}`. Conformance planned.
 
 ## Proposed ordinary storage extensions
 
