@@ -527,9 +527,9 @@ Local source/native declaration matching is defined in the native chapter.
      named pack may be declared for a parameter that takes a function,
      and then takes that function's arguments, by position or by name
      (FN-8b): FN-8c gives its keys, and FN-8d its `without`.
-  8. FN-8e says what an ordinary named pack takes, and in which order,
-     where a function type of the same declaration also writes its type
-     pack.
+  8. FN-8e says what an ordinary named pack or a named endpoint pack
+     (FN-8a) takes, and in which order, where a function type of the same
+     declaration also writes its type pack.
 
   FN-8a. **Endpoint packs of a native value function.** A native value
   function may borrow endpoints in either pack. It can then ask whether
@@ -542,7 +542,9 @@ Local source/native declaration matching is defined in the native chapter.
      types in order.
   3. For a type pack Ks of the declaration, `kwargs: ...{endpoint<Ks>}`
      binds Ks to each named endpoint's payload type under its original
-     name, in argument order.
+     name, in argument order. Where a function type of the declaration also
+     writes Ks, the names and their order are those of the function given
+     (FN-8e, condition 8).
   4. `As[k]` or `Ks[k]` thus names the payload type at key `k` (GEN-17).
   5. Each borrow has the lifetime of this call (TIME-9).
   6. The same matching and cardinality rules apply, including when the
@@ -863,6 +865,10 @@ Local source/native declaration matching is defined in the native chapter.
      `pack.cardinality` where `Ks` has more or fewer names than the
      cardinality admits. A parameter that the function type writes itself is
      none of them.
+  8. A named endpoint pack of a native value function,
+     `kwargs: ...{endpoint<Ks>}` (FN-8a), that shares the type pack is held
+     to conditions 1 to 7 too. `Ks` holds the payload types, and `Ks` and the
+     pack have the order of the function given.
 
   Accepted illustration and deliberate rejections, complete module:
 
@@ -1021,6 +1027,30 @@ Local source/native declaration matching is defined in the native chapter.
   `examples.pack_for_function`, [FN-8b](#rules). Unlike this pack it also
   takes arguments by position and may leave out a parameter that has a
   default: `given(scaled, 1.0)` there. Conformance planned.
+
+  Accepted illustration, bounded fragment, a named endpoint pack
+  (condition 8). Conformance planned:
+
+  ```hgl
+  const fn mixed(a: i64, b: str) -> bool => a > 0
+
+  native const fn borrowed<K, ...Ks>(
+      f: const fn(...{Ks}) -> bool, kwargs: ...{endpoint<Ks>},
+  ) -> list<K> requires any T in types(Ks) { T == K }
+
+  fn borrows(n: i64, text: str) -> list<i64> {
+      when modified(n) {
+          let none = borrowed(mixed, b: text, a: n)
+          return none
+      }
+  }
+  ```
+
+  `n` and `text` are temporal inputs of the node `borrows`, and its hook lends
+  both (TIME-9e). `Ks` is `a: i64` and then `b: str`, as `mixed` declares
+  them, so K is `i64`, though the call writes `b` first. The `let` writes no
+  type, so the order alone decides K: in the order of the call it would be
+  `str`, and the `return` would reject (`type.mismatch`).
 - **FN-9.** Capabilities belong to nodes: a node declares each with `inject`
   and uses it in its hooks, and a source in its body (SOURCE-1). An
   application injects `global_state`, which it uses only to set the run's

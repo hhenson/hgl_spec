@@ -3,6 +3,8 @@
 Status: agreed lexical baseline carried forward. Literal-domain and contextual
 admission rules are completed by the linked chapters. That `final` is a
 contextual name (LEX-10) is proposed (GEN-53), and so is `hint` (HINT-5).
+LEX-30, that a `zoned_datetime` which a computation makes is not known where
+the program is compiled, is proposed.
 
 ## Grammar
 
@@ -258,7 +260,8 @@ tenor_unit = "Y" | "M" | "W" | "D" | "B" ;
   changes included.
 
   A value that is, or holds, a `zoned_datetime` written without an offset is
-  not known where the program is compiled. Neither such a value nor a constant
+  not known where the program is compiled. LEX-30 proposes the same of one that
+  a computation makes. Neither such a value nor a constant
   computed from one is a compile-time constant. Where one is required it
   rejects with that place's code: for a generic value parameter (GEN-8c,
   `generic.argument_constant`) or its default (GEN-2d, the same code), a
@@ -312,6 +315,40 @@ tenor_unit = "Y" | "M" | "W" | "D" | "B" ;
 - **LEX-29.** `..<` is one token, the range's (EXPR-16). A digit
   run directly followed by `..<` is an integer, and its `.` begins no
   fraction: `0..<n` is a range from 0.
+- **LEX-30.** Proposed: a `zoned_datetime` that a computation makes, as by
+  adding a duration to one, is not known where the program is compiled,
+  though each literal in the computation writes its offset. The run's provider
+  finds the offset of the zone at the new instant (TYPE-2), and its data may
+  be newer than the compiler's. What LEX-12 and UNIT-13 say of a value or a
+  constant that is, holds or is computed from a `zoned_datetime` written
+  without an offset holds of it too: it is no compile-time constant, it is
+  worked out as the program runs, and a failure there is an execution failure.
+
+  This goes by what is written, and not by the result: a value plus `0s` is
+  one that a computation makes, though its instant and offset stay as they
+  were. To name one, to
+  hold one in another value, to take it out again or to choose one by an `if`
+  makes none: a literal with its offset stays as known as it was.
+
+  Proposed illustration and deliberate rejection, bounded fragment.
+  Conformance planned:
+
+  ```hgl
+  const LATER: zoned_datetime = @2026-03-28T12:00+00:00[Europe/London] + 1d
+  const LATER_HOUR: i64 = LATER.hour
+  const SAME_HOUR: i64 = (@2026-03-28T12:00+00:00[Europe/London] + 0s).hour
+  const WRITTEN_HOUR: i64 = @2026-03-28T12:00+00:00[Europe/London].hour
+
+  const fn sized(values: list<f64, WRITTEN_HOUR>) -> f64 => values[0]
+  # expect-error(type, "list.size")
+  const fn unsized(values: list<f64, LATER_HOUR>) -> f64 => values[0]
+  ```
+
+  The constants are accepted. `LATER_HOUR` is 13 where the provider gives
+  London `+01:00` at that instant, and 12 where it gives `+00:00`.
+  `WRITTEN_HOUR` is 12, and may be a size. `SAME_HOUR` is 12 too wherever it
+  is evaluated, but may not be a size: in place of `LATER_HOUR` it rejects as
+  well.
 
 Accepted illustrations, lexical fragments:
 

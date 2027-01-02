@@ -10,13 +10,13 @@ baseline; each chapter labels proposed extensions separately.
 | 0 | [Specification rules](specification-rules.md) | Authority, status, rule IDs, EBNF, examples, and explanations |
 | 1 | [Source text](language/source-text.md) | Encoding, identifiers, keywords, literals, comments, punctuation, token boundaries, whitespace, newlines, and EOF |
 | 2 | [Units and names](language/units-and-names.md) | Source/module/part structure, declarations, names, scopes, imports, exports, forward references, duplicates, and shadowing |
-| 3 | [Types and values](language/types-and-values.md) | Identity, scalar domains, aggregates, temporal shapes, absence, references, atomic boundaries, delta types, ownership, and conversions |
+| 3 | [Types and values](language/types-and-values.md) | Identity, scalar domains, aggregates, temporal shapes, absence, references, atomic boundaries, delta types, tables, ownership, and conversions |
 | 4 | [Expressions and bindings](language/expressions-and-bindings.md) | Precedence, associativity, evaluation order, calls, projection, bindings, assignment, mutability, and contextual typing |
 | 5 | [Functions and phases](language/functions-and-phases.md) | Value/composition/evaluation phases, function forms, classification, parameters/results, return, captures, effects, and lifting |
 | 6 | [Generics and operators](language/generics-and-operators.md) | Type/value parameters, constraints, inference, nominal contracts, token binding, candidates, specificity, ambiguity, and properties |
 | 7 | [Temporal model](language/temporal-model.md) | Time, publications, validity, deltas, activity, admission, lifecycle, state/cache, output, and capability phases |
 | 8 | [Control flow and sources](language/control-flow-and-sources.md) | Conditionals, iteration, branching, early exits, generators, suspension, captures, and child lifetime in each phase |
-| 9 | [Native boundaries](language/native-boundaries.md) | Native types and declarations, capability contracts, dependency discovery, and core realization boundaries |
+| 9 | [Native boundaries](language/native-boundaries.md) | Native types and their type parameters, native declarations, capability contracts, dependency discovery, and core realization boundaries |
 | 10 | [Errors and diagnostics](language/errors-and-diagnostics.md) | Source rejection, execution failure, result data, propagation/capture, cleanup, diagnostic categories, and stable codes |
 | 11 | [Tests and eval](language/tests-and-eval.md) | Test scopes, visibility, assertions, targets, input/expected traces, comparison, run isolation, and test outcomes |
 | 12 | [Program execution](language/program-execution.md) | Entries, applications and their run statements, run configuration, observable run bounds, termination, and results |

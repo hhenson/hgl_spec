@@ -20,7 +20,7 @@ short reading of that rule and adds none.
 | Path | A compile-time `str` that names one instance of an interface | SVC-3 |
 | Instance | An interface, with its generic arguments, at one path, or at none: its default instance | SVC-3 |
 | Bound | Of an instance: an adaptor that a `bind` names serves it | SVC-11 |
-| Arrival | What enters a run through a channel: a delta of its result type, which for a scalar, and for an `atomic<V>` whose V is not nullable, is the value. One may stand for several that a native adaptor offered (SVC-16, items 7 and 8) | SVC-16, SVC-19 |
+| Arrival | What enters a run through a channel: a delta of its result type, which for a scalar, and for an `atomic<V>` whose V is not nullable, is the value. One may stand for several that a native adaptor offered (SVC-16f) | SVC-16, SVC-19 |
 | Pending | Of an arrival: held, on a native adaptor's queue or by the run, and not yet delivered | SVC-16, SVC-20 |
 | Answered | Of a request: it has its one response, its adaptor's or its time-out's | SVC-7 |
 | Atomic | Of an argument: of a type whose connection has no children, `atomic<V>` or a type that is its own `atomic`, so that it is never a part of a value | SVC-42, TYPE-9 |
@@ -679,12 +679,13 @@ through the channel bound at that path (SVC-12). Conformance planned.
   the channel: a native adaptor's entry for what is sent takes a value
   of the parameter's type (core's CSVC-9), and an HGL adaptor reads the
   same. This rule is of what a call sends, and of nothing that comes
-  back. An arrival is a delta of the result type, and no such test is
-  made of it: a tick of what an HGL adaptor assigns is an arrival
-  whatever it leaves unset, as a native adaptor's offer is (SVC-16,
-  item 7). What a client gives a `publish` is not sent in this
-  rule's sense: its adaptor receives the client's stream itself
-  (SVC-50).
+  back. An arrival is a delta of the result type, and need leave no whole
+  value to read: a tick of what an HGL adaptor assigns makes an arrival
+  whatever it leaves unset (SVC-16, item 7). What a native adaptor
+  offers is a delta too (SVC-16, item 8), and need leave no whole value
+  either: an offer that is accepted makes an arrival of its own or joins a
+  pending one (SVC-16f). What a client gives a `publish` is not sent in this
+  rule's sense: its adaptor receives the client's stream itself (SVC-50).
 
   Accepted illustration, bounded fragment: with a struct `Pair` that
   has two fields, `a` and `b`, each an `i64`, and
@@ -1524,8 +1525,7 @@ through the channel bound at that path (SVC-12). Conformance planned.
   7. `burst`'s list holds deltas: each member is a `delta<R>` (TYPE-16),
      one for each arrival taken, in order, as it was held.
      - Every arrival is a delta, whatever serves the channel (core's
-       CSVC-20). A native adaptor offers deltas of the result type and
-       nothing else (item 8).
+       CSVC-20). Item 8 says what a native adaptor offers.
      - A tick of what an HGL adaptor assigns makes an arrival that is that
        tick's delta, whatever the tick leaves unset. For a struct `Pair`
        that has two fields, `a` and `b`, each an `i64`, a stub whose result
@@ -1536,7 +1536,7 @@ through the channel bound at that path (SVC-12). Conformance planned.
      - A native adaptor that offers the two deltas of `Pair` makes two
        arrivals as well, where a cycle takes the first before the second is
        accepted: one accepted while the first is pending may collapse into
-       it (item 8).
+       it (SVC-16f).
      - The call alone and `burst` are given the same deltas: where the
        dictionary that an HGL adaptor assigns gains `"a"` in one cycle and
        `"b"` in a later one, the call alone ticks with each, and the
@@ -1818,7 +1818,7 @@ through the channel bound at that path (SVC-12). Conformance planned.
   3. Core's contract says what an offer at the bound does: it is refused
      or it waits, as what serves the channel chooses (CSVC-2). The bound
      counts arrivals, and not the deltas offered: a delta that collapses
-     into a pending arrival adds none (SVC-16, item 8, core's CSVC-2,
+     into a pending arrival adds none ([SVC-16f](#channels), core's CSVC-2,
      CSVC-20). At the bound no offer is accepted, that of a delta that
      would collapse among them. So collapsing needs room on the queue:
      under `max_pending: 1` one pending arrival fills the queue, and

@@ -83,9 +83,9 @@ and the configuration, where one is written, the run's (RUN-6).
   declared, such as a size in a type, an enum number or a `switch` label.
   This rule does not say it of a module's defaults, nor of a const
   expression given to a parameter: TST-26 proposes what holds of those.
-  A constant or a size that needs a candidate which only a test declares
-  rejects as it does with no test: a call of the operator as GEN-5,
-  condition 3, has it, and a call of a function whose requirement does
+  A module's constant, or a size in what a module declares, that needs a
+  candidate which only a test declares rejects as it does with no test:
+  a call of the operator as GEN-5, condition 3, has it, and a call of a function whose requirement does
   not hold without that candidate with `requires.unmet`, at that call
   (GEN-3, condition 3). What a test
   itself declares is worked out with the candidates of tests.
@@ -530,12 +530,15 @@ const THROUGH: i64 = price(7)
 
 test own_candidate {
     impl const fn lot(item: i64) -> i64 => 1
+    const WITHIN: i64 = price(7)
     assert lot(7) == 1
+    assert WITHIN == 1
 }
 ```
 
-Neither constant has the test's candidate. `DIRECT` calls the operator, which
-has no other, and `THROUGH` a function whose requirement does not hold.
+Neither constant of the module has the test's candidate. `DIRECT` calls the
+operator, which has no other, and `THROUGH` a function whose requirement does
+not hold. `WITHIN`, which the test declares, has it, and is 1.
 
 Proposed illustration, a fragment of `examples.lots`
 ([eval contract](#eval-contract)), for TST-26. Conformance planned. With
