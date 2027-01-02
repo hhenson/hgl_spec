@@ -4709,7 +4709,7 @@ other opens what follows the `requires`: the body, in
   | I9 | The delta of a type that names a type parameter (TYPE-16), and each use the body makes of it | `delta.unsupported_shape`; for the window's read, `payload.unguarded`; for a use, the code the body written out would have | GEN-7m |
   | I10 | An application of a generic struct or of a generic native type (NATIVE-8) in which an argument is an [expansion](#terms) of a type pack (GEN-10) | `generic.argument_count` | GEN-7n |
   | I11 | A type parameter, or an element of a type pack, that the instance binds to `signal`, with `?` or without (TYPE-12, TYPE-14) | `signal.position` | GEN-7o |
-  | I12 | The admission of a value required of an input that the declaration cannot ask `all_valid` of (TIME-1, TIME-9, ERR-14), and that there is one (TIME-9a) | `payload.unguarded`; `type.mismatch` where there is none | GEN-7q |
+  | I12 | The admission of a value required of an input that the declaration cannot ask `all_valid` of (TIME-1, TIME-9, ERR-14), that there is one (TIME-9a), and that a window's value fits a `T` result (TIME-7e) | `payload.unguarded`; `type.mismatch` where there is none or where a window is returned to a `T` result | GEN-7q |
   | I13 | What the `requires` of a function the body calls, or of a struct or a native type it applies (NATIVE-8), asks of an operator (GEN-16) | `requires.unmet` | GEN-7r |
   | I14 | A type that a type parameter or a type pack decides, in a set's element or a dictionary's key, before `with key`, or as the row of a `frame` (TYPE-1, TYPE-14, TYPE-25, FRAME-2) | `key.unstable`, `nullable.key`, `key.form`, `member.unknown`; for a row, the code FRAME-13 proposes: `frame.row_type` | GEN-7s |
   | I15 | The fields that a generic argument gives a struct type or a struct's value, by `...S`, a loop or a computed name, and the type `S[name]` (TYPE-26, TYPE-28) | The code the type or the value written out would have | GEN-7t |
@@ -6007,7 +6007,12 @@ other opens what follows the `requires`: the body, in
      type is a struct, a tuple, a fixed list or the nullable of one rejects
      (`payload.unguarded`): `valid(a)` admits no whole read of one
      (TIME-1). So `a: T` given a `Quote` rejects, and `a: T?` given a
-     `Quote?`. An instance in which it is any other type is accepted.
+     `Quote?`. Where the place is a `return` or an assignment to a result
+     of `T` (TIME-7e), an instance in which `T` is a
+     `rolling_window<V, Max, Min>` rejects (`type.mismatch`): the window
+     reads as `list<V>`, which is not that window's arrival `V`
+     (TIME-7d, TYPE-11g). An instance in which it is any other type is
+     accepted.
   4. Where the declared type or the `requires` makes the input a type
      with children, `list<T, 2>`, `requires S in struct`,
      `requires S is Shape` (GEN-3e), `requires S has Quote` (GEN-59) or
@@ -6021,9 +6026,13 @@ other opens what follows the `requires`: the body, in
      `all_valid(a)`, though `valid(a)` would admit that of the
      dictionary (TIME-1).
   5. `return a`, `out = a` and `out.f = a` require a value of `a`
-     (TIME-7e), and are judged here like any other whole read. Passing
-     the change on writes `return delta_value(a)`, which reads no value
-     whole and is judged by I9 instead (GEN-7m).
+     (TIME-7e), and are judged here like any other whole read — including
+     rejecting with `type.mismatch` when `T` is a window (condition 3).
+     Passing the change on writes `delta_value(a)`, which reads no value
+     whole and is judged by I9 instead (GEN-7m); reading `delta_value(a)`
+     in a `result<delta<T>, error>` place and returning its `ok` value is
+     the form that admits every instance that has a delta, duration and
+     sampled windows included.
   6. A generic node that needs a struct whole in every instance takes
      an `atomic<T>`.
 

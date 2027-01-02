@@ -652,7 +652,11 @@ chapter.
        null decides it;
      - a compound assignment, to its place and to nothing else.
 
-     A held delta, or one that `delta_value` gives, is none of the three.
+     A held delta, or one that `delta_value` gives, is none of the three
+     where `delta<T>` is a type of its own (TYPE-16b). Where `delta<T>` is a
+     complete value of the place (TYPE-16a, TIME-7d), as for a scalar or a
+     non-nullable `atomic`, `delta_value(count)` is a complete value (the
+     first bullet above) and rejects statically after `invalidate(out)`.
   5. A designation always gives the whole `ref` result a value for this check,
      so only the handler and the paths to the write decide whether the
      compiler rejects it.
@@ -689,9 +693,12 @@ chapter.
   6. A result of `rolling_window<V, Max, Min>` takes a V, which arrives, and
      nothing else (TYPE-11): for a nullable V, `return null` is a null that
      arrives. A window read as a value is a `list<V>` (TYPE-11g), so
-     `return w` of a window to a window result rejects (`type.mismatch`).
-     `out` of it, read after a write in the same evaluation, holds that
-     arrival.
+     `return w` of a window to a window result rejects (`type.mismatch`)
+     wherever the result's arrival type is not that `list<V>` (as for a
+     result of the same window type; a `rolling_window<f64, 3>` still
+     supplies a `list<f64>` arrival to a `rolling_window<list<f64>, 5>`
+     result). `out` of it, read after a write in the same evaluation, holds
+     that arrival.
   7. A window result of a nullable V takes its delta as well, as the arrival
      it holds, which is how a replay publishes a recorded one. That is
      `delta<f64?>(value: 1.0)` or `delta<f64?>()` for a scalar V, and
@@ -717,13 +724,14 @@ chapter.
      unsized list, `atomic` or window (a window read before it is `all_valid`
      failing with `value.unset_read`, TYPE-11g). A window reads as `list<V>`
      (TYPE-11g), so writing one to a `list<V>` or `atomic<list<V>>` place
-     writes that list whole, and writing one to a window place rejects
-     (`type.mismatch`, TIME-7d). An input with no whole value in a node — a
-     plain abstract struct (TIME-9a, condition 3) or a struct whose
-     declaration writes a window (TYPE-12) — rejects (`type.mismatch` or
-     `type.not_ordinary`). For an input whose type names a type parameter,
-     `return a` for `a: T`, each instance is judged as any whole read is
-     (GEN-7q).
+     writes that list whole, and writing one to a window place whose arrival
+     type is not that `list<V>` — in particular, to a window of the same
+     type — rejects (`type.mismatch`, TIME-7d). An input with no whole value
+     in a node — a type with a plain abstract struct in it (TIME-9a,
+     condition 3) or a type with a struct whose declaration writes a window
+     (TYPE-12) — rejects (`type.mismatch` or `type.not_ordinary`). For an
+     input whose type names a type parameter, `return a` for `a: T`, each
+     instance is judged as any whole read is (GEN-7q).
   2. **What a whole write ticks.** A whole write publishes as any whole value
      written does (TIME-7a, TIME-7i): every scalar or atomic part written
      ticks, also one whose value equals the one held before, so a downstream
@@ -802,10 +810,11 @@ chapter.
 
   TIME-7f. **Change-over warning.** For one release, each accepted `return`
   or assignment with `=` in a handler to `out` or a place in it whose
-  expression is a bare input, a child of one, or a `let` holding one, of a
-  struct, tuple, list, dictionary, set or the nullable of one, where the
-  place written has that type or the nullable of it, is warned of
-  (`out.whole_input`, ERR-10), at the expression.
+  expression is a bare input, a child of one, a `let` holding one, or a
+  binding a `for` makes for a child, of a struct, tuple, list, dictionary,
+  set or the nullable of one, where the place written has that type or the
+  nullable of it, is warned of (`out.whole_input`, ERR-10), at the
+  expression.
 
   1. The warning marks the change in meaning from passing on the input's
      delta to writing its value whole, and points to `delta_value(x)` where
