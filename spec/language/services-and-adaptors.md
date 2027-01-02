@@ -679,12 +679,13 @@ through the channel bound at that path (SVC-12). Conformance planned.
   the channel: a native adaptor's entry for what is sent takes a value
   of the parameter's type (core's CSVC-9), and an HGL adaptor reads the
   same. This rule is of what a call sends, and of nothing that comes
-  back. An arrival is a delta of the result type, and no such test is
-  made of it: a tick of what an HGL adaptor assigns is an arrival
-  whatever it leaves unset, as a native adaptor's offer is (SVC-16,
-  item 7). What a client gives a `publish` is not sent in this
-  rule's sense: its adaptor receives the client's stream itself
-  (SVC-50).
+  back. An arrival is a delta of the result type, and need leave no whole
+  value to read: a tick of what an HGL adaptor assigns makes an arrival
+  whatever it leaves unset (SVC-16, item 7). What a native adaptor
+  offers is a delta too (SVC-16, item 8), and need leave no whole value
+  either: an offer that is accepted makes an arrival of its own or joins a
+  pending one (SVC-16f). What a client gives a `publish` is not sent in this
+  rule's sense: its adaptor receives the client's stream itself (SVC-50).
 
   Accepted illustration, bounded fragment: with a struct `Pair` that
   has two fields, `a` and `b`, each an `i64`, and
@@ -829,10 +830,17 @@ through the channel bound at that path (SVC-12). Conformance planned.
      need not be one that a key is written with.
   4. A `subscribe` or a `request` that declares another type rejects where it
      is declared.
-     - A key whose value type no set is written with has the code a `set` of
-       that type has: `key.unstable` for an `f64`, `nullable.key` for a `?`,
-       and `type.not_ordinary` for a `rolling_window`, an `atomic` or a
-       `signal` in it.
+     - An ill-formed key type rejects with its own code before key
+       eligibility is tested: `delta.unsupported_shape` for `delta<signal>`
+       (TYPE-16a; `subscribe pulse(key: delta<signal>) -> i64`),
+       `signal.position` for any other `signal`, with `?` or without
+       (TYPE-12; `subscribe ticks(key: signal?) -> i64`),
+       `endpoint.position` for an `endpoint` type (TYPE-12), and
+       `type.not_ordinary` for a non-ordinary type under `?` (TYPE-14).
+       Otherwise, a well-formed key whose value type no set is written with
+       has the code a `set` of that type has: `key.unstable` for an `f64`,
+       `nullable.key` for a `?`, and `type.not_ordinary` for a
+       `rolling_window` or an `atomic` in it.
      - For a key and for a request alike, a type that is not atomic rejects, a
        composite type written with no `atomic` among them, `Pair` for a struct
        `Pair`, and so does a `?` on an `atomic`, `atomic<Pair>?`.

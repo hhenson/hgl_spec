@@ -110,6 +110,16 @@ Local source/native declaration matching is defined in the native chapter.
   temporal function as in a value function: it is no connection and no
   value, and is fixed where the call is compiled (FN-17).
   An operator is neither: each of its candidates is one or the other (GEN-4).
+
+  Codes, each with its primary location:
+
+  - `argument.constant`: in a hook or a value function, a `const` parameter
+    given what is no constant expression; the argument.
+  - `node.in_value_function`: `state`, `cache`, `inject`, `start`, `when` or
+    `stop` in a `const fn` whose body is HGL, or in an anonymous function of
+    kind `const fn`, one written in a hook among them (FN-7, FN-9, FN-17a);
+    the keyword. A native one is NATIVE-3's.
+
 - **FN-2.** An ordinary temporal body with no node-only construct describes
   composition: the function is a graph. `state`, `cache`, `start`, `when`,
   `stop`, `yield`, or an `inject` of any capability but `global_state`
@@ -123,6 +133,12 @@ Local source/native declaration matching is defined in the native chapter.
   every hook reads is a `cache`, and work done once belongs in `start`.
   A source, a body with `yield`, is a node of the other form, whose
   declarations, hooks, and statements SOURCE-1 gives.
+
+  Codes, each with its primary location:
+
+  - `node.statement`: a statement of a node's body that is no declaration and
+    no hook, in a node that is no source; the statement.
+
 - **FN-3.** Iteration and conditionals follow the containing phase. They do
   not alone classify a body as runtime. A composition body cannot read current
   input payloads. There a temporal parameter, and the result of a temporal or
@@ -385,11 +401,37 @@ Local source/native declaration matching is defined in the native chapter.
   (`graph.recursive`). Only such a sequence gives this code. The bound on
   generic instances still applies at compilation (GEN-13d).
 
+  The rejection is reported once for each set of graphs that so reach one
+  another. A set holds every graph that reaches
+  one of its graphs and is reached from it, so two sets share no graph. A
+  graph alone is a set where it so calls itself. Graphs `a` and `b` that
+  call each other and a graph `c` that calls itself are two sets, with a
+  report each. A graph that calls itself and is also on a way round through
+  other graphs is in their set, and has no report of its own. The report
+  names the graphs on the way round through the call it is at.
+
   *Wiring that nests too deep fails at startup.* An implementation bounds
   the number of graph calls being wired one inside another. A completed
   call no longer counts. Exceeding the bound fails wiring at startup
   (`graph.depth_limit`, RUN-4, ERR-8). The bound is low enough that wiring
   fails with this code before the stack ends, on every supported platform.
+
+  Codes, each with its primary location:
+
+  - `graph.recursive`: once for each set of graphs that reach one another by
+    always-wired calls; the first such call to a graph of the set, in the
+    set's first graph in the order of ERR-22.
+  - `call.role`: a temporal function called from a value function or a runtime
+    hook; the callee's name. TST-3 and UNIT-14 have value code's.
+  - `connection.as_constant`: a connection where composition requires an
+    ordinary value or a constant; the expression. So is one given to a
+    function that declares a `var` parameter, which is not lifted (FN-15), to
+    a value function's configuration parameter (EXPR-14), or to a call on the
+    store that a graph injects (FN-9), and one read by the condition of a
+    graph's `expect` (FN-20). An assignment into a connection that no temporal
+    candidate of `setitem_` or `setattr_` takes is `operator.no_candidate`
+    instead (GEN-5, GEN-21).
+
 - **FN-4.** A temporal/value pair may share a name. A call written in
   composition takes the definition it matches directly, before one it
   matches only by lifting, as among an operator's candidates (GEN-5, R8): a
@@ -451,6 +493,11 @@ Local source/native declaration matching is defined in the native chapter.
   supplies no type either, the result is the type of the body's value, or
   no result where the body gives none (as in FN-17c). Inference creates no
   callable value type.
+
+  Codes, each with its primary location:
+
+  - `return.missing`: the function's name, or the anonymous function (FN-17c).
+
 - **FN-8.** A [pack](#terms) is one parameter that takes many
   arguments: those the fixed parameters leave. A positional pack takes
   the ones given by position, and an ordinary named pack the ones given
@@ -527,9 +574,9 @@ Local source/native declaration matching is defined in the native chapter.
      named pack may be declared for a parameter that takes a function,
      and then takes that function's arguments, by position or by name
      (FN-8b): FN-8c gives its keys, and FN-8d its `without`.
-  8. FN-8e says what an ordinary named pack takes, and in which order,
-     where a function type of the same declaration also writes its type
-     pack.
+  8. FN-8e says what an ordinary named pack or a named endpoint pack
+     (FN-8a) takes, and in which order, where a function type of the same
+     declaration also writes its type pack.
 
   FN-8a. **Endpoint packs of a native value function.** A native value
   function may borrow endpoints in either pack. It can then ask whether
@@ -542,7 +589,9 @@ Local source/native declaration matching is defined in the native chapter.
      types in order.
   3. For a type pack Ks of the declaration, `kwargs: ...{endpoint<Ks>}`
      binds Ks to each named endpoint's payload type under its original
-     name, in argument order.
+     name, in argument order. Where a function type of the declaration also
+     writes Ks, the names and their order are those of the function given
+     (FN-8e, condition 8).
   4. `As[k]` or `Ks[k]` thus names the payload type at key `k` (GEN-17).
   5. Each borrow has the lifetime of this call (TIME-9).
   6. The same matching and cardinality rules apply, including when the
@@ -863,6 +912,10 @@ Local source/native declaration matching is defined in the native chapter.
      `pack.cardinality` where `Ks` has more or fewer names than the
      cardinality admits. A parameter that the function type writes itself is
      none of them.
+  8. A named endpoint pack of a native value function,
+     `kwargs: ...{endpoint<Ks>}` (FN-8a), that shares the type pack is held
+     to conditions 1 to 7 too. `Ks` holds the payload types, and `Ks` and the
+     pack have the order of the function given.
 
   Accepted illustration and deliberate rejections, complete module:
 
@@ -1021,6 +1074,38 @@ Local source/native declaration matching is defined in the native chapter.
   `examples.pack_for_function`, [FN-8b](#rules). Unlike this pack it also
   takes arguments by position and may leave out a parameter that has a
   default: `given(scaled, 1.0)` there. Conformance planned.
+
+  Accepted illustration, bounded fragment, a named endpoint pack
+  (condition 8). Conformance planned:
+
+  ```hgl
+  const fn mixed(a: i64, b: str) -> bool => a > 0
+
+  native const fn borrowed<K, ...Ks>(
+      f: const fn(...{Ks}) -> bool, kwargs: ...{endpoint<Ks>},
+  ) -> list<K> requires any T in types(Ks) { T == K }
+
+  fn borrows(n: i64, text: str) -> list<i64> {
+      when modified(n) {
+          let none = borrowed(mixed, b: text, a: n)
+          return none
+      }
+  }
+  ```
+
+  `n` and `text` are temporal inputs of the node `borrows`, and its hook lends
+  both (TIME-9e). `Ks` is `a: i64` and then `b: str`, as `mixed` declares
+  them, so K is `i64`, though the call writes `b` first. The `let` writes no
+  type, so the order alone decides K: in the order of the call it would be
+  `str`, and the `return` would reject (`type.mismatch`).
+
+  Codes, each with its primary location:
+
+  - `pack.default`: the `=`.
+  - `pack.const`: the `const`.
+  - `pack.order`: the fixed parameter's name.
+  - `pack.undeclared`: the name in the braces.
+  - `pack.duplicate`: the second pack's parameter.
 - **FN-9.** Capabilities belong to nodes: a node declares each with `inject`
   and uses it in its hooks, and a source in its body (SOURCE-1). An
   application injects `global_state`, which it uses only to set the run's
@@ -1119,6 +1204,12 @@ Local source/native declaration matching is defined in the native chapter.
   its use rejects as a `var` local's does, since the place it names may
   change between where the function is written and where it is called.
   A `let` of it holds the value it has there, and is what the body uses.
+
+  Codes, each with its primary location:
+
+  - `name.captured`: an anonymous function that uses an enclosing `var`,
+    `state`, `cache` or injected capability; the use.
+
 - **FN-15.** A parameter marked `var` is a place that the function may change:
   a call gives it a place such as a `var`, and that place holds what the
   parameter held when the function returned. A value function, a `const fn` or
@@ -1266,6 +1357,23 @@ Local source/native declaration matching is defined in the native chapter.
      says what a `return` gives.
   4. Such a candidate is a graph, no native one unless it is core's, and no
      node (`parameter.var`).
+
+  Codes, each with its primary location:
+
+  - `argument.place`: a `var` parameter given what is no place: a literal,
+    what a call gives, a slice (EXPR-35), or any other expression that nothing
+    assigns, an index or a member read of one among them, `make_track()[0]`;
+    the argument. An index or a member read whose root is one EXPR-3 admits, a
+    `var` or a `state`, and that reads nothing GEN-20's table has read-only,
+    is a place, whichever candidate reads it: one of a type that declares the
+    read and not the write is `operator.no_candidate` (GEN-20). One read
+    through a `T?` is a place too (GEN-20g). One whose root is read-only,
+    `row[0]` of a `let`, or that reads what the table has read-only, a delta's
+    property, is `binding.immutable`. A list of a fixed size given to a `var`
+    parameter of type `list<T>` has this code too (FN-15a), but a read-only
+    one, which is `binding.immutable`; the argument. Given to a parameter that
+    is not `var` it is admitted.
+
 - **FN-16.** A node (FN-2, NATIVE-3) may mark a temporal parameter `ref`,
   `ref low: f64`, and its result, `-> ref f64`. The mark stands for an
   endpoint and not for what it holds: the parameter names the endpoint of the
@@ -1397,6 +1505,21 @@ Local source/native declaration matching is defined in the native chapter.
   4. In a `when` or in `stop`, `modified(out)` rejects as it does for any
      result (`out.tick_read`), and `delta_value(out)` with `ref.read`. The
      same holds for a place in it.
+
+  Codes, each with its primary location:
+
+  - `ref.position`: `ref` on a parameter or the result of what is no node, a
+    value function, a graph or an operator, on a `signal` parameter (TYPE-12),
+    or on a parameter or a result whose type is a `rolling_window`; the `ref`.
+    On a configuration parameter it is `parameter.configuration` (FN-18).
+  - `ref.read`: in a handler's condition, in its body or in `stop`, a read of
+    the value or the `delta_value` of a `ref` parameter, of `out` of a `ref`
+    result or of a place in either, or of `removed_value` of a window in
+    either; in an `expect` condition, a read of the value of a `ref` parameter
+    or of a child of one (FN-20); the read. In a handler or in `stop`,
+    `modified` of `out` of a `ref` result or of a place in it is
+    `out.tick_read` (TIME-9).
+
 - **FN-17.** A parameter may take a function, so that a declaration
   calls or composes what its caller chooses. The function is fixed
   where the call is compiled, and is no value.
@@ -1900,6 +2023,15 @@ Local source/native declaration matching is defined in the native chapter.
   has a parameter stored (`function.value`) and a positional pack in a
   function type (`pack.function_type`). Core has further cases under
   this rule, and what it lacks is planned.
+
+  Codes, each with its primary location:
+
+  - `function.argument`: the argument.
+  - `pack.function_type`: the pack.
+  - `node.in_composition`: `state`, `cache`, `start`, `when`, `stop`, or an
+    `inject` of any capability but `global_state`, in an anonymous function of
+    kind `fn` (FN-7), or in an adaptor's body (SVC-10); the keyword.
+
 - **FN-18.** A declaration may declare configuration parameters, in braces
   between its name and its parameters, where a call writes its configuration
   (EXPR-10): `const fn rounded{places: i64 = 2}(value: f64) -> f64`. They are
@@ -1968,6 +2100,18 @@ Local source/native declaration matching is defined in the native chapter.
   7. The `timeout` of a `request` and the options of an adaptor are
      configuration parameters that are fixed when the graph is built with
      `const` written or not, and are never connections (SVC-7, SVC-10).
+
+  Codes, each with its primary location:
+
+  - `parameter.var`: a `var` parameter that is no configuration parameter and
+    is one of a temporal function or of a temporal candidate, or one whose
+    type is a capability's (FN-15); the `var`. The one parameter that its
+    operator marks is admitted in a graph that is a candidate of `setitem_` or
+    `setattr_` and is no native one that a program declares (GEN-21).
+  - `parameter.configuration`: a configuration parameter that is `ref`, `var`,
+    a pack, or one that takes a function, in whatever declaration; the mark,
+    the pack or the function type.
+
 - **FN-19.** A [pack](#terms) is a value where the program is
   compiled: a pack parameter in its body, or one the body makes. A body
   reads an entry of one, makes one, and gives one to a call, so that a
@@ -2033,7 +2177,8 @@ Local source/native declaration matching is defined in the native chapter.
      one, and none is a connection's value.
   3. A pack is made as FN-19a says and given to a call as FN-19b says.
      FN-19c says what giving one on is in a node hook, and FN-19d what a
-     slice of one is.
+     slice of one is. FN-19e is the same loop where it gives a struct's
+     fields.
 
   FN-19a. **A pack made by a loop.** A loop over keys makes a pack,
   with an entry for each key or, by an `if`, for some of them.
@@ -2231,6 +2376,42 @@ Local source/native declaration matching is defined in the native chapter.
   Accepted illustration: `after_first` of the module `examples.slices`,
   [EXPR-35](expressions-and-bindings.md#rules). Given 1, 2 and 3 it
   calls `total(2, 3)`, and given nothing `total()`.
+
+  FN-19e. **The same loop gives fields.** In a struct's body (TYPE-26b) and
+  in a struct's value (TYPE-28) a loop over names is unrolled as the loop of
+  FN-19a is, and its passes give fields in place of entries.
+
+  1. It is written with a body in braces,
+     `for name in field_names(R) { name: R[name] }`, and is over a list of
+     names that is known where the program is compiled:
+     - the fields' names of a struct, `field_names(R)`, a word that TYPE-29
+       proposes;
+     - the keys of a pack, `arg_keys(Ps)`, each of them a name: an entry
+       under a position rejects;
+     - a compile-time constant of `list<str>`: a literal, a constant or a
+       generic value parameter.
+  2. The loop's name is a constant `str` in each pass (CTRL-16).
+  3. A pass may choose by an `if`, or a chain of them by `else if`. Every
+     condition is a constant expression (CTRL-16): of the loop's name, generic
+     value parameters, constants and literals, a `name in field_names(L)` or
+     `key in arg_keys(Ps)`, or a test of a type, `R[name] is f64` (EXPR-34).
+     The branch selected is the only one checked.
+  4. A pass in which no branch is selected, or whose branch is empty, gives
+     no field.
+  5. It holds fields and such `if`s alone: no statement, no `...S` and no
+     other loop.
+  6. Where the list names a generic parameter, the passes are those of each
+     application and instance. Where it names none, they are those of the
+     declaration: what a pass gives under no condition is checked there, and
+     so is a branch whose conditions name none. A branch that a condition
+     naming a generic parameter selects is checked in each application and
+     instance (GEN-7j, GEN-7t).
+
+  Accepted illustration: `Pick` of the module `examples.picked_fields`, in
+  [TYPE-26b](types-and-values.md#agreed-value-rules). Proposed
+  illustrations, for the word `field_names` (TYPE-29): `Joined` of
+  `examples.joined_rows` and `Without` and `Numbers` of
+  `examples.chosen_fields`, there too.
 
   Conformance, for this rule and its sub-rules: core's
   [generic instances](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/generic_instances.hgl)
