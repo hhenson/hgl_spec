@@ -670,7 +670,10 @@ chapter.
   TIME-7d. **What a `return` and an assignment take.** In a hook,
   `return value` and `out = value` take a complete value of the result's type
   T, published whole, or a `delta<T>` (TYPE-16), published as that change; so
-  does a source's `yield` (SOURCE-1).
+  does a source's `yield` (SOURCE-1). An assignment to a place in `out`
+  takes a value of that place's type or its delta (EXPR-3):
+  `out.quote = delta_value(q)` and `out["a"] = delta_value(q)` publish that
+  change to that part, as `out = delta_value(q)` does to the whole result.
 
   1. The place expects T (EXPR-5), so a value that is a T is published whole:
      `return []` for a `list<i64>` result publishes the empty list, and
@@ -747,35 +750,44 @@ chapter.
      whether or not `x` changed in that cycle. In the same evaluation after
      `invalidate(out)`, it is a complete-value write (TIME-7b, TIME-7c).
   4. **Passing a change on.** The change that `x` received in the current
-     cycle is `delta_value(x)`, and `return delta_value(x)` or
-     `out = delta_value(x)` publishes that change (TIME-7d). `delta_value(x)`
-     reads no value whole and requires only the admission of `x`, or of the
-     child (TIME-1, TIME-4). Where `x` has no delta in the cycle,
-     `delta_value(x)` in a plain place fails with `value.unset_read` (ERR-14),
-     so a pass-on stands under `modified(x)`:
+     cycle is `delta_value(x)`, and `return delta_value(x)`,
+     `out = delta_value(x)` or an assignment to a place in `out`,
+     `out.f = delta_value(x)`, publishes that change (TIME-7d).
+     `delta_value(x)` reads no value whole and requires only the admission
+     of `x`, or of the child (TIME-1, TIME-4). Where `x` has no delta in
+     the cycle, `delta_value(x)` in a plain place fails with
+     `value.unset_read` (ERR-14), so a pass-on stands under `modified(x)`:
      `when modified(quote) { return delta_value(quote) }`.
   5. **Windows.** A window's delta is the arrival `V`, or `delta<atomic<V>>`
      for a nullable `V` (TYPE-11b, TYPE-16a), which has no empty form for an
-     exit or a sample. Passing on a tick-count window that is never sampled
-     writes `when modified(w) { return delta_value(w) }`, which fails with
-     `value.unset_read` at a sample (TYPE-11e, ERR-14). Passing on a duration
-     window — whose plain `delta_value(w)` rejects (`payload.unguarded`,
-     TYPE-11e) — or any window that may be sampled uses the `result` form:
-     reading `delta_value(w)` in a `result<delta<T>, error>` place and
-     returning `arrival.value` where `is_ok(arrival)` holds (ERR-14). That
-     one form works for a non-nullable `V`, a nullable `V`, and a generic `T`
-     alike.
+     exit or a sample. The plain `return delta_value(w)` of a duration window
+     rejects (`payload.unguarded`, TYPE-11e), and that of a tick-count window
+     fails with `value.unset_read` at a sample (TYPE-11e, ERR-14). One form
+     passes on any window — tick-count or duration, sampled or not, with a
+     nullable or non-nullable `V`, and in generic nodes too: reading
+     `delta_value(w)` in a `result<delta<T>, error>` place and returning
+     `arrival.value` where `is_ok(arrival)` holds (ERR-14).
   6. **Graphs and `ref`.** Graphs are not touched: in composition, `return x`
      passes the connection itself and reads no value (FN-3). In a node, a
      `ref` result still takes a designation (FN-16, TIME-7d), and a `ref`
      input or a child of one written to an ordinary result still rejects
      (`ref.read`, FN-16).
 
-  Accepted illustration, complete module, restoring a withdrawn set and
-  passing on a duration window (TIME-7e):
+  Accepted illustration, complete module, restoring a withdrawn set,
+  assigning a delta to a place in `out`, and passing on a duration window
+  (TIME-7d, TIME-7e):
 
   ```hgl
   module examples.withdraw_and_window
+
+  struct Quote {
+      bid: f64
+      ask: f64
+  }
+
+  struct Book {
+      quote: Quote
+  }
 
   fn gated_set(open: bool, items: set<i64>) -> set<i64> {
       inject out
@@ -783,6 +795,11 @@ chapter.
           if open { return items }
           invalidate(out)
       }
+  }
+
+  fn relay_field(quote: Quote) -> Book {
+      inject out
+      when modified(quote) { out.quote = delta_value(quote) }
   }
 
   fn relay_window(prices: rolling_window<f64, 3s, 1s>) -> rolling_window<f64, 3s, 1s> {
@@ -797,13 +814,20 @@ chapter.
           open: [true, false, true],
           items: [{1, 2}, _, _],
       ) == [{1, 2}, _, {1, 2}]
+      assert eval relay_field(
+          quote: [delta<Quote>(bid: 1.0), delta<Quote>(ask: 3.0)],
+      ) == [
+          delta<Book>(quote: delta<Quote>(bid: 1.0)),
+          delta<Book>(quote: delta<Quote>(ask: 3.0)),
+      ]
   }
   ```
 
   In cycle 2 `gated_set` withdraws `out`. In cycle 3 `items` did not tick,
-  and `return items` writes the whole set `{1, 2}` back. `relay_window`
-  publishes each arrival of `prices` and stays silent when a value expires
-  or `prices` is sampled. Conformance planned.
+  and `return items` writes the whole set `{1, 2}` back. `relay_field`
+  assigns `quote`'s delta directly to `out.quote` without reading `quote`
+  whole. `relay_window` publishes each arrival of `prices` and stays silent
+  when a value expires or `prices` is sampled. Conformance planned.
 
   TIME-7f. **Change-over warning.** For one release, each accepted `return`
   or assignment with `=` in a handler to `out` or a place in it whose

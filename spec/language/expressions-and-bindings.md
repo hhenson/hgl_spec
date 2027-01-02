@@ -169,7 +169,10 @@ argument for a parameter that takes a function (SVC-3a).
   binding are read-only all the way down. The value is of the field's type;
   of a list's element type, under an `i64` index; of a dictionary's value
   type, under a key of its key type; or of a tuple's position, under a
-  constant index. A key the dictionary has not is added; given to a `var`
+  constant index. In a `when`, an assignment to a place in `out` takes a
+  value of that place's type or its delta (TIME-7d):
+  `out.quote = delta_value(q)` publishes `q`'s delta to `out.quote`. A key
+  the dictionary has not is added; given to a `var`
   parameter in value code, the entry of such a key fails the call
   instead (FN-15). An
   index is EXPR-7's, and one below zero counts from the end: an
